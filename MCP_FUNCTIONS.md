@@ -1387,8 +1387,9 @@ No parameters.
 
 **Parameters:**
 - `sourcePath` (`string`, required) — Source `.java` animation file containing `AnimationDefinition` and `AnimationChannel`
+- `overwrite` (`boolean`, optional) — Replace an existing animation with the same class name; defaults to `false`
 
-**Verification:** Imported `/tmp/VoidTyrantAnimations.java` into `/home/ubuntu/MCreatorWorkspaces/boss_showcase/models/animations/VoidTyrantAnimations.java`; generated animation source compiled into the boss mod JAR.
+**Verification:** Imported `/tmp/VoidTyrantAnimations.java` into `/home/ubuntu/MCreatorWorkspaces/boss_showcase/models/animations/VoidTyrantAnimations.java`; generated animation source compiled into the boss mod JAR. A repeated import without `overwrite` correctly failed, while `overwrite=true` succeeded.
 
 ### `deleteAnimation`
 
