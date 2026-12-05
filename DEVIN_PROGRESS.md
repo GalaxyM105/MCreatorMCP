@@ -24,14 +24,14 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Improved `verifyInWorld` evidence capture: recording now starts after the client joins and `captureSeconds` controls the in-world capture duration, so MP4 artifacts show gameplay instead of mostly launcher/boot frames.
 
 ## Current state
-- Active feature branch: `devin/boss-arena-structures`, currently at pre-documentation commit `89146ae`.
+- Active feature branch: `devin/boss-arena-structures`, currently at pre-documentation commit `69a8107`; review fixes `83f9f4c`, `8b76737`, `6a2ea0c` are included.
 - PR #10 is merged and its branch was deleted on GitHub.
 - Boss animation squash commit: `6560248`.
 - PR #9 is merged and its branch was deleted on GitHub.
 - Regression-harness squash commit: `11f3eb4`.
 - Regression-harness commits included in the squash: `a3c76ff`, `bcde4df`, `6f2c87b`, `10f9c21`, `cabf876`, `5edc059`, `df00c71`, `9c03f78`, `ffa82d5`, `c35561b`
-- Latest matrix output: `/tmp/mcp_matrix_results_arena_final.json` (119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_animation_final.json` across all 182 tools)
-- Latest isolated probe root: `/tmp/mcp_matrix_probe_q9xgl723`; matrix workspace was `/tmp/mcp_matrix_probe_q9xgl723/matrix_workspace_6a21d1f3`
+- Latest matrix output: `/tmp/mcp_matrix_results_arena_review.json` (119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_animation_final.json` across all 182 tools)
+- Latest isolated probe root: `/tmp/mcp_matrix_probe_t3pipura`; matrix workspace was `/tmp/mcp_matrix_probe_t3pipura/matrix_workspace_56d9e7b6`
 - Latest isolated probe root: `/tmp/mcp_matrix_probe_79p4v8zf`; matrix workspace was `/tmp/mcp_matrix_probe_79p4v8zf/matrix_workspace_4a55a22b`
 - Final open-workspace verification: opening `boss_showcase` while it was already open returned `Rebound MCP server to already-open workspace`; matrix restoration emitted the same response and restored `boss_showcase`
 - PR #8 is merged and its branch was deleted on GitHub.
@@ -128,17 +128,17 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 ## Arena structure gate results
 | Gate | Result | Evidence |
 |------|--------|----------|
-| BUILD | PASS | `./gradlew clean jar` succeeds at `89146ae`; no errors/new warnings beyond the pre-existing Gradle deprecation notice |
+| BUILD | PASS | `./gradlew clean jar` succeeds at `69a8107`; no errors/new warnings beyond the pre-existing Gradle deprecation notice |
 | PLUGIN LOAD | PASS | MCreator restarted with final plugin ZIP on GPU `:0`; 182 plugin tools on `:5175`; no plugin startup exceptions observed |
-| REGRESSION | PASS | `/tmp/mcp_matrix_results_arena_final.json`: 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_animation_final.json` across all 182 tools |
+| REGRESSION | PASS | `/tmp/mcp_matrix_results_arena_review.json`: 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_animation_final.json` across all 182 tools |
 | FEATURE VERIFICATION | PASS | Boss workspace builds `modid-1.0.jar` (79451 bytes, SHA-256 `f19247bf999cf75941b950f269fcdf17f5022334bb3f34e3633206fc848f1fd0`); `/place structure boss_showcase:void_arena 20 69 20` twice returns `Generated structure`; direct `/place template` cross-check returns `Loaded template` and its obsidian foundation probe fills exactly 1 block |
-| VISUAL PROOF | PASS | `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_arena_structure_final5_20261205_121111.mp4`: h264, 1920x1080, 60 fps, 14.817 s post-join gameplay; shows two arena platforms, boss bar, boss particles/minions, pillars, and end rods |
+| VISUAL PROOF | PASS | `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_arena_structure_final6_20261205_122321.mp4`: h264, 1920x1080, 60 fps, 10.050 s post-join gameplay; shows two arena platforms, boss bar, boss particles/minions, pillars, and end rods |
 | DIAGNOSTICS CLEAN | PASS | `generateTestReport` completed; `diagnoseBuildErrors` reports `errorCount=0`; no mod/plugin exceptions in final server log |
 | DOCS | PASS | `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, and `MCP_FUNCTIONS.md` updated on the feature branch |
 
 ## Arena verification snapshot
-- Final scenario: `void_arena_structure_final5`; display `:0`; `usingXvfbFallback=false`; `serverReady=true`; `clientLoaded=true`; `clientJoinedServer=true`; `videoRecorded=true`.
-- Video: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_arena_structure_final5_20261205_121111.mp4`; screenshot `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_arena_structure_final5.png`; ffmpeg log `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_arena_structure_final5_20261205_121111_ffmpeg.log`.
+- Final scenario: `void_arena_structure_final6`; display `:0`; `usingXvfbFallback=false`; `serverReady=true`; `clientLoaded=true`; `clientJoinedServer=true`; `videoRecorded=true`.
+- Video: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_arena_structure_final6_20261205_122321.mp4`; screenshot `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_arena_structure_final6.png`; ffmpeg log `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_arena_structure_final6_20261205_122321_ffmpeg.log`.
 - Important vanilla behavior: `/place structure` reports the input position but uses the containing chunk and the structure's configured generation rules; exact coordinates are not guaranteed. Visual verification therefore used the generated structure plus a deterministic `/place template` cross-check arena in the same scene.
 
 ## Prioritized backlog

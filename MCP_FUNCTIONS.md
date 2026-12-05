@@ -1809,7 +1809,7 @@ No parameters.
 - `rconPassword` (`string`, optional) — RCON password (default: random per verification run)
 - `timeoutSeconds` (`string`, optional) — Timeout in seconds (default 180)
 
-**Verification:** **Test:** `void_arena_structure_final5` on display `:0` — **Result:** `/place structure boss_showcase:void_arena` generated the mod structure, `/place template` cross-check loaded the same arena template, QuickPlay joined as `Dev`, post-join boss summon/damage commands succeeded, `clientJoinedServer=true`, and post-join-only 1920x1080 60 fps MP4 evidence recorded for 14.817 seconds showing two generated arena platforms, the boss bar, boss particles, minions, pillars, and end rods
+**Verification:** **Test:** `void_arena_structure_final6` on display `:0` — **Result:** `/place structure boss_showcase:void_arena` generated the mod structure, `/place template` cross-check loaded the same arena template, QuickPlay joined as `Dev`, post-join boss summon/damage commands succeeded, `clientJoinedServer=true`, and post-join-only 1920x1080 60 fps MP4 evidence recorded for 10.050 seconds showing two generated arena platforms, the boss bar, boss particles, minions, pillars, and end rods
 
 ### `verifyClientInGame`
 
