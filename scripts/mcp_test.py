@@ -225,12 +225,24 @@ def prepare_isolated_workspace():
     return None
 
 
+def restore_workspace(workspace_folder):
+    if not workspace_folder:
+        return False
+    try:
+        call_tool("openWorkspace", {"workspacePath": workspace_folder})
+    except Exception:
+        pass
+    return wait_for_workspace(workspace_folder)
+
+
 def cmd_matrix():
     init()
     original_workspace = current_workspace_folder()
     setup_error = prepare_isolated_workspace()
     if setup_error:
         print("ERROR matrix setup:", setup_error)
+        if original_workspace and not restore_workspace(original_workspace):
+            print("WARNING: failed to restore original workspace:", original_workspace)
         return 1
     tools = list_tools()
     results = {}
@@ -263,12 +275,8 @@ def cmd_matrix():
             line = r.get("text") or r.get("detail") or ""
             print(f"{r['status'].upper():9} {name}: {str(line)[:140]}")
     finally:
-        if original_workspace:
-            try:
-                call_tool("openWorkspace", {"workspacePath": original_workspace})
-            except Exception:
-                pass
-            wait_for_workspace(original_workspace)
+        if original_workspace and not restore_workspace(original_workspace):
+            print("WARNING: failed to restore original workspace:", original_workspace)
     with open(OUT, "w") as f:
         json.dump(results, f, indent=2)
     from collections import Counter
