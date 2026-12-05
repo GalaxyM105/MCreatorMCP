@@ -13,6 +13,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Added `postJoinCommands` to `verifyInWorld`, allowing RCON commands to run after the QuickPlay client joins; this enabled deterministic teleporting and boss summoning in the recorded scene.
 - Fixed particle scale defaulting so plugin-created particles are visible instead of generating `quadSize *= 0f`.
 - Fixed `diagnoseBuildErrors` so ordinary INFO lines about RCON startup/shutdown are not false-positive network errors.
+- Fixed init-import patching so default-model projectile workspaces do not import an absent custom renderer package; a clean `DefaultBolt` projectile workspace regenerated and built successfully.
 - Built the showcase mod successfully: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/build/libs/modid-1.0.jar` (40K, SHA-256 `f6be0614d5dc1400fc9039f6366e60624ff3a35b257e6f0cd28e53d23d5bcf44`).
 
 ## Current state
@@ -28,6 +29,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
   - `defa3ad` Generate procedures before dependent elements
   - `846261b` Reject unusable post-join verification commands
   - `90e4bf6` Patch entity renderer imports
+  - `204ac1f` Only patch imports for generated packages
 - Generated procedure calls are correct in `VoidTyrantEntity.java`: `VoidTyrantArrivalProcedure.execute(world, this.getX(), this.getY(), this.getZ())` and `VoidTyrantAuraProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ())`.
 - Boss workspace direct Gradle build passes with `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle`.
 
@@ -66,7 +68,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - `verifyInWorld` final result: `serverReady=true`, `clientLoaded=true`, `clientJoinedServer=true`, `videoRecorded=true`.
 - RCON `list` response: `There are 1 of a max of 20 players online: Dev`.
 - Post-join responses include `Teleported Dev to 20.500000, 71.000000, 17.500000` and `Summoned new VoidTyrant`.
-- Matrix output: `/tmp/mcp_matrix_results_boss_final.json`; baseline comparison input: `/tmp/mcp_matrix_results_final.json`.
+- Matrix output: `/tmp/mcp_matrix_results_boss_final2.json`; baseline comparison input: `/tmp/mcp_matrix_results_final.json`.
 
 ## Prioritized backlog
 1. Expand regression harness fixtures so generic matrix probes have valid prerequisites without corrupting the active workspace or depending on `/tmp` state.

@@ -480,8 +480,8 @@ Environment: Ubuntu VM with real Xorg on NVIDIA Tesla T4 (`DISPLAY=:0`, driver 5
 | Visual proof | ffmpeg x11grab evidence video | `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_094054.mp4`: h264, 1920x1080, 60 fps, 56.450 s, non-black/non-frozen; shows the custom boss, purple boss bar, moving minions, ember aura particles, and arena |
 | Screenshot corroboration | ImageMagick root-window capture | `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final.png` corroborates the same visible boss encounter |
 | Diagnostics | direct `generateTestReport` and `diagnoseBuildErrors` calls | `generateTestReport` reports `errors=0`; `diagnoseBuildErrors` reports `errorCount=0`; no mod/plugin stack traces in final server log |
-| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_boss_final.json python3 -u scripts/mcp_test.py matrix` | completed all 179 advertised tools: 118 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
-| Baseline comparison | compare `/tmp/mcp_matrix_results_boss_final.json` with `/tmp/mcp_matrix_results_final.json` | exact per-tool statuses unchanged: 0 regressions, 0 improvements, 0 exceptions |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_boss_final2.json python3 -u scripts/mcp_test.py matrix` | completed all 179 advertised tools: 118 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
+| Baseline comparison | compare `/tmp/mcp_matrix_results_boss_final2.json` with `/tmp/mcp_matrix_results_final.json` | exact per-tool statuses unchanged: 0 regressions, 0 improvements, 0 exceptions |
 
 ### Phase 11 defects found and fixed
 - Living-entity helper input lost explicit textures, omitted the required `.png` suffix in generated texture identifiers, and created an invalid extra `Biped` model layer; base model/texture fields are now preserved correctly and no automatic overlay layer is added.
@@ -490,11 +490,12 @@ Environment: Ubuntu VM with real Xorg on NVIDIA Tesla T4 (`DISPLAY=:0`, driver 5
 - `verifyInWorld` could only run commands before the client joined, making player-relative scene setup unreliable; `postJoinCommands` now runs once RCON confirms a player is online.
 - Plugin-created particles defaulted to scale zero (`quadSize *= 0f`), making the aura invisible; zero/null particle scale now becomes `1.0`, and the final showcase uses explicit scale `0.5`.
 - `diagnoseBuildErrors` treated ordinary INFO lines containing `RCON` as network errors; only actual network/failure indicators are categorized now.
+- Init-import patching added a wildcard custom-renderer import even when a workspace contained only default-model projectiles and no generated renderer package; imports are now patched only for packages with generated Java sources, and the projectile reproduction builds successfully.
 
 ### Evidence paths
 - Video: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_094054.mp4`
 - Screenshot: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final.png`
 - ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_094054_ffmpeg.log`
-- Matrix output: `/tmp/mcp_matrix_results_boss_final.json`
+- Matrix output: `/tmp/mcp_matrix_results_boss_final2.json`
 
-Phase 11 feature commits before documentation: `0a78d97`, `a2ddc9d`, `8b95dd9`, `4f38304`, `ae11f2a`, `fed159a`, `f574dd4`, `defa3ad`, `846261b`, `90e4bf6`.
+Phase 11 feature commits before documentation: `0a78d97`, `a2ddc9d`, `8b95dd9`, `4f38304`, `ae11f2a`, `fed159a`, `f574dd4`, `defa3ad`, `846261b`, `90e4bf6`, `204ac1f`.
