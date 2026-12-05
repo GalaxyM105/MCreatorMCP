@@ -170,6 +170,14 @@ public class McpElementPropertyApplier {
 		gameRuleAliases.put("defaultValue", "defaultValueLogic");
 		ALIASES.put("gamerule", gameRuleAliases);
 
+		Map<String, String> dimensionAliases = new HashMap<>();
+		dimensionAliases.put("biomes", "biomesInDimension");
+		dimensionAliases.put("fillerblock", "mainFillerBlock");
+		dimensionAliases.put("frameblock", "portalFrame");
+		dimensionAliases.put("igniter", "igniterName");
+		dimensionAliases.put("fogcolor", "airColor");
+		ALIASES.put("dimension", dimensionAliases);
+
 		Map<String, String> overlayAliases = new HashMap<>();
 		overlayAliases.put("texture", "baseTexture");
 		overlayAliases.put("target", "overlayTarget");
@@ -1446,8 +1454,11 @@ public class McpElementPropertyApplier {
 		Map<String, String> map = ALIASES.get(elementType.toLowerCase(Locale.ROOT));
 		if (map == null)
 			return null;
-		String alias = map.get(key.toLowerCase(Locale.ROOT));
-		return alias;
+		for (Map.Entry<String, String> entry : map.entrySet()) {
+			if (entry.getKey().equalsIgnoreCase(key))
+				return entry.getValue();
+		}
+		return null;
 	}
 
 	private Field findField(Class<?> clazz, String name) {
@@ -1481,7 +1492,16 @@ public class McpElementPropertyApplier {
 		Class<?> type = field.getType();
 
 		if (type == String.class) {
-			return String.valueOf(value);
+			String stringValue = String.valueOf(value);
+			if (field.getDeclaringClass() == Dimension.class) {
+				if ("worldGenType".equals(field.getName()))
+					return normalizeDimensionWorldGenType(stringValue);
+				if ("skyType".equals(field.getName()))
+					return stringValue.trim().toUpperCase(Locale.ROOT);
+				if ("defaultEffects".equals(field.getName()))
+					return normalizeDimensionEffects(stringValue);
+			}
+			return stringValue;
 		}
 
 		if (type == int.class || type == Integer.class) {
@@ -1577,6 +1597,38 @@ public class McpElementPropertyApplier {
 		return new TextureHolder(workspace, textureName);
 	}
 
+	private String normalizeDimensionWorldGenType(String value) {
+		String normalized = value == null ? "" : value.trim().toLowerCase(Locale.ROOT).replace('_', '-');
+		return switch (normalized) {
+			case "normal", "overworld" -> "Normal world gen";
+			case "nether", "the-nether" -> "Nether like gen";
+			case "end", "the-end" -> "End like gen";
+			default -> value;
+		};
+	}
+
+	private String normalizeDimensionEffects(String value) {
+		String normalized = value == null ? "" : value.trim().toLowerCase(Locale.ROOT).replace('-', '_');
+		return switch (normalized) {
+			case "end" -> "the_end";
+			case "nether" -> "the_nether";
+			default -> normalized.isEmpty() ? value : normalized;
+		};
+	}
+
+	private String normalizeBiomeReference(String value) {
+		String biome = value == null ? "" : value.trim();
+		if (biome.startsWith("CUSTOM:"))
+			return biome;
+		String nameOnly = biome.contains(":") ? biome.substring(biome.indexOf(':') + 1) : biome;
+		ModElement modElement = workspace.getModElementByName(nameOnly);
+		if (modElement != null && "biome".equalsIgnoreCase(modElement.getType().getRegistryName()))
+			return "CUSTOM:" + modElement.getName();
+		if (biome.startsWith("minecraft:"))
+			return nameOnly;
+		return biome;
+	}
+
 	private MappableElement toMappableElement(Class<?> type, Object value) {
 		String s = String.valueOf(value);
 		try {
@@ -1586,6 +1638,8 @@ public class McpElementPropertyApplier {
 			Constructor<?> ctor = type.getDeclaredConstructor(Workspace.class, String.class);
 			ctor.setAccessible(true);
 			String simple = type.getSimpleName();
+			if ("BiomeEntry".equals(simple))
+				s = normalizeBiomeReference(s);
 			if ("StepSound".equals(simple) || "GenerationStep".equals(simple) || "ProfessionEntry".equals(simple)
 					|| "AttributeEntry".equals(simple) || "EquipmentSlotEntry".equals(simple)
 					|| "ParticleEntry".equals(simple) || "EffectEntry".equals(simple) || "KeyButton".equals(simple)) {

@@ -944,10 +944,26 @@ public class MCPToolsService {
             }
 
             if (generatableElement instanceof Dimension dimension) {
-                // The dimension templates emit `<frame>.defaultBlockState()` unconditionally
-                // when a portal is enabled; an empty frame block yields uncompilable code.
+                // Match MCreator's UI defaults and fill values the templates dereference unconditionally.
+                if (dimension.worldGenType == null || dimension.worldGenType.isEmpty())
+                    dimension.worldGenType = "Normal world gen";
+                if (dimension.biomesInDimension == null)
+                    dimension.biomesInDimension = new ArrayList<>();
+                if (dimension.biomesInDimension.isEmpty())
+                    dimension.biomesInDimension.add(new BiomeEntry(workspace, "plains"));
+                if (dimension.mainFillerBlock == null || dimension.mainFillerBlock.isEmpty())
+                    dimension.mainFillerBlock = new MItemBlock(workspace, "Blocks.STONE");
+                if (dimension.fluidBlock == null || dimension.fluidBlock.isEmpty())
+                    dimension.fluidBlock = new MItemBlock(workspace, "Blocks.WATER");
                 if (dimension.portalFrame == null || dimension.portalFrame.isEmpty())
                     dimension.portalFrame = new MItemBlock(workspace, "Blocks.STONE");
+                if (dimension.igniterName == null || dimension.igniterName.isEmpty())
+                    dimension.igniterName = elementName;
+                dimension.bedWorks = true;
+                dimension.imitateOverworldBehaviour = true;
+                dimension.hasSkyLight = true;
+                dimension.hasRaids = true;
+                dimension.maxMonsterSpawnLightLimit = 7;
             }
 
             if (generatableElement instanceof Projectile projectile) {
