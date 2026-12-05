@@ -529,6 +529,10 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/boss
 | Plugin load | restart MCreator with plugin ZIP on GPU `:0`; `scripts/mcp_test.py list` | PASS; 182 plugin tools on `:5175`, no duplicates/malformed schemas; 187 aggregate launcher tools on `:5176` |
 | Animation import/list | `importAnimation` `/tmp/VoidTyrantAnimations.java`; `listAnimations` | PASS; resource stored as `models/animations/VoidTyrantAnimations.java`; parsed subanimation `VOID_CHANNEL` |
 | Animation deletion | import dummy-renamed copy, then `deleteAnimation DummyDeleteAnimations` | PASS; dummy file deleted and real `VoidTyrantAnimations.java` preserved |
+| Collision/overwrite behavior | repeat `importAnimation` without and with `overwrite=true` | PASS; collision rejected without overwrite, explicit overwrite succeeded |
+| Nested imports | import `NestedImportAnimations` using `AnimationChannel.Targets`/`Interpolations`, regenerate, direct Gradle build | PASS; generated source compiled successfully; probe animation then deleted |
+| Condition preservation | submit `condition: VoidTyrantAura` in `modelLayers` and `animations` | PASS; serialized boss JSON retained both procedure conditions |
+| Explicit clearing | clear `modelLayers`/`animations`, then edit unrelated `health` | PASS; empty lists persisted and no synthetic base layer was restored; intended glow/animation entries were restored afterward |
 | Entity renderer/model integration | `updateElementProperties` with `modelLayers` and replacement `animations`; regenerate/build boss workspace | PASS; generated renderer references `VoidTyrantAnimations.VOID_CHANNEL`, applies `keyframeAnimation0`, and adds emissive `void_boss_glow.png` eyes layer; generated entity drops `VOID_SHARD` |
 | Attack-phase procedure | `updateProcedure` using numeric `math_binary_ops` Blockly blocks | PASS; generated `VoidTyrantAuraProcedure` checks boss health `<130`, emits dragon-breath particles, summons an acolyte when absent, calls lightning at nearest player, and plays wither sound |
 | Boss workspace build | `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle ./gradlew build` | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/build/libs/modid-1.0.jar`, 77093 bytes |
@@ -543,13 +547,13 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/boss
 - Initial procedure comparison XML used vanilla `logic_compare`, which generated invalid empty conditions; MCreator numeric comparisons require `math_binary_ops`.
 - Stale generated init references from pre-isolation matrix pollution caused 28 compile errors in the boss workspace; stale `mp_*` generated-source references were removed after confirming no corresponding elements remained.
 - The first empowered-boss visual run was invalid proof because duplicate old bosses remained in the world and creative-mode lightning/fire obscured the camera. The final scenario killed stale bosses/acolytes, used spectator mode plus fire-safe observation, and produced a clean visible boss scene.
-- `importAnimation` intentionally derives the output filename from the parsed Java class name rather than the source filename; positive deletion testing therefore used a dummy class rename.
+- `importAnimation` intentionally derives the output filename from the parsed Java class name rather than the source filename; positive deletion testing therefore used a dummy class rename. Review hardening added explicit `overwrite=true` collision protection, procedure-condition preservation, persistent empty-list clearing, and nested-import preservation.
 
 ### Evidence paths
 - Video: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_empowered_final_20261205_111941.mp4`
 - Screenshot: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_empowered_final.png`
 - ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_empowered_final_20261205_111941_ffmpeg.log`
-- Matrix output: `/tmp/mcp_matrix_results_animation.json`
-- Isolated probe root: `/tmp/mcp_matrix_probe_1grfta9n`
+- Matrix output: `/tmp/mcp_matrix_results_animation_final.json`
+- Isolated probe root: `/tmp/mcp_matrix_probe_qtl1bfhs`
 
-Phase 13 feature commits before final documentation: `51c5b09`, `f0e0786`, `3732268`.
+Phase 13 feature/review commits before final documentation: `51c5b09`, `f0e0786`, `3732268`, `667dacc`, `371b066`, `ad3b313`, `5060bdb`, `a58706c`, `cfca190`, `a76716a`.

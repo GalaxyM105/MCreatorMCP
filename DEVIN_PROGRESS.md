@@ -44,8 +44,8 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
   - `204ac1f` Only patch imports for generated packages
 - Generated procedure calls are correct in `VoidTyrantEntity.java`: `VoidTyrantArrivalProcedure.execute(world, this.getX(), this.getY(), this.getZ())` and `VoidTyrantAuraProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ())`.
 - Boss workspace direct Gradle build passes with `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle`.
-- Current boss enhancement commits: `51c5b09`, `f0e0786`, `3732268`.
-- Boss animation matrix output: `/tmp/mcp_matrix_results_animation.json` (119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity across all 179 pre-existing tools; new tools are `listAnimations`, `importAnimation`, `deleteAnimation`).
+- Current boss enhancement commits: `51c5b09`, `f0e0786`, `3732268`, `667dacc`, `371b066`, `ad3b313`, `5060bdb`, `a58706c`, `cfca190`, `a76716a`.
+- Final boss animation matrix output: `/tmp/mcp_matrix_results_animation_final.json` (119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity across all 179 pre-existing tools; new tools are `listAnimations`, `importAnimation`, `deleteAnimation`).
 - Empowered boss evidence: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_empowered_final_20261205_111941.mp4`; screenshot `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_empowered_final.png`.
 
 ## Environment state
@@ -86,7 +86,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 |------|--------|----------|
 | BUILD | PASS | `./gradlew clean jar --warning-mode all` succeeds on `devin/boss-animation-procedures`; no errors and no new warnings beyond the pre-existing Gradle deprecation/Javac notes |
 | PLUGIN LOAD | PASS | MCreator runs on GPU `:0`; 182 unique plugin tools on `:5175`, 187 aggregate launcher tools on `:5176`; no duplicate/malformed schemas and no plugin exceptions in `mcreator.log` |
-| REGRESSION | PASS | `/tmp/mcp_matrix_results_animation.json`: 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity for all 179 pre-existing tools versus `/tmp/mcp_matrix_results_boss_final2.json` |
+| REGRESSION | PASS | `/tmp/mcp_matrix_results_animation_final.json`: 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity for all 179 pre-existing tools versus `/tmp/mcp_matrix_results_boss_final2.json`; probe root `/tmp/mcp_matrix_probe_qtl1bfhs` |
 | FEATURE VERIFICATION | PASS | `VoidTyrantAnimations` imported/listed/deletion-positive-tested; boss mod JAR builds at `/home/ubuntu/MCreatorWorkspaces/boss_showcase/build/libs/modid-1.0.jar` (77093 bytes, SHA-256 `b224285b7b9e0f963e8e4f63b748613348033055399fe00d9fee462b3cf99b6f`); RCON arena/post-join commands summon and damage the boss successfully |
 | VISUAL PROOF | PASS | `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_empowered_final_20261205_111941.mp4`: h264, 1920x1080, 60 fps, 51.017 s; shows the empowered Void Tyrant with looping custom keyframe animation, glow layer, boss bar, minions, arena, and attack-phase particles/lightning behavior; screenshot corroborates it |
 | DIAGNOSTICS CLEAN | PASS | `generateTestReport` reports `errors=0`; `diagnoseBuildErrors` reports `errorCount=0`; no ERROR/Exception/Caused-by lines in the final boss server log |
@@ -97,6 +97,12 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - RCON cleanup/setup killed 2 stale bosses and 4 stale acolytes, then executed all 13 arena setup commands successfully.
 - Post-join RCON: spectator mode/night vision applied, player teleported facing the arena, `summon boss_showcase:void_tyrant 20 71 24` returned `Summoned new VoidTyrant`, and `damage ... 145` returned `Applied 145.0 damage to VoidTyrant`, triggering the below-130-health attack phase.
 - Positive animation-resource checks: `importAnimation` imported both the real and dummy animations, `listAnimations` returned `VOID_CHANNEL`, and `deleteAnimation` deleted only the dummy while preserving `VoidTyrantAnimations.java`.
+
+## Boss animation review-fix verification
+- `371b066`: collision without `overwrite=true` returns `Animation already exists`; explicit overwrite succeeds.
+- `ad3b313`: condition strings persist in both `modelLayers` and `animations` as `VoidTyrantAura`.
+- `5060bdb`/`cfca190`: explicitly empty `modelLayers` and `animations` persist as empty, including after an unrelated `health` edit; no synthetic base layer is restored.
+- `a58706c`: nested imports are preserved; `NestedImportAnimations` using `AnimationChannel.Targets`/`Interpolations` regenerated and compiled successfully, then was deleted from the final boss workspace.
 
 ## Video evidence
 - Primary boss evidence: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_094054.mp4`
