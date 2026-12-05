@@ -1344,6 +1344,9 @@ public class McpAdvancedToolsService {
             if (ge instanceof net.mcreator.element.types.Procedure procedure) {
                 net.mcreator.blockly.java.BlocklyToProcedure blockly = procedure.getBlocklyToProcedure(new HashMap<>());
                 modElement.putMetadata("dependencies", blockly.getDependencies());
+                Field dependenciesField = net.mcreator.element.types.Procedure.class.getDeclaredField("dependencies");
+                dependenciesField.setAccessible(true);
+                dependenciesField.set(procedure, blockly.getDependencies());
                 if (blockly.getReturnType() != null) {
                     modElement.putMetadata("return_type", blockly.getReturnType().getName().toLowerCase(Locale.ENGLISH));
                 }
