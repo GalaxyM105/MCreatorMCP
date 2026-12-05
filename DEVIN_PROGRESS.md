@@ -1,11 +1,12 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. The active feature branch is `devin/boss-showcase`, implementing the first visible boss encounter and fixing the plugin defects needed to build, verify, and capture it end-to-end.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. The boss showcase work item is merged; the next work item should start on a new feature branch off `devin-main`.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
 - PR #7 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/7 as squash commit `c814630`.
+- PR #8 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/8 as squash commit `eb4eb06`.
 - Built the boss showcase workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase` with six elements: `VoidTyrant`, `VoidAcolyte`, `VoidEmber`, `VoidShard`, `VoidTyrantArrival`, and `VoidTyrantAura`.
 - Created a GPU-visible boss encounter: scaled hostile boss entity, custom dark void texture with glowing magenta eyes, purple boss bar, two minions, lightning/minion/sound/explosion arrival procedure, repeating ember aura procedure, arena platform, crying-obsidian pillars, and end rods.
 - Fixed living-entity texture preservation, `.png` suffix handling, invalid generated `Biped` overlay layers, and zero default visual/bounding-box scales.
@@ -17,8 +18,9 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Built the showcase mod successfully: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/build/libs/modid-1.0.jar` (40K, SHA-256 `f6be0614d5dc1400fc9039f6366e60624ff3a35b257e6f0cd28e53d23d5bcf44`).
 
 ## Current state
-- Active feature branch: `devin/boss-showcase`
-- Feature commits before this documentation update:
+- Active feature branch: none; PR #8 is merged and its branch was deleted on GitHub.
+- Boss showcase squash commit: `eb4eb06`.
+- Feature commits included in the squash:
   - `0a78d97` Fix living entity texture and scale defaults
   - `a2ddc9d` Keep base entity texture out of model layers
   - `8b95dd9` Refresh procedure dependency metadata
