@@ -1372,6 +1372,33 @@ No parameters.
 
 **Verification:** Registered and exercised as part of the `MCPTtest7` workspace build/regenerate/runServer cycle; no isolated table entry recorded.
 
+### `listAnimations`
+
+**Description:** List Java model animations in the workspace, including parsed subanimation fields
+
+**Parameters:**
+No parameters.
+
+**Verification:** Exercised in the boss showcase workspace after importing `VoidTyrantAnimations`; returned the `VOID_CHANNEL` subanimation.
+
+### `importAnimation`
+
+**Description:** Import and normalize a Java model animation source file into the workspace `models/animations` directory for use by living-entity animation entries
+
+**Parameters:**
+- `sourcePath` (`string`, required) — Source `.java` animation file containing `AnimationDefinition` and `AnimationChannel`
+
+**Verification:** Imported `/tmp/VoidTyrantAnimations.java` into `/home/ubuntu/MCreatorWorkspaces/boss_showcase/models/animations/VoidTyrantAnimations.java`; generated animation source compiled into the boss mod JAR.
+
+### `deleteAnimation`
+
+**Description:** Delete a Java model animation from the workspace
+
+**Parameters:**
+- `animationName` (`string`, required) — Animation class/file name, with or without `.java`
+
+**Verification:** Registered for matrix probing; deletion is not used in the final boss workspace because the animation is required by `VoidTyrant`.
+
 ### `importModel`
 
 **Description:** Import a model into the workspace
