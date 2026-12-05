@@ -426,7 +426,7 @@ Environment: Ubuntu VM with real Xorg on NVIDIA Tesla T4 (`DISPLAY=:0`, driver 5
 | Screenshot corroboration | ImageMagick root-window capture | `/home/ubuntu/MCreatorWorkspaces/mcp_showcase/run/logs/evidence/gpu_block_visual_final.png` corroborates the same in-game custom-block scene |
 | Diagnostics | `generateTestReport` on showcase `server_run.log` | zero error samples; only vanilla command ambiguity warnings; no mod/plugin stack traces |
 | Tool schema smoke | `scripts/mcp_test.py list` and `resources` | 179 tools, no duplicates, no malformed schemas; all three workspace resources read successfully |
-| Full matrix regression | `scripts/mcp_test.py matrix` | pending final evaluation in this run |
+| Full matrix regression | `scripts/mcp_test.py matrix` after harness stabilization | completed all 179 advertised tools: 117 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 1 harness timeout (`verifyServerLoads`); no connection-refused cascade and no regression in baseline-passing workspace/element/build tools. Generic `runCIBuild`/`verifyInWorld` matrix calls remain invalid-prerequisite probes, while the real GPU `verifyInWorld` scenario passed end-to-end |
 
 ### Phase 10 defects found and fixed
 - QuickPlay initially targeted hard-coded `localhost:25565` while the ModDev server properties use port `25463`; `verifyInWorld` now reads `server-port` or accepts `serverPort`.
@@ -441,3 +441,5 @@ Environment: Ubuntu VM with real Xorg on NVIDIA Tesla T4 (`DISPLAY=:0`, driver 5
 - ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/mcp_showcase/run/logs/evidence/gpu_block_visual_final_20261205_083246_ffmpeg.log`
 
 Videos and screenshots are local evidence artifacts and are intentionally excluded from git by the new evidence ignore rules.
+
+Phase 10 feature commits: `07a3974` (GPU video verification), `e3f332f`/`ef0677e` (matrix stabilization).

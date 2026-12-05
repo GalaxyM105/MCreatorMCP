@@ -48,7 +48,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - `generateTestReport` on the server log reported zero error samples; only vanilla command ambiguity warnings were present.
 
 ## Prioritized backlog
-1. Finish and evaluate the full regression matrix on `devin/gpu-video-evidence`.
+1. Full regression matrix completed: 117 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 1 harness timeout; no baseline-passing tool regression identified.
 2. Update `TEST_RESULTS.md` and this file with final commit SHAs and per-gate results.
 3. Open a PR into `devin-main`; merge only if build, plugin-load, regression, feature, visual, diagnostics, and docs gates all pass.
 4. Build the first impressive boss/showcase encounter (boss entity, model/texture, particles/procedures) using the now-verified GPU video evidence workflow.
