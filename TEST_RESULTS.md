@@ -660,7 +660,7 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/skil
 | Visual proof | ffmpeg x11grab on real GPU display `:0` | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout_20261205_141145.mp4`, h264 1920x1080 60 fps, `videoDurationSeconds=302.566` (ffprobe container duration 301.984 s); non-black/non-frozen footage shows arena, boss bar, custom Void Tyrant, particles, and minion behavior |
 | Screenshot corroboration | root-window capture copied into evidence directory | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout.png` corroborates the same scene |
 | Diagnostics | `generateTestReport`, `diagnoseBuildErrors` | PASS; report `errors=0`; diagnostics `errorCount=0` |
-| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_video300.json python3 -u scripts/mcp_test.py matrix` | PASS; 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_video300_final.json python3 -u scripts/mcp_test.py matrix` | PASS; 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
 | Baseline comparison | compare with `/tmp/mcp_matrix_results_geometry.json` | PASS; exact per-tool parity across all 182 tools: 0 regressions, 0 status differences |
 | Whitespace validation | `git diff --check` | PASS |
 
@@ -672,8 +672,8 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/skil
 - Video: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout_20261205_141145.mp4`
 - Screenshot: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout.png`
 - ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout_20261205_141145_ffmpeg.log`
-- Matrix output: `/tmp/mcp_matrix_results_video300.json`
-- Isolated probe root: `/tmp/mcp_matrix_probe_wc30rvdh`
+- Matrix output: `/tmp/mcp_matrix_results_video300_final.json`
+- Isolated probe root: `/tmp/mcp_matrix_probe_rseuvyu8`
 - Launcher verification transcript: `/tmp/verify300_result.txt`
 
 Phase 17 feature/review commits before final documentation: `93c4b64`, `fc03fc7`, `e2943ec`.

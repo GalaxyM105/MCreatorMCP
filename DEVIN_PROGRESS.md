@@ -41,8 +41,8 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - PR #9 is merged and its branch was deleted on GitHub.
 - Regression-harness squash commit: `11f3eb4`.
 - Regression-harness commits included in the squash: `a3c76ff`, `bcde4df`, `6f2c87b`, `10f9c21`, `cabf876`, `5edc059`, `df00c71`, `9c03f78`, `ffa82d5`, `c35561b`
-- Latest matrix output: `/tmp/mcp_matrix_results_video300.json` (119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_geometry.json` across all 182 tools)
-- Latest isolated probe root: `/tmp/mcp_matrix_probe_wc30rvdh`; matrix workspace was `/tmp/mcp_matrix_probe_wc30rvdh/matrix_workspace_9c9c1749`
+- Latest matrix output: `/tmp/mcp_matrix_results_video300_final.json` (119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_geometry.json` across all 182 tools)
+- Latest isolated probe root: `/tmp/mcp_matrix_probe_rseuvyu8`; matrix workspace was `/tmp/mcp_matrix_probe_rseuvyu8/matrix_workspace_5b296750`
 - Previous geometry matrix output: `/tmp/mcp_matrix_results_geometry.json`; previous probe root `/tmp/mcp_matrix_probe_mg7cz0pg`
 - Latest isolated probe root: `/tmp/mcp_matrix_probe_79p4v8zf`; matrix workspace was `/tmp/mcp_matrix_probe_79p4v8zf/matrix_workspace_4a55a22b`
 - Final open-workspace verification: opening `boss_showcase` while it was already open returned `Rebound MCP server to already-open workspace`; matrix restoration emitted the same response and restored `boss_showcase`
@@ -191,7 +191,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 |------|--------|----------|
 | BUILD | PASS | `./gradlew jar` succeeds (`BUILD SUCCESSFUL`); launcher Python passes `py_compile`; timeout helper returns 900 seconds for `captureSeconds=300` plus `timeoutSeconds=240` |
 | PLUGIN LOAD | PASS | MCreator plugin healthy on `:5175`; restarted launcher healthy on `:5176` and forwarding to the loaded workspace |
-| REGRESSION | PASS | `/tmp/mcp_matrix_results_video300.json`: 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_geometry.json` across all 182 tools |
+| REGRESSION | PASS | `/tmp/mcp_matrix_results_video300_final.json`: 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_geometry.json` across all 182 tools |
 | FEATURE VERIFICATION | PASS | `verifyInWorld` through launcher `:5176` with `captureSeconds=300` returned OK after 341.8 seconds; all 5 setup and 6 post-join RCON commands succeeded; final launcher timeout logic also covers both server and client startup budgets (`captureSeconds + 2*timeoutSeconds + 120`); boss workspace Gradle build completed successfully and `modid-1.0.jar` exists |
 | VISUAL PROOF | PASS | `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout_20261205_141145.mp4`: h264, 1920x1080, 60 fps, 302.566 seconds reported by `verifyInWorld` (ffprobe container duration 301.984 seconds); frame inspection shows the arena, boss bar, custom Void Tyrant, particles, and minion behavior; screenshot `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout.png` corroborates it |
 | DIAGNOSTICS CLEAN | PASS | `generateTestReport` reports `errors=0`; `diagnoseBuildErrors` reports `errorCount=0`; `git diff --check` passes |
