@@ -1168,7 +1168,13 @@ public class McpAdvancedToolsService {
                 return host.createErrorResult("AI base '" + effectiveAiBase + "' does not support custom AI task XML in this generator; use a modifiable base such as Zombie or (none)");
 
             Map<String, Object> props = buildAIProperties(params);
-            props.put("hasAI", true);
+            for (String behaviorKey : List.of("aiBase", "mobBehaviourType", "mobCreatureType", "ranged", "rangedAttackItem",
+                    "rangedItemType", "rangedAttackInterval", "rangedAttackRadius", "aiTasksXml", "aixml")) {
+                if (params.containsKey(behaviorKey)) {
+                    props.put("hasAI", true);
+                    break;
+                }
+            }
             Map<String, Object> updateParams = new HashMap<>();
             updateParams.put("elementName", elementName);
             updateParams.put("properties", props);
