@@ -20,7 +20,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 
 ## Current state
 - Active feature branch: `devin/regression-harness-isolation`
-- Regression-harness commit before documentation: `a3c76ff` Isolate matrix probes in a disposable workspace
+- Regression-harness commit before documentation: `a3c76ff` Isolate matrix probes in a disposable workspace; `6f2c87b` Restore workspace after matrix setup failures
 - Latest matrix output: `/tmp/mcp_matrix_results_isolated_gate.json` (118 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_boss_final2.json`)
 - PR #8 is merged and its branch was deleted on GitHub.
 - Boss showcase squash commit: `eb4eb06`.

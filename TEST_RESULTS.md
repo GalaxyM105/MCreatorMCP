@@ -514,4 +514,4 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/regr
 | Active-workspace isolation | checksum `boss_showcase.mcreator` before/after and count `mp_*` artifacts | PASS: checksum unchanged; count remained 0; restored workspace was `boss_showcase` with 6 elements |
 | Probe-path isolation | inspect matrix output paths | PASS: probes used unique `/tmp/mcp_matrix_probe_4b5i31a5` instead of fixed `/tmp/mcp_probe` |
 
-Phase 12 feature commit before documentation: `a3c76ff`.
+Phase 12 feature commits before documentation: `a3c76ff`, `6f2c87b`.
