@@ -1,7 +1,7 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, and keyed Java-model custom boss geometry support are implemented; continue the prioritized backlog on a new feature branch off `devin-main` after merge review.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, and keyed Java-model custom boss geometry support are merged, and the reusable `mcreator-mcp-development` repo skill is being documented; continue the prioritized backlog on new feature branches off `devin-main`.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
@@ -10,6 +10,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - PR #9 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/9 as squash commit `11f3eb4`.
 - PR #10 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/10 as squash commit `6560248`.
 - PR #11 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/11 as squash commit `038a7d4`.
+- PR #12 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/12 as squash commit `96a086e`.
 - Built the boss showcase workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase` with six elements: `VoidTyrant`, `VoidAcolyte`, `VoidEmber`, `VoidShard`, `VoidTyrantArrival`, and `VoidTyrantAura`.
 - Created a GPU-visible boss encounter: scaled hostile boss entity, custom dark void texture with glowing magenta eyes, purple boss bar, two minions, lightning/minion/sound/explosion arrival procedure, repeating ember aura procedure, arena platform, crying-obsidian pillars, and end rods.
 - Fixed living-entity texture preservation, `.png` suffix handling, invalid generated `Biped` overlay layers, and zero default visual/bounding-box scales.
@@ -24,9 +25,11 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Added `VoidArena` as a generated mod structure in the boss workspace: gzip NBT template, root jigsaw pool, structure/structure-set JSON, 21x21 obsidian/blackstone arena, crying-obsidian pillars, cardinal markers, and end rods. `/place structure boss_showcase:void_arena` succeeds in-game.
 - Improved `verifyInWorld` evidence capture: recording now starts after the client joins and `captureSeconds` controls the in-world capture duration, so MP4 artifacts show gameplay instead of mostly launcher/boot frames.
 - Added generator-keyed Java model import/list/delete handling, imported `VoidTyrantModel.java`, rebound the boss to non-humanoid crystalline geometry, and validated a looping halo/orbit/blade animation in-game.
+- Created repo-scoped skill `.devin/skills/mcreator-mcp-development/SKILL.md`, encoding resume-first persistent documentation, one-PR-per-item branching, all seven merge gates, NVIDIA-only visual proof, RCON verification, idempotency, and single-session execution.
 
 ## Current state
-- Active feature branch: `devin/custom-boss-geometry`; implementation/review commits `8948a93`, `91d8722`, `5ac5ceb`, `741b7a6`, `68cfc76`, `177060b`.
+- PR #12 is merged and its branch was deleted on GitHub. Custom-geometry squash commit: `96a086e`; implementation/review commits included `8948a93`, `91d8722`, `5ac5ceb`, `741b7a6`, `68cfc76`, `177060b`, `5a00d78`.
+- Active feature branch for the skill work item: `devin/mcreator-mcp-skill`; skill/review commits `ec66c12`, `e622d31`.
 - PR #11 is merged and its branch was deleted on GitHub.
 - Arena-structure squash commit: `038a7d4`; feature/review commits included `89146ae`, `e33db83`, `83f9f4c`, `8b76737`, `6a2ea0c`, `69a8107`, `3865d33`.
 - PR #10 is merged and its branch was deleted on GitHub.
@@ -35,7 +38,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Regression-harness squash commit: `11f3eb4`.
 - Regression-harness commits included in the squash: `a3c76ff`, `bcde4df`, `6f2c87b`, `10f9c21`, `cabf876`, `5edc059`, `df00c71`, `9c03f78`, `ffa82d5`, `c35561b`
 - Latest matrix output: `/tmp/mcp_matrix_results_geometry.json` (119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_arena_review.json` across all 182 tools)
-- Latest isolated probe root: `/tmp/mcp_matrix_probe_mg7cz0pg`; matrix workspace was `/tmp/mcp_matrix_probe_mg7cz0pg/matrix_workspace_747daad2`
+- Latest isolated probe root: `/tmp/mcp_matrix_probe_mg7cz0pg`; matrix workspace was `/tmp/mcp_matrix_probe_mg7cz0pg/matrix_workspace_3820a545`
 - Latest isolated probe root: `/tmp/mcp_matrix_probe_79p4v8zf`; matrix workspace was `/tmp/mcp_matrix_probe_79p4v8zf/matrix_workspace_4a55a22b`
 - Final open-workspace verification: opening `boss_showcase` while it was already open returned `Rebound MCP server to already-open workspace`; matrix restoration emitted the same response and restored `boss_showcase`
 - PR #8 is merged and its branch was deleted on GitHub.
@@ -165,6 +168,17 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - `91d8722`/`5ac5ceb`: keyed and legacy Java model candidates are resolved consistently for deletion, metadata, and binding; duplicate names are rejected as ambiguous rather than deleting the wrong file.
 - Runtime proof: metadata for `VoidTyrantModel.java` resolves to `models/mojmap-26.1.x/VoidTyrantModel.java`; duplicate keyed/root `DummyGeometryModel.java` is preserved on ambiguity and the keyed copy deletes cleanly after the root copy is removed.
 - `741b7a6`, `68cfc76`, `177060b`: first-use keyed bind directories are created; path separators and exact `.`/`..` model names are rejected while ordinary dotted names remain valid.
+
+## Skill creation gate results
+| Gate | Result | Evidence |
+|------|--------|----------|
+| BUILD | PASS | `./gradlew jar` succeeds on `devin/mcreator-mcp-skill`; no plugin code changed |
+| PLUGIN LOAD | N/A | Documentation-only skill addition; no plugin behavior changed |
+| REGRESSION | N/A | Documentation-only skill addition; no MCP tool behavior changed |
+| FEATURE VERIFICATION | PASS | Skill file exists at `.devin/skills/mcreator-mcp-development/SKILL.md`; automated content check passed for resume docs, gates, RCON, GPU evidence, idempotency, branch/merge rules, no-child-session rule, and incomplete-gate resumption |
+| VISUAL PROOF | N/A | No runtime/UI or Minecraft rendering change |
+| DIAGNOSTICS CLEAN | PASS | `git diff --check` passes; no diagnostics-affecting code changed |
+| DOCS | PASS | `DEVIN_PROGRESS.md` and `TEST_RESULTS.md` updated on the feature branch |
 
 ## Prioritized backlog
 1. Add broader visible-mod showcases: custom blocks/items with recipes, dimensions, structures, overlays/GUIs, and projectile/ability effects.

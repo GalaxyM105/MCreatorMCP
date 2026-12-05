@@ -626,3 +626,18 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/cust
 - Isolated probe root: `/tmp/mcp_matrix_probe_mg7cz0pg`
 
 Phase 15 feature/review commits before final documentation: `8948a93`, `91d8722`, `5ac5ceb`, `741b7a6`, `68cfc76`, `177060b`. Review hardening covers compatible keyed/legacy lookup, ambiguity-safe deletion, keyed bind directory creation, and path traversal validation.
+
+
+## Phase 16 — Repo-Scoped MCreatorMCP Development Skill (2026-12-05)
+
+Environment: same repository; feature branch `devin/mcreator-mcp-skill`; documentation-only work item.
+
+| Check | Payload / method | Result |
+|-------|------------------|--------|
+| Skill creation | `.devin/skills/mcreator-mcp-development/SKILL.md` | PASS; repo-scoped Devin skill created with frontmatter `name: mcreator-mcp-development` |
+| Content inspection | automated keyword/section check plus manual review | PASS; covers startup/resume, persistent memory, `devin-main`, one PR per work item, seven merge gates, NVIDIA Xorg/1080p60 evidence, RCON priority, idempotency, no child sessions, documentation, PR/merge, shutdown/resume, and incomplete-gate resumption |
+| Plugin build | `./gradlew jar` | PASS; `BUILD SUCCESSFUL`; no plugin code changed |
+| Whitespace validation | `git diff --check` | PASS |
+| Applicability of runtime gates | plugin load/regression/in-game/visual/diagnostics | N/A by nature of docs-only skill addition; no MCP or Minecraft behavior changed |
+
+Phase 16 feature/review commits before final documentation: `ec66c12`, `e622d31`. Review hardening clarifies that an existing implementation must resume incomplete verification/review/merge steps rather than exiting early.
