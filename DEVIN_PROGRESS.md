@@ -1,7 +1,7 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation and boss animation/resource enhancements are merged. The active branch `devin/boss-arena-structures` validates mod-generated arena structures and improves in-world video capture.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, and arena-structure verification are merged; continue the prioritized backlog on a new feature branch off `devin-main`.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
@@ -9,6 +9,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - PR #8 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/8 as squash commit `eb4eb06`.
 - PR #9 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/9 as squash commit `11f3eb4`.
 - PR #10 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/10 as squash commit `6560248`.
+- PR #11 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/11 as squash commit `038a7d4`.
 - Built the boss showcase workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase` with six elements: `VoidTyrant`, `VoidAcolyte`, `VoidEmber`, `VoidShard`, `VoidTyrantArrival`, and `VoidTyrantAura`.
 - Created a GPU-visible boss encounter: scaled hostile boss entity, custom dark void texture with glowing magenta eyes, purple boss bar, two minions, lightning/minion/sound/explosion arrival procedure, repeating ember aura procedure, arena platform, crying-obsidian pillars, and end rods.
 - Fixed living-entity texture preservation, `.png` suffix handling, invalid generated `Biped` overlay layers, and zero default visual/bounding-box scales.
@@ -24,7 +25,9 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Improved `verifyInWorld` evidence capture: recording now starts after the client joins and `captureSeconds` controls the in-world capture duration, so MP4 artifacts show gameplay instead of mostly launcher/boot frames.
 
 ## Current state
-- Active feature branch: `devin/boss-arena-structures`, currently at pre-documentation commit `69a8107`; review fixes `83f9f4c`, `8b76737`, `6a2ea0c` are included.
+- No active feature branch; start the next backlog item from `devin-main` at `038a7d4`.
+- PR #11 is merged and its branch was deleted on GitHub.
+- Arena-structure squash commit: `038a7d4`; feature/review commits included `89146ae`, `e33db83`, `83f9f4c`, `8b76737`, `6a2ea0c`, `69a8107`, `3865d33`.
 - PR #10 is merged and its branch was deleted on GitHub.
 - Boss animation squash commit: `6560248`.
 - PR #9 is merged and its branch was deleted on GitHub.
@@ -142,7 +145,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Important vanilla behavior: `/place structure` reports the input position but uses the containing chunk and the structure's configured generation rules; exact coordinates are not guaranteed. Visual verification therefore used the generated structure plus a deterministic `/place template` cross-check arena in the same scene.
 
 ## Prioritized backlog
-1. Continue richer boss visuals: custom non-humanoid/animated entity geometry (custom looping animation, glow layer, attack-phase procedure, `VoidShard` drop, and arena structure generation are now implemented).
+1. Continue richer boss visuals: custom non-humanoid/animated entity geometry (custom looping animation, glow layer, attack-phase procedure, `VoidShard` drop, and arena structure generation are merged).
 2. Add broader visible-mod showcases: custom blocks/items with recipes, dimensions, structures, overlays/GUIs, and projectile/ability effects.
 3. Improve `generateTestReport` JAR detection for workspaces whose Gradle artifact name remains the generator default `modid-1.0.jar`.
 4. Expand matrix fixtures further so more generic prerequisite-error probes can become positive end-to-end checks.
