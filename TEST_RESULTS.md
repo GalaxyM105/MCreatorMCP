@@ -443,3 +443,22 @@ Environment: Ubuntu VM with real Xorg on NVIDIA Tesla T4 (`DISPLAY=:0`, driver 5
 Videos and screenshots are local evidence artifacts and are intentionally excluded from git by the new evidence ignore rules.
 
 Phase 10 feature commits: `07a3974` (GPU video verification), `e3f332f`/`ef0677e` (matrix stabilization).
+
+
+### Phase 10 final hardening validation (commit `dc297831ddaac1a614512051c6a3df65a2113769`)
+
+Final validation used `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck` after automated review fixes for verification RCON passwords, server-property restoration, forced-Xvfb ordering, and NVENC runtime probing.
+
+| Check | Payload / method | Result |
+|-------|------------------|--------|
+| Plugin build after final review fixes | `./gradlew jar --console=plain` at `dc29783` | `BUILD SUCCESSFUL` |
+| Plugin load after final review fixes | launcher `launchMCreator` with `gpuDisplay=:0` and workspace `mcp_finalcheck` | 179 unique tools on `:5175`; launcher on `:5176`; no plugin exceptions |
+| Final feature verification | `verifyInWorld scenarioName=gpu_final_visual`, `joinServer=true`, `recordVideo=true` | server RCON ready; `setworldspawn`, `forceload`, time/weather, and four custom-block fills all succeeded; fill results 558/558/522/522 blocks |
+| Final QuickPlay join | same verification | RCON `list` returned `There are 1 of a max of 20 players online: Dev`; `clientLoaded=true`, `clientJoinedServer=true` |
+| Final video evidence | ffmpeg x11grab | `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck/run/logs/evidence/gpu_final_visual_20261205_085840.mp4`: h264, 1920x1080, 60 fps, 58.167 s, non-black/non-frozen |
+| Final screenshot corroboration | ImageMagick root-window capture | `/tmp/gpu_final_visual.png` shows the custom grid-textured block walls in multiplayer |
+| Final diagnostics | direct scan of final `run/logs/latest.log` and MCreator log | no `/ERROR`, plugin exception, or mod/plugin stack trace; only vanilla command ambiguity warnings |
+| Final full matrix regression | `scripts/mcp_test.py matrix`, `/tmp/mcp_matrix_results_final.json` | 118 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; compared with prior run, `verifyServerLoads` improved from harness timeout to ok (`errorCount=0`) and no tool regressed |
+| Server properties restoration | inspect `run/server.properties` after verification | `enable-rcon=false`, blank `server-ip`, no persisted verification RCON password |
+
+Final review-fix commits: `3be66252630ba4c5f737d42850f0392d4a88cd8c`, `fa9533289bda75e512a9805b413d5df411422305`, `bf774b4fa9a2cf5fe5c367fe72f43baca2f964d3`, `dac00041f3042e4c61be533d235fb775a92b87c2`, `a5b2349fb5f8fd831ad65cdec81f9e2b917f9bb2`, `1fd208839d1af8ade4ffd8bda9623b0641e88f91`, `dc297831ddaac1a614512051c6a3df65a2113769`.

@@ -1776,10 +1776,10 @@ No parameters.
 - `scenarioName` (`string`, optional) — Evidence file name prefix (default verify_in_world)
 - `serverPort` (`string`, optional) — Minecraft server port (default read from server.properties)
 - `outputPath` (`string`, optional) — Client screenshot output path (default /tmp/mcp_inworld_screenshot.png)
-- `rconPassword` (`string`, optional) — RCON password (default mcp12345)
+- `rconPassword` (`string`, optional) — RCON password (default: random per verification run)
 - `timeoutSeconds` (`string`, optional) — Timeout in seconds (default 180)
 
-**Verification:** **Test:** `gpu_block_visual_final` on display `:0` — **Result:** server RCON commands filled `mcp_showcase:gpu_test_block` walls successfully, QuickPlay joined as `Dev`, `clientJoinedServer=true`, screenshot captured, and 1920x1080 60 fps MP4 evidence recorded for 48 seconds
+**Verification:** **Test:** `gpu_final_visual` on display `:0` — **Result:** server RCON commands force-loaded chunks and filled `mcp_finalcheck:final_gpu_block` walls successfully (558/558/522/522 blocks), QuickPlay joined as `Dev`, `clientJoinedServer=true`, screenshot captured, and 1920x1080 60 fps MP4 evidence recorded for 58.9 seconds
 
 ### `verifyClientInGame`
 
