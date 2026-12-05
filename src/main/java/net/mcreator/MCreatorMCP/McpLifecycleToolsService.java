@@ -888,7 +888,7 @@ public class McpLifecycleToolsService {
 
 	private McpTypes.ToolResult executeServerCommand(Map<String, Object> params) {
 		String command = stringParam(params, "command");
-		String password = stringParam(params, "rconPassword", "mcp" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 16));
+		String password = stringParam(params, "rconPassword", "mcp12345");
 		int port = toInt(params.get("rconPort"), 25575);
 		int timeout = toInt(params.get("timeoutSeconds"), 30);
 		if (command == null) return host.createErrorResult("command is required");
