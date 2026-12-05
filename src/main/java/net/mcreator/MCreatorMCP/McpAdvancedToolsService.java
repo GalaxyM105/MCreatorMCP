@@ -1133,6 +1133,8 @@ public class McpAdvancedToolsService {
                 return host.createErrorResult("Element already exists: " + elementName);
 
             Map<String, Object> props = buildAIProperties(params);
+            if (hasDiscardedCustomAI(workspace, (String) props.get("aiBase"), (String) props.get("aixml")))
+                return host.createErrorResult("AI base '" + props.get("aiBase") + "' does not support custom AI task XML in this generator; use a modifiable base such as Zombie or (none)");
             props.put("mobName", elementName);
             if (!props.containsKey("mobModelName")) props.put("mobModelName", "Default");
             if (!props.containsKey("mobModelTexture")) props.put("mobModelTexture", elementName.toLowerCase(Locale.ROOT) + "_texture");
@@ -1156,8 +1158,14 @@ public class McpAdvancedToolsService {
             if (workspace == null) return host.createErrorResult("No workspace loaded");
             ModElement me = workspace.getModElementByName(elementName);
             if (me == null) return host.createErrorResult("Element not found: " + elementName);
-            if (!(me.getGeneratableElement() instanceof net.mcreator.element.types.LivingEntity))
+            if (!(me.getGeneratableElement() instanceof net.mcreator.element.types.LivingEntity living))
                 return host.createErrorResult("Element is not a LivingEntity");
+
+            String effectiveAiBase = params.containsKey("aiBase") ? (String) params.get("aiBase") : living.aiBase;
+            String effectiveAiXml = params.containsKey("aiTasksXml") ? (String) params.get("aiTasksXml")
+                    : params.containsKey("aixml") ? (String) params.get("aixml") : living.aixml;
+            if (hasDiscardedCustomAI(workspace, effectiveAiBase, effectiveAiXml))
+                return host.createErrorResult("AI base '" + effectiveAiBase + "' does not support custom AI task XML in this generator; use a modifiable base such as Zombie or (none)");
 
             Map<String, Object> props = buildAIProperties(params);
             props.put("hasAI", true);
@@ -1168,6 +1176,20 @@ public class McpAdvancedToolsService {
         } catch (Exception e) {
             LOG.error("Error adding AI goal", e);
             return host.createErrorResult("Failed to add AI goal: " + e.getMessage());
+        }
+    }
+
+    private boolean hasDiscardedCustomAI(Workspace workspace, String aiBase, String aiXml) {
+        if (aiBase == null || aiXml == null || aiXml.isBlank())
+            return false;
+        try {
+            List<?> unmodifiableAIBases = (List<?>) workspace.getGenerator().getGeneratorConfiguration()
+                    .getDefinitionsProvider().getModElementDefinition(ModElementType.LIVINGENTITY)
+                    .get("unmodifiable_ai_bases");
+            return unmodifiableAIBases != null && unmodifiableAIBases.contains(aiBase);
+        } catch (Exception e) {
+            LOG.debug("Unable to inspect unmodifiable AI bases: {}", e.getMessage());
+            return false;
         }
     }
 
