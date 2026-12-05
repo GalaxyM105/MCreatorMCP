@@ -495,10 +495,29 @@ public class McpElementPropertyApplier {
 			living.mobModelTexture = textureName;
 			if (living.modelLayers == null)
 				living.modelLayers = new ArrayList<>();
+			Object layerDefs = properties.remove("modelLayers");
+			if (layerDefs instanceof List<?> list) {
+				living.modelLayers = new ArrayList<>();
+				for (Object o : list) {
+					if (o instanceof Map<?, ?> map) {
+						LivingEntity.ModelLayerEntry entry = new LivingEntity.ModelLayerEntry();
+						Object layerModel = map.get("model");
+						Object layerTexture = map.get("texture");
+						entry.model = layerModel != null ? String.valueOf(layerModel) : living.mobModelName;
+						entry.texture = layerTexture != null ? String.valueOf(layerTexture) : living.mobModelTexture;
+						if (entry.texture != null && !entry.texture.endsWith(".png"))
+							entry.texture += ".png";
+						entry.glow = Boolean.parseBoolean(String.valueOf(map.get("glow")));
+						entry.disableHurtOverlay = Boolean.parseBoolean(String.valueOf(map.get("disableHurtOverlay")));
+						entry.setWorkspace(workspace);
+						living.modelLayers.add(entry);
+					}
+				}
+			}
+
 			Object animations = properties.remove("animations");
 			if (animations instanceof List<?> list && !list.isEmpty()) {
-				if (living.animations == null)
-					living.animations = new ArrayList<>();
+				living.animations = new ArrayList<>();
 				for (Object o : list) {
 					if (o instanceof Map<?, ?> map) {
 						LivingEntity.AnimationEntry entry2 = new LivingEntity.AnimationEntry();
