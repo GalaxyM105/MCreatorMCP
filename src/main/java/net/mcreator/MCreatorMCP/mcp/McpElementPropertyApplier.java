@@ -578,6 +578,11 @@ public class McpElementPropertyApplier {
 				living.boundingBoxScale = new NumberProcedure(null, 1.0);
 		}
 
+		if (ge instanceof Particle particle) {
+			if (isZeroFixedNumberProcedure(particle.scale))
+				particle.scale = new NumberProcedure(null, 1.0);
+		}
+
 		if (ge instanceof Fluid fluid) {
 			if (fluid.type == null || fluid.type.isEmpty())
 				fluid.type = "water";
