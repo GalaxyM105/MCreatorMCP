@@ -418,16 +418,18 @@ public class MCPToolsService {
 
         try {
             AtomicReference<MCreator> existingRef = new AtomicReference<>();
-            SwingUtilities.invokeAndWait(() -> existingRef.set(findOpenMCreator(application, file)));
-            MCreator existing = existingRef.get();
-            if (existing != null) {
-                SwingUtilities.invokeAndWait(() -> {
+            SwingUtilities.invokeAndWait(() -> {
+                MCreator existing = findOpenMCreator(application, file);
+                if (existing != null) {
                     existing.requestFocusInWindow();
                     existing.toFront();
                     mcpServer.setWorkspace(existing.getWorkspace());
                     mcpServer.clearTools();
                     registerTools(mcpServer, existing);
-                });
+                    existingRef.set(existing);
+                }
+            });
+            if (existingRef.get() != null) {
                 return createSuccessResult("Rebound MCP server to already-open workspace "
                         + file.getAbsolutePath());
             }
