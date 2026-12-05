@@ -552,8 +552,11 @@ public class MCPToolsService {
 
             generator.generateBase(true);
 
+            List<ModElement> elements = new ArrayList<>(workspace.getModElements());
+            elements.sort(Comparator.comparingInt(me -> me.getType() == ModElementType.PROCEDURE ? 0 : 1));
+
             int generated = 0;
-            for (ModElement me : workspace.getModElements()) {
+            for (ModElement me : elements) {
                 GeneratableElement ge = me.getGeneratableElement();
                 if (ge == null)
                     continue;
