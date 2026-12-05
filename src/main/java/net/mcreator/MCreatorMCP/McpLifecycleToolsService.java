@@ -254,7 +254,7 @@ public class McpLifecycleToolsService {
 						"videoPath", host.stringSchema("MP4 output path (default run/logs/evidence/<scenario>_<timestamp>.mp4)"),
 						"scenarioName", host.stringSchema("Evidence file name prefix (default verify_in_world)"),
 						"timeoutSeconds", host.stringSchema("Timeout in seconds (default 180)"),
-						"rconPassword", host.stringSchema("RCON password (default mcp12345)"),
+						"rconPassword", host.stringSchema("RCON password (default: random per verification run)"),
 						"serverPort", host.stringSchema("Minecraft server port (default read from server.properties, usually 25463)"),
 						"outputPath", host.stringSchema("Client screenshot output path (default /tmp/mcp_inworld_screenshot.png)")
 				), "commands"),
@@ -909,7 +909,7 @@ public class McpLifecycleToolsService {
 		String scenarioName = stringParam(params, "scenarioName");
 		Object commandsObj = params.get("commands");
 		int timeout = toInt(params.get("timeoutSeconds"), 180);
-		String password = stringParam(params, "rconPassword", "mcp12345");
+		String password = stringParam(params, "rconPassword", newVerificationRconPassword());
 		int port = toInt(params.get("rconPort"), 25575);
 
 		if (scenarioName == null || commandsObj == null)
@@ -1017,6 +1017,10 @@ public class McpLifecycleToolsService {
 				serverProcess.destroyForcibly();
 			}
 		}
+	}
+
+	private String newVerificationRconPassword() {
+		return "mcp" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 16);
 	}
 
 	private void ensureEula(File runDir) throws IOException {
@@ -2081,7 +2085,7 @@ public class McpLifecycleToolsService {
 		boolean joinServer = toBoolean(params.get("joinServer"), true);
 		boolean recordVideo = toBoolean(params.get("recordVideo"), true);
 		int timeout = toInt(params.get("timeoutSeconds"), 180);
-		String password = stringParam(params, "rconPassword", "mcp12345");
+		String password = stringParam(params, "rconPassword", newVerificationRconPassword());
 		int port = toInt(params.get("rconPort"), 25575);
 		String outputPath = stringParam(params, "outputPath", "/tmp/mcp_inworld_screenshot.png");
 		String requestedVideoPath = stringParam(params, "videoPath");
