@@ -591,3 +591,38 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/boss
 - Isolated probe root: `/tmp/mcp_matrix_probe_t3pipura`
 
 Phase 14 feature/review commits before final documentation: `89146ae`, `83f9f4c`, `8b76737`, `6a2ea0c`, `69a8107`. Review fixes cover long launcher timeouts, missing-video failure handling, and recording post-join command effects.
+
+
+## Phase 15 — Keyed Java Models and Custom Void Tyrant Geometry (2026-12-05)
+
+Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/custom-boss-geometry`; generator `neoforge-26.1.2`; boss workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase`.
+
+| Check | Payload / method | Result |
+|-------|------------------|--------|
+| Plugin build | `./gradlew jar` | PASS; `BUILD SUCCESSFUL`; no errors/new warnings observed |
+| Plugin load | restart MCreator with plugin ZIP on GPU `:0` | PASS; 182 plugin tools on `:5175`; 187 aggregate launcher tools on `:5176`; no plugin startup exceptions observed |
+| Keyed model import | `importModel modelName=VoidTyrantModel.java` | PASS; stored at `models/mojmap-26.1.x/VoidTyrantModel.java` |
+| Model listing | `listModels` | PASS; returns the keyed Java model and excludes `models/animations` resources |
+| Animation import | `importAnimation VoidTyrantModelAnimations.java overwrite=true` | PASS; parsed subanimation `VOID_LEVITATE` |
+| Entity integration | `updateElementProperties VoidTyrant` | PASS; `mobModel=VoidTyrantModel`, custom base/glow textures, looping `CUSTOM:VoidTyrantModelAnimations.VOID_LEVITATE` |
+| Workspace regeneration/build | `regenerateCode`, `buildWorkspace` | PASS; generated renderer extends `MobRenderer<..., VoidTyrantModel>` and builds `modid-1.0.jar` (96211 bytes, SHA-256 `89099909fdd70e40c9397cf4155dd035bd576ea7fb89aeacc8445fbab6a361ea`) |
+| In-world verification | `verifyInWorld scenarioName=void_geometry_final2` | PASS; template placed, client joined, boss summoned, 145 damage applied, `videoRecorded=true` |
+| Visual proof | ffmpeg x11grab on real GPU display | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_geometry_final2_20261205_124337.mp4`, h264 1920x1080 60 fps, 13.817 s; non-humanoid crystalline geometry, crown/blades/orbiting shards/halo animation, glow layer, boss bar, arena, particles, and minion visible |
+| Screenshot corroboration | ImageMagick root capture copied to evidence | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_geometry_final2.png` corroborates the same scene |
+| Diagnostics | `generateTestReport`, `diagnoseBuildErrors` | PASS; report generated; `errorCount=0`; no mod/plugin exceptions in final server log |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_geometry.json python3 -u scripts/mcp_test.py matrix` | PASS; 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
+| Baseline comparison | compare with `/tmp/mcp_matrix_results_arena_review.json` | PASS; exact per-tool parity across all 182 tools: 0 regressions, 0 status differences |
+
+### Phase 15 notes
+- The custom model source intentionally omits a package declaration because MCreator wraps Java model resources in the workspace client-model package; retaining the example package produced invalid generated source during the first iteration.
+- `KeyframeAnimations.posVec` in this generator expects float arguments; the animation resource was corrected from double literals to float literals before the successful build.
+- Two concurrent verification server launches can leave `world/session.lock` held. The stale server processes were terminated and the final clean run passed; this was environmental, not a mod/plugin defect.
+
+### Evidence paths
+- Video: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_geometry_final2_20261205_124337.mp4`
+- Screenshot: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_geometry_final2.png`
+- ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_geometry_final2_20261205_124337_ffmpeg.log`
+- Matrix output: `/tmp/mcp_matrix_results_geometry.json`
+- Isolated probe root: `/tmp/mcp_matrix_probe_agkyes0p`
+
+Phase 15 feature commits before final documentation: `8948a93`.

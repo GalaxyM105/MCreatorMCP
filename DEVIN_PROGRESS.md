@@ -1,7 +1,7 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, and arena-structure verification are merged; continue the prioritized backlog on a new feature branch off `devin-main`.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, and keyed Java-model custom boss geometry support are implemented; continue the prioritized backlog on a new feature branch off `devin-main` after merge review.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
@@ -23,9 +23,10 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Fixed review findings in the harness/open-workspace path: reopening an already-open workspace now rebinds MCP to the existing MCreator window instead of constructing a competing duplicate, matrix workspaces use unique per-run directories without recursive deletion, and workspace restoration reads untruncated workspace metadata. The existing-window lookup and rebind are performed atomically on the Swing event thread so a close event cannot interleave between them.
 - Added `VoidArena` as a generated mod structure in the boss workspace: gzip NBT template, root jigsaw pool, structure/structure-set JSON, 21x21 obsidian/blackstone arena, crying-obsidian pillars, cardinal markers, and end rods. `/place structure boss_showcase:void_arena` succeeds in-game.
 - Improved `verifyInWorld` evidence capture: recording now starts after the client joins and `captureSeconds` controls the in-world capture duration, so MP4 artifacts show gameplay instead of mostly launcher/boot frames.
+- Added generator-keyed Java model import/list/delete handling, imported `VoidTyrantModel.java`, rebound the boss to non-humanoid crystalline geometry, and validated a looping halo/orbit/blade animation in-game.
 
 ## Current state
-- No active feature branch; start the next backlog item from `devin-main` at `038a7d4`.
+- Active feature branch: `devin/custom-boss-geometry`; implementation commit `8948a93`; documentation commit pending.
 - PR #11 is merged and its branch was deleted on GitHub.
 - Arena-structure squash commit: `038a7d4`; feature/review commits included `89146ae`, `e33db83`, `83f9f4c`, `8b76737`, `6a2ea0c`, `69a8107`, `3865d33`.
 - PR #10 is merged and its branch was deleted on GitHub.
@@ -33,8 +34,8 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - PR #9 is merged and its branch was deleted on GitHub.
 - Regression-harness squash commit: `11f3eb4`.
 - Regression-harness commits included in the squash: `a3c76ff`, `bcde4df`, `6f2c87b`, `10f9c21`, `cabf876`, `5edc059`, `df00c71`, `9c03f78`, `ffa82d5`, `c35561b`
-- Latest matrix output: `/tmp/mcp_matrix_results_arena_review.json` (119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_animation_final.json` across all 182 tools)
-- Latest isolated probe root: `/tmp/mcp_matrix_probe_t3pipura`; matrix workspace was `/tmp/mcp_matrix_probe_t3pipura/matrix_workspace_56d9e7b6`
+- Latest matrix output: `/tmp/mcp_matrix_results_geometry.json` (119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_arena_review.json` across all 182 tools)
+- Latest isolated probe root: `/tmp/mcp_matrix_probe_agkyes0p`; matrix workspace was `/tmp/mcp_matrix_probe_agkyes0p/matrix_workspace_747daad2`
 - Latest isolated probe root: `/tmp/mcp_matrix_probe_79p4v8zf`; matrix workspace was `/tmp/mcp_matrix_probe_79p4v8zf/matrix_workspace_4a55a22b`
 - Final open-workspace verification: opening `boss_showcase` while it was already open returned `Rebound MCP server to already-open workspace`; matrix restoration emitted the same response and restored `boss_showcase`
 - PR #8 is merged and its branch was deleted on GitHub.
@@ -144,8 +145,23 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Video: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_arena_structure_final6_20261205_122321.mp4`; screenshot `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_arena_structure_final6.png`; ffmpeg log `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_arena_structure_final6_20261205_122321_ffmpeg.log`.
 - Important vanilla behavior: `/place structure` reports the input position but uses the containing chunk and the structure's configured generation rules; exact coordinates are not guaranteed. Visual verification therefore used the generated structure plus a deterministic `/place template` cross-check arena in the same scene.
 
+## Custom boss geometry gate results
+| Gate | Result | Evidence |
+|------|--------|----------|
+| BUILD | PASS | `./gradlew jar` succeeds at `8948a93`; no errors/new warnings observed |
+| PLUGIN LOAD | PASS | MCreator restarted with final plugin ZIP on GPU `:0`; 182 plugin tools on `:5175`, 187 aggregate launcher tools on `:5176`; no plugin startup exceptions observed |
+| REGRESSION | PASS | `/tmp/mcp_matrix_results_geometry.json`: 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_arena_review.json` across all 182 tools |
+| FEATURE VERIFICATION | PASS | `importModel` stored `VoidTyrantModel.java` under `models/mojmap-26.1.x/`; `listModels` returns the keyed model but excludes animation resources; boss workspace builds `modid-1.0.jar` (96211 bytes, SHA-256 `89099909fdd70e40c9397cf4155dd035bd576ea7fb89aeacc8445fbab6a361ea`); RCON template setup, summon, and 145 damage all succeeded |
+| VISUAL PROOF | PASS | `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_geometry_final2_20261205_124337.mp4`: h264, 1920x1080, 60 fps, 13.817 s post-join gameplay; shows the non-humanoid crystalline boss, crown/blades/orbiting shards/halo animation, glow layer, boss bar, arena, particles, and minion |
+| DIAGNOSTICS CLEAN | PASS | `generateTestReport` completed; `diagnoseBuildErrors` reports `errorCount=0`; no mod/plugin exceptions in final server log |
+| DOCS | PASS | `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, and `MCP_FUNCTIONS.md` updated on the feature branch |
+
+## Custom geometry verification snapshot
+- Final scenario: `void_geometry_final2`; display `:0`; `usingXvfbFallback=false`; `serverReady=true`; `clientLoaded=true`; `clientJoinedServer=true`; `videoRecorded=true`.
+- Video: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_geometry_final2_20261205_124337.mp4`; screenshot `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_geometry_final2.png`; ffmpeg log `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_geometry_final2_20261205_124337_ffmpeg.log`.
+- Positive MCP checks: keyed `importModel`, recursive `listModels`, `importAnimation` with explicit overwrite, custom entity `updateElementProperties`, regeneration/build, `verifyInWorld`, `generateTestReport`, and `diagnoseBuildErrors`.
+
 ## Prioritized backlog
-1. Continue richer boss visuals: custom non-humanoid/animated entity geometry (custom looping animation, glow layer, attack-phase procedure, `VoidShard` drop, and arena structure generation are merged).
-2. Add broader visible-mod showcases: custom blocks/items with recipes, dimensions, structures, overlays/GUIs, and projectile/ability effects.
-3. Improve `generateTestReport` JAR detection for workspaces whose Gradle artifact name remains the generator default `modid-1.0.jar`.
+1. Add broader visible-mod showcases: custom blocks/items with recipes, dimensions, structures, overlays/GUIs, and projectile/ability effects.
+2. Improve `generateTestReport` JAR detection for workspaces whose Gradle artifact name remains the generator default `modid-1.0.jar`.
 4. Expand matrix fixtures further so more generic prerequisite-error probes can become positive end-to-end checks.
