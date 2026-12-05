@@ -22,6 +22,7 @@ import net.mcreator.ui.MCreator;
 import net.mcreator.ui.MCreatorApplication;
 import net.mcreator.ui.workspace.resources.TextureType;
 import net.mcreator.workspace.Workspace;
+import net.mcreator.workspace.settings.WorkspaceSettings;
 
 import javax.swing.*;
 import net.mcreator.workspace.elements.ModElement;
@@ -284,9 +285,103 @@ public class MCPToolsService {
                 ), "workspacePath"),
                 params -> executeOpenWorkspace(mcpServer, params));
 
+        mcpServer.registerTool("createWorkspace", "Create a new MCreator workspace and optionally open it",
+                objectSchema(props(
+                        "workspacePath", stringSchema("Folder where the workspace should be created"),
+                        "modid", stringSchema("Mod ID (lowercase letters, numbers, and underscores)"),
+                        "modName", stringSchema("Display name (defaults to modid)"),
+                        "generator", stringSchema("Generator name (default neoforge-26.1.2)"),
+                        "packageName", stringSchema("Java package (default net.mcreator.<modid>)"),
+                        "version", stringSchema("Mod version (default 1.0.0)"),
+                        "author", stringSchema("Author name"),
+                        "description", stringSchema("Mod description"),
+                        "openWorkspace", stringSchema("Open the workspace after creation (true/false, default true)")
+                ), "workspacePath", "modid"),
+                params -> executeCreateWorkspace(mcpServer, params));
+
         mcpServer.registerTool("listRecentWorkspaces", "List recently opened MCreator workspaces",
                 objectSchema(),
                 params -> listRecentWorkspaces(params));
+    }
+
+    /**
+     * Create a workspace on disk using MCreator's own workspace model, then optionally open it.
+     */
+    private McpTypes.ToolResult executeCreateWorkspace(McpServer mcpServer, Map<String, Object> params) {
+        String workspacePath = stringParam(params, "workspacePath");
+        String modid = stringParam(params, "modid");
+        if (workspacePath == null || workspacePath.isBlank()) return createErrorResult("workspacePath is required");
+        if (modid == null || modid.isBlank()) return createErrorResult("modid is required");
+
+        modid = modid.toLowerCase(Locale.ROOT);
+        if (!modid.matches("[a-z][a-z0-9_]*")) {
+            return createErrorResult("modid must start with a letter and contain only lowercase letters, numbers, and underscores");
+        }
+
+        String generator = stringParam(params, "generator", "neoforge-26.1.2");
+        if (!Generator.GENERATOR_CACHE.containsKey(generator)) {
+            return createErrorResult("Unknown generator '" + generator + "'. Available: "
+                    + String.join(", ", Generator.GENERATOR_CACHE.keySet()));
+        }
+
+        File workspaceFolder = new File(workspacePath);
+        if (workspaceFolder.exists() && workspaceFolder.isDirectory()) {
+            String[] existing = workspaceFolder.list();
+            if (existing != null && existing.length > 0) {
+                return createErrorResult("Workspace folder is not empty: " + workspaceFolder.getAbsolutePath());
+            }
+        } else if (workspaceFolder.exists()) {
+            return createErrorResult("Workspace path exists and is not a folder: " + workspaceFolder.getAbsolutePath());
+        }
+
+        String modName = stringParam(params, "modName", modid);
+        String packageName = stringParam(params, "packageName", "net.mcreator." + modid);
+        String version = stringParam(params, "version", "1.0.0");
+        String author = stringParam(params, "author");
+        String description = stringParam(params, "description");
+        boolean openAfterCreate = toBoolean(params.get("openWorkspace"), true);
+        File workspaceFile = new File(workspaceFolder, modid + ".mcreator");
+
+        try {
+            AtomicReference<Workspace> created = new AtomicReference<>();
+            String finalModid = modid;
+            SwingUtilities.invokeAndWait(() -> {
+                WorkspaceSettings settings = new WorkspaceSettings(finalModid);
+                settings.setModName(modName);
+                settings.setVersion(version);
+                settings.setDescription(description);
+                settings.setAuthor(author);
+                settings.setModElementsPackage(packageName);
+                settings.setCurrentGenerator(generator);
+                created.set(Workspace.createWorkspace(workspaceFile, settings));
+            });
+
+            Workspace workspace = created.get();
+            if (workspace == null) return createErrorResult("MCreator did not return a created workspace");
+            workspace.close();
+
+            Map<String, Object> creation = new LinkedHashMap<>();
+            creation.put("workspaceFile", workspaceFile.getAbsolutePath());
+            creation.put("workspaceFolder", workspaceFolder.getAbsolutePath());
+            creation.put("modid", modid);
+            creation.put("generator", generator);
+
+            if (openAfterCreate) {
+                McpTypes.ToolResult openResult = executeOpenWorkspace(mcpServer,
+                        Map.of("workspacePath", workspaceFile.getAbsolutePath()));
+                creation.put("openWorkspace", !Boolean.TRUE.equals(openResult.getIsError()));
+                if (Boolean.TRUE.equals(openResult.getIsError())) {
+                    return createErrorResult("Workspace created but failed to open: " + objectMapper.writeValueAsString(creation));
+                }
+            }
+
+            creation.put("created", true);
+            return createSuccessResult("Created workspace " + workspaceFile.getAbsolutePath() + "\n"
+                    + objectMapper.writeValueAsString(creation));
+        } catch (Exception e) {
+            LOG.error("Failed to create workspace", e);
+            return createErrorResult("Failed to create workspace: " + e.getMessage());
+        }
     }
 
     /**
@@ -2368,6 +2463,15 @@ public class MCPToolsService {
     String capitalize(String s) {
         if (s == null || s.isEmpty()) return s;
         return Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    private static String stringParam(Map<?, ?> map, String key) {
+        return stringParam(map, key, null);
+    }
+
+    private static String stringParam(Map<?, ?> map, String key, String defaultValue) {
+        Object value = map.get(key);
+        return value != null ? String.valueOf(value) : defaultValue;
     }
 
     private static int toInt(Object value, int defaultValue) {

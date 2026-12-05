@@ -128,10 +128,12 @@ public class McpPublishingAndVerificationService {
 				params -> diagnoseBuildErrors(params));
 
 		// Client verification
-		mcpServer.registerTool("verifyClientInGame", "Launch the Minecraft client in a virtual display and capture a screenshot",
+		mcpServer.registerTool("verifyClientInGame", "Launch the Minecraft client on the configured GPU display and capture screenshot/video evidence",
 				host.objectSchema(host.props(
 						"timeoutSeconds", host.stringSchema("Timeout in seconds (default 180)"),
 						"outputPath", host.stringSchema("Screenshot output path (default /tmp/mcp_client_screenshot.png)"),
+						"recordVideo", host.stringSchema("Capture 1080p60 MP4 evidence with ffmpeg (true/false, default true)"),
+						"videoPath", host.stringSchema("MP4 output path (default run/logs/evidence/verify_client_<timestamp>.mp4)"),
 						"commands", host.objectSchema(host.props(), new String[]{}) // singleplayer commands not reliable headless
 				)),
 				params -> verifyClientInGame(params));
@@ -681,6 +683,11 @@ public class McpPublishingAndVerificationService {
 	private McpTypes.ToolResult verifyClientInGame(Map<String, Object> params) {
 		int timeout = toInt(params.get("timeoutSeconds"), 180);
 		String outputPath = stringParam(params, "outputPath", "/tmp/mcp_client_screenshot.png");
+		boolean recordVideo = toBoolean(params.get("recordVideo"), true);
+		String requestedVideoPath = stringParam(params, "videoPath");
+		Process client = null;
+		McpDisplayHelper.DisplaySession displaySession = null;
+		McpDisplayHelper.VideoRecorder videoRecorder = null;
 		try {
 			Workspace workspace = mcreator.getWorkspace();
 			if (workspace == null) return host.createErrorResult("No workspace loaded");
@@ -689,18 +696,14 @@ public class McpPublishingAndVerificationService {
 			File gradlew = new File(workspaceFolder, "gradlew");
 			if (!gradlew.exists()) return host.createErrorResult("Could not find gradlew");
 
-			// Find a free display number and start Xvfb
-			int display = 99;
-			while (new File("/tmp/.X" + display + "-lock").exists() || new File("/tmp/.X11-unix/X" + display).exists()) {
-				display++;
-			}
-			String displayStr = ":" + display;
-			ProcessBuilder xvfbb = new ProcessBuilder("Xvfb", displayStr, "-screen", "0", "1280x720x24", "-ac", "+extension", "GLX", "+render", "-noreset");
-			xvfbb.redirectOutput(new File(workspaceFolder, "run/logs/xvfb.log"));
-			xvfbb.redirectError(new File(workspaceFolder, "run/logs/xvfb_error.log"));
-			Process xvfb = xvfbb.start();
+			displaySession = McpDisplayHelper.resolveDisplay(workspaceFolder);
+			String displayStr = displaySession.getDisplay();
 
-			Thread.sleep(1000);
+			if (recordVideo) {
+				File videoFile = requestedVideoPath != null ? new File(requestedVideoPath)
+						: McpDisplayHelper.defaultEvidenceFile(workspaceFolder, "verify_client");
+				videoRecorder = McpDisplayHelper.startVideoRecorder(displayStr, videoFile);
+			}
 
 			File logsDir = new File(workspaceFolder, "run/logs");
 			logsDir.mkdirs();
@@ -710,9 +713,10 @@ public class McpPublishingAndVerificationService {
 			ProcessBuilder pb = new ProcessBuilder(gradlew.getAbsolutePath(), "runClient", "--no-daemon");
 			pb.directory(workspaceFolder);
 			pb.environment().put("DISPLAY", displayStr);
+			pb.environment().put("GRADLE_USER_HOME", System.getProperty("user.home") + "/.mcreator/gradle");
 			pb.redirectOutput(clientLog);
 			pb.redirectError(clientErr);
-			Process client = pb.start();
+			client = pb.start();
 
 			File latestLog = new File(workspaceFolder, "run/logs/latest.log");
 			long start = System.currentTimeMillis();
@@ -732,20 +736,18 @@ public class McpPublishingAndVerificationService {
 				Thread.sleep(3000);
 			}
 			if (!loaded) {
-				client.destroyForcibly();
-				xvfb.destroyForcibly();
 				return host.createErrorResult("Client did not reach atlas creation within timeout");
 			}
 
 			Thread.sleep(2000);
 
-			// Try to take a screenshot of the virtual display
+			// Capture the complete X display rather than relying on Minecraft's window being focused.
 			File screenshot = new File(outputPath);
 			screenshot.getParentFile().mkdirs();
 			List<String> shotCmd = List.of("/usr/bin/import", "-display", displayStr, "-window", "root", screenshot.getAbsolutePath());
 			runCommand(shotCmd);
 
-			// Send F2 to trigger Minecraft screenshot if window is present
+			// Send F2 as a best-effort second screenshot path; root-window capture above remains authoritative.
 			try {
 				List<String> winCmd = List.of("/opt/.devin/package/custom_binaries/xdotool", "search", "--name", "Minecraft", "--sync", "--onlyvisible");
 				String win = runCommand(winCmd).trim();
@@ -761,13 +763,34 @@ public class McpPublishingAndVerificationService {
 			} catch (Exception ignored) {
 			}
 
-			client.destroyForcibly();
-			xvfb.destroyForcibly();
+			if (client.isAlive()) client.destroyForcibly();
+			if (videoRecorder != null) videoRecorder.close();
+
+			Map<String, Object> verification = new LinkedHashMap<>();
+			verification.put("display", displayStr);
+			verification.put("usingXvfbFallback", displaySession.isXvfb());
+			verification.put("clientLoaded", true);
+			verification.put("screenshotPath", screenshot.exists() ? screenshot.getAbsolutePath() : null);
+			if (videoRecorder != null) {
+				verification.put("videoPath", videoRecorder.getOutputFile().getAbsolutePath());
+				verification.put("videoDurationSeconds", videoRecorder.getDurationSeconds());
+				verification.put("videoRecorded", videoRecorder.hasVideo());
+				verification.put("ffmpegLog", videoRecorder.getFfmpegLog().getAbsolutePath());
+			}
+
+			if (videoRecorder != null && !videoRecorder.hasVideo()) {
+				return host.createErrorResult("Client loaded, but video evidence was not created: "
+						+ objectMapper.writeValueAsString(verification));
+			}
 
 			String result = screenshot.exists() ? "Screenshot saved to " + screenshot.getAbsolutePath() : "Screenshot capture may have failed";
-			return host.createSuccessResult(result);
+			return host.createSuccessResult(result + "\n" + objectMapper.writeValueAsString(verification));
 		} catch (Exception e) {
 			return host.createErrorResult("Client verification failed: " + e.getMessage());
+		} finally {
+			if (client != null && client.isAlive()) client.destroyForcibly();
+			if (videoRecorder != null) videoRecorder.close();
+			if (displaySession != null) displaySession.close();
 		}
 	}
 

@@ -1,36 +1,67 @@
 # Devin Progress
 
 ## Current phase / goal
-Initial autonomous MCreatorMCP development run. `devin-main` has been created from `master` as the long-lived mainline. The first prioritized work item is GPU-display rendering plus video evidence support.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. The active feature branch is `devin/gpu-video-evidence`, implementing GPU-display rendering plus screenshot/video evidence and the workspace/bootstrap fixes needed to exercise it end-to-end.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
+- Initialized this tracker on `devin-main` in commit `30842cc`.
+- Added shared GPU display/video evidence helper (`McpDisplayHelper`); default display is `MCP_DISPLAY`, inherited `DISPLAY`, or `:0`, with Xvfb only when `MCP_FORCE_XVFB=1` is explicitly set.
+- Added 1080p60 ffmpeg x11grab recording to `verifyInWorld` and `verifyClientInGame`; NVENC is runtime-probed before use, with libx264 fallback.
+- Added QuickPlay server auto-join support to `verifyInWorld`, including server-port detection, RCON `list` join verification, and client window sizing/activation.
+- Added `createWorkspace`; validated creation/opening of `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck` with generator `neoforge-26.1.2`.
+- Fixed launcher GPU launch behavior and MCreator process detection; fixed noisy stdio `Stream closed` logging for GUI launches.
+- Hardened verification servers: generated per-run RCON passwords, loopback binding during tests, byte-for-byte server.properties restoration, and failure when QuickPlay does not join.
+- Built the final validation mod successfully: `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck/build/libs/modid-1.0.jar`.
+- GPU verification passed: `nvidia-smi` reports Tesla T4 driver 580.196.07; `DISPLAY=:0 glxinfo -B` reports NVIDIA Corporation / Tesla T4.
 
-## In progress / blocked
-- No feature work has merged yet.
-- `mesa-utils` is missing, so `glxinfo` verification still needs to be installed/run.
-- No active workspace is currently open in MCreator.
+## Current state
+- Latest validated feature-branch commit: `dc297831ddaac1a614512051c6a3df65a2113769` (`dc29783`).
+- PR: https://github.com/GalaxyM105/MCreatorMCP/pull/7
+- Merge is pending final review-completion confirmation; no gate exception is planned.
 
 ## Environment state
 - Repository: `/home/ubuntu/repos/MCreatorMCP`
+- Branch: `devin/gpu-video-evidence`
 - MCreator install: `/home/ubuntu/repos/MCreator20262`
 - Plugin install path: `/home/ubuntu/repos/MCreator20262/plugins/MCreatorMCP.zip`
+- Final validation workspace: `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck`
+- Plugin endpoint: `http://localhost:5175/mcp`; launcher endpoint: `http://localhost:5176/mcp`
 - GPU: NVIDIA Tesla T4, driver 580.196.07, 15360 MiB VRAM
-- Xorg: already running on display `:0`
+- Xorg display: `:0` at 1920x1080; systemd helper `mcp-display-1080p.service` installed on this VM
 - FFmpeg: installed, with `h264_nvenc` encoder available
 - xdotool: `/opt/.devin/package/custom_binaries/xdotool`
 - ImageMagick `import`: `/usr/bin/import`
 - Gradle mirror init script: `/home/ubuntu/.mcreator/gradle/init.d/maven-central-mirror.gradle`
-- Existing test cache workspace: `/home/ubuntu/repos/MCreatorMCP/test-workspace/cache-warmer`
+- Direct workspace Gradle commands must use `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle` to reuse MCreator's cache.
+
+## Final gate results at `dc29783`
+| Gate | Result | Evidence |
+|------|--------|----------|
+| BUILD | PASS | `./gradlew jar` successful; no new warning categories vs `devin-main` baseline |
+| PLUGIN LOAD | PASS | MCreator on GPU `:0`; 179 unique tools on `:5175`; launcher on `:5176`; no plugin exceptions |
+| REGRESSION | PASS | Final full matrix: 118 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; `verifyServerLoads` improved from timeout to ok with `errorCount=0` |
+| FEATURE VERIFICATION | PASS | Final workspace mod built; server started; 8/8 RCON commands succeeded; QuickPlay client joined |
+| VISUAL PROOF | PASS | `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck/run/logs/evidence/gpu_final_visual_20261205_085840.mp4`: h264, 1920x1080, 60 fps, 58.167 s; screenshot shows custom block walls in multiplayer |
+| DIAGNOSTICS CLEAN | PASS | No `/ERROR`, plugin exceptions, or mod/plugin stack traces in final server log; only vanilla command ambiguity warnings |
+| DOCS | PASS | `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, and `MCP_FUNCTIONS.md` updated on the feature branch |
 
 ## Video evidence
-- No video evidence produced yet.
+- Primary final evidence: `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck/run/logs/evidence/gpu_final_visual_20261205_085840.mp4`
+  - h264, 1920x1080, 60 fps, 58.167 seconds, non-black/non-frozen Minecraft multiplayer footage.
+  - Shows the custom `mcp_finalcheck:final_gpu_block` grid-textured walls after QuickPlay join.
+- Corroborating screenshot: `/tmp/gpu_final_visual.png`
+- ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck/run/logs/evidence/gpu_final_visual_20261205_085840_ffmpeg.log`
+- Earlier showcase evidence retained: `/home/ubuntu/MCreatorWorkspaces/mcp_showcase/run/logs/evidence/gpu_block_visual_final_20261205_083246.mp4`
+- Videos are evidence artifacts only and are intentionally ignored by git.
+
+## Feature verification snapshot
+- `verifyInWorld` final result: `serverReady=true`, `clientLoaded=true`, `clientJoinedServer=true`, `videoRecorded=true`.
+- RCON `list` response: `There are 1 of a max of 20 players online: Dev`.
+- RCON custom-block fill commands succeeded: 558/558/522/522 blocks.
+- Server properties after verification had `enable-rcon=false` and blank `server-ip`, confirming restoration.
 
 ## Prioritized backlog
-1. Refactor Xvfb-only client verification behind a shared `MCP_DISPLAY` GPU-display helper.
-2. Add video recording support for in-game/client verification using ffmpeg x11grab and NVENC.
-3. Install and verify `mesa-utils` so `DISPLAY=:0 glxinfo -B` confirms NVIDIA rendering.
-4. Start MCreator with the rebuilt plugin and verify `tools/list` on ports 5175 and 5176.
-5. Run the full regression suite in `scripts/mcp_test.py`.
-6. Create or load a showcase workspace and verify server-side RCON plus client visual rendering.
-7. Build the boss/showcase mod and capture 1080p60 visual evidence.
+1. Merge PR #7 into `devin-main` after the final automated review round completes without unresolved findings.
+2. Build the first impressive boss/showcase encounter (boss entity, model/texture, particles/procedures) using the verified GPU video evidence workflow.
+3. Expand regression harness fixtures so generic matrix probes have valid prerequisites without corrupting the active workspace.

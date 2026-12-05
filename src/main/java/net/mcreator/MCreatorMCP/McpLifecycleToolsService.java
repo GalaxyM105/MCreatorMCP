@@ -245,12 +245,17 @@ public class McpLifecycleToolsService {
 						"timeoutSeconds", host.stringSchema("Timeout in seconds (default: 180)")
 				), "scenarioName", "commands"),
 				params -> runTestScenario(params));
-		mcpServer.registerTool("verifyInWorld", "Run an in-world verification: start a server, execute place/break/inspect commands via RCON, and optionally capture a client screenshot",
+		mcpServer.registerTool("verifyInWorld", "Run an in-world verification: start a server, execute place/break/inspect commands via RCON, and optionally capture client screenshot/video evidence",
 				host.objectSchema(host.props(
 						"commands", host.objectPropSchema("List of in-game commands to run via RCON"),
 						"includeClientScreenshot", host.stringSchema("Also launch the client and capture a screenshot (true/false, default false)"),
+						"joinServer", host.stringSchema("Use QuickPlay to join the verification server automatically (true/false, default true)"),
+						"recordVideo", host.stringSchema("Capture 1080p60 MP4 evidence with ffmpeg when the client launches (true/false, default true)"),
+						"videoPath", host.stringSchema("MP4 output path (default run/logs/evidence/<scenario>_<timestamp>.mp4)"),
+						"scenarioName", host.stringSchema("Evidence file name prefix (default verify_in_world)"),
 						"timeoutSeconds", host.stringSchema("Timeout in seconds (default 180)"),
-						"rconPassword", host.stringSchema("RCON password (default mcp12345)"),
+						"rconPassword", host.stringSchema("RCON password (default: random per verification run)"),
+						"serverPort", host.stringSchema("Minecraft server port (default read from server.properties, usually 25463)"),
 						"outputPath", host.stringSchema("Client screenshot output path (default /tmp/mcp_inworld_screenshot.png)")
 				), "commands"),
 				params -> verifyInWorld(params));
@@ -904,7 +909,7 @@ public class McpLifecycleToolsService {
 		String scenarioName = stringParam(params, "scenarioName");
 		Object commandsObj = params.get("commands");
 		int timeout = toInt(params.get("timeoutSeconds"), 180);
-		String password = stringParam(params, "rconPassword", "mcp12345");
+		String password = stringParam(params, "rconPassword", newVerificationRconPassword());
 		int port = toInt(params.get("rconPort"), 25575);
 
 		if (scenarioName == null || commandsObj == null)
@@ -919,6 +924,8 @@ public class McpLifecycleToolsService {
 		if (commands.isEmpty()) return host.createErrorResult("No commands provided");
 
 		Process serverProcess = null;
+		File propsFile = null;
+		byte[] originalServerProperties = null;
 		try {
 			Workspace workspace = mcreator.getWorkspace();
 			if (workspace == null) return host.createErrorResult("No workspace loaded");
@@ -927,7 +934,8 @@ public class McpLifecycleToolsService {
 			File runDir = new File(workspaceFolder, "run");
 			runDir.mkdirs();
 			ensureEula(runDir);
-			File propsFile = new File(runDir, "server.properties");
+			propsFile = new File(runDir, "server.properties");
+			originalServerProperties = readBytesOrNull(propsFile);
 			ensureServerRcon(propsFile, password, port);
 
 			File gradlew = new File(workspaceFolder, "gradlew");
@@ -1011,6 +1019,28 @@ public class McpLifecycleToolsService {
 			if (serverProcess != null && serverProcess.isAlive()) {
 				serverProcess.destroyForcibly();
 			}
+			restoreBytesOrDelete(propsFile, originalServerProperties);
+		}
+	}
+
+	private String newVerificationRconPassword() {
+		return "mcp" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+	}
+
+	private byte[] readBytesOrNull(File file) throws IOException {
+		return file.exists() ? Files.readAllBytes(file.toPath()) : null;
+	}
+
+	private void restoreBytesOrDelete(File file, byte[] contents) {
+		if (file == null) return;
+		try {
+			if (contents == null) {
+				Files.deleteIfExists(file.toPath());
+			} else {
+				Files.write(file.toPath(), contents);
+			}
+		} catch (IOException e) {
+			LOG.warn("Failed to restore server properties", e);
 		}
 	}
 
@@ -1032,9 +1062,54 @@ public class McpLifecycleToolsService {
 		props.setProperty("rcon.password", password);
 		props.setProperty("rcon.port", String.valueOf(port));
 		props.setProperty("online-mode", "false");
+		props.setProperty("server-ip", "127.0.0.1");
 		try (FileOutputStream fos = new FileOutputStream(propsFile)) {
 			props.store(fos, "Updated by MCreatorMCP test scenario");
 		}
+	}
+
+	private int readServerPort(File propsFile, int defaultPort) {
+		Properties props = new Properties();
+		try (FileInputStream fis = new FileInputStream(propsFile)) {
+			props.load(fis);
+			return Integer.parseInt(props.getProperty("server-port", String.valueOf(defaultPort)));
+		} catch (Exception ignored) {
+			return defaultPort;
+		}
+	}
+
+	private void arrangeMinecraftClientWindow(String display) {
+		try {
+			String xdotool = new File("/opt/.devin/package/custom_binaries/xdotool").isFile()
+					? "/opt/.devin/package/custom_binaries/xdotool" : "xdotool";
+			ProcessBuilder pb = new ProcessBuilder(xdotool, "search", "--name", "Minecraft NeoForge",
+					"windowactivate", "--sync", "windowmove", "0", "0", "windowsize", "1920", "1080");
+			pb.environment().put("DISPLAY", display);
+			pb.redirectOutput(new File("/dev/null"));
+			pb.redirectError(new File("/dev/null"));
+			pb.start();
+		} catch (Exception ignored) {
+		}
+	}
+
+	private File writeQuickPlayInitScript(File workspaceFolder, int serverPort) throws IOException {
+		File initDir = new File(workspaceFolder, "run/mcp");
+		initDir.mkdirs();
+		File initScript = new File(initDir, "quickplay-client-init.gradle");
+		String script = "allprojects {\n"
+				+ "    plugins.withId('net.neoforged.moddev') {\n"
+				+ "        neoForge {\n"
+				+ "            runs {\n"
+				+ "                client {\n"
+				+ "                    programArgument '--quickPlayMultiplayer'\n"
+				+ "                    programArgument '127.0.0.1:" + serverPort + "'\n"
+				+ "                }\n"
+				+ "            }\n"
+				+ "        }\n"
+				+ "    }\n"
+				+ "}\n";
+		Files.writeString(initScript.toPath(), script, StandardCharsets.UTF_8);
+		return initScript;
 	}
 
 	private McpTypes.ToolResult exportModrinth(Map<String, Object> params) {
@@ -2028,10 +2103,14 @@ public class McpLifecycleToolsService {
 	private McpTypes.ToolResult verifyInWorld(Map<String, Object> params) {
 		Object commandsObj = params.get("commands");
 		boolean includeClient = toBoolean(params.get("includeClientScreenshot"), false);
+		boolean joinServer = toBoolean(params.get("joinServer"), true);
+		boolean recordVideo = toBoolean(params.get("recordVideo"), true);
 		int timeout = toInt(params.get("timeoutSeconds"), 180);
-		String password = stringParam(params, "rconPassword", "mcp12345");
+		String password = stringParam(params, "rconPassword", newVerificationRconPassword());
 		int port = toInt(params.get("rconPort"), 25575);
 		String outputPath = stringParam(params, "outputPath", "/tmp/mcp_inworld_screenshot.png");
+		String requestedVideoPath = stringParam(params, "videoPath");
+		String scenarioName = stringParam(params, "scenarioName", "verify_in_world");
 
 		if (commandsObj == null)
 			return host.createErrorResult("commands is required");
@@ -2042,7 +2121,10 @@ public class McpLifecycleToolsService {
 
 		Process server = null;
 		Process client = null;
-		Process xvfb = null;
+		File serverProperties = null;
+		byte[] originalServerProperties = null;
+		McpDisplayHelper.DisplaySession displaySession = null;
+		McpDisplayHelper.VideoRecorder videoRecorder = null;
 		Workspace workspace = mcreator.getWorkspace();
 		if (workspace == null) return host.createErrorResult("No workspace loaded");
 		File workspaceFolder = workspace.getFolderManager().getWorkspaceFolder();
@@ -2051,15 +2133,36 @@ public class McpLifecycleToolsService {
 
 		Map<String, Object> result = new LinkedHashMap<>();
 		try {
-			File logsDir = new File(workspaceFolder, "run/logs");
+			File runDir = new File(workspaceFolder, "run");
+			runDir.mkdirs();
+			ensureEula(runDir);
+			serverProperties = new File(runDir, "server.properties");
+			originalServerProperties = readBytesOrNull(serverProperties);
+			ensureServerRcon(serverProperties, password, port);
+			int serverPort = toInt(params.get("serverPort"), readServerPort(serverProperties, 25565));
+
+			File logsDir = new File(runDir, "logs");
 			logsDir.mkdirs();
 			File latestLog = new File(logsDir, "latest.log");
 			if (latestLog.exists()) latestLog.delete();
 			File debugLog = new File(logsDir, "debug.log");
 			if (debugLog.exists()) debugLog.delete();
 
-			server = new ProcessBuilder(gradlew.getAbsolutePath(), "runServer", "--no-daemon")
-					.directory(workspaceFolder)
+			if (includeClient) {
+				displaySession = McpDisplayHelper.resolveDisplay(workspaceFolder);
+				result.put("display", displaySession.getDisplay());
+				result.put("usingXvfbFallback", displaySession.isXvfb());
+				if (recordVideo) {
+					File videoFile = requestedVideoPath != null ? new File(requestedVideoPath)
+							: McpDisplayHelper.defaultEvidenceFile(workspaceFolder, scenarioName);
+					videoRecorder = McpDisplayHelper.startVideoRecorder(displaySession.getDisplay(), videoFile);
+				}
+			}
+
+			ProcessBuilder serverPb = new ProcessBuilder(gradlew.getAbsolutePath(), "runServer", "--no-daemon");
+			serverPb.directory(workspaceFolder);
+			serverPb.environment().put("GRADLE_USER_HOME", System.getProperty("user.home") + "/.mcreator/gradle");
+			server = serverPb
 					.redirectOutput(new File(logsDir, "server_run.log"))
 					.redirectError(new File(logsDir, "server_run_error.log"))
 					.start();
@@ -2082,7 +2185,6 @@ public class McpLifecycleToolsService {
 			}
 
 			if (!serverReady) {
-				if (server.isAlive()) server.destroyForcibly();
 				return host.createErrorResult("Server did not start RCON within timeout");
 			}
 
@@ -2103,21 +2205,20 @@ public class McpLifecycleToolsService {
 			result.put("responses", responses);
 
 			if (includeClient) {
-				int display = 99;
-				while (new File("/tmp/.X" + display + "-lock").exists() || new File("/tmp/.X11-unix/X" + display).exists()) {
-					display++;
-				}
-				String displayStr = ":" + display;
-				xvfb = new ProcessBuilder("Xvfb", displayStr, "-screen", "0", "1280x720x24", "-ac", "+extension", "GLX", "+render", "-noreset")
-						.redirectOutput(new File(workspaceFolder, "run/logs/xvfb.log"))
-						.redirectError(new File(workspaceFolder, "run/logs/xvfb_error.log"))
-						.start();
-				Thread.sleep(1000);
-
+				String displayStr = displaySession.getDisplay();
 				File clientLog = new File(logsDir, "client_run.log");
-				ProcessBuilder pb = new ProcessBuilder(gradlew.getAbsolutePath(), "runClient", "--no-daemon");
+				List<String> clientCommand = new ArrayList<>();
+				clientCommand.add(gradlew.getAbsolutePath());
+				if (joinServer) {
+					clientCommand.add("-I");
+					clientCommand.add(writeQuickPlayInitScript(workspaceFolder, serverPort).getAbsolutePath());
+				}
+				clientCommand.add("runClient");
+				clientCommand.add("--no-daemon");
+				ProcessBuilder pb = new ProcessBuilder(clientCommand);
 				pb.directory(workspaceFolder);
 				pb.environment().put("DISPLAY", displayStr);
+				pb.environment().put("GRADLE_USER_HOME", System.getProperty("user.home") + "/.mcreator/gradle");
 				client = pb.redirectOutput(clientLog)
 						.redirectError(new File(logsDir, "client_run_error.log"))
 						.start();
@@ -2125,6 +2226,8 @@ public class McpLifecycleToolsService {
 				File screenshot = new File(outputPath);
 				screenshot.getParentFile().mkdirs();
 				boolean clientLoaded = false;
+				boolean clientJoined = false;
+				boolean clientWindowArranged = false;
 				long clientStart = System.currentTimeMillis();
 				while (System.currentTimeMillis() - clientStart < timeout * 1000L) {
 					if (clientLog.exists()) {
@@ -2132,36 +2235,73 @@ public class McpLifecycleToolsService {
 						for (String line : lines) {
 							if (line.contains("Created:") && line.contains("atlas")) {
 								clientLoaded = true;
-								break;
 							}
 						}
 					}
-					if (clientLoaded) break;
+					if (clientLoaded && !clientWindowArranged) {
+						arrangeMinecraftClientWindow(displayStr);
+						clientWindowArranged = true;
+					}
+					if (joinServer && !clientJoined) {
+						try (RConClient rconCheck = new RConClient("127.0.0.1", port, 5000)) {
+							if (rconCheck.login(password)) {
+								String listResponse = rconCheck.sendCommand("list");
+								if (listResponse != null && listResponse.contains(" players online")
+										&& !listResponse.contains("There are 0")) {
+									clientJoined = true;
+									result.put("playerListResponse", listResponse.trim());
+								}
+							}
+						} catch (Exception ignored) {
+						}
+					}
+					if ((joinServer && clientJoined) || (!joinServer && clientLoaded)) break;
 					if (!client.isAlive()) break;
 					Thread.sleep(3000);
 				}
 
-				if (clientLoaded) {
-					Thread.sleep(2000);
+				boolean visualReady = joinServer ? clientJoined : clientLoaded;
+				if (visualReady) {
+					Thread.sleep(joinServer ? 5000 : 2000);
 					runCommand(List.of("/usr/bin/import", "-display", displayStr, "-window", "root", screenshot.getAbsolutePath()));
 					result.put("clientScreenshot", screenshot.getAbsolutePath());
-					result.put("clientLoaded", true);
+					result.put("clientLoaded", clientLoaded);
+					result.put("clientJoinedServer", clientJoined);
 				} else {
-					result.put("clientLoaded", false);
+					result.put("clientLoaded", clientLoaded);
+					result.put("clientJoinedServer", clientJoined);
 					result.put("clientScreenshot", null);
 				}
 
 				if (client.isAlive()) client.destroyForcibly();
-				xvfb.destroyForcibly();
 			}
 
-			server.destroyForcibly();
+			if (server.isAlive()) server.destroyForcibly();
+			if (videoRecorder != null) {
+				videoRecorder.close();
+				result.put("videoPath", videoRecorder.getOutputFile().getAbsolutePath());
+				result.put("videoDurationSeconds", videoRecorder.getDurationSeconds());
+				result.put("videoRecorded", videoRecorder.hasVideo());
+				result.put("ffmpegLog", videoRecorder.getFfmpegLog().getAbsolutePath());
+			}
+
+			if (includeClient && joinServer && !Boolean.TRUE.equals(result.get("clientJoinedServer"))) {
+				return host.createErrorResult("Client did not join the verification server: " + objectMapper.writeValueAsString(result));
+			}
+
+			if (videoRecorder != null && !videoRecorder.hasVideo()) {
+				return host.createErrorResult("Verification completed, but video evidence was not created: "
+						+ objectMapper.writeValueAsString(result));
+			}
 			return host.createSuccessResult(objectMapper.writeValueAsString(result));
 		} catch (Exception e) {
+			return host.createErrorResult("In-world verification failed: " + e.getMessage());
+		} finally {
 			if (server != null && server.isAlive()) server.destroyForcibly();
 			if (client != null && client.isAlive()) client.destroyForcibly();
-			if (xvfb != null && xvfb.isAlive()) xvfb.destroyForcibly();
-			return host.createErrorResult("In-world verification failed: " + e.getMessage());
+			if (videoRecorder != null) videoRecorder.close();
+			if (displaySession != null) displaySession.close();
+			restoreBytesOrDelete(serverProperties, originalServerProperties);
 		}
 	}
 }

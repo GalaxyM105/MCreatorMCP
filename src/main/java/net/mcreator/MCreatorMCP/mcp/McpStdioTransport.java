@@ -87,7 +87,11 @@ public class McpStdioTransport {
             }
         } catch (IOException e) {
             if (running.get()) {
-                LOG.error("Error reading from stdin", e);
+                if ("Stream closed".equals(e.getMessage())) {
+                    LOG.debug("Stdio transport stopped because stdin is unavailable in this MCreator launch mode");
+                } else {
+                    LOG.error("Error reading from stdin", e);
+                }
             }
         } finally {
             running.set(false);

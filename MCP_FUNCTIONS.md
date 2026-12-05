@@ -2,7 +2,7 @@
 
 This document lists every MCP tool exposed by the MCreatorMCP plugin introduced in PR #1, grouped by functional category. Each entry includes the tool description, JSON input parameters, and how it was verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418). For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
-- **Total tools:** 178
+- **Total tools:** 179
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -35,6 +35,22 @@ This document lists every MCP tool exposed by the MCreatorMCP plugin introduced 
 
 ## Workspace Management
 
+### `createWorkspace`
+
+**Description:** Create a new MCreator workspace and optionally open it
+
+**Parameters:**
+- `workspacePath` (`string`, required) — Folder where the workspace should be created
+- `modid` (`string`, required) — Mod ID (lowercase letters, numbers, and underscores)
+- `modName` (`string`, optional) — Display name (defaults to modid)
+- `generator` (`string`, optional) — Generator name (default neoforge-26.1.2)
+- `packageName` (`string`, optional) — Java package (default net.mcreator.<modid>)
+- `version` (`string`, optional) — Mod version (default 1.0.0)
+- `author` (`string`, optional) — Author name
+- `description` (`string`, optional) — Mod description
+- `openWorkspace` (`string`, optional) — Open the workspace after creation (true/false, default true)
+
+**Verification:** **Test:** `/home/ubuntu/MCreatorWorkspaces/mcp_showcase`, `modid=mcp_showcase` — **Result:** workspace created, opened, and generator setup completed
 ### `buildWorkspace`
 
 **Description:** Build the current MCreator workspace
@@ -1749,27 +1765,34 @@ No parameters.
 
 ### `verifyInWorld`
 
-**Description:** Run an in-world verification: start a server, execute place/break/inspect commands via RCON, and optionally capture a client screenshot
+**Description:** Run an in-world verification: start a server, execute place/break/inspect commands via RCON, and optionally capture client screenshot/video evidence on the configured GPU display
 
 **Parameters:**
 - `commands` (`object`, required) — List of in-game commands to run via RCON
 - `includeClientScreenshot` (`string`, optional) — Also launch the client and capture a screenshot (true/false, default false)
+- `joinServer` (`string`, optional) — Use QuickPlay to join the verification server automatically (true/false, default true)
+- `recordVideo` (`string`, optional) — Capture 1080p60 MP4 evidence with ffmpeg when the client launches (true/false, default true)
+- `videoPath` (`string`, optional) — MP4 output path (default run/logs/evidence/<scenario>_<timestamp>.mp4)
+- `scenarioName` (`string`, optional) — Evidence file name prefix (default verify_in_world)
+- `serverPort` (`string`, optional) — Minecraft server port (default read from server.properties)
 - `outputPath` (`string`, optional) — Client screenshot output path (default /tmp/mcp_inworld_screenshot.png)
-- `rconPassword` (`string`, optional) — RCON password (default mcp12345)
+- `rconPassword` (`string`, optional) — RCON password (default: random per verification run)
 - `timeoutSeconds` (`string`, optional) — Timeout in seconds (default 180)
 
-**Verification:** **Test:** `commands=[setblock 0 70 0 mcptest7:test_block keep, data get block 0 70 0, setblock 0 70 0 minecraft:air, summon mcptest...` — **Result:** server reached `Done`, RCON connected, custom block placed/broken, `ModelMob` summoned and `Health: 20.0f` returned
+**Verification:** **Test:** `gpu_final_visual` on display `:0` — **Result:** server RCON commands force-loaded chunks and filled `mcp_finalcheck:final_gpu_block` walls successfully (558/558/522/522 blocks), QuickPlay joined as `Dev`, `clientJoinedServer=true`, screenshot captured, and 1920x1080 60 fps MP4 evidence recorded for 58.9 seconds
 
 ### `verifyClientInGame`
 
-**Description:** Launch the Minecraft client in a virtual display and capture a screenshot
+**Description:** Launch the Minecraft client on the configured GPU display and capture screenshot/video evidence
 
 **Parameters:**
 - `commands` (`object`, optional) —
+- `recordVideo` (`string`, optional) — Capture 1080p60 MP4 evidence with ffmpeg (true/false, default true)
+- `videoPath` (`string`, optional) — MP4 output path (default run/logs/evidence/verify_client_<timestamp>.mp4)
 - `outputPath` (`string`, optional) — Screenshot output path (default /tmp/mcp_client_screenshot.png)
 - `timeoutSeconds` (`string`, optional) — Timeout in seconds (default 180)
 
-**Verification:** **Test:** `timeoutSeconds=120', 'outputPath=/tmp/mcp_screenshot2.png` — **Result:** launched Minecraft client under Xvfb, captured a PNG of the main menu
+**Verification:** **Test:** GPU display `:0` with ffmpeg x11grab — **Result:** h264 1920x1080 60 fps video evidence recorded; NVENC is preferred when available with libx264 fallback
 
 
 ## Publishing
