@@ -925,7 +925,7 @@ public class McpLifecycleToolsService {
 
 		Process serverProcess = null;
 		File propsFile = null;
-		String originalServerProperties = null;
+		byte[] originalServerProperties = null;
 		try {
 			Workspace workspace = mcreator.getWorkspace();
 			if (workspace == null) return host.createErrorResult("No workspace loaded");
@@ -935,7 +935,7 @@ public class McpLifecycleToolsService {
 			runDir.mkdirs();
 			ensureEula(runDir);
 			propsFile = new File(runDir, "server.properties");
-			originalServerProperties = readTextOrNull(propsFile);
+			originalServerProperties = readBytesOrNull(propsFile);
 			ensureServerRcon(propsFile, password, port);
 
 			File gradlew = new File(workspaceFolder, "gradlew");
@@ -1019,7 +1019,7 @@ public class McpLifecycleToolsService {
 			if (serverProcess != null && serverProcess.isAlive()) {
 				serverProcess.destroyForcibly();
 			}
-			restoreTextOrDelete(propsFile, originalServerProperties);
+			restoreBytesOrDelete(propsFile, originalServerProperties);
 		}
 	}
 
@@ -1027,17 +1027,17 @@ public class McpLifecycleToolsService {
 		return "mcp" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 16);
 	}
 
-	private String readTextOrNull(File file) throws IOException {
-		return file.exists() ? Files.readString(file.toPath()) : null;
+	private byte[] readBytesOrNull(File file) throws IOException {
+		return file.exists() ? Files.readAllBytes(file.toPath()) : null;
 	}
 
-	private void restoreTextOrDelete(File file, String contents) {
+	private void restoreBytesOrDelete(File file, byte[] contents) {
 		if (file == null) return;
 		try {
 			if (contents == null) {
 				Files.deleteIfExists(file.toPath());
 			} else {
-				Files.writeString(file.toPath(), contents, StandardCharsets.UTF_8);
+				Files.write(file.toPath(), contents);
 			}
 		} catch (IOException e) {
 			LOG.warn("Failed to restore server properties", e);
@@ -2122,7 +2122,7 @@ public class McpLifecycleToolsService {
 		Process server = null;
 		Process client = null;
 		File serverProperties = null;
-		String originalServerProperties = null;
+		byte[] originalServerProperties = null;
 		McpDisplayHelper.DisplaySession displaySession = null;
 		McpDisplayHelper.VideoRecorder videoRecorder = null;
 		Workspace workspace = mcreator.getWorkspace();
@@ -2137,7 +2137,7 @@ public class McpLifecycleToolsService {
 			runDir.mkdirs();
 			ensureEula(runDir);
 			serverProperties = new File(runDir, "server.properties");
-			originalServerProperties = readTextOrNull(serverProperties);
+			originalServerProperties = readBytesOrNull(serverProperties);
 			ensureServerRcon(serverProperties, password, port);
 			int serverPort = toInt(params.get("serverPort"), readServerPort(serverProperties, 25565));
 
@@ -2301,7 +2301,7 @@ public class McpLifecycleToolsService {
 			if (client != null && client.isAlive()) client.destroyForcibly();
 			if (videoRecorder != null) videoRecorder.close();
 			if (displaySession != null) displaySession.close();
-			restoreTextOrDelete(serverProperties, originalServerProperties);
+			restoreBytesOrDelete(serverProperties, originalServerProperties);
 		}
 	}
 }
