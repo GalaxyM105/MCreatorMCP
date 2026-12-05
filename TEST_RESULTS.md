@@ -557,3 +557,37 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/boss
 - Isolated probe root: `/tmp/mcp_matrix_probe_qtl1bfhs`
 
 Phase 13 feature/review commits before final documentation: `51c5b09`, `f0e0786`, `3732268`, `667dacc`, `371b066`, `ad3b313`, `5060bdb`, `a58706c`, `cfca190`, `a76716a`.
+
+
+## Phase 14 — Void Arena Mod Structure and Post-Join Video Capture (2026-12-05)
+
+Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/boss-arena-structures`; generator `neoforge-26.1.2`; boss workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase`.
+
+| Check | Payload / method | Result |
+|-------|------------------|--------|
+| Plugin build | `./gradlew clean jar` at `89146ae` | PASS; `BUILD SUCCESSFUL`; no errors/new warnings beyond pre-existing Gradle deprecation notice |
+| Plugin load | restart MCreator with final plugin ZIP on GPU `:0` | PASS; 182 plugin tools on `:5175`; no plugin startup exceptions observed |
+| Structure resource | generated gzip NBT `/tmp/void_arena.nbt`, copied through `structureFile` | PASS; 21x7x21 centered template with 910 blocks, obsidian/blackstone floor, crying-obsidian pillars/markers, end rods |
+| Structure generation | `createStructure VoidArena`, regenerate workspace | PASS; generated `worldgen/structure/void_arena.json`, `structure_set/void_arena.json`, root `template_pool/void_arena.json`, and `structure/void_arena.nbt`; validation returned `valid:true` |
+| Boss workspace build | `buildWorkspace` | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/build/libs/modid-1.0.jar`, 79451 bytes, SHA-256 `f19247bf999cf75941b950f269fcdf17f5022334bb3f34e3633206fc848f1fd0` |
+| In-world structure placement | `verifyInWorld` RCON `/place structure boss_showcase:void_arena 20 69 20` | PASS; command returned `Generated structure "boss_showcase:void_arena"` on both attempts |
+| Template cross-check | `/place template boss_showcase:void_arena 50 69 20` plus filtered obsidian fill probe | PASS; template loaded twice and probe filled exactly 1 obsidian block before restoration |
+| Post-join capture improvement | final `verifyInWorld` with `captureSeconds=14` | PASS; recording starts after client join and produced 14.817 s of in-world footage instead of mostly launcher/boot frames |
+| Visual proof | ffmpeg x11grab on real GPU display | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_arena_structure_final5_20261205_121111.mp4`, h264 1920x1080 60 fps, 14.817 s; shows two arena platforms, boss bar, boss particles/minions, pillars, and end rods |
+| Screenshot corroboration | ImageMagick root capture | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_arena_structure_final5.png` corroborates the same arena scene |
+| Diagnostics | `generateTestReport` and `diagnoseBuildErrors` | PASS; report generated; `errorCount=0`; no mod/plugin exceptions in final server log |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_arena_final.json python3 -u scripts/mcp_test.py matrix` | PASS; 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
+| Baseline comparison | compare with `/tmp/mcp_matrix_results_animation_final.json` | PASS; exact per-tool parity across all 182 tools: 0 regressions, 0 status differences |
+
+### Phase 14 notes
+- Vanilla `/place structure` uses the containing chunk and configured generation rules rather than treating the input position as an exact minimum corner. The exact-position `/place template` cross-check is therefore intentional corroboration, while `/place structure` verifies the registered mod structure itself.
+- Recording previously began before server/client startup, so much of the artifact was MCreator, server windows, or Minecraft bootstrap screens. `verifyInWorld` now starts ffmpeg only after the client joins and exposes `captureSeconds` (default 10).
+
+### Evidence paths
+- Video: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_arena_structure_final5_20261205_121111.mp4`
+- Screenshot: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_arena_structure_final5.png`
+- ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_arena_structure_final5_20261205_121111_ffmpeg.log`
+- Matrix output: `/tmp/mcp_matrix_results_arena_final.json`
+- Isolated probe root: `/tmp/mcp_matrix_probe_q9xgl723`
+
+Phase 14 feature commit before documentation: `89146ae`.
