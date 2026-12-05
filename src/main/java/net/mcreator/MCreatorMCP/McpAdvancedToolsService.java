@@ -1160,6 +1160,7 @@ public class McpAdvancedToolsService {
                 return host.createErrorResult("Element is not a LivingEntity");
 
             Map<String, Object> props = buildAIProperties(params);
+            props.put("hasAI", true);
             Map<String, Object> updateParams = new HashMap<>();
             updateParams.put("elementName", elementName);
             updateParams.put("properties", props);
