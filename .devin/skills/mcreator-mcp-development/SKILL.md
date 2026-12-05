@@ -20,7 +20,7 @@ The ongoing product goal is iterative improvement of MCreatorMCP until it can ge
    - prioritized backlog.
 2. Read the newest relevant phases in `TEST_RESULTS.md` for verification details.
 3. Resume from that recorded state. Never restart or duplicate completed work.
-4. Inspect the current git branch/status before editing. If the requested state already exists, make no changes and report that.
+4. Inspect the current git branch/status before editing. If the requested state already exists and recorded evidence shows that verification, documentation, review, and merge are complete, make no changes and report that; otherwise resume the incomplete gate or PR step.
 5. `devin-main` is the long-lived mainline. Never rebase it onto `master`, rewrite it, force-push it, or merge `master` into it unless the user explicitly instructs otherwise.
 
 ## 2. Idempotency requirements
@@ -33,7 +33,7 @@ Repeated invocation must be safe. Before creating or modifying anything, detect 
 - evidence videos/screenshots and matrix outputs;
 - progress/test documentation entries.
 
-Resume or reuse existing state where appropriate. Avoid duplicate PRs, branches, elements, workspaces, evidence scenarios, and work items. If the requested state already exists and all required evidence is present, make no changes.
+Resume or reuse existing state where appropriate. Avoid duplicate PRs, branches, elements, workspaces, evidence scenarios, and work items. If the requested state already exists, all required evidence is present, and the PR/merge loop is complete, make no changes; if implementation exists but gates or review are incomplete, continue that existing branch/PR instead of restarting.
 
 ## 3. Select and isolate one work item
 
@@ -96,7 +96,7 @@ Do not merge unless every gate passes:
 3. Address review findings on the same feature branch. Commit each substantive fix separately, push the round, and re-run affected gates.
 4. After any substantive fix, re-run the applicable verification and the full regression matrix before merge.
 5. Squash-merge only when CI/review and all seven gates are green. Delete the remote feature branch. Never merge with a failing gate.
-6. If the requested end state is already merged or implemented, close the loop without creating a duplicate branch, PR, element, or documentation entry.
+6. If the requested end state is already merged, close the loop without creating a duplicate branch, PR, element, or documentation entry. If it is implemented but not yet verified, reviewed, documented, or merged, resume the existing branch/PR and finish those steps.
 
 ## 9. Documentation and shutdown/resume
 
