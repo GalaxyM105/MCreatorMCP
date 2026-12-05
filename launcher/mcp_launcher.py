@@ -124,6 +124,17 @@ def _plugin_rpc(method, params=None, timeout=None, req_id=1):
         return json.loads(r.read().decode("utf-8"))
 
 
+def _forward_timeout(name, arguments):
+    timeout = int(os.environ.get("MCP_PLUGIN_RPC_TIMEOUT", "300"))
+    if name == "verifyInWorld":
+        try:
+            capture_seconds = int(arguments.get("captureSeconds") or 10)
+        except (TypeError, ValueError):
+            capture_seconds = 10
+        return max(timeout, capture_seconds + 300)
+    return timeout
+
+
 def _build_error(message):
     return {
         "jsonrpc": "2.0",
@@ -434,7 +445,7 @@ class MCPHandler(BaseHTTPRequestHandler):
 
             # Forward all other tool calls to the plugin.
             try:
-                plugin_resp = _plugin_rpc("tools/call", params, req_id=req_id)
+                plugin_resp = _plugin_rpc("tools/call", params, timeout=_forward_timeout(name, arguments), req_id=req_id)
                 self._send_json(200, plugin_resp)
             except urllib.error.HTTPError as e:
                 self._send_json(e.code, {"error": e.reason})
