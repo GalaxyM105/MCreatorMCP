@@ -593,6 +593,7 @@ public class MCPToolsService {
         suffixToSubpackage.put("Items.java", ".item");
         suffixToSubpackage.put("MobEffects.java", ".potion");
         suffixToSubpackage.put("Entities.java", ".entity");
+        suffixToSubpackage.put("EntityRenderers.java", ".client.renderer");
         suffixToSubpackage.put("Particles.java", ".client.particle");
         suffixToSubpackage.put("Features.java", ".world.features");
         suffixToSubpackage.put("Potions.java", ".potion");
