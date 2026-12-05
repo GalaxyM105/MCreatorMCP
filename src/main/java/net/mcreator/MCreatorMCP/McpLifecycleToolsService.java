@@ -888,7 +888,7 @@ public class McpLifecycleToolsService {
 
 	private McpTypes.ToolResult executeServerCommand(Map<String, Object> params) {
 		String command = stringParam(params, "command");
-		String password = stringParam(params, "rconPassword", "mcp12345");
+		String password = stringParam(params, "rconPassword", "mcp" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 16));
 		int port = toInt(params.get("rconPort"), 25575);
 		int timeout = toInt(params.get("timeoutSeconds"), 30);
 		if (command == null) return host.createErrorResult("command is required");
@@ -1037,6 +1037,7 @@ public class McpLifecycleToolsService {
 		props.setProperty("rcon.password", password);
 		props.setProperty("rcon.port", String.valueOf(port));
 		props.setProperty("online-mode", "false");
+		props.setProperty("server-ip", "127.0.0.1");
 		try (FileOutputStream fos = new FileOutputStream(propsFile)) {
 			props.store(fos, "Updated by MCreatorMCP test scenario");
 		}
@@ -2254,6 +2255,10 @@ public class McpLifecycleToolsService {
 				result.put("videoDurationSeconds", videoRecorder.getDurationSeconds());
 				result.put("videoRecorded", videoRecorder.hasVideo());
 				result.put("ffmpegLog", videoRecorder.getFfmpegLog().getAbsolutePath());
+			}
+
+			if (includeClient && joinServer && !Boolean.TRUE.equals(result.get("clientJoinedServer"))) {
+				return host.createErrorResult("Client did not join the verification server: " + objectMapper.writeValueAsString(result));
 			}
 
 			if (videoRecorder != null && !videoRecorder.hasVideo()) {

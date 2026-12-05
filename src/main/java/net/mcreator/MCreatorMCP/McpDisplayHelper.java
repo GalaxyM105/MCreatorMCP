@@ -31,6 +31,7 @@ public final class McpDisplayHelper {
 
 	public static DisplaySession resolveDisplay(File workspaceFolder) throws IOException, InterruptedException {
 		String configuredDisplay = blankToNull(System.getenv("MCP_DISPLAY"));
+		if (configuredDisplay == null) configuredDisplay = blankToNull(System.getenv("DISPLAY"));
 		boolean forceXvfb = "1".equals(System.getenv("MCP_FORCE_XVFB"))
 				|| Boolean.parseBoolean(System.getenv("MCP_FORCE_XVFB"));
 
