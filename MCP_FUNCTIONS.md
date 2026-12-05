@@ -1750,7 +1750,7 @@ No parameters.
 **Parameters:**
 - `logPath` (`string`, optional) — Optional path to latest.log
 
-**Verification:** **Test:** `default 'run/logs/latest.log` — **Result:** parsed log and summarized errors/warnings **Test:** `default 'run/logs/latest.log` — **Result:** parsed latest server log, summarized errors/warnings
+**Verification:** **Test:** default `run/logs/latest.log` in `boss_showcase` — **Result:** parsed latest server log, summarized errors/warnings, and detected the generator-default `modid-1.0.jar` artifact with `jarExists=true`, `jarName=modid-1.0.jar`, and `errors=0`
 
 ### `verifyServerLoads`
 

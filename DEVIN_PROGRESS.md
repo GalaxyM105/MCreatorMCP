@@ -1,7 +1,7 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. Continue the remaining prioritized backlog on new feature branches off `devin-main`.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. The active work item is generator-default JAR detection in `generateTestReport` on `devin/test-report-jar-detection`; continue the remaining prioritized backlog on new feature branches off `devin-main` after it merges.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
@@ -14,6 +14,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - PR #13 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/13 as squash commit `0bfc361`.
 - PR #14 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/14 as squash commit `ec352ff`.
 - PR #15 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/15 as squash commit `079bc67`.
+- Fixed `generateTestReport` JAR detection so workspaces whose Gradle artifact keeps the generator-default `modid-1.0.jar` name report `jarExists=true`, `jarName=modid-1.0.jar`, and the correct size.
 - Implemented custom projectile ranged AI support: `createAIBehavior`/`addAIGoal` now accept `rangedItemType` and `aiTasksXml`, custom projectile model textures are normalized to `.png`, and the boss workspace now includes a textured `VoidBolt` projectile with trail/impact procedures fired by `VoidTyrant`.
 - Built the boss showcase workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase` with six elements: `VoidTyrant`, `VoidAcolyte`, `VoidEmber`, `VoidShard`, `VoidTyrantArrival`, and `VoidTyrantAura`.
 - Created a GPU-visible boss encounter: scaled hostile boss entity, custom dark void texture with glowing magenta eyes, purple boss bar, two minions, lightning/minion/sound/explosion arrival procedure, repeating ember aura procedure, arena platform, crying-obsidian pillars, and end rods.
@@ -37,7 +38,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - PR #13 is merged and its branch was deleted on GitHub. Skill squash commit: `0bfc361`; feature/review commits included `ec66c12`, `e622d31`, `a531532`, `2f569d1`.
 - PR #14 is merged and its branch was deleted on GitHub. Five-minute video-proof squash commit: `ec352ff`; feature/review commits included `93c4b64`, `f7652be`, `fc03fc7`, `e2943ec`, `ed77723`, `6d2d164`.
 - PR #15 is merged and its branch was deleted on GitHub. Projectile squash commit: `079bc67`; feature/review commits included `9358071`, `1c2ade3`, `0570acd`, `610999e`, `c525856`, `08002c6`, `4842b31`, `ab8546d`, `0bd4556`, `cea53f9`.
-- No active feature branch; continue the prioritized backlog from latest `origin/devin-main`.
+- Active feature branch: `devin/test-report-jar-detection`; implementation commit `ac29ebd` before final documentation.
 - Previous skill work is merged: PR #13 squash `0bfc361`; tracker `ca7d498`.
 - PR #11 is merged and its branch was deleted on GitHub.
 - Arena-structure squash commit: `038a7d4`; feature/review commits included `89146ae`, `e33db83`, `83f9f4c`, `8b76737`, `6a2ea0c`, `69a8107`, `3865d33`.
@@ -213,7 +214,17 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 | DIAGNOSTICS CLEAN | PASS | `generateTestReport` reports `errors=0`; `diagnoseBuildErrors` reports `errorCount=0`; `git diff --check` passes |
 | DOCS | PASS | `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, and `MCP_FUNCTIONS.md` updated on the feature branch |
 
+## Test report JAR detection gate results
+| Gate | Result | Evidence |
+|------|--------|----------|
+| BUILD | PASS | `./gradlew jar` succeeds; no errors/new warnings observed |
+| PLUGIN LOAD | PASS | Feature plugin restarted on GPU `:0`; launcher health reports `mcreatorRunning=true`, `pluginReady=true`, `pluginWorkspace=loaded` |
+| REGRESSION | PASS | `/tmp/mcp_matrix_results_jardetect.json`: 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool status parity with `/tmp/mcp_matrix_results_projectile_final.json` across all 182 tools |
+| FEATURE VERIFICATION | PASS | Runtime `generateTestReport` in `boss_showcase` returned `jarExists=true`, `jarName=modid-1.0.jar`, correct nonzero size, and `errors=0` |
+| VISUAL PROOF | N/A | Non-visual reporting fix; prior five-minute projectile GPU evidence remains `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/voidbolt_projectile_final_5min.mp4` |
+| DIAGNOSTICS CLEAN | PASS | `generateTestReport` reports `errors=0`; `diagnoseBuildErrors` reports `errorCount=0`; `git diff --check` passes |
+| DOCS | PASS | `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, and `MCP_FUNCTIONS.md` updated on the feature branch |
+
 ## Prioritized backlog
 1. Add broader visible-mod showcases: custom blocks/items with recipes, dimensions, and overlays/GUIs.
-2. Improve `generateTestReport` JAR detection for workspaces whose Gradle artifact name remains the generator default `modid-1.0.jar`.
-3. Expand matrix fixtures further so more generic prerequisite-error probes can become positive end-to-end checks.
+2. Expand matrix fixtures further so more generic prerequisite-error probes can become positive end-to-end checks.
