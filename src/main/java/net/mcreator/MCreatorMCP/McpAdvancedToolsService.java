@@ -330,7 +330,12 @@ public class McpAdvancedToolsService {
         createParams.put("elementName", name);
         createParams.put("properties", props);
 
-        return host.createTypedElement(mcreator, "procedure", createParams);
+        McpTypes.ToolResult result = host.createTypedElement(mcreator, "procedure", createParams);
+        if (!Boolean.TRUE.equals(result.getIsError())) {
+            Workspace workspace = mcreator.getWorkspace();
+            if (workspace != null) refreshProcedureMetadata(workspace, name);
+        }
+        return result;
     }
 
     private McpTypes.ToolResult getEventProcedures(Map<String, Object> params) {
@@ -1330,6 +1335,28 @@ public class McpAdvancedToolsService {
         return name;
     }
 
+    private void refreshProcedureMetadata(Workspace workspace, String procedureName) {
+        try {
+            ModElement modElement = workspace.getModElementByName(procedureName);
+            if (modElement == null) return;
+            modElement.setWorkspace(workspace);
+            GeneratableElement ge = modElement.getGeneratableElement();
+            if (ge instanceof net.mcreator.element.types.Procedure procedure) {
+                net.mcreator.blockly.java.BlocklyToProcedure blockly = procedure.getBlocklyToProcedure(new HashMap<>());
+                modElement.putMetadata("dependencies", blockly.getDependencies());
+                Field dependenciesField = net.mcreator.element.types.Procedure.class.getDeclaredField("dependencies");
+                dependenciesField.setAccessible(true);
+                dependenciesField.set(procedure, blockly.getDependencies());
+                if (blockly.getReturnType() != null) {
+                    modElement.putMetadata("return_type", blockly.getReturnType().getName().toLowerCase(Locale.ENGLISH));
+                }
+                workspace.markDirty();
+            }
+        } catch (Exception e) {
+            LOG.warn("Could not refresh procedure metadata for {}: {}", procedureName, e.getMessage());
+        }
+    }
+
     private void createProcedure(String name, String xml) throws Exception {
         Map<String, Object> props = new HashMap<>();
         props.put("procedurexml", xml);
@@ -1338,6 +1365,8 @@ public class McpAdvancedToolsService {
         params.put("properties", props);
         McpTypes.ToolResult result = host.createTypedElement(mcreator, "procedure", params);
         if (Boolean.TRUE.equals(result.getIsError())) throw new RuntimeException("Failed to create procedure " + name);
+        Workspace workspace = mcreator.getWorkspace();
+        if (workspace != null) refreshProcedureMetadata(workspace, name);
     }
 
     private void updateProcedureXml(String name, String xml) {
@@ -1349,6 +1378,7 @@ public class McpAdvancedToolsService {
             if (ge instanceof net.mcreator.element.types.Procedure proc) {
                 proc.procedurexml = xml;
                 workspace.getModElementManager().storeModElement(proc);
+                refreshProcedureMetadata(workspace, name);
                 workspace.markDirty();
             }
         } catch (Exception e) {

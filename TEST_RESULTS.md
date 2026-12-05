@@ -462,3 +462,40 @@ Final validation used `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck` after aut
 | Server properties restoration | inspect `run/server.properties` after verification | `enable-rcon=false`, blank `server-ip`, no persisted verification RCON password |
 
 Final review-fix commits: `3be66252630ba4c5f737d42850f0392d4a88cd8c`, `fa9533289bda75e512a9805b413d5df411422305`, `bf774b4fa9a2cf5fe5c367fe72f43baca2f964d3`, `dac00041f3042e4c61be533d235fb775a92b87c2`, `a5b2349fb5f8fd831ad65cdec81f9e2b917f9bb2`, `1fd208839d1af8ade4ffd8bda9623b0641e88f91`, `dc297831ddaac1a614512051c6a3df65a2113769`.
+
+## Phase 11 — Void Tyrant Boss Showcase and Procedure/Particle Verification (2026-12-05)
+
+Environment: Ubuntu VM with real Xorg on NVIDIA Tesla T4 (`DISPLAY=:0`, driver 580.196.07), MCreator 2026.2 build 33518, generator `neoforge-26.1.2`, workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase`.
+
+| Check | Payload / method | Result |
+|-------|------------------|--------|
+| Plugin build | `./gradlew jar --console=plain` on `devin/boss-showcase` | `BUILD SUCCESSFUL`; warning output matches the `devin-main` baseline (same pre-existing Gradle deprecation notice only) |
+| Plugin load | launcher `launchMCreator` with `gpuDisplay=:0` and boss workspace | 179 unique plugin tools on `:5175`, no duplicates/malformed schemas; launcher exposes 184 aggregate tools on `:5176`; all three workspace resources read successfully; no plugin exceptions |
+| Boss workspace construction | `createTextureSet`, `createParticle`, `createAIBehavior` x2, `createItem`, `updateElementProperties`, `createProcedureAndAttach` x2 | created `VoidTyrant`, `VoidAcolyte`, `VoidEmber`, `VoidShard`, `VoidTyrantArrival`, and `VoidTyrantAura` successfully |
+| Procedure dependency generation | inspect regenerated `VoidTyrantEntity.java` | arrival/aura calls compile with `world, x, y, z` dependencies instead of zero-argument calls |
+| Boss workspace build | direct Gradle `./gradlew build` with `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle` | `BUILD SUCCESSFUL`; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/build/libs/modid-1.0.jar` produced (40K) |
+| Arena/world setup | `verifyInWorld commands` with force-load, air clear, blackstone/obsidian platform, crying-obsidian pillars, end rods | server RCON ready; all 13 commands succeeded |
+| Post-join control | new `postJoinCommands` parameter | `gamemode`, night vision, deterministic player teleport, and boss summon all executed after QuickPlay join; summon returned `Summoned new VoidTyrant` |
+| QuickPlay client join | `verifyInWorld includeClientScreenshot=true joinServer=true recordVideo=true` | client launched on GPU `:0`, joined server as `Dev`; `clientLoaded=true`, `clientJoinedServer=true` |
+| Visual proof | ffmpeg x11grab evidence video | `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_094054.mp4`: h264, 1920x1080, 60 fps, 56.450 s, non-black/non-frozen; shows the custom boss, purple boss bar, moving minions, ember aura particles, and arena |
+| Screenshot corroboration | ImageMagick root-window capture | `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final.png` corroborates the same visible boss encounter |
+| Diagnostics | direct `generateTestReport` and `diagnoseBuildErrors` calls | `generateTestReport` reports `errors=0`; `diagnoseBuildErrors` reports `errorCount=0`; no mod/plugin stack traces in final server log |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_boss_final2.json python3 -u scripts/mcp_test.py matrix` | completed all 179 advertised tools: 118 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
+| Baseline comparison | compare `/tmp/mcp_matrix_results_boss_final2.json` with `/tmp/mcp_matrix_results_final.json` | exact per-tool statuses unchanged: 0 regressions, 0 improvements, 0 exceptions |
+
+### Phase 11 defects found and fixed
+- Living-entity helper input lost explicit textures, omitted the required `.png` suffix in generated texture identifiers, and created an invalid extra `Biped` model layer; base model/texture fields are now preserved correctly and no automatic overlay layer is added.
+- Living-entity visual and bounding-box scale defaults generated as fixed zero procedures, making entities incorrectly scaled; zero/null defaults now become scale `1.0` unless explicitly supplied.
+- Plugin-created procedures did not reliably populate or prime cached Blockly dependency metadata before generation, so entity event calls were emitted with no arguments and failed compilation; creation/update now stores and primes dependency metadata.
+- `verifyInWorld` could only run commands before the client joined, making player-relative scene setup unreliable; `postJoinCommands` now runs once RCON confirms a player is online.
+- Plugin-created particles defaulted to scale zero (`quadSize *= 0f`), making the aura invisible; zero/null particle scale now becomes `1.0`, and the final showcase uses explicit scale `0.5`.
+- `diagnoseBuildErrors` treated ordinary INFO lines containing `RCON` as network errors; only actual network/failure indicators are categorized now.
+- Init-import patching added a wildcard custom-renderer import even when a workspace contained only default-model projectiles and no generated renderer package; imports are now patched only for packages with generated Java sources, and the projectile reproduction builds successfully.
+
+### Evidence paths
+- Video: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_094054.mp4`
+- Screenshot: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final.png`
+- ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_094054_ffmpeg.log`
+- Matrix output: `/tmp/mcp_matrix_results_boss_final2.json`
+
+Phase 11 feature commits before documentation: `0a78d97`, `a2ddc9d`, `8b95dd9`, `4f38304`, `ae11f2a`, `fed159a`, `f574dd4`, `defa3ad`, `846261b`, `90e4bf6`, `204ac1f`.

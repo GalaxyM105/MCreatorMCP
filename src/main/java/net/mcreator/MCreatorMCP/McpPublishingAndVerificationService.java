@@ -610,7 +610,8 @@ public class McpPublishingAndVerificationService {
 				} else if (line.contains("recipe") && (line.contains("Parsing") || line.contains("Unknown") || line.contains("Invalid"))) {
 					err.put("category", "recipe");
 					err.put("suggestion", "Check recipe inputs/outputs reference valid existing items/blocks.");
-				} else if (line.contains("java.net") || line.contains("RCON") || line.contains("Connection refused")) {
+				} else if (line.contains("java.net") || line.contains("Connection refused")
+						|| (line.contains("RCON") && line.toLowerCase(Locale.ROOT).contains("fail"))) {
 					err.put("category", "network");
 					err.put("suggestion", "Verify the server is running and RCON is enabled.");
 				} else if (line.contains("/ERROR") || line.contains("Exception") || line.contains("Caused by")) {

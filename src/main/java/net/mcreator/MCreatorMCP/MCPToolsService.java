@@ -552,8 +552,11 @@ public class MCPToolsService {
 
             generator.generateBase(true);
 
+            List<ModElement> elements = new ArrayList<>(workspace.getModElements());
+            elements.sort(Comparator.comparingInt(me -> me.getType() == ModElementType.PROCEDURE ? 0 : 1));
+
             int generated = 0;
-            for (ModElement me : workspace.getModElements()) {
+            for (ModElement me : elements) {
                 GeneratableElement ge = me.getGeneratableElement();
                 if (ge == null)
                     continue;
@@ -590,6 +593,7 @@ public class MCPToolsService {
         suffixToSubpackage.put("Items.java", ".item");
         suffixToSubpackage.put("MobEffects.java", ".potion");
         suffixToSubpackage.put("Entities.java", ".entity");
+        suffixToSubpackage.put("EntityRenderers.java", ".client.renderer");
         suffixToSubpackage.put("Particles.java", ".client.particle");
         suffixToSubpackage.put("Features.java", ".world.features");
         suffixToSubpackage.put("Potions.java", ".potion");
@@ -609,6 +613,8 @@ public class MCPToolsService {
                 for (Map.Entry<String, String> e : suffixToSubpackage.entrySet()) {
                     if (p.toString().endsWith(e.getKey())) {
                         String targetPkg = pkg.replace(".init", e.getValue());
+                        if (!packageHasJavaSources(srcDir, targetPkg))
+                            break;
                         String importLine = "import " + targetPkg + ".*;";
                         if (!content.contains(importLine)) {
                             content = content.replaceFirst("package [^;]+;", "$0\n\n" + importLine);
@@ -619,6 +625,17 @@ public class MCPToolsService {
                     }
                 }
             }
+        }
+    }
+
+    private boolean packageHasJavaSources(File srcDir, String packageName) {
+        Path packageDir = srcDir.toPath().resolve(packageName.replace('.', '/'));
+        if (!Files.isDirectory(packageDir))
+            return false;
+        try (java.util.stream.Stream<Path> files = Files.list(packageDir)) {
+            return files.anyMatch(p -> p.getFileName().toString().endsWith(".java"));
+        } catch (IOException e) {
+            return false;
         }
     }
 
