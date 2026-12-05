@@ -82,7 +82,7 @@ Do not merge unless every gate passes:
 4. **FEATURE VERIFICATION**: changed capability is exercised end-to-end in-game; mod builds to a JAR; server starts; RCON returns expected results; `generateTestReport` reports no errors.
 5. **VISUAL PROOF**: 1080p60 GPU video at least 5 minutes long and screenshots corroborate the expected visible result, unless the change is strictly non-visual and the PR explains why prior visual evidence is sufficient.
 6. **DIAGNOSTICS CLEAN**: `diagnoseBuildErrors` reports no errors; server logs contain no new mod/plugin exceptions or stack traces. Headless OpenAL audio errors are environmental and exempt.
-7. **DOCS**: `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, and user-facing tool documentation such as `MCP_FUNCTIONS.md` (when applicable) are updated on the feature branch before merge.
+7. **DOCS**: `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, user-facing tool documentation such as `MCP_FUNCTIONS.md` (when applicable), and beginner architecture docs such as `docs/ARCHITECTURE.md` (when behavior or request flow changes) are updated on the feature branch before merge.
 
 ## 8. PR and merge procedure
 
@@ -105,5 +105,6 @@ Before finishing, update and commit documentation on the feature branch:
 - `DEVIN_PROGRESS.md`: current phase, completed PRs/SHAs, branch/PR state, evidence paths, environment state, blockers, and prioritized backlog.
 - `TEST_RESULTS.md`: append the current phase using the established format, including exact commands, evidence paths, verification outputs, and gate results.
 - `MCP_FUNCTIONS.md`: document any new or changed MCP tools/parameters/behavior.
+- `docs/ARCHITECTURE.md` and `README.md`: keep setup, request-flow, terminology, tool-count, and verification requirements synchronized when behavior changes.
 
 If interrupted, leave the workspace safe and record enough state in those files for the next invocation to resume exactly. On the next invocation, start again at step 1.

@@ -12,6 +12,14 @@ Health endpoint:  http://localhost:5176/health
 
 The plugin is expected to expose its own MCP server at http://localhost:5175/mcp
 once MCreator has loaded.
+
+Operational notes:
+- `launchMCreator` accepts `workspacePath` and `gpuDisplay`. `gpuDisplay` should
+  normally be the real Xorg/NVIDIA display `:0` (or match `MCP_DISPLAY`).
+- The launcher forwards plugin tool calls and extends forwarding timeouts for
+  long `verifyInWorld` captures; it does not itself render Minecraft.
+- Environment overrides: `MCP_LAUNCHER_PORT`, `MCP_PLUGIN_PORT`, and
+  `MCP_DISPLAY`.
 """
 
 import json

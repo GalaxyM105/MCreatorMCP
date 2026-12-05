@@ -9,6 +9,9 @@ Workspace used: `MCPTtest7` (Neoforge 1.21.1 generator, mod id `mcptest7`). `MCP
 - MCP endpoint: `http://localhost:5175/mcp`
 - Health endpoint: `http://localhost:5175/health`
 
+
+> **Current-state note (documentation audit, 2026-12-05):** entries in this file are historical phase records. Tool counts and display behavior in older phases reflect the implementation at that time. The current plugin exposes 182 tools; current visual verification uses the real configured Xorg/NVIDIA display (normally `:0`) rather than routine Xvfb verification, and client evidence requirements are documented in `README.md` and `docs/ARCHITECTURE.md`. Historical results below are preserved as evidence of what was tested then, not edited retroactively.
+
 ## Tool Count
 `tools/list` returned **178 tools** after Phase 9 (Phase 8 features plus `exportElement`/`importElement`, `cloneElements`/`renameElements`/`deleteElements`/`searchAndReplace`, `addGradleDependency`/`editAccessTransformer`/`editServerProperties`, real `generateTextureFromPrompt`, advanced mob AI, full Code element editing, and the expanded procedure-template library).
 
