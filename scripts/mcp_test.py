@@ -19,11 +19,12 @@ import sys
 import urllib.request
 import urllib.error
 import tempfile
-import shutil
+import uuid
 
 MCP_URL = os.environ.get("MCP_URL", "http://localhost:5175/mcp")
 OUT = os.environ.get("MCP_OUT", "/tmp/mcp_matrix_results.json")
 PROBE_ROOT = os.environ.get("MCP_PROBE_DIR") or tempfile.mkdtemp(prefix="mcp_matrix_probe_")
+MATRIX_WORKSPACE = os.path.join(PROBE_ROOT, "matrix_workspace_" + uuid.uuid4().hex[:8])
 _id = [0]
 
 
@@ -202,8 +203,9 @@ def wait_for_workspace(workspace_folder, timeout=180):
 
 
 def prepare_isolated_workspace():
-    workspace = os.path.join(PROBE_ROOT, "matrix_workspace")
-    shutil.rmtree(workspace, ignore_errors=True)
+    workspace = MATRIX_WORKSPACE
+    if os.path.exists(workspace):
+        return "refusing to reuse existing matrix workspace: " + workspace
     try:
         r = call_tool("createWorkspace", {
             "workspacePath": workspace,
@@ -267,7 +269,7 @@ def cmd_matrix():
                 if not wait_for_plugin():
                     r = {"status": "exception", "detail": "plugin did not return after workspace open"}
             if name == "buildWorkspace" and r.get("status") == "ok":
-                jar = os.path.join(PROBE_ROOT, "matrix_workspace", "build", "libs", "modid-1.0.jar")
+                jar = os.path.join(MATRIX_WORKSPACE, "build", "libs", "modid-1.0.jar")
                 if not wait_for_file(jar):
                     r = {"status": "exception", "detail": "workspace build did not produce " + jar}
             r["args"] = args
