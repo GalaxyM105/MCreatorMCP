@@ -181,7 +181,8 @@ public class MCPToolsService {
                 objectSchema(), params -> listAnimations(mcreator));
         mcpServer.registerTool("importAnimation", "Import a Java model animation into the workspace",
                 objectSchema(props(
-                        "sourcePath", stringSchema("Source .java animation file")
+                        "sourcePath", stringSchema("Source .java animation file"),
+                        "overwrite", booleanSchema("Replace an existing animation with the same class name")
                 ), "sourcePath"),
                 params -> importAnimation(mcreator, params));
         mcpServer.registerTool("deleteAnimation", "Delete a Java model animation from the workspace",
@@ -2059,6 +2060,10 @@ public class MCPToolsService {
             animationsDir.mkdirs();
             File target = new File(animationsDir, className + ".java");
             boolean replaced = target.exists();
+            boolean overwrite = toBoolean(params.get("overwrite"), false);
+            if (replaced && !overwrite)
+                return createErrorResult("Animation already exists: " + className
+                        + " (set overwrite=true to replace it)");
             Files.writeString(target.toPath(), classSource.toString());
 
             List<String> subanimations = new ArrayList<>();
@@ -2631,6 +2636,10 @@ public class MCPToolsService {
 
     Map<String, Object> objectPropSchema(String description) {
         return Map.of("type", "object", "description", description);
+    }
+
+    Map<String, Object> booleanSchema(String description) {
+        return Map.of("type", "boolean", "description", description);
     }
 
     private Map<String, Object> arraySchema(String description, String itemType) {
