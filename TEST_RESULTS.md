@@ -743,7 +743,7 @@ Phase 19 merged as PR #16 squash commit `62706f3`. Feature/docs commits before f
 
 ## Phase 20 — Void Dimension Creation and In-World Verification (2026-12-05)
 
-Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/void-dimension-showcase`; boss workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase`; implementation commit `a08ec81` before final documentation.
+Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/void-dimension-showcase`; boss workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase`; implementation/review commits included `a08ec81`, `a3f1590`, `eb90bd1`, `9613cf4` before merge.
 
 | Check | Payload / method | Result |
 |-------|------------------|--------|
@@ -756,7 +756,7 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/void
 | In-world feature verification | `verifyInWorld` through launcher `:5176` | PASS; `serverReady=true`, `clientLoaded=true`, `clientJoinedServer=true`, `videoRecorded=true`; 11 setup commands and 3 post-join commands executed; player teleported into `boss_showcase:void_realm` |
 | Visual proof | ffmpeg x11grab on GPU display `:0` | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_realm_final_5min.mp4` is h264, 1920x1080, 60 fps, ffprobe duration 302.25 seconds; corroborating screenshot `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_realm_final.png` shows the purple dimension, VoidStone arena/pillars, boss bar, boss, minions, and particles |
 | Diagnostics | `generateTestReport`, `diagnoseBuildErrors`, copied verification server log | PASS; report `errors=0`; diagnostics `errorCount=0`; zero non-audio exception/error hits in copied verification server log |
-| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_dimension.json python3 -u scripts/mcp_test.py matrix` | PASS; 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_dimension_review.json python3 -u scripts/mcp_test.py matrix` | PASS; 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
 | Baseline comparison | compare with `/tmp/mcp_matrix_results_jardetect.json` | PASS; exact per-tool status parity across all 182 tools: 0 missing tools, 0 status differences, 0 regressions |
 | Whitespace validation | `git diff --check` | PASS |
 
@@ -766,8 +766,14 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/void
 - Video: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_realm_final_5min.mp4`
 - Screenshot: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_realm_final.png`
 - Contact-sheet inspection artifact: `/tmp/voidrealm_contact.png`
-- Matrix output: `/tmp/mcp_matrix_results_dimension.json`; isolated probe root `/tmp/mcp_matrix_probe_nwtxo5_u`
-- Baseline comparison: `/tmp/mcp_matrix_dimension_compare.txt`
+- Matrix output: `/tmp/mcp_matrix_results_dimension_review.json`; isolated probe root `/tmp/mcp_matrix_probe_yx38kvsp`
+- Baseline comparison: `/tmp/mcp_matrix_dimension_review_compare.txt`
 - Final diagnostics: `/tmp/voidrealm-final-diagnostics.txt`
 
-Phase 20 feature commits before final documentation: `a08ec81`.
+Phase 20 feature/review commits before merge: `a08ec81`, `a3f1590`, `eb90bd1`, `9613cf4`.
+
+### Review-fix verification
+- Concrete blockstates: temporary `DimensionDefaultProbe` with omitted/default filler and explicit `minecraft:stone` now stores `Blocks.STONE#0`; regenerated JSON emits `"default_block": {"Name": "minecraft:stone"}` instead of `minecraft:air`.
+- Biome reverse-mapping: temporary `DimensionDefaultProbe` updated with `minecraft:snowy_plains` stores MCreator key `snowy_tundra`; regenerated JSON emits `"biome": "snowy_plains"`.
+- Probe evidence: `/tmp/dimension-fix-probe.txt`; probe element was deleted and regeneration restored the boss workspace to 12 elements.
+- Final workspace build after review fixes: `BUILD SUCCESSFUL`; final `generateTestReport` `errors=0`; final `diagnoseBuildErrors` `errorCount=0`.
