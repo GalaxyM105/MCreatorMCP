@@ -1780,7 +1780,7 @@ No parameters.
 - `rconPassword` (`string`, optional) — RCON password (default: random per verification run)
 - `timeoutSeconds` (`string`, optional) — Timeout in seconds (default 180)
 
-**Verification:** **Test:** `void_tyrant_boss_final` on display `:0` — **Result:** all 13 arena commands and all 4 post-join commands succeeded, QuickPlay joined as `Dev`, deterministic teleport and `summon boss_showcase:void_tyrant` succeeded, `clientJoinedServer=true`, screenshot captured, and 1920x1080 60 fps MP4 evidence recorded for 53.984 seconds showing the boss, boss bar, minions, particles, and arena
+**Verification:** **Test:** `void_tyrant_boss_final` on display `:0` — **Result:** all 13 arena commands and all 4 post-join commands succeeded, QuickPlay joined as `Dev`, deterministic teleport and `summon boss_showcase:void_tyrant` succeeded, `clientJoinedServer=true`, screenshot captured, and 1920x1080 60 fps MP4 evidence recorded for 56.450 seconds showing the boss, boss bar, minions, particles, and arena
 
 ### `verifyClientInGame`
 

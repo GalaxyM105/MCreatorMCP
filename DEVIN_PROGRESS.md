@@ -25,6 +25,9 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
   - `ae11f2a` Run verification commands after client join
   - `fed159a` Default particle scale to visible size
   - `f574dd4` Avoid false positive RCON diagnostics
+  - `defa3ad` Generate procedures before dependent elements
+  - `846261b` Reject unusable post-join verification commands
+  - `90e4bf6` Patch entity renderer imports
 - Generated procedure calls are correct in `VoidTyrantEntity.java`: `VoidTyrantArrivalProcedure.execute(world, this.getX(), this.getY(), this.getZ())` and `VoidTyrantAuraProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ())`.
 - Boss workspace direct Gradle build passes with `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle`.
 
@@ -46,16 +49,16 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 | PLUGIN LOAD | PASS | MCreator runs on GPU `:0`; 179 unique plugin tools on `:5175`; launcher exposes 184 aggregate tools on `:5176`; schemas/resources pass; no plugin exceptions in the MCreator log |
 | REGRESSION | PASS | Full 179-tool matrix: 118 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool status comparison with `/tmp/mcp_matrix_results_final.json` found 0 regressions and 0 improvements |
 | FEATURE VERIFICATION | PASS | Boss workspace mod builds to `modid-1.0.jar`; server starts; all 13 arena RCON commands and all 4 post-join commands succeed; `summon boss_showcase:void_tyrant 20 71 24` returns `Summoned new VoidTyrant` |
-| VISUAL PROOF | PASS | `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_092529.mp4`: h264, 1920x1080, 60 fps, 53.984 s; shows the boss bar, visible custom-textured boss, minions moving, purple ember aura particles, and arena |
+| VISUAL PROOF | PASS | `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_094054.mp4`: h264, 1920x1080, 60 fps, 56.450 s; shows the boss bar, visible custom-textured boss, minions moving, purple ember aura particles, and arena |
 | DIAGNOSTICS CLEAN | PASS | `generateTestReport` reports `errors=0`; `diagnoseBuildErrors` reports `errorCount=0`; no mod/plugin exceptions or stack traces in the final server log |
 | DOCS | PASS | `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, and `MCP_FUNCTIONS.md` updated on the feature branch |
 
 ## Video evidence
-- Primary boss evidence: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_092529.mp4`
-  - h264, 1920x1080, 60 fps, 53.984 seconds, non-black/non-frozen Minecraft multiplayer footage.
+- Primary boss evidence: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_094054.mp4`
+  - h264, 1920x1080, 60 fps, 56.450 seconds, non-black/non-frozen Minecraft multiplayer footage.
   - Shows the custom `VoidTyrant` boss with purple boss bar, custom dark texture/glowing eyes, moving acolyte minions, visible ember aura particles, blackstone/obsidian arena, crying-obsidian pillars, and end rods.
 - Corroborating screenshot: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final.png`
-- ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_092529_ffmpeg.log`
+- ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_094054_ffmpeg.log`
 - Prior GPU evidence from PR #7: `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck/run/logs/evidence/gpu_final_visual_20261205_085840.mp4`
 - Videos are evidence artifacts only and are intentionally ignored by git.
 
@@ -63,7 +66,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - `verifyInWorld` final result: `serverReady=true`, `clientLoaded=true`, `clientJoinedServer=true`, `videoRecorded=true`.
 - RCON `list` response: `There are 1 of a max of 20 players online: Dev`.
 - Post-join responses include `Teleported Dev to 20.500000, 71.000000, 17.500000` and `Summoned new VoidTyrant`.
-- Matrix output: `/tmp/mcp_matrix_results_boss.json`; baseline comparison input: `/tmp/mcp_matrix_results_final.json`.
+- Matrix output: `/tmp/mcp_matrix_results_boss_final.json`; baseline comparison input: `/tmp/mcp_matrix_results_final.json`.
 
 ## Prioritized backlog
 1. Expand regression harness fixtures so generic matrix probes have valid prerequisites without corrupting the active workspace or depending on `/tmp` state.
