@@ -1965,8 +1965,10 @@ public class MCPToolsService {
             File modelsDir = workspace.getFolderManager().getModelsDir();
             List<Map<String, Object>> models = new ArrayList<>();
             if (modelsDir.exists() && modelsDir.isDirectory()) {
-                for (File f : modelsDir.listFiles()) {
-                    if (f.isFile()) {
+                Path animationsDir = modelsDir.toPath().resolve("animations");
+                try (java.util.stream.Stream<Path> paths = Files.walk(modelsDir.toPath())) {
+                    for (Path path : paths.filter(Files::isRegularFile).filter(path -> !path.startsWith(animationsDir)).toList()) {
+                        File f = path.toFile();
                         Map<String, Object> map = new HashMap<>();
                         map.put("name", f.getName());
                         map.put("path", f.getAbsolutePath());
@@ -2125,6 +2127,11 @@ public class MCPToolsService {
             if (!source.exists()) return createErrorResult("Source file not found: " + sourcePath);
 
             File modelsDir = workspace.getFolderManager().getModelsDir();
+            if (modelName.endsWith(".java")) {
+                String javaModelsKey = workspace.getGeneratorConfiguration().getJavaModelsKey();
+                if (!"legacy".equals(javaModelsKey))
+                    modelsDir = new File(modelsDir, javaModelsKey);
+            }
             modelsDir.mkdirs();
             File target = new File(modelsDir, modelName);
             java.nio.file.Files.copy(source.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
@@ -2145,7 +2152,13 @@ public class MCPToolsService {
             Workspace workspace = mcreator.getWorkspace();
             if (workspace == null) return createErrorResult("No workspace loaded");
 
-            File target = new File(workspace.getFolderManager().getModelsDir(), modelName);
+            File modelsDir = workspace.getFolderManager().getModelsDir();
+            if (modelName.endsWith(".java")) {
+                String javaModelsKey = workspace.getGeneratorConfiguration().getJavaModelsKey();
+                if (!"legacy".equals(javaModelsKey))
+                    modelsDir = new File(modelsDir, javaModelsKey);
+            }
+            File target = new File(modelsDir, modelName);
             if (!target.exists()) return createErrorResult("Model not found: " + target.getAbsolutePath());
 
             target.delete();
