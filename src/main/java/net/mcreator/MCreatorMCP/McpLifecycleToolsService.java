@@ -247,7 +247,8 @@ public class McpLifecycleToolsService {
 				params -> runTestScenario(params));
 		mcpServer.registerTool("verifyInWorld", "Run an in-world verification: start a server, execute place/break/inspect commands via RCON, and optionally capture client screenshot/video evidence",
 				host.objectSchema(host.props(
-						"commands", host.objectPropSchema("List of in-game commands to run via RCON"),
+						"commands", host.objectPropSchema("List of in-game commands to run via RCON before the client joins"),
+						"postJoinCommands", host.objectPropSchema("Optional list of in-game commands to run once the client has joined"),
 						"includeClientScreenshot", host.stringSchema("Also launch the client and capture a screenshot (true/false, default false)"),
 						"joinServer", host.stringSchema("Use QuickPlay to join the verification server automatically (true/false, default true)"),
 						"recordVideo", host.stringSchema("Capture 1080p60 MP4 evidence with ffmpeg when the client launches (true/false, default true)"),
@@ -2118,6 +2119,11 @@ public class McpLifecycleToolsService {
 		if (commandsObj instanceof List<?> list) {
 			for (Object o : list) commands.add(String.valueOf(o));
 		}
+		Object postJoinCommandsObj = params.get("postJoinCommands");
+		List<String> postJoinCommands = new ArrayList<>();
+		if (postJoinCommandsObj instanceof List<?> list) {
+			for (Object o : list) postJoinCommands.add(String.valueOf(o));
+		}
 
 		Process server = null;
 		Process client = null;
@@ -2250,6 +2256,14 @@ public class McpLifecycleToolsService {
 										&& !listResponse.contains("There are 0")) {
 									clientJoined = true;
 									result.put("playerListResponse", listResponse.trim());
+									if (!postJoinCommands.isEmpty()) {
+										List<String> postJoinResponses = new ArrayList<>();
+										for (String command : postJoinCommands) {
+											String response = rconCheck.sendCommand(command);
+											postJoinResponses.add(command + " -> " + (response == null ? "" : response.trim()));
+										}
+										result.put("postJoinResponses", postJoinResponses);
+									}
 								}
 							}
 						} catch (Exception ignored) {
