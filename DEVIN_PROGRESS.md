@@ -1,68 +1,72 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. The active feature branch is `devin/gpu-video-evidence`, implementing GPU-display rendering plus screenshot/video evidence and the workspace/bootstrap fixes needed to exercise it end-to-end.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. The active feature branch is `devin/boss-showcase`, implementing the first visible boss encounter and fixing the plugin defects needed to build, verify, and capture it end-to-end.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
-- Initialized this tracker on `devin-main` in commit `30842cc`.
-- Added shared GPU display/video evidence helper (`McpDisplayHelper`); default display is `MCP_DISPLAY`, inherited `DISPLAY`, or `:0`, with Xvfb only when `MCP_FORCE_XVFB=1` is explicitly set.
-- Added 1080p60 ffmpeg x11grab recording to `verifyInWorld` and `verifyClientInGame`; NVENC is runtime-probed before use, with libx264 fallback.
-- Added QuickPlay server auto-join support to `verifyInWorld`, including server-port detection, RCON `list` join verification, and client window sizing/activation.
-- Added `createWorkspace`; validated creation/opening of `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck` with generator `neoforge-26.1.2`.
-- Fixed launcher GPU launch behavior and MCreator process detection; fixed noisy stdio `Stream closed` logging for GUI launches.
-- Hardened verification servers: generated per-run RCON passwords, loopback binding during tests, byte-for-byte server.properties restoration, and failure when QuickPlay does not join.
-- Built the final validation mod successfully: `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck/build/libs/modid-1.0.jar`.
-- GPU verification passed: `nvidia-smi` reports Tesla T4 driver 580.196.07; `DISPLAY=:0 glxinfo -B` reports NVIDIA Corporation / Tesla T4.
+- PR #7 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/7 as squash commit `c814630`.
+- Built the boss showcase workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase` with six elements: `VoidTyrant`, `VoidAcolyte`, `VoidEmber`, `VoidShard`, `VoidTyrantArrival`, and `VoidTyrantAura`.
+- Created a GPU-visible boss encounter: scaled hostile boss entity, custom dark void texture with glowing magenta eyes, purple boss bar, two minions, lightning/minion/sound/explosion arrival procedure, repeating ember aura procedure, arena platform, crying-obsidian pillars, and end rods.
+- Fixed living-entity texture preservation, `.png` suffix handling, invalid generated `Biped` overlay layers, and zero default visual/bounding-box scales.
+- Fixed procedure dependency metadata/cache population so generated entity event code calls procedures with `world, x, y, z` arguments and compiles on the first regeneration cycle.
+- Added `postJoinCommands` to `verifyInWorld`, allowing RCON commands to run after the QuickPlay client joins; this enabled deterministic teleporting and boss summoning in the recorded scene.
+- Fixed particle scale defaulting so plugin-created particles are visible instead of generating `quadSize *= 0f`.
+- Fixed `diagnoseBuildErrors` so ordinary INFO lines about RCON startup/shutdown are not false-positive network errors.
+- Built the showcase mod successfully: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/build/libs/modid-1.0.jar` (40K, SHA-256 `f6be0614d5dc1400fc9039f6366e60624ff3a35b257e6f0cd28e53d23d5bcf44`).
 
 ## Current state
-- PR #7 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/7
-- Squash merge commit: `c814630` (`Add GPU display video verification support (#7)`).
-- Latest validated feature-branch commit before squash: `dc297831ddaac1a614512051c6a3df65a2113769` (`dc29783`); docs commit `97678c0` was included in the squash.
-- Active work: next backlog item is the first impressive boss/showcase encounter.
+- Active feature branch: `devin/boss-showcase`
+- Feature commits before this documentation update:
+  - `0a78d97` Fix living entity texture and scale defaults
+  - `a2ddc9d` Keep base entity texture out of model layers
+  - `8b95dd9` Refresh procedure dependency metadata
+  - `4f38304` Prime procedure dependency cache
+  - `ae11f2a` Run verification commands after client join
+  - `fed159a` Default particle scale to visible size
+  - `f574dd4` Avoid false positive RCON diagnostics
+- Generated procedure calls are correct in `VoidTyrantEntity.java`: `VoidTyrantArrivalProcedure.execute(world, this.getX(), this.getY(), this.getZ())` and `VoidTyrantAuraProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ())`.
+- Boss workspace direct Gradle build passes with `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle`.
 
 ## Environment state
 - Repository: `/home/ubuntu/repos/MCreatorMCP`
-- Branch: `devin-main`
+- Baseline `devin-main` worktree: `/tmp/mcreator-mcp-base`
 - MCreator install: `/home/ubuntu/repos/MCreator20262`
 - Plugin install path: `/home/ubuntu/repos/MCreator20262/plugins/MCreatorMCP.zip`
-- Final validation workspace: `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck`
+- Boss validation workspace: `/home/ubuntu/MCreatorWorkspaces/boss_showcase`
 - Plugin endpoint: `http://localhost:5175/mcp`; launcher endpoint: `http://localhost:5176/mcp`
 - GPU: NVIDIA Tesla T4, driver 580.196.07, 15360 MiB VRAM
-- Xorg display: `:0` at 1920x1080; systemd helper `mcp-display-1080p.service` installed on this VM
-- FFmpeg: installed, with `h264_nvenc` encoder available
-- xdotool: `/opt/.devin/package/custom_binaries/xdotool`
-- ImageMagick `import`: `/usr/bin/import`
-- Gradle mirror init script: `/home/ubuntu/.mcreator/gradle/init.d/maven-central-mirror.gradle`
-- Direct workspace Gradle commands must use `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle` to reuse MCreator's cache.
+- Xorg display: `:0` at 1920x1080; ffmpeg x11grab evidence capture working
+- Direct workspace Gradle commands must use `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle`.
 
-## Final gate results at `dc29783`
+## Boss showcase gate results
 | Gate | Result | Evidence |
 |------|--------|----------|
-| BUILD | PASS | `./gradlew jar` successful; no new warning categories vs `devin-main` baseline |
-| PLUGIN LOAD | PASS | MCreator on GPU `:0`; 179 unique tools on `:5175`; launcher on `:5176`; no plugin exceptions |
-| REGRESSION | PASS | Final full matrix: 118 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; `verifyServerLoads` improved from timeout to ok with `errorCount=0` |
-| FEATURE VERIFICATION | PASS | Final workspace mod built; server started; 8/8 RCON commands succeeded; QuickPlay client joined |
-| VISUAL PROOF | PASS | `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck/run/logs/evidence/gpu_final_visual_20261205_085840.mp4`: h264, 1920x1080, 60 fps, 58.167 s; screenshot shows custom block walls in multiplayer |
-| DIAGNOSTICS CLEAN | PASS | No `/ERROR`, plugin exceptions, or mod/plugin stack traces in final server log; only vanilla command ambiguity warnings |
+| BUILD | PASS | `./gradlew jar` succeeds on the feature branch; warning output matches the `devin-main` baseline (same pre-existing Gradle deprecation notice only) |
+| PLUGIN LOAD | PASS | MCreator runs on GPU `:0`; 179 unique plugin tools on `:5175`; launcher exposes 184 aggregate tools on `:5176`; schemas/resources pass; no plugin exceptions in the MCreator log |
+| REGRESSION | PASS | Full 179-tool matrix: 118 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool status comparison with `/tmp/mcp_matrix_results_final.json` found 0 regressions and 0 improvements |
+| FEATURE VERIFICATION | PASS | Boss workspace mod builds to `modid-1.0.jar`; server starts; all 13 arena RCON commands and all 4 post-join commands succeed; `summon boss_showcase:void_tyrant 20 71 24` returns `Summoned new VoidTyrant` |
+| VISUAL PROOF | PASS | `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_092529.mp4`: h264, 1920x1080, 60 fps, 53.984 s; shows the boss bar, visible custom-textured boss, minions moving, purple ember aura particles, and arena |
+| DIAGNOSTICS CLEAN | PASS | `generateTestReport` reports `errors=0`; `diagnoseBuildErrors` reports `errorCount=0`; no mod/plugin exceptions or stack traces in the final server log |
 | DOCS | PASS | `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, and `MCP_FUNCTIONS.md` updated on the feature branch |
 
 ## Video evidence
-- Primary final evidence: `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck/run/logs/evidence/gpu_final_visual_20261205_085840.mp4`
-  - h264, 1920x1080, 60 fps, 58.167 seconds, non-black/non-frozen Minecraft multiplayer footage.
-  - Shows the custom `mcp_finalcheck:final_gpu_block` grid-textured walls after QuickPlay join.
-- Corroborating screenshot: `/tmp/gpu_final_visual.png`
-- ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck/run/logs/evidence/gpu_final_visual_20261205_085840_ffmpeg.log`
-- Earlier showcase evidence retained: `/home/ubuntu/MCreatorWorkspaces/mcp_showcase/run/logs/evidence/gpu_block_visual_final_20261205_083246.mp4`
+- Primary boss evidence: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_092529.mp4`
+  - h264, 1920x1080, 60 fps, 53.984 seconds, non-black/non-frozen Minecraft multiplayer footage.
+  - Shows the custom `VoidTyrant` boss with purple boss bar, custom dark texture/glowing eyes, moving acolyte minions, visible ember aura particles, blackstone/obsidian arena, crying-obsidian pillars, and end rods.
+- Corroborating screenshot: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final.png`
+- ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_092529_ffmpeg.log`
+- Prior GPU evidence from PR #7: `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck/run/logs/evidence/gpu_final_visual_20261205_085840.mp4`
 - Videos are evidence artifacts only and are intentionally ignored by git.
 
 ## Feature verification snapshot
 - `verifyInWorld` final result: `serverReady=true`, `clientLoaded=true`, `clientJoinedServer=true`, `videoRecorded=true`.
 - RCON `list` response: `There are 1 of a max of 20 players online: Dev`.
-- RCON custom-block fill commands succeeded: 558/558/522/522 blocks.
-- Server properties after verification had `enable-rcon=false` and blank `server-ip`, confirming restoration.
+- Post-join responses include `Teleported Dev to 20.500000, 71.000000, 17.500000` and `Summoned new VoidTyrant`.
+- Matrix output: `/tmp/mcp_matrix_results_boss.json`; baseline comparison input: `/tmp/mcp_matrix_results_final.json`.
 
 ## Prioritized backlog
-1. Build the first impressive boss/showcase encounter (boss entity, model/texture, particles/procedures) using the verified GPU video evidence workflow.
-2. Expand regression harness fixtures so generic matrix probes have valid prerequisites without corrupting the active workspace.
-3. Investigate richer boss visuals: custom models/animations, boss bars/overlays, particle procedures, minion waves, and arena structures.
+1. Expand regression harness fixtures so generic matrix probes have valid prerequisites without corrupting the active workspace or depending on `/tmp` state.
+2. Build richer boss visuals: custom animated entity models, attack-phase procedures, boss loot/drop use for `VoidShard`, and arena structures generated as mod structures.
+3. Add broader visible-mod showcases: custom blocks/items with recipes, dimensions, structures, overlays/GUIs, and projectile/ability effects.
+4. Improve `generateTestReport` JAR detection for workspaces whose Gradle artifact name remains the generator default `modid-1.0.jar`.

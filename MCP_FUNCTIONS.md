@@ -573,7 +573,7 @@ No parameters.
 - `elementName` (`string`, required) — Name of the new Particle
 - `properties` (`object`, optional) — Customization properties for the Particle
 
-**Verification:** Registered and exercised as part of the `MCPTtest7` workspace build/regenerate/runServer cycle; no isolated table entry recorded.
+**Verification:** **Test:** `elementName=VoidEmber` in `boss_showcase` — **Result:** created particle element, corrected visible scale default, and rendered a purple ember aura in the final 1080p60 GPU boss video
 
 ### `createPlant`
 
@@ -737,7 +737,7 @@ No parameters.
 - `procedureName` (`string`, required) — New procedure name
 - `xml` (`string`, optional) — Blockly XML (optional)
 
-**Verification:** **Test:** `procedureName=ClickableItem_RightAir', 'elementName=ClickableItem', 'eventType=onRightClickedInAir` — **Result:** created procedure and linked it to item event in one call; generated `ClickableItem_RightAirProcedure.class` and `ClickableItem_OnRightClickedInAirProcedure.class`
+**Verification:** **Test:** `VoidTyrantArrival` on `onInitialSpawn` and `VoidTyrantAura` on `onMobTickUpdate` — **Result:** procedures linked to the boss, generated dependency-correct calls, compiled, spawned lightning/minions/sound/explosion, and emitted the visible ember aura in-game
 
 ### `createTag`
 
@@ -1239,7 +1239,7 @@ No parameters.
 - `rangedAttackRadius` (`string`, optional) — Ranged attack radius
 - `texture` (`string`, optional) — Texture name
 
-**Verification:** **Test:** `elementName=AIZombieMob', 'aiBase=Zombie', 'mobBehaviourType=Mob', 'mobCreatureType=MONSTER', 'health=20', 'attackStreng...` — **Result:** created hostile `LivingEntity` with AI settings
+**Verification:** **Test:** `elementName=VoidTyrant` and `VoidAcolyte` in `boss_showcase` — **Result:** created hostile scaled boss/minion entities with preserved custom texture, boss bar settings, compiled generated code, and visible in-game rendering in the final GPU video
 
 ### `addAIGoal`
 
@@ -1768,7 +1768,8 @@ No parameters.
 **Description:** Run an in-world verification: start a server, execute place/break/inspect commands via RCON, and optionally capture client screenshot/video evidence on the configured GPU display
 
 **Parameters:**
-- `commands` (`object`, required) — List of in-game commands to run via RCON
+- `commands` (`object`, required) — List of in-game commands to run via RCON before the client joins
+- `postJoinCommands` (`object`, optional) — Optional list of in-game commands to run once the client has joined
 - `includeClientScreenshot` (`string`, optional) — Also launch the client and capture a screenshot (true/false, default false)
 - `joinServer` (`string`, optional) — Use QuickPlay to join the verification server automatically (true/false, default true)
 - `recordVideo` (`string`, optional) — Capture 1080p60 MP4 evidence with ffmpeg when the client launches (true/false, default true)
@@ -1779,7 +1780,7 @@ No parameters.
 - `rconPassword` (`string`, optional) — RCON password (default: random per verification run)
 - `timeoutSeconds` (`string`, optional) — Timeout in seconds (default 180)
 
-**Verification:** **Test:** `gpu_final_visual` on display `:0` — **Result:** server RCON commands force-loaded chunks and filled `mcp_finalcheck:final_gpu_block` walls successfully (558/558/522/522 blocks), QuickPlay joined as `Dev`, `clientJoinedServer=true`, screenshot captured, and 1920x1080 60 fps MP4 evidence recorded for 58.9 seconds
+**Verification:** **Test:** `void_tyrant_boss_final` on display `:0` — **Result:** all 13 arena commands and all 4 post-join commands succeeded, QuickPlay joined as `Dev`, deterministic teleport and `summon boss_showcase:void_tyrant` succeeded, `clientJoinedServer=true`, screenshot captured, and 1920x1080 60 fps MP4 evidence recorded for 53.984 seconds showing the boss, boss bar, minions, particles, and arena
 
 ### `verifyClientInGame`
 
