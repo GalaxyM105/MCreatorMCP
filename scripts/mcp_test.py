@@ -11,6 +11,13 @@ Usage:
 Environment:
     MCP_URL   plugin endpoint (default http://localhost:5175/mcp)
     MCP_OUT   results file    (default /tmp/mcp_matrix_results.json)
+    MCP_PROBE_DIR  parent for the isolated disposable matrix workspace
+                   (default: a fresh /tmp/mcp_matrix_probe_* directory)
+
+Matrix behavior:
+    The matrix creates a unique workspace per run, exercises every advertised
+    tool once with deterministic low-risk fixtures, restores the previously open
+    workspace, and records per-tool statuses for exact regression comparisons.
 """
 
 import json

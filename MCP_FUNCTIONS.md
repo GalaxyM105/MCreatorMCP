@@ -1,8 +1,8 @@
 # MCreatorMCP Tool Catalog
 
-This document lists every MCP tool exposed by the MCreatorMCP plugin introduced in PR #1, grouped by functional category. Each entry includes the tool description, JSON input parameters, and how it was verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418). For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
+This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
-- **Total tools:** 179
+- **Total tools:** 182
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -205,6 +205,15 @@ No parameters.
 No parameters.
 
 **Verification:** **Test:** `no args` — **Result:** returned `MCPTtest7` recent entry with path/version
+
+### `openWorkspace`
+
+**Description:** Open an MCreator workspace, or rebind the MCP server to that workspace if it is already open
+
+**Parameters:**
+- `workspacePath` (`string`, required) — Path to the workspace folder or `.mcreator` file
+
+**Verification:** **Test:** reopening an already-open regression workspace — **Result:** returned `Rebound MCP server to already-open workspace` and did not create a duplicate MCreator window
 
 ### `listInstalledPlugins`
 

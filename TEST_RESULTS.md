@@ -9,6 +9,9 @@ Workspace used: `MCPTtest7` (Neoforge 1.21.1 generator, mod id `mcptest7`). `MCP
 - MCP endpoint: `http://localhost:5175/mcp`
 - Health endpoint: `http://localhost:5175/health`
 
+
+> **Current-state note (documentation audit, 2026-12-05):** entries in this file are historical phase records. Tool counts and display behavior in older phases reflect the implementation at that time. The current plugin exposes 182 tools; current visual verification uses the real configured Xorg/NVIDIA display (normally `:0`) rather than routine Xvfb verification, and client evidence requirements are documented in `README.md` and `docs/ARCHITECTURE.md`. Historical results below are preserved as evidence of what was tested then, not edited retroactively.
+
 ## Tool Count
 `tools/list` returned **178 tools** after Phase 9 (Phase 8 features plus `exportElement`/`importElement`, `cloneElements`/`renameElements`/`deleteElements`/`searchAndReplace`, `addGradleDependency`/`editAccessTransformer`/`editServerProperties`, real `generateTextureFromPrompt`, advanced mob AI, full Code element editing, and the expanded procedure-template library).
 
@@ -777,3 +780,27 @@ Phase 20 feature/review commits before merge: `a08ec81`, `a3f1590`, `eb90bd1`, `
 - Biome reverse-mapping: temporary `DimensionDefaultProbe` updated with `minecraft:snowy_plains` stores MCreator key `snowy_tundra`; regenerated JSON emits `"biome": "snowy_plains"`.
 - Probe evidence: `/tmp/dimension-fix-probe.txt`, `/tmp/dimension-fix3-probe.txt`; probe elements were deleted and regeneration restored the boss workspace to 12 elements. Quartz input resolved to `Blocks.QUARTZ_BLOCK#3`; wildcard stone slab input resolved to `Blocks.STONE_SLAB#3`.
 - Final workspace build after review fixes: `BUILD SUCCESSFUL`; final `generateTestReport` `errors=0`; final `diagnoseBuildErrors` `errorCount=0`.
+
+
+## Phase 21 — Beginner Documentation and Comment-Quality Pass (2026-12-05)
+
+Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/docs-comment-quality`; boss workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase`; implementation commits before final documentation: `b6420a3`, `94eb4c1`.
+
+| Check | Payload / method | Result |
+|-------|------------------|--------|
+| Plugin build | `./gradlew jar` | PASS; `BUILD SUCCESSFUL` after adding JavaDoc/package docs |
+| Behavior preservation | strip comments/whitespace from modified pre-existing Java files and compare with `origin/devin-main` | PASS; 9 files compared, 0 non-comment code differences (`/tmp/docs_behavior_preservation.txt`) |
+| Plugin/launcher load | feature ZIP installed, MCreator/launcher restarted on GPU `:0` | PASS; plugin health reports workspace loaded on `:5175`; launcher health reports `mcreatorRunning=true`, `pluginReady=true`, `pluginWorkspace=loaded` |
+| Tool catalog smoke | `python3 scripts/mcp_test.py list` | PASS; 182 tools, no duplicate names, no malformed schemas (`/tmp/docs-tools-list.txt`) |
+| Resources smoke | `python3 scripts/mcp_test.py resources` | PASS; all three workspace resources read successfully (`/tmp/docs-resources.txt`) |
+| Documentation/schema audit | compare `MCP_FUNCTIONS.md` sections/parameters against live `tools/list` schemas | PASS; 182 live unique tools, 0 missing docs, 0 stale docs, 0 parameter-name or required-flag mismatches (`/tmp/docs_schema_audit.txt`) |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_docs.json python3 -u scripts/mcp_test.py matrix` | PASS; 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips across all 182 tools; isolated probe `/tmp/mcp_matrix_probe_feie2apa` |
+| Diagnostics | `generateTestReport`, `diagnoseBuildErrors` | PASS; report `errors=0`; diagnostics `errorCount=0` (`/tmp/docs-final-diagnostics.txt`) |
+| Visual proof | N/A | Comment/documentation-only behavior-preserving change; no runtime Minecraft behavior or rendering path changed |
+| Whitespace validation | `git diff --check` | PASS |
+
+### Documentation audit outcomes
+- Added `docs/ARCHITECTURE.md` plus package-level orientation for the main plugin and MCP protocol packages.
+- Added beginner-oriented JavaDoc/comments for plugin lifecycle, request routing, workspace rebinding/EDT rules, element creation/regeneration, model import storage, property normalization, generator mappings, blockstate subtypes, RCON verification, GPU display handling, and `verifyInWorld` phases.
+- Corrected stale user-facing documentation: Java 25/MCreator 2026.x prerequisites, current 182-tool count, typed tool names, `openWorkspace` catalog entry, model storage behavior, GPU display/evidence requirements, and current `verifyInWorld`/`verifyClientInGame` parameters.
+- Preserved historical `TEST_RESULTS.md` entries and added a current-state note instead of rewriting old evidence.

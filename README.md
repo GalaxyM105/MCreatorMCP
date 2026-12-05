@@ -31,8 +31,8 @@ A lightweight Model Context Protocol (MCP) server implementation for MCreator th
 ## Quick Start
 
 ### Prerequisites
-- Java 21+
-- MCreator 2025.2+
+- Java 25 (the bundled MCreator JDK is sufficient)
+- MCreator 2026.2 or compatible 2026.x install
 - Git (for development)
 
 ### Installation
@@ -76,6 +76,12 @@ Default launcher endpoints:
 
 The launcher exposes `launchMCreator`, `openMCreator`, `listMCreatorInstallations`, `getMCreatorStatus`, and `stopMCreator`. After `launchMCreator` starts MCreator and the plugin, all other tool and resource calls are transparently proxied to the plugin at `http://localhost:5175/mcp`.
 
+## Visual Verification and GPU Display
+
+Client-facing verification (`verifyInWorld` with client evidence and `verifyClientInGame`) is designed for a real Xorg display backed by the NVIDIA GPU. Set `MCP_DISPLAY` (normally `:0`) when the default `DISPLAY` is not correct. Do not use Xvfb, llvmpipe, or Wayland for final visual proof: black, frozen, or wrong-content video is a failure, not a pass. Long review evidence should use `captureSeconds` of at least 300 so the resulting 1920x1080/60 fps MP4 is at least five minutes long.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for a beginner-oriented map of the plugin, central request flows, and MCreator-specific terminology.
+
 ## Architecture
 
 ### Simplified Direct Integration
@@ -105,9 +111,14 @@ MCreatorMCP/
 ├── launcher/
 │   └── mcp_launcher.py              # Standalone MCP launcher / cold-start proxy
 ├── src/main/java/net/mcreator/MCreatorMCP/
-│   ├── MCreatorMCP.java              # Main plugin entry point
-│   ├── MCPToolsService.java          # MCreator tool implementations
-│   └── mcp/                          # MCP server implementation
+│   ├── MCreatorMCP.java              # Main plugin entry point and lifecycle owner
+│   ├── MCPToolsService.java          # Workspace/element/build/asset tools
+│   ├── McpAdvancedToolsService.java  # Compound workflows, procedures, AI, templates
+│   ├── McpLifecycleToolsService.java # Lifecycle, RCON, CI, in-world verification
+│   ├── McpPublishingAndVerificationService.java # Logs, diagnostics, publishing, client checks
+│   ├── McpExtraToolsService.java     # Tags, backups, generators, model conversion
+│   ├── McpDisplayHelper.java         # GPU display and video evidence helper
+│   └── mcp/                          # MCP protocol implementation
 │       ├── McpServer.java            # Core MCP server
 │       ├── JsonRpcMessage.java       # JSON-RPC message handling
 │       ├── McpTypes.java             # MCP protocol data types
@@ -119,7 +130,7 @@ MCreatorMCP/
 
 ## Available Tools
 
-The MCP server now exposes **178 tools** across workspace, element, asset, build, localization, validation, tags, creative tabs, backups, generators, procedures, procedure templates, lifecycle, folders, fine-grained editing, texture/model processing, prompt-driven texture generation, in-game verification, publishing, datapack/Bedrock helpers, log streaming, CI automation, workspace import/export, addon/plugin integration, custom model binding, build-error diagnostics, element JSON export/import, bulk element operations, advanced mob AI, full Code element editing, build-system hooks, and workspace opening. Call the `tools/list` endpoint to receive the full live list with JSON input schemas. The standalone launcher adds `launchMCreator`, `openMCreator`, `listMCreatorInstallations`, `getMCreatorStatus`, and `stopMCreator` for cold-starting MCreator.
+The MCP server currently exposes **182 tools** across workspace, element, asset, build, localization, validation, tags, creative tabs, backups, generators, procedures, procedure templates, lifecycle, folders, fine-grained editing, texture/model processing, prompt-driven texture generation, in-game verification, publishing, datapack/Bedrock helpers, log streaming, CI automation, workspace import/export, addon/plugin integration, custom model binding, build-error diagnostics, element JSON export/import, bulk element operations, advanced mob AI, full Code element editing, build-system hooks, and workspace opening. Call the `tools/list` endpoint to receive the full live list with JSON input schemas. The standalone launcher adds `launchMCreator`, `openMCreator`, `listMCreatorInstallations`, `getMCreatorStatus`, and `stopMCreator` for cold-starting MCreator.
 
 ### Workspace Management
 - `buildWorkspace()` - Build the current workspace
@@ -143,7 +154,7 @@ The MCP server now exposes **178 tools** across workspace, element, asset, build
 
 ### Generic & Typed Element Creation
 - `createElement(elementType, elementName, properties?)` - Create any mod element with a rich JSON property object
-- `createItem`, `createBlock`, `createTool`, `createArmor`, `createFood`, `createEnchantment`, `createPotion`, `createLivingEntity`, `createRecipe`, `createParticle`, `createFluid`, `createBiome`, `createDimension`, `createAchievement`, `createLootTable`, `createFunction`, `createCommand`, `createFeature`, `createStructure`, `createPlant`, `createProjectile`, `createVillagerProfession`, `createVillagerTrade`, `createPotionEffect`, `createAttribute`, `createKeyBinding`, `createDamageType`, `createPainting`, `createBannerPattern`, `createGui`, `createOverlay`, `createGamerule`, `createItemextension`, `createArmortrim`, `createCode`, ... — one shortcut per registered `ModElementType`
+- `createItem`, `createBlock`, `createTool`, `createArmor`, `createEnchantment`, `createPotion`, `createLivingentity`, `createRecipe`, `createParticle`, `createFluid`, `createBiome`, `createDimension`, `createAchievement`, `createLoottable`, `createFunction`, `createCommand`, `createFeature`, `createStructure`, `createPlant`, `createProjectile`, `createVillagerprofession`, `createVillagertrade`, `createPotioneffect`, `createAttribute`, `createKeybind`, `createDamagetype`, `createPainting`, `createBannerpattern`, `createGui`, `createOverlay`, `createGamerule`, `createItemextension`, `createArmortrim`, `createCode`, ... — one shortcut per registered `ModElementType`
 - `createBedrockItem`, `createBedrockBlock`, `createBedrockEntity` — Bedrock Edition aliases (where the generator supports them)
 - `registerLootTable`, `registerAdvancement`, `registerFunction` — data-pack style helpers
 
@@ -152,7 +163,7 @@ The MCP server now exposes **178 tools** across workspace, element, asset, build
 - `importTexture(textureName, sourcePath, textureType)` - Import a PNG texture
 - `deleteTexture(textureName, textureType)` - Delete a texture
 - `listModels()` - List custom models
-- `importModel(modelName, sourcePath)` - Import a model (Java JSON/OBJ)
+- `importModel(modelName, sourcePath)` - Import a model file; Java entity models are stored under the active generator's Java-model key
 - `bindCustomModel(elementName, modelName, modelType, sourcePath?, modelDefinition?, texture?)` - Bind an imported/generated JSON/OBJ/Java model to a block or item (writes the companion `.json.textures` mapping for JSON models)
 - `deleteModel(modelName)` - Delete a model
 - `getAssetMetadata(assetName, assetType)` - Get asset metadata
@@ -252,8 +263,8 @@ The MCP server now exposes **178 tools** across workspace, element, asset, build
 - `convertBlockbenchModel(sourcePath, modelName)` - Convert a Blockbench JSON model into a workspace model
 - `executeServerCommand(command, rconHost?, rconPort?, rconPassword?)` - Send an RCON command to a running server
 - `runTestScenario(scenarioName, commands, rconPassword?, rconPort?, timeoutSeconds?)` - Start a server, run commands, and return a log summary
-- `verifyClientInGame(timeoutSeconds?, outputPath?, commands?)` - Launch the Minecraft client in a virtual display and capture a screenshot of the main menu
-- `verifyInWorld(commands, includeClientScreenshot?, timeoutSeconds?, rconPassword?, outputPath?)` - Start a server, execute place/break/inspect commands via RCON, and optionally capture a client screenshot
+- `verifyClientInGame(timeoutSeconds?, outputPath?, commands?, recordVideo?, videoPath?)` - Launch the Minecraft client on the configured display and capture screenshot/video evidence
+- `verifyInWorld(commands, postJoinCommands?, includeClientScreenshot?, joinServer?, recordVideo?, captureSeconds?, videoPath?, scenarioName?, timeoutSeconds?, rconPassword?, serverPort?, outputPath?)` - Start a server, execute commands via RCON, optionally QuickPlay-join a client, and capture in-world screenshot/video evidence
 - `generateTestReport(logPath?)` - Parse a client/server log and return errors/warnings
 
 ### CI / Automation
@@ -506,7 +517,7 @@ curl -X POST http://localhost:<port>/mcp \
 ### Common Issues
 
 **MCP Server won't start**:
-- Check Java 21+ is available
+- Check Java 25 is available (or use the JDK bundled with MCreator)
 - Verify the HTTP port is free (default 5175). The plugin will auto-select a free port.
 - Check MCreator console for errors
 

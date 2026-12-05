@@ -18,6 +18,16 @@ import javax.swing.*;
 import java.io.IOException;
 import java.net.ServerSocket;
 
+/**
+ * MCreator plugin entry point and owner of the embedded MCP server lifecycle.
+ *
+ * <p>The class has two distinct startup modes. At application startup it exposes
+ * only workspace-opening tools, so a client can ask MCreator to open or create a
+ * project. After a workspace window loads, it re-registers the full tool set
+ * against that window's workspace. Listeners are deliberately dispatched with
+ * {@link SwingUtilities#invokeLater(Runnable)} because MCreator window and menu
+ * state is Swing-owned.</p>
+ */
 public class MCreatorMCP extends JavaPlugin {
 
     private static final Logger LOG = LogManager.getLogger("MCreatorMCP");
@@ -76,6 +86,13 @@ public class MCreatorMCP extends JavaPlugin {
         LOG.info("MCreator MCP Plugin loaded - ready to start MCP server");
     }
 
+    /**
+     * Starts the server before any workspace is loaded.
+     *
+     * <p>Only discovery/open/create workspace tools are registered in this mode;
+     * project-editing tools require a concrete {@code MCreator} instance and are
+     * added later by {@link #startMCPServer(MCreatorLoadedEvent)}.</p>
+     */
     private void startNoWorkspaceMCPServer() {
         try {
             stopMCPServer();
@@ -103,6 +120,14 @@ public class MCreatorMCP extends JavaPlugin {
         }
     }
 
+    /**
+     * Rebinds the MCP server to a newly loaded workspace window.
+     *
+     * <p>The method stops both transports, swaps in the event workspace, clears
+     * the no-workspace tool registry, and registers the complete tool catalog.
+     * Rebinding instead of keeping stale handlers prevents requests from editing
+     * a previously closed or different workspace.</p>
+     */
     private void startMCPServer(MCreatorLoadedEvent event) {
         try {
             // Stop existing server if running

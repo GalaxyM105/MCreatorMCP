@@ -51,8 +51,13 @@ import com.google.gson.reflect.TypeToken;
 
 /**
  * Converts rich JSON property maps into MCreator {@link GeneratableElement} field values.
- * This is the core bridge that lets MCP clients create fully customized mod elements
- * instead of only default shells.
+ *
+ * <p>This is the core bridge that lets MCP clients create fully customized mod
+ * elements instead of only default shells. It uses reflection because every
+ * MCreator element type has a different storage class, but JSON clients should
+ * not need to know Java field types. The class also contains compatibility
+ * normalization for MCreator datalist keys, generator mappings, textures,
+ * procedures, dimensions, blockstate subtypes, and nested lists/maps.</p>
  */
 public class McpElementPropertyApplier {
 
@@ -349,7 +354,19 @@ public class McpElementPropertyApplier {
 	}
 
 	/**
-	 * Apply all properties from the MCP JSON object to the given GeneratableElement.
+	 * Applies all supported entries from one MCP JSON object to a generatable element.
+	 *
+	 * <p>Processing has four phases:</p>
+	 * <ol>
+	 *   <li>pre-process structured cases that do not map to one field;</li>
+	 *   <li>resolve aliases and set ordinary fields by reflection;</li>
+	 *   <li>post-process generator-required defaults and cross-field consistency;</li>
+	 *   <li>run MCreator validation and restore intentional MCP values validation may clear.</li>
+	 * </ol>
+	 *
+	 * <p>Unknown or malformed individual properties are logged and skipped so one
+	 * bad key does not discard unrelated valid customization. The method mutates
+	 * {@code ge} in place; persistence and generation are caller responsibilities.</p>
 	 */
 	public void applyProperties(GeneratableElement ge, Map<String, Object> properties) {
 		if (properties == null || properties.isEmpty())
@@ -395,6 +412,11 @@ public class McpElementPropertyApplier {
 		applyPostValidationDefaults(ge, properties);
 	}
 
+	/**
+	 * Handles structured inputs before reflection because they affect several
+	 * fields or use a friendlier schema than MCreator's storage object. Some keys
+	 * are removed after consumption so they are not also treated as unknown fields.
+	 */
 	private void preProcessSpecials(GeneratableElement ge, Map<String, Object> properties) {
 		if (ge instanceof Armor armor) {
 			Object material = properties.get("armorMaterial");
@@ -560,6 +582,15 @@ public class McpElementPropertyApplier {
 				&& Double.valueOf(0.0).equals(procedure.getFixedValue()));
 	}
 
+	/**
+	 * Fills values that generator templates dereference unconditionally and fixes
+	 * cross-field consistency after all user properties have been applied.
+	 *
+	 * <p>These are compatibility defaults, not arbitrary behavior changes. For
+	 * example zero fixed visual scales would make entities invisible, projectiles
+	 * need a model name, and dimensions need concrete blockstate subtypes rather
+	 * than wildcard datalist groups.</p>
+	 */
 	private void postProcess(GeneratableElement ge) {
 		if (ge instanceof Block block) {
 			if (block.transparencyType == null || block.transparencyType.isEmpty()) {
@@ -1492,6 +1523,15 @@ public class McpElementPropertyApplier {
 		}
 	}
 
+	/**
+	 * Converts one JSON value to the exact type expected by an MCreator field.
+	 *
+	 * <p>Reflection supplies the target type. The conversions are intentionally
+	 * permissive at the outer boundary (numbers and booleans may arrive as
+	 * strings) but become stricter for domain objects whose wrong representation
+	 * would generate broken mods, such as procedures, texture holders, mapped
+	 * registry entries, and blockstates.</p>
+	 */
 	private Object convertValue(Field field, Object value) throws Exception {
 		if (value == null)
 			return null;
@@ -1623,6 +1663,15 @@ public class McpElementPropertyApplier {
 		};
 	}
 
+	/**
+	 * Normalizes user-friendly biome input to the key MCreator expects.
+	 *
+	 * <p>Custom workspace biomes must use {@code CUSTOM:<name>}. Vanilla input may
+	 * use modern registry IDs such as {@code minecraft:snowy_plains}, while
+	 * MCreator datalists still use legacy keys such as {@code snowy_tundra}. The
+	 * active generator mapping is therefore searched in reverse; hard-coding that
+	 * translation would break when generator mappings change.</p>
+	 */
 	private String normalizeBiomeReference(String value) {
 		String biome = value == null ? "" : value.trim();
 		if (biome.startsWith("CUSTOM:"))
@@ -1918,6 +1967,17 @@ public class McpElementPropertyApplier {
 		return new MItemBlock(workspace, normalizeItemBlockReference(raw));
 	}
 
+	/**
+	 * Converts a wildcard block datalist entry to the concrete subtype matching
+	 * the wildcard's primary generator mapping.
+	 *
+	 * <p>Entries like {@code Blocks.QUARTZ_BLOCK} represent a family, not a single
+	 * placeable block. Their numbered variants are also not ordered by the modern
+	 * canonical block: {@code #0} is smooth quartz while {@code #3} is ordinary
+	 * quartz. Comparing mapped values selects the intended subtype instead of
+	 * assuming {@code #0}. Dimension generation needs a concrete blockstate; a
+	 * wildcard otherwise falls back to air in generated JSON.</p>
+	 */
 	private MItemBlock concreteBlockStateReference(MItemBlock block) {
 		if (block == null || block.isEmpty())
 			return block;
@@ -1940,6 +2000,15 @@ public class McpElementPropertyApplier {
 		return block;
 	}
 
+	/**
+	 * Converts user input into an MCreator datalist item/block key where possible.
+	 *
+	 * <p>Accepted input includes existing datalist keys, workspace element names,
+	 * vanilla paths such as {@code minecraft:stone}, and external namespaced IDs.
+	 * Vanilla paths may initially resolve to wildcard family keys; dimension
+	 * post-processing later chooses a concrete subtype only where generation
+	 * requires one.</p>
+	 */
 	private String normalizeItemBlockReference(String value) {
 		if (value == null || value.isEmpty())
 			return "";

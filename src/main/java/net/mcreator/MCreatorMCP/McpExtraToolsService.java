@@ -46,6 +46,14 @@ import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
+/**
+ * Implements supporting workspace tools that do not belong to one central flow.
+ *
+ * <p>This includes tags, creative tabs, backups, generator listing/switching,
+ * procedure XML editing, server/client load smoke checks, and model validation
+ * or conversion. Methods here are operational tools rather than protocol code;
+ * they receive already-decoded MCP argument maps.</p>
+ */
 public class McpExtraToolsService {
 
     private static final Logger LOG = LogManager.getLogger("MCP-ExtraTools");

@@ -12,9 +12,14 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 /**
- * Core MCP Server implementation that handles the Model Context Protocol
- * communication according to the specification. This server runs directly
- * within the MCreator plugin without requiring external frameworks.
+ * Core MCP Server implementation that handles Model Context Protocol (MCP)
+ * JSON-RPC messages according to the specification.
+ *
+ * <p>This class is transport-neutral: HTTP and stdio transports deserialize
+ * messages, then call {@link #processMessage(JsonRpcMessage)}. The server owns
+ * the initialize handshake, protocol error responses, resources, tool schemas,
+ * and the map from tool names to Java handlers. Workspace behavior is supplied
+ * by the tool services in the parent package, not by this protocol layer.</p>
  */
 public class McpServer {
 
@@ -199,7 +204,12 @@ public class McpServer {
     }
 
     /**
-     * Handle tools/call request
+     * Handles a {@code tools/call} JSON-RPC request.
+     *
+     * <p>MCP wraps tool arguments in {@code params.arguments}; the registered
+     * handler receives only that argument map. Exceptions are converted into
+     * tool-level error content rather than JSON-RPC internal errors so clients
+     * can display actionable validation failures.</p>
      */
     private Map<String, Object> handleToolCall(Map<String, Object> params) {
         String toolName = (String) params.get("name");
