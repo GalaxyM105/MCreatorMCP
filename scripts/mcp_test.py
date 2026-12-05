@@ -174,6 +174,8 @@ def cmd_matrix():
             print(f"SKIP {name}: {SKIP[name]}")
             continue
         args = dict(default_args(tool))
+        if name == "createWorkspace":
+            args["openWorkspace"] = "false"
         try:
             r = call_tool(name, args)
         except Exception as e:
