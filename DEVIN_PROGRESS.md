@@ -1,7 +1,7 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. Generator-default JAR detection is merged. Continue the remaining prioritized backlog on new feature branches off `devin-main`.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. Generator-default JAR detection is merged. The active work item is the custom Void dimension showcase on `devin/void-dimension-showcase`; continue remaining backlog work on new feature branches off `devin-main` after it merges.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
@@ -16,6 +16,8 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - PR #15 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/15 as squash commit `079bc67`.
 - PR #16 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/16 as squash commit `62706f3`.
 - Fixed `generateTestReport` JAR detection so workspaces whose Gradle artifact keeps the generator-default `modid-1.0.jar` name report `jarExists=true`, `jarName=modid-1.0.jar`, and the correct size.
+- Improved dimension element creation: dimension elements now receive safe MCreator UI-style defaults; `biomes`, `fillerBlock`, `frameBlock`, `igniter`, and `fogColor` aliases work; mixed-case aliases resolve case-insensitively; friendly dimension effect/generation/sky values normalize to generator values; biome references accept vanilla `minecraft:` names or workspace custom biome names; vanilla registry IDs reverse-map to legacy MCreator biome keys; wildcard block datalist entries are converted to concrete blockstates for dimension generation.
+- Created `VoidStone` and `VoidRealm` in the boss showcase workspace. `VoidRealm` is an End-like custom dimension with purple fog/sky, `CUSTOM:VoidStone` terrain/portal frame, an igniter, a boss arena platform, Void Tyrant, minions, and particles.
 - Implemented custom projectile ranged AI support: `createAIBehavior`/`addAIGoal` now accept `rangedItemType` and `aiTasksXml`, custom projectile model textures are normalized to `.png`, and the boss workspace now includes a textured `VoidBolt` projectile with trail/impact procedures fired by `VoidTyrant`.
 - Built the boss showcase workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase` with six elements: `VoidTyrant`, `VoidAcolyte`, `VoidEmber`, `VoidShard`, `VoidTyrantArrival`, and `VoidTyrantAura`.
 - Created a GPU-visible boss encounter: scaled hostile boss entity, custom dark void texture with glowing magenta eyes, purple boss bar, two minions, lightning/minion/sound/explosion arrival procedure, repeating ember aura procedure, arena platform, crying-obsidian pillars, and end rods.
@@ -40,7 +42,8 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - PR #14 is merged and its branch was deleted on GitHub. Five-minute video-proof squash commit: `ec352ff`; feature/review commits included `93c4b64`, `f7652be`, `fc03fc7`, `e2943ec`, `ed77723`, `6d2d164`.
 - PR #15 is merged and its branch was deleted on GitHub. Projectile squash commit: `079bc67`; feature/review commits included `9358071`, `1c2ade3`, `0570acd`, `610999e`, `c525856`, `08002c6`, `4842b31`, `ab8546d`, `0bd4556`, `cea53f9`.
 - PR #16 is merged and its branch was deleted on GitHub. JAR-detection squash commit: `62706f3`; feature/docs commits included `ac29ebd`, `cd0d63f`.
-- No active feature branch; continue the prioritized backlog from latest `origin/devin-main`.
+- Active feature branch: `devin/void-dimension-showcase`; implementation/review commits included `a08ec81`, `a3f1590`, `eb90bd1`, `9613cf4` before merge.
+- Boss workspace now has 12 elements, including `VoidStone` and `VoidRealm`.
 - Previous skill work is merged: PR #13 squash `0bfc361`; tracker `ca7d498`.
 - PR #11 is merged and its branch was deleted on GitHub.
 - Arena-structure squash commit: `038a7d4`; feature/review commits included `89146ae`, `e33db83`, `83f9f4c`, `8b76737`, `6a2ea0c`, `69a8107`, `3865d33`.
@@ -49,8 +52,8 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - PR #9 is merged and its branch was deleted on GitHub.
 - Regression-harness squash commit: `11f3eb4`.
 - Regression-harness commits included in the squash: `a3c76ff`, `bcde4df`, `6f2c87b`, `10f9c21`, `cabf876`, `5edc059`, `df00c71`, `9c03f78`, `ffa82d5`, `c35561b`
-- Latest matrix output: `/tmp/mcp_matrix_results_video300_final.json` (119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_geometry.json` across all 182 tools)
-- Latest isolated probe root: `/tmp/mcp_matrix_probe_rseuvyu8`; matrix workspace was `/tmp/mcp_matrix_probe_rseuvyu8/matrix_workspace_5b296750`
+- Latest matrix output: `/tmp/mcp_matrix_results_dimension_review.json` (119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_jardetect.json` across all 182 tools)
+- Latest isolated probe root: `/tmp/mcp_matrix_probe_yx38kvsp`; matrix workspace was `/tmp/mcp_matrix_probe_yx38kvsp/matrix_workspace_2fcc3f23`
 - Previous geometry matrix output: `/tmp/mcp_matrix_results_geometry.json`; previous probe root `/tmp/mcp_matrix_probe_mg7cz0pg`
 - Latest isolated probe root: `/tmp/mcp_matrix_probe_79p4v8zf`; matrix workspace was `/tmp/mcp_matrix_probe_79p4v8zf/matrix_workspace_4a55a22b`
 - Final open-workspace verification: opening `boss_showcase` while it was already open returned `Rebound MCP server to already-open workspace`; matrix restoration emitted the same response and restored `boss_showcase`
@@ -225,6 +228,17 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 | FEATURE VERIFICATION | PASS | Runtime `generateTestReport` in `boss_showcase` returned `jarExists=true`, `jarName=modid-1.0.jar`, correct nonzero size, and `errors=0` |
 | VISUAL PROOF | N/A | Non-visual reporting fix; prior five-minute projectile GPU evidence remains `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/voidbolt_projectile_final_5min.mp4` |
 | DIAGNOSTICS CLEAN | PASS | `generateTestReport` reports `errors=0`; `diagnoseBuildErrors` reports `errorCount=0`; `git diff --check` passes |
+| DOCS | PASS | `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, and `MCP_FUNCTIONS.md` updated on the feature branch |
+
+## Void dimension gate results
+| Gate | Result | Evidence |
+|------|--------|----------|
+| BUILD | PASS | `./gradlew jar` succeeds; boss workspace regeneration/build reaches `BUILD SUCCESSFUL` and produces `modid-1.0.jar` containing `VoidStone`/`VoidRealm` resources |
+| PLUGIN LOAD | PASS | Feature plugin restarted on GPU `:0`; launcher health reports `mcreatorRunning=true`, `pluginReady=true`, `pluginWorkspace=loaded` |
+| REGRESSION | PASS | `/tmp/mcp_matrix_results_dimension_final.json`: 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool status parity with `/tmp/mcp_matrix_results_jardetect.json` across all 182 tools |
+| FEATURE VERIFICATION | PASS | RCON in `boss_showcase:void_realm`: force-load succeeded, `fill`/`setblock` succeeded, `VoidTyrant` and two `VoidAcolyte` entities summoned; post-join spectator/night-vision/teleport commands succeeded. Review-fix probes `/tmp/dimension-fix-probe.txt` and `/tmp/dimension-fix3-probe.txt` verified default `minecraft:stone` blockstate generation, `minecraft:snowy_plains` reverse-mapping to `snowy_tundra`, `minecraft:quartz_block` subtype resolution to `Blocks.QUARTZ_BLOCK#3`, and wildcard `Blocks.STONE_SLAB` subtype resolution to `Blocks.STONE_SLAB#3` |
+| VISUAL PROOF | PASS | `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_realm_final_5min.mp4`: h264, 1920x1080, 60 fps, ffprobe duration 302.25 seconds; screenshot `void_realm_final.png` and six-frame inspection show the purple dimension, VoidStone arena/pillars, boss bar, boss, minions, and particles |
+| DIAGNOSTICS CLEAN | PASS | `generateTestReport` reports `errors=0`; `diagnoseBuildErrors` reports `errorCount=0`; copied verification server log has zero non-audio exceptions/errors; `git diff --check` passes |
 | DOCS | PASS | `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, and `MCP_FUNCTIONS.md` updated on the feature branch |
 
 ## Prioritized backlog

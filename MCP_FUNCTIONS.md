@@ -423,7 +423,13 @@ No parameters.
 - `elementName` (`string`, required) — Name of the new Dimension
 - `properties` (`object`, optional) — Customization properties for the Dimension
 
-**Verification:** **Test:** `elementName=McpDimension` — **Result:** created and loaded
+**Verification:** **Test:** `VoidRealm` in `boss_showcase` — **Result:** friendly values (`worldGenType=end`, `skyType=end`, `defaultEffects=end`, `biomes=[minecraft:the_end]`) normalized correctly; aliases `fillerBlock`/`frameBlock` resolved `VoidStone` to `CUSTOM:VoidStone`; generated dimension/dimension-type JSON compiled into the mod JAR; RCON verified `forceload`, `fill`, `setblock`, and boss summon commands inside `boss_showcase:void_realm`
+
+Additional dimension behavior:
+- Missing dimension values now receive safe MCreator UI-style defaults (`Normal world gen`, plains biome, stone filler/frame, water fluid, igniter name, skylight/raid/bed defaults).
+- Dimension aliases include `biomes`, `fillerBlock`, `frameBlock`, `igniter`, and `fogColor`.
+- Biome references accept raw data-list names, `minecraft:`-prefixed vanilla names, `CUSTOM:` names, or workspace biome element names. Modern vanilla registry IDs are reverse-mapped to MCreator biome keys when needed (for example `minecraft:snowy_plains` -> `snowy_tundra`).
+- Dimension filler/fluid/frame references that use wildcard block datalist entries are converted to the concrete subtype whose generator mapping matches the wildcard's primary block mapping, so generated terrain does not fall back to air and variant blocks keep their intended base block (for example `minecraft:quartz_block` -> `Blocks.QUARTZ_BLOCK#3`, `Blocks.STONE_SLAB` -> `Blocks.STONE_SLAB#3`).
 
 ### `createCode`
 

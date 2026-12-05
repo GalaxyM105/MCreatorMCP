@@ -14,6 +14,7 @@ import net.mcreator.element.util.GEValidator;
 import net.mcreator.generator.mapping.MappableElement;
 import net.mcreator.minecraft.DataListEntry;
 import net.mcreator.minecraft.DataListLoader;
+import net.mcreator.minecraft.MCItem;
 import net.mcreator.minecraft.RegistryNameFixer;
 import net.mcreator.plugin.Plugin;
 import net.mcreator.plugin.PluginLoader;
@@ -169,6 +170,14 @@ public class McpElementPropertyApplier {
 		gameRuleAliases.put("ruleType", "type");
 		gameRuleAliases.put("defaultValue", "defaultValueLogic");
 		ALIASES.put("gamerule", gameRuleAliases);
+
+		Map<String, String> dimensionAliases = new HashMap<>();
+		dimensionAliases.put("biomes", "biomesInDimension");
+		dimensionAliases.put("fillerblock", "mainFillerBlock");
+		dimensionAliases.put("frameblock", "portalFrame");
+		dimensionAliases.put("igniter", "igniterName");
+		dimensionAliases.put("fogcolor", "airColor");
+		ALIASES.put("dimension", dimensionAliases);
 
 		Map<String, String> overlayAliases = new HashMap<>();
 		overlayAliases.put("texture", "baseTexture");
@@ -617,6 +626,12 @@ public class McpElementPropertyApplier {
 			if (achievement.triggerxml == null || achievement.triggerxml.isEmpty()) {
 				achievement.triggerxml = "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"advancement_trigger\" deletable=\"false\" x=\"40\" y=\"80\"><next><shadow type=\"custom_trigger\"></shadow></next></block></xml>";
 			}
+		}
+
+		if (ge instanceof Dimension dimension) {
+			dimension.mainFillerBlock = concreteBlockStateReference(dimension.mainFillerBlock);
+			dimension.fluidBlock = concreteBlockStateReference(dimension.fluidBlock);
+			dimension.portalFrame = concreteBlockStateReference(dimension.portalFrame);
 		}
 
 		if (ge instanceof Projectile projectile) {
@@ -1446,8 +1461,11 @@ public class McpElementPropertyApplier {
 		Map<String, String> map = ALIASES.get(elementType.toLowerCase(Locale.ROOT));
 		if (map == null)
 			return null;
-		String alias = map.get(key.toLowerCase(Locale.ROOT));
-		return alias;
+		for (Map.Entry<String, String> entry : map.entrySet()) {
+			if (entry.getKey().equalsIgnoreCase(key))
+				return entry.getValue();
+		}
+		return null;
 	}
 
 	private Field findField(Class<?> clazz, String name) {
@@ -1481,7 +1499,16 @@ public class McpElementPropertyApplier {
 		Class<?> type = field.getType();
 
 		if (type == String.class) {
-			return String.valueOf(value);
+			String stringValue = String.valueOf(value);
+			if (field.getDeclaringClass() == Dimension.class) {
+				if ("worldGenType".equals(field.getName()))
+					return normalizeDimensionWorldGenType(stringValue);
+				if ("skyType".equals(field.getName()))
+					return stringValue.trim().toUpperCase(Locale.ROOT);
+				if ("defaultEffects".equals(field.getName()))
+					return normalizeDimensionEffects(stringValue);
+			}
+			return stringValue;
 		}
 
 		if (type == int.class || type == Integer.class) {
@@ -1577,6 +1604,56 @@ public class McpElementPropertyApplier {
 		return new TextureHolder(workspace, textureName);
 	}
 
+	private String normalizeDimensionWorldGenType(String value) {
+		String normalized = value == null ? "" : value.trim().toLowerCase(Locale.ROOT).replace('_', '-');
+		return switch (normalized) {
+			case "normal", "overworld" -> "Normal world gen";
+			case "nether", "the-nether" -> "Nether like gen";
+			case "end", "the-end" -> "End like gen";
+			default -> value;
+		};
+	}
+
+	private String normalizeDimensionEffects(String value) {
+		String normalized = value == null ? "" : value.trim().toLowerCase(Locale.ROOT).replace('-', '_');
+		return switch (normalized) {
+			case "end" -> "the_end";
+			case "nether" -> "the_nether";
+			default -> normalized.isEmpty() ? value : normalized;
+		};
+	}
+
+	private String normalizeBiomeReference(String value) {
+		String biome = value == null ? "" : value.trim();
+		if (biome.startsWith("CUSTOM:"))
+			return biome;
+		String nameOnly = biome.contains(":") ? biome.substring(biome.indexOf(':') + 1) : biome;
+		ModElement modElement = workspace.getModElementByName(nameOnly);
+		if (modElement != null && "biome".equalsIgnoreCase(modElement.getType().getRegistryName()))
+			return "CUSTOM:" + modElement.getName();
+
+		String lookup = biome.startsWith("minecraft:") ? nameOnly : biome;
+		try {
+			Map<?, ?> mapping = workspace.getGenerator().getMappings().getMapping("biomes");
+			if (mapping != null) {
+				if (mapping.containsKey(lookup))
+					return lookup;
+				for (Map.Entry<?, ?> entry : mapping.entrySet()) {
+					if (!(entry.getKey() instanceof String mcreatorKey) || mcreatorKey.startsWith("_")
+							|| !(entry.getValue() instanceof String mappedValue))
+						continue;
+					String mappedNameOnly = mappedValue.contains(":")
+							? mappedValue.substring(mappedValue.indexOf(':') + 1) : mappedValue;
+					if (lookup.equals(mappedValue) || lookup.equals(mappedNameOnly))
+						return mcreatorKey;
+				}
+			}
+		} catch (Exception e) {
+			LOG.debug("Unable to reverse-map biome reference '{}': {}", lookup, e.getMessage());
+		}
+		return lookup;
+	}
+
 	private MappableElement toMappableElement(Class<?> type, Object value) {
 		String s = String.valueOf(value);
 		try {
@@ -1586,6 +1663,8 @@ public class McpElementPropertyApplier {
 			Constructor<?> ctor = type.getDeclaredConstructor(Workspace.class, String.class);
 			ctor.setAccessible(true);
 			String simple = type.getSimpleName();
+			if ("BiomeEntry".equals(simple))
+				s = normalizeBiomeReference(s);
 			if ("StepSound".equals(simple) || "GenerationStep".equals(simple) || "ProfessionEntry".equals(simple)
 					|| "AttributeEntry".equals(simple) || "EquipmentSlotEntry".equals(simple)
 					|| "ParticleEntry".equals(simple) || "EffectEntry".equals(simple) || "KeyButton".equals(simple)) {
@@ -1837,6 +1916,28 @@ public class McpElementPropertyApplier {
 			raw = String.valueOf(value);
 		}
 		return new MItemBlock(workspace, normalizeItemBlockReference(raw));
+	}
+
+	private MItemBlock concreteBlockStateReference(MItemBlock block) {
+		if (block == null || block.isEmpty())
+			return block;
+		String value = block.getUnmappedValue();
+		if (value.startsWith("CUSTOM:") || value.startsWith("TAG:"))
+			return block;
+		Map<String, DataListEntry> blocksitems = getBlocksItemsMap();
+		DataListEntry entry = blocksitems.get(value);
+		if (entry instanceof MCItem mcItem && !mcItem.hasNoSubtypes()) {
+			String wildcardMappedValue = block.getMappedValue(0);
+			for (int i = 0; i < 32; i++) {
+				String subtypeValue = value + "#" + i;
+				if (!blocksitems.containsKey(subtypeValue))
+					continue;
+				MItemBlock subtype = new MItemBlock(workspace, subtypeValue);
+				if (wildcardMappedValue.equals(subtype.getMappedValue(0)))
+					return subtype;
+			}
+		}
+		return block;
 	}
 
 	private String normalizeItemBlockReference(String value) {
