@@ -2124,6 +2124,9 @@ public class McpLifecycleToolsService {
 		if (postJoinCommandsObj instanceof List<?> list) {
 			for (Object o : list) postJoinCommands.add(String.valueOf(o));
 		}
+		if (!postJoinCommands.isEmpty() && (!includeClient || !joinServer)) {
+			return host.createErrorResult("postJoinCommands require includeClientScreenshot=true and joinServer=true");
+		}
 
 		Process server = null;
 		Process client = null;
