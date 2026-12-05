@@ -150,6 +150,19 @@ def cmd_resources():
     return 0
 
 
+def wait_for_plugin(timeout=120):
+    import time
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            if len(list_tools()) > 3:
+                return True
+        except Exception:
+            pass
+        time.sleep(2)
+    return False
+
+
 def cmd_matrix():
     init()
     tools = list_tools()
@@ -165,6 +178,9 @@ def cmd_matrix():
             r = call_tool(name, args)
         except Exception as e:
             r = {"status": "exception", "detail": str(e)}
+        if name in {"openWorkspace", "createWorkspace"} and r.get("status") == "ok":
+            if not wait_for_plugin():
+                r = {"status": "exception", "detail": "plugin did not return after workspace open"}
         r["args"] = args
         results[name] = r
         line = r.get("text") or r.get("detail") or ""
