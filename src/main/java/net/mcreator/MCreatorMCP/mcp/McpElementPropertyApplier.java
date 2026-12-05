@@ -1631,9 +1631,27 @@ public class McpElementPropertyApplier {
 		ModElement modElement = workspace.getModElementByName(nameOnly);
 		if (modElement != null && "biome".equalsIgnoreCase(modElement.getType().getRegistryName()))
 			return "CUSTOM:" + modElement.getName();
-		if (biome.startsWith("minecraft:"))
-			return nameOnly;
-		return biome;
+
+		String lookup = biome.startsWith("minecraft:") ? nameOnly : biome;
+		try {
+			Map<?, ?> mapping = workspace.getGenerator().getMappings().getMapping("biomes");
+			if (mapping != null) {
+				if (mapping.containsKey(lookup))
+					return lookup;
+				for (Map.Entry<?, ?> entry : mapping.entrySet()) {
+					if (!(entry.getKey() instanceof String mcreatorKey) || mcreatorKey.startsWith("_")
+							|| !(entry.getValue() instanceof String mappedValue))
+						continue;
+					String mappedNameOnly = mappedValue.contains(":")
+							? mappedValue.substring(mappedValue.indexOf(':') + 1) : mappedValue;
+					if (lookup.equals(mappedValue) || lookup.equals(mappedNameOnly))
+						return mcreatorKey;
+				}
+			}
+		} catch (Exception e) {
+			LOG.debug("Unable to reverse-map biome reference '{}': {}", lookup, e.getMessage());
+		}
+		return lookup;
 	}
 
 	private MappableElement toMappableElement(Class<?> type, Object value) {
