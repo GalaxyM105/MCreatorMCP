@@ -251,7 +251,8 @@ public class McpLifecycleToolsService {
 						"postJoinCommands", host.objectPropSchema("Optional list of in-game commands to run once the client has joined"),
 						"includeClientScreenshot", host.stringSchema("Also launch the client and capture a screenshot (true/false, default false)"),
 						"joinServer", host.stringSchema("Use QuickPlay to join the verification server automatically (true/false, default true)"),
-						"recordVideo", host.stringSchema("Capture 1080p60 MP4 evidence with ffmpeg when the client launches (true/false, default true)"),
+						"recordVideo", host.stringSchema("Capture 1080p60 MP4 evidence with ffmpeg after the client joins (true/false, default true)"),
+						"captureSeconds", host.stringSchema("In-world video capture duration after the client joins (default 10)"),
 						"videoPath", host.stringSchema("MP4 output path (default run/logs/evidence/<scenario>_<timestamp>.mp4)"),
 						"scenarioName", host.stringSchema("Evidence file name prefix (default verify_in_world)"),
 						"timeoutSeconds", host.stringSchema("Timeout in seconds (default 180)"),
@@ -2161,11 +2162,6 @@ public class McpLifecycleToolsService {
 				displaySession = McpDisplayHelper.resolveDisplay(workspaceFolder);
 				result.put("display", displaySession.getDisplay());
 				result.put("usingXvfbFallback", displaySession.isXvfb());
-				if (recordVideo) {
-					File videoFile = requestedVideoPath != null ? new File(requestedVideoPath)
-							: McpDisplayHelper.defaultEvidenceFile(workspaceFolder, scenarioName);
-					videoRecorder = McpDisplayHelper.startVideoRecorder(displaySession.getDisplay(), videoFile);
-				}
 			}
 
 			ProcessBuilder serverPb = new ProcessBuilder(gradlew.getAbsolutePath(), "runServer", "--no-daemon");
@@ -2279,7 +2275,13 @@ public class McpLifecycleToolsService {
 
 				boolean visualReady = joinServer ? clientJoined : clientLoaded;
 				if (visualReady) {
-					Thread.sleep(joinServer ? 5000 : 2000);
+					if (recordVideo && videoRecorder == null) {
+						File videoFile = requestedVideoPath != null ? new File(requestedVideoPath)
+								: McpDisplayHelper.defaultEvidenceFile(workspaceFolder, scenarioName);
+						videoRecorder = McpDisplayHelper.startVideoRecorder(displaySession.getDisplay(), videoFile);
+					}
+					int captureSeconds = Math.max(2, toInt(params.get("captureSeconds"), 10));
+					Thread.sleep(captureSeconds * 1000L);
 					runCommand(List.of("/usr/bin/import", "-display", displayStr, "-window", "root", screenshot.getAbsolutePath()));
 					result.put("clientScreenshot", screenshot.getAbsolutePath());
 					result.put("clientLoaded", clientLoaded);
