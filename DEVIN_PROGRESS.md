@@ -16,13 +16,14 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - GPU verification passed: `nvidia-smi` reports Tesla T4 driver 580.196.07; `DISPLAY=:0 glxinfo -B` reports NVIDIA Corporation / Tesla T4.
 
 ## Current state
-- Latest validated feature-branch commit: `dc297831ddaac1a614512051c6a3df65a2113769` (`dc29783`).
-- PR: https://github.com/GalaxyM105/MCreatorMCP/pull/7
-- Merge is pending final review-completion confirmation; no gate exception is planned.
+- PR #7 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/7
+- Squash merge commit: `c814630` (`Add GPU display video verification support (#7)`).
+- Latest validated feature-branch commit before squash: `dc297831ddaac1a614512051c6a3df65a2113769` (`dc29783`); docs commit `97678c0` was included in the squash.
+- Active work: next backlog item is the first impressive boss/showcase encounter.
 
 ## Environment state
 - Repository: `/home/ubuntu/repos/MCreatorMCP`
-- Branch: `devin/gpu-video-evidence`
+- Branch: `devin-main`
 - MCreator install: `/home/ubuntu/repos/MCreator20262`
 - Plugin install path: `/home/ubuntu/repos/MCreator20262/plugins/MCreatorMCP.zip`
 - Final validation workspace: `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck`
@@ -62,6 +63,6 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Server properties after verification had `enable-rcon=false` and blank `server-ip`, confirming restoration.
 
 ## Prioritized backlog
-1. Merge PR #7 into `devin-main` after the final automated review round completes without unresolved findings.
-2. Build the first impressive boss/showcase encounter (boss entity, model/texture, particles/procedures) using the verified GPU video evidence workflow.
-3. Expand regression harness fixtures so generic matrix probes have valid prerequisites without corrupting the active workspace.
+1. Build the first impressive boss/showcase encounter (boss entity, model/texture, particles/procedures) using the verified GPU video evidence workflow.
+2. Expand regression harness fixtures so generic matrix probes have valid prerequisites without corrupting the active workspace.
+3. Investigate richer boss visuals: custom models/animations, boss bars/overlays, particle procedures, minion waves, and arena structures.
