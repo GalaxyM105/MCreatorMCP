@@ -509,6 +509,9 @@ public class McpElementPropertyApplier {
 							entry.texture += ".png";
 						entry.glow = Boolean.parseBoolean(String.valueOf(map.get("glow")));
 						entry.disableHurtOverlay = Boolean.parseBoolean(String.valueOf(map.get("disableHurtOverlay")));
+						Object layerCondition = map.get("condition");
+						if (layerCondition != null)
+							entry.condition = toProcedure(Procedure.class, layerCondition);
 						entry.setWorkspace(workspace);
 						living.modelLayers.add(entry);
 					}
@@ -533,6 +536,9 @@ public class McpElementPropertyApplier {
 						Object amplitude = map.get("amplitude");
 						if (amplitude instanceof Number n)
 							entry2.amplitude = n.doubleValue();
+						Object animationCondition = map.get("condition");
+						if (animationCondition != null)
+							entry2.condition = toProcedure(Procedure.class, animationCondition);
 						living.animations.add(entry2);
 					}
 				}
@@ -1609,7 +1615,8 @@ public class McpElementPropertyApplier {
 				return createDefaultProcedure(type, s);
 			}
 			if (value instanceof Map<?, ?> map) {
-				String name = map.containsKey("procedure") ? String.valueOf(map.get("procedure")) : null;
+				Object procedureName = map.containsKey("procedure") ? map.get("procedure") : map.get("name");
+				String name = procedureName != null ? String.valueOf(procedureName) : null;
 				return createDefaultProcedure(type, name, map.get("fixedValue"));
 			}
 			if (type == LogicProcedure.class) {
