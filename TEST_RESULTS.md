@@ -676,4 +676,4 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/skil
 - Isolated probe root: `/tmp/mcp_matrix_probe_rseuvyu8`
 - Launcher verification transcript: `/tmp/verify300_result.txt`
 
-Phase 17 feature/review commits before final documentation: `93c4b64`, `fc03fc7`, `e2943ec`.
+Phase 17 merged as PR #14 squash commit `ec352ff`. Feature/review commits before final documentation: `93c4b64`, `fc03fc7`, `e2943ec`.
