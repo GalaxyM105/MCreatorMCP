@@ -1033,9 +1033,17 @@ public class McpAdvancedToolsService {
             report.put("modName", workspace.getWorkspaceSettings().getModName());
             report.put("elementCount", workspace.getModElements().size());
 
-            File jar = new File(workspace.getFolderManager().getWorkspaceFolder(), "build/libs/" + workspace.getWorkspaceSettings().getModID() + "-1.0.jar");
+            File libsDir = new File(workspace.getFolderManager().getWorkspaceFolder(), "build/libs");
+            File jar = new File(libsDir, workspace.getWorkspaceSettings().getModID() + "-1.0.jar");
+            if (!jar.exists()) {
+                File[] candidates = libsDir.listFiles((dir, name) -> name.endsWith(".jar")
+                        && !name.endsWith("-sources.jar") && !name.endsWith("-javadoc.jar"));
+                if (candidates != null && candidates.length > 0)
+                    jar = Arrays.stream(candidates).max(Comparator.comparingLong(File::lastModified)).orElse(jar);
+            }
             report.put("jarExists", jar.exists());
             report.put("jarSize", jar.exists() ? jar.length() : 0);
+            report.put("jarName", jar.exists() ? jar.getName() : "");
 
             int errors = 0, warnings = 0, missingTextures = 0, recipeErrors = 0;
             List<String> errorSamples = new ArrayList<>();

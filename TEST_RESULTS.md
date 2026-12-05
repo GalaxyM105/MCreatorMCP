@@ -716,3 +716,26 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/boss
 - Fresh baseline matrix output: `/tmp/mcp_matrix_results_devinmain_now.json`; isolated probe root `/tmp/mcp_matrix_probe_yfg4vo69`
 
 Phase 18 merged as PR #15 squash commit `079bc67`. Feature/review commits before final documentation: `9358071`, `1c2ade3`, `0570acd`, `c525856`, `08002c6`, `ab8546d`, `0bd4556`. Review fixes enable `hasAI` when `addAIGoal` applies AI behavior and reject custom AI task XML for generator-unmodifiable Bat/MagmaCube/Slime bases instead of silently discarding it.
+
+
+## Phase 19 — Test Report Generator-Default JAR Detection (2026-12-05)
+
+Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/test-report-jar-detection`; boss workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase`.
+
+| Check | Payload / method | Result |
+|-------|------------------|--------|
+| Plugin build | `./gradlew jar` | PASS; `BUILD SUCCESSFUL` |
+| Plugin/launcher load | feature ZIP installed, MCreator/launcher restarted on GPU `:0` | PASS; launcher health reports `mcreatorRunning=true`, `pluginReady=true`, `pluginWorkspace=loaded` |
+| JAR detection | `generateTestReport` in `boss_showcase` | PASS; returned `jarExists=true`, `jarName=modid-1.0.jar`, `jarSize=109095`, and `errors=0` despite the Gradle artifact keeping the generator-default name |
+| Diagnostics | `generateTestReport`, `diagnoseBuildErrors` | PASS; report `errors=0`; diagnostics `errorCount=0` |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_jardetect.json python3 -u scripts/mcp_test.py matrix` | PASS; 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
+| Baseline comparison | compare with `/tmp/mcp_matrix_results_projectile_final.json` | PASS; exact per-tool status parity across all 182 tools: 0 missing tools, 0 status differences, 0 regressions |
+| Visual proof | N/A | Non-visual reporting fix; prior five-minute GPU evidence remains `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/voidbolt_projectile_final_5min.mp4` |
+| Whitespace validation | `git diff --check` | PASS |
+
+### Evidence paths
+- Runtime verification: `/tmp/jardetect-verify.txt`
+- Matrix output: `/tmp/mcp_matrix_results_jardetect.json`; isolated probe root `/tmp/mcp_matrix_probe_du_wua2c`
+- Baseline comparison: `/tmp/mcp_matrix_jardetect_compare.txt`
+
+Phase 19 feature commits before final documentation: `ac29ebd`.
