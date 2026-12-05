@@ -15,7 +15,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - GPU verification passed: `nvidia-smi` reports Tesla T4 driver 580.196.07; `DISPLAY=:0 glxinfo -B` reports NVIDIA Corporation / Tesla T4.
 
 ## In progress / blocked
-- Feature branch validation is in progress; no feature work has merged yet.
+- Feature branch validation completed; PR merge is the remaining work.
 - Full `scripts/mcp_test.py matrix` regression is running. Several matrix errors are expected because the harness synthesizes missing prerequisite arguments; results must be compared for regressions before merge.
 
 ## Environment state
