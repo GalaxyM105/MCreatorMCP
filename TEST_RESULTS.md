@@ -738,4 +738,4 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/test
 - Matrix output: `/tmp/mcp_matrix_results_jardetect.json`; isolated probe root `/tmp/mcp_matrix_probe_du_wua2c`
 - Baseline comparison: `/tmp/mcp_matrix_jardetect_compare.txt`
 
-Phase 19 feature commits before final documentation: `ac29ebd`.
+Phase 19 merged as PR #16 squash commit `62706f3`. Feature/docs commits before final documentation: `ac29ebd`, `cd0d63f`.
