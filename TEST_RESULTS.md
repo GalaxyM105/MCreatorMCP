@@ -635,9 +635,9 @@ Environment: same repository; feature branch `devin/mcreator-mcp-skill`; documen
 | Check | Payload / method | Result |
 |-------|------------------|--------|
 | Skill creation | `.devin/skills/mcreator-mcp-development/SKILL.md` | PASS; repo-scoped Devin skill created with frontmatter `name: mcreator-mcp-development` |
-| Content inspection | automated keyword/section check plus manual review | PASS; covers startup/resume, persistent memory, `devin-main`, one PR per work item, seven merge gates, NVIDIA Xorg/1080p60 evidence, RCON priority, idempotency, no child sessions, documentation, PR/merge, and shutdown/resume |
+| Content inspection | automated keyword/section check plus manual review | PASS; covers startup/resume, persistent memory, `devin-main`, one PR per work item, seven merge gates, NVIDIA Xorg/1080p60 evidence, RCON priority, idempotency, no child sessions, documentation, PR/merge, shutdown/resume, and incomplete-gate resumption |
 | Plugin build | `./gradlew jar` | PASS; `BUILD SUCCESSFUL`; no plugin code changed |
 | Whitespace validation | `git diff --check` | PASS |
 | Applicability of runtime gates | plugin load/regression/in-game/visual/diagnostics | N/A by nature of docs-only skill addition; no MCP or Minecraft behavior changed |
 
-Phase 16 feature commit before final documentation: `ec66c12`.
+Phase 16 feature/review commits before final documentation: `ec66c12`, `e622d31`. Review hardening clarifies that an existing implementation must resume incomplete verification/review/merge steps rather than exiting early.

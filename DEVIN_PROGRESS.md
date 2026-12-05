@@ -29,7 +29,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 
 ## Current state
 - PR #12 is merged and its branch was deleted on GitHub. Custom-geometry squash commit: `96a086e`; implementation/review commits included `8948a93`, `91d8722`, `5ac5ceb`, `741b7a6`, `68cfc76`, `177060b`, `5a00d78`.
-- Active feature branch for the skill work item: `devin/mcreator-mcp-skill`; skill commit `ec66c12`.
+- Active feature branch for the skill work item: `devin/mcreator-mcp-skill`; skill/review commits `ec66c12`, `e622d31`.
 - PR #11 is merged and its branch was deleted on GitHub.
 - Arena-structure squash commit: `038a7d4`; feature/review commits included `89146ae`, `e33db83`, `83f9f4c`, `8b76737`, `6a2ea0c`, `69a8107`, `3865d33`.
 - PR #10 is merged and its branch was deleted on GitHub.
@@ -175,7 +175,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 | BUILD | PASS | `./gradlew jar` succeeds on `devin/mcreator-mcp-skill`; no plugin code changed |
 | PLUGIN LOAD | N/A | Documentation-only skill addition; no plugin behavior changed |
 | REGRESSION | N/A | Documentation-only skill addition; no MCP tool behavior changed |
-| FEATURE VERIFICATION | PASS | Skill file exists at `.devin/skills/mcreator-mcp-development/SKILL.md`; automated content check passed for resume docs, gates, RCON, GPU evidence, idempotency, branch/merge rules, and no-child-session rule |
+| FEATURE VERIFICATION | PASS | Skill file exists at `.devin/skills/mcreator-mcp-development/SKILL.md`; automated content check passed for resume docs, gates, RCON, GPU evidence, idempotency, branch/merge rules, no-child-session rule, and incomplete-gate resumption |
 | VISUAL PROOF | N/A | No runtime/UI or Minecraft rendering change |
 | DIAGNOSTICS CLEAN | PASS | `git diff --check` passes; no diagnostics-affecting code changed |
 | DOCS | PASS | `DEVIN_PROGRESS.md` and `TEST_RESULTS.md` updated on the feature branch |
