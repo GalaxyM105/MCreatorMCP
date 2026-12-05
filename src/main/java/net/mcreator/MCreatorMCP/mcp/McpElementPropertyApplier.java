@@ -495,10 +495,32 @@ public class McpElementPropertyApplier {
 			living.mobModelTexture = textureName;
 			if (living.modelLayers == null)
 				living.modelLayers = new ArrayList<>();
+			Object layerDefs = properties.remove("modelLayers");
+			if (layerDefs instanceof List<?> list) {
+				living.modelLayers = new ArrayList<>();
+				for (Object o : list) {
+					if (o instanceof Map<?, ?> map) {
+						LivingEntity.ModelLayerEntry entry = new LivingEntity.ModelLayerEntry();
+						Object layerModel = map.get("model");
+						Object layerTexture = map.get("texture");
+						entry.model = layerModel != null ? String.valueOf(layerModel) : living.mobModelName;
+						entry.texture = layerTexture != null ? String.valueOf(layerTexture) : living.mobModelTexture;
+						if (entry.texture != null && !entry.texture.endsWith(".png"))
+							entry.texture += ".png";
+						entry.glow = Boolean.parseBoolean(String.valueOf(map.get("glow")));
+						entry.disableHurtOverlay = Boolean.parseBoolean(String.valueOf(map.get("disableHurtOverlay")));
+						Object layerCondition = map.get("condition");
+						if (layerCondition != null)
+							entry.condition = toProcedure(Procedure.class, layerCondition);
+						entry.setWorkspace(workspace);
+						living.modelLayers.add(entry);
+					}
+				}
+			}
+
 			Object animations = properties.remove("animations");
-			if (animations instanceof List<?> list && !list.isEmpty()) {
-				if (living.animations == null)
-					living.animations = new ArrayList<>();
+			if (animations instanceof List<?> list) {
+				living.animations = new ArrayList<>();
 				for (Object o : list) {
 					if (o instanceof Map<?, ?> map) {
 						LivingEntity.AnimationEntry entry2 = new LivingEntity.AnimationEntry();
@@ -514,6 +536,9 @@ public class McpElementPropertyApplier {
 						Object amplitude = map.get("amplitude");
 						if (amplitude instanceof Number n)
 							entry2.amplitude = n.doubleValue();
+						Object animationCondition = map.get("condition");
+						if (animationCondition != null)
+							entry2.condition = toProcedure(Procedure.class, animationCondition);
 						living.animations.add(entry2);
 					}
 				}
@@ -707,12 +732,6 @@ public class McpElementPropertyApplier {
 				} catch (Exception e) {
 					living.aixml = "";
 				}
-			}
-			if (living.modelLayers == null || living.modelLayers.isEmpty()) {
-				LivingEntity.ModelLayerEntry entry = new LivingEntity.ModelLayerEntry();
-				entry.model = living.mobModelName;
-				entry.texture = living.mobModelTexture;
-				living.modelLayers = new ArrayList<>(List.of(entry));
 			}
 		}
 
@@ -1590,7 +1609,8 @@ public class McpElementPropertyApplier {
 				return createDefaultProcedure(type, s);
 			}
 			if (value instanceof Map<?, ?> map) {
-				String name = map.containsKey("procedure") ? String.valueOf(map.get("procedure")) : null;
+				Object procedureName = map.containsKey("procedure") ? map.get("procedure") : map.get("name");
+				String name = procedureName != null ? String.valueOf(procedureName) : null;
 				return createDefaultProcedure(type, name, map.get("fixedValue"));
 			}
 			if (type == LogicProcedure.class) {

@@ -518,3 +518,42 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/regr
 | Probe-path isolation | inspect matrix output paths | PASS: probes used unique `/tmp/mcp_matrix_probe_79p4v8zf` instead of fixed `/tmp/mcp_probe` |
 
 Phase 12 feature commits before final documentation: `a3c76ff`, `bcde4df`, `6f2c87b`, `10f9c21`, `cabf876`, `5edc059`, `df00c71`, `9c03f78`, `ffa82d5`.
+
+## Phase 13 — Java Animation Resources and Empowered Void Tyrant (2026-12-05)
+
+Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/boss-animation-procedures`; generator `neoforge-26.1.2`; boss workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase`.
+
+| Check | Payload / method | Result |
+|-------|------------------|--------|
+| Plugin build | `./gradlew clean jar --warning-mode all` | PASS; `BUILD SUCCESSFUL`; no errors/new warnings beyond pre-existing Gradle/Javac notes |
+| Plugin load | restart MCreator with plugin ZIP on GPU `:0`; `scripts/mcp_test.py list` | PASS; 182 plugin tools on `:5175`, no duplicates/malformed schemas; 187 aggregate launcher tools on `:5176` |
+| Animation import/list | `importAnimation` `/tmp/VoidTyrantAnimations.java`; `listAnimations` | PASS; resource stored as `models/animations/VoidTyrantAnimations.java`; parsed subanimation `VOID_CHANNEL` |
+| Animation deletion | import dummy-renamed copy, then `deleteAnimation DummyDeleteAnimations` | PASS; dummy file deleted and real `VoidTyrantAnimations.java` preserved |
+| Collision/overwrite behavior | repeat `importAnimation` without and with `overwrite=true` | PASS; collision rejected without overwrite, explicit overwrite succeeded |
+| Nested imports | import `NestedImportAnimations` using `AnimationChannel.Targets`/`Interpolations`, regenerate, direct Gradle build | PASS; generated source compiled successfully; probe animation then deleted |
+| Condition preservation | submit `condition: VoidTyrantAura` in `modelLayers` and `animations` | PASS; serialized boss JSON retained both procedure conditions |
+| Explicit clearing | clear `modelLayers`/`animations`, then edit unrelated `health` | PASS; empty lists persisted and no synthetic base layer was restored; intended glow/animation entries were restored afterward |
+| Entity renderer/model integration | `updateElementProperties` with `modelLayers` and replacement `animations`; regenerate/build boss workspace | PASS; generated renderer references `VoidTyrantAnimations.VOID_CHANNEL`, applies `keyframeAnimation0`, and adds emissive `void_boss_glow.png` eyes layer; generated entity drops `VOID_SHARD` |
+| Attack-phase procedure | `updateProcedure` using numeric `math_binary_ops` Blockly blocks | PASS; generated `VoidTyrantAuraProcedure` checks boss health `<130`, emits dragon-breath particles, summons an acolyte when absent, calls lightning at nearest player, and plays wither sound |
+| Boss workspace build | `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle ./gradlew build` | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/build/libs/modid-1.0.jar`, 77093 bytes |
+| In-world verification | `verifyInWorld scenarioName=void_tyrant_empowered_final`, arena setup, spectator/night-vision/teleport/summon/damage post-join commands | PASS; all RCON setup and post-join commands succeeded; boss summoned and damaged by 145 to trigger attack phase |
+| Visual proof | ffmpeg x11grab on real GPU display | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_empowered_final_20261205_111941.mp4`, h264 1920x1080 60 fps, 51.017 s; visible boss, keyframe animation, glow layer, boss bar, minions, particles, lightning/attack behavior, and arena |
+| Screenshot corroboration | ImageMagick root capture | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_empowered_final.png` shows the same empowered boss scene |
+| Diagnostics | `generateTestReport`, `diagnoseBuildErrors`, direct final server-log scan | PASS; `errors=0`, `errorCount=0`, no ERROR/Exception/Caused-by lines in final boss server log |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_animation.json python3 scripts/mcp_test.py matrix` | PASS; 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
+| Baseline comparison | compare with `/tmp/mcp_matrix_results_boss_final2.json` | PASS; exact per-tool parity across all 179 pre-existing tools: 0 regressions, 0 status differences, 0 exceptions; only the three new animation tools are additional |
+
+### Phase 13 defects found and fixed
+- Initial procedure comparison XML used vanilla `logic_compare`, which generated invalid empty conditions; MCreator numeric comparisons require `math_binary_ops`.
+- Stale generated init references from pre-isolation matrix pollution caused 28 compile errors in the boss workspace; stale `mp_*` generated-source references were removed after confirming no corresponding elements remained.
+- The first empowered-boss visual run was invalid proof because duplicate old bosses remained in the world and creative-mode lightning/fire obscured the camera. The final scenario killed stale bosses/acolytes, used spectator mode plus fire-safe observation, and produced a clean visible boss scene.
+- `importAnimation` intentionally derives the output filename from the parsed Java class name rather than the source filename; positive deletion testing therefore used a dummy class rename. Review hardening added explicit `overwrite=true` collision protection, procedure-condition preservation, persistent empty-list clearing, and nested-import preservation.
+
+### Evidence paths
+- Video: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_empowered_final_20261205_111941.mp4`
+- Screenshot: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_empowered_final.png`
+- ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_empowered_final_20261205_111941_ffmpeg.log`
+- Matrix output: `/tmp/mcp_matrix_results_animation_final.json`
+- Isolated probe root: `/tmp/mcp_matrix_probe_qtl1bfhs`
+
+Phase 13 feature/review commits before final documentation: `51c5b09`, `f0e0786`, `3732268`, `667dacc`, `371b066`, `ad3b313`, `5060bdb`, `a58706c`, `cfca190`, `a76716a`.

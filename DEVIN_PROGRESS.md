@@ -1,7 +1,7 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation is merged; the next work item should start on a new feature branch off `devin-main`.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation is merged. Boss animation/resource enhancements are implemented on `devin/boss-animation-procedures`; the PR is ready to open after final documentation commit.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
@@ -21,7 +21,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Fixed review findings in the harness/open-workspace path: reopening an already-open workspace now rebinds MCP to the existing MCreator window instead of constructing a competing duplicate, matrix workspaces use unique per-run directories without recursive deletion, and workspace restoration reads untruncated workspace metadata. The existing-window lookup and rebind are performed atomically on the Swing event thread so a close event cannot interleave between them.
 
 ## Current state
-- No active feature branch; start the next backlog item from `devin-main` at `11f3eb4`.
+- Active feature branch: `devin/boss-animation-procedures` off `devin-main` at `8d4dedc`.
 - PR #9 is merged and its branch was deleted on GitHub.
 - Regression-harness squash commit: `11f3eb4`.
 - Regression-harness commits included in the squash: `a3c76ff`, `bcde4df`, `6f2c87b`, `10f9c21`, `cabf876`, `5edc059`, `df00c71`, `9c03f78`, `ffa82d5`, `c35561b`
@@ -44,6 +44,9 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
   - `204ac1f` Only patch imports for generated packages
 - Generated procedure calls are correct in `VoidTyrantEntity.java`: `VoidTyrantArrivalProcedure.execute(world, this.getX(), this.getY(), this.getZ())` and `VoidTyrantAuraProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ())`.
 - Boss workspace direct Gradle build passes with `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle`.
+- Current boss enhancement commits: `51c5b09`, `f0e0786`, `3732268`, `667dacc`, `371b066`, `ad3b313`, `5060bdb`, `a58706c`, `cfca190`, `a76716a`.
+- Final boss animation matrix output: `/tmp/mcp_matrix_results_animation_final.json` (119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity across all 179 pre-existing tools; new tools are `listAnimations`, `importAnimation`, `deleteAnimation`).
+- Empowered boss evidence: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_empowered_final_20261205_111941.mp4`; screenshot `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_empowered_final.png`.
 
 ## Environment state
 - Repository: `/home/ubuntu/repos/MCreatorMCP`
@@ -78,6 +81,29 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 | DIAGNOSTICS CLEAN | PASS | `generateTestReport` reports `errors=0`; `diagnoseBuildErrors` reports `errorCount=0`; no mod/plugin exceptions or stack traces in the final server log |
 | DOCS | PASS | `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, and `MCP_FUNCTIONS.md` updated on the feature branch |
 
+## Boss animation enhancements gate results
+| Gate | Result | Evidence |
+|------|--------|----------|
+| BUILD | PASS | `./gradlew clean jar --warning-mode all` succeeds on `devin/boss-animation-procedures`; no errors and no new warnings beyond the pre-existing Gradle deprecation/Javac notes |
+| PLUGIN LOAD | PASS | MCreator runs on GPU `:0`; 182 unique plugin tools on `:5175`, 187 aggregate launcher tools on `:5176`; no duplicate/malformed schemas and no plugin exceptions in `mcreator.log` |
+| REGRESSION | PASS | `/tmp/mcp_matrix_results_animation_final.json`: 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity for all 179 pre-existing tools versus `/tmp/mcp_matrix_results_boss_final2.json`; probe root `/tmp/mcp_matrix_probe_qtl1bfhs` |
+| FEATURE VERIFICATION | PASS | `VoidTyrantAnimations` imported/listed/deletion-positive-tested; boss mod JAR builds at `/home/ubuntu/MCreatorWorkspaces/boss_showcase/build/libs/modid-1.0.jar` (77093 bytes, SHA-256 `b224285b7b9e0f963e8e4f63b748613348033055399fe00d9fee462b3cf99b6f`); RCON arena/post-join commands summon and damage the boss successfully |
+| VISUAL PROOF | PASS | `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_empowered_final_20261205_111941.mp4`: h264, 1920x1080, 60 fps, 51.017 s; shows the empowered Void Tyrant with looping custom keyframe animation, glow layer, boss bar, minions, arena, and attack-phase particles/lightning behavior; screenshot corroborates it |
+| DIAGNOSTICS CLEAN | PASS | `generateTestReport` reports `errors=0`; `diagnoseBuildErrors` reports `errorCount=0`; no ERROR/Exception/Caused-by lines in the final boss server log |
+| DOCS | PASS | `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, and `MCP_FUNCTIONS.md` updated on the feature branch |
+
+## Empowered boss verification snapshot
+- Final scenario: `void_tyrant_empowered_final`; display `:0`; `usingXvfbFallback=false`; `serverReady=true`; `clientLoaded=true`; `clientJoinedServer=true`; `videoRecorded=true`.
+- RCON cleanup/setup killed 2 stale bosses and 4 stale acolytes, then executed all 13 arena setup commands successfully.
+- Post-join RCON: spectator mode/night vision applied, player teleported facing the arena, `summon boss_showcase:void_tyrant 20 71 24` returned `Summoned new VoidTyrant`, and `damage ... 145` returned `Applied 145.0 damage to VoidTyrant`, triggering the below-130-health attack phase.
+- Positive animation-resource checks: `importAnimation` imported both the real and dummy animations, `listAnimations` returned `VOID_CHANNEL`, and `deleteAnimation` deleted only the dummy while preserving `VoidTyrantAnimations.java`.
+
+## Boss animation review-fix verification
+- `371b066`: collision without `overwrite=true` returns `Animation already exists`; explicit overwrite succeeds.
+- `ad3b313`: condition strings persist in both `modelLayers` and `animations` as `VoidTyrantAura`.
+- `5060bdb`/`cfca190`: explicitly empty `modelLayers` and `animations` persist as empty, including after an unrelated `health` edit; no synthetic base layer is restored.
+- `a58706c`: nested imports are preserved; `NestedImportAnimations` using `AnimationChannel.Targets`/`Interpolations` regenerated and compiled successfully, then was deleted from the final boss workspace.
+
 ## Video evidence
 - Primary boss evidence: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_094054.mp4`
   - h264, 1920x1080, 60 fps, 56.450 seconds, non-black/non-frozen Minecraft multiplayer footage.
@@ -94,7 +120,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Matrix output: `/tmp/mcp_matrix_results_boss_final2.json`; baseline comparison input: `/tmp/mcp_matrix_results_final.json`.
 
 ## Prioritized backlog
-1. Build richer boss visuals: custom animated entity models, attack-phase procedures, boss loot/drop use for `VoidShard`, and arena structures generated as mod structures.
+1. Continue richer boss visuals: custom non-humanoid/animated entity geometry and arena structures generated as mod structures (custom looping animation, glow layer, attack-phase procedure, and `VoidShard` drop are now implemented).
 2. Add broader visible-mod showcases: custom blocks/items with recipes, dimensions, structures, overlays/GUIs, and projectile/ability effects.
 3. Improve `generateTestReport` JAR detection for workspaces whose Gradle artifact name remains the generator default `modid-1.0.jar`.
 4. Expand matrix fixtures further so more generic prerequisite-error probes can become positive end-to-end checks.

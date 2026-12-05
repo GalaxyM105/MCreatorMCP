@@ -177,6 +177,17 @@ public class MCPToolsService {
                 params -> deleteTexture(mcreator, params));
         mcpServer.registerTool("listModels", "List custom models in the workspace",
                 objectSchema(), params -> listModels(mcreator));
+        mcpServer.registerTool("listAnimations", "List Java model animations in the workspace",
+                objectSchema(), params -> listAnimations(mcreator));
+        mcpServer.registerTool("importAnimation", "Import a Java model animation into the workspace",
+                objectSchema(props(
+                        "sourcePath", stringSchema("Source .java animation file"),
+                        "overwrite", booleanSchema("Replace an existing animation with the same class name")
+                ), "sourcePath"),
+                params -> importAnimation(mcreator, params));
+        mcpServer.registerTool("deleteAnimation", "Delete a Java model animation from the workspace",
+                objectSchema(props("animationName", stringSchema("Animation class/file name")), "animationName"),
+                params -> deleteAnimation(mcreator, params));
         mcpServer.registerTool("importModel", "Import a model into the workspace",
                 objectSchema(props(
                         "modelName", stringSchema("Name for the model"),
@@ -1976,6 +1987,130 @@ public class MCPToolsService {
     }
 
     /**
+     * List Java model animations in the workspace animation directory.
+     */
+    private McpTypes.ToolResult listAnimations(MCreator mcreator) {
+        try {
+            Workspace workspace = mcreator.getWorkspace();
+            if (workspace == null) return createErrorResult("No workspace loaded");
+
+            List<Map<String, Object>> animations = new ArrayList<>();
+            for (net.mcreator.workspace.resources.Animation animation
+                    : net.mcreator.workspace.resources.Animation.getAnimations(workspace)) {
+                Map<String, Object> map = new HashMap<>();
+                map.put("name", animation.getName());
+                map.put("path", animation.getFile().getAbsolutePath());
+                map.put("subanimations", animation.getSubanimations());
+                animations.add(map);
+            }
+
+            Map<String, Object> result = new HashMap<>();
+            result.put("animations", animations);
+            result.put("count", animations.size());
+            return createSuccessResult("Found " + animations.size() + " animations:\n"
+                    + objectMapper.writeValueAsString(result));
+        } catch (Exception e) {
+            LOG.error("Error listing animations", e);
+            return createErrorResult("Failed to list animations: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Import a Java model animation, normalizing it for MCreator's animation template.
+     */
+    private McpTypes.ToolResult importAnimation(MCreator mcreator, Map<String, Object> params) {
+        String sourcePath = (String) params.get("sourcePath");
+        if (sourcePath == null || sourcePath.isBlank())
+            return createErrorResult("sourcePath is required");
+
+        try {
+            Workspace workspace = mcreator.getWorkspace();
+            if (workspace == null) return createErrorResult("No workspace loaded");
+
+            File source = new File(sourcePath);
+            if (!source.isFile()) return createErrorResult("Source file not found: " + sourcePath);
+            if (!source.getName().endsWith(".java"))
+                return createErrorResult("Animation source must be a .java file");
+
+            String originalCode = Files.readString(source.toPath());
+            if (!originalCode.contains("AnimationDefinition") || !originalCode.contains("AnimationChannel"))
+                return createErrorResult("Source is not a valid animation: missing AnimationDefinition or AnimationChannel");
+
+            org.jboss.forge.roaster.model.source.JavaClassSource classSource;
+            try {
+                classSource = (org.jboss.forge.roaster.model.source.JavaClassSource)
+                        org.jboss.forge.roaster.Roaster.parse(originalCode);
+            } catch (Exception e) {
+                return createErrorResult("Source is not parseable Java: " + e.getMessage());
+            }
+
+            String className = classSource.getName();
+            if (!className.contains("Animation"))
+                className = "Animations" + className;
+            if (!className.matches("[A-Za-z_$][A-Za-z0-9_$]*"))
+                return createErrorResult("Animation class name is not a valid Java identifier: " + className);
+            classSource.setName(className);
+            classSource.setDefaultPackage();
+
+            File animationsDir = workspace.getFolderManager().getModelAnimationsDir();
+            animationsDir.mkdirs();
+            File target = new File(animationsDir, className + ".java");
+            boolean replaced = target.exists();
+            boolean overwrite = toBoolean(params.get("overwrite"), false);
+            if (replaced && !overwrite)
+                return createErrorResult("Animation already exists: " + className
+                        + " (set overwrite=true to replace it)");
+            Files.writeString(target.toPath(), classSource.toString());
+
+            List<String> subanimations = new ArrayList<>();
+            for (net.mcreator.workspace.resources.Animation animation
+                    : net.mcreator.workspace.resources.Animation.getAnimations(workspace)) {
+                if (animation.getName().equals(className)) {
+                    subanimations = animation.getSubanimations();
+                    break;
+                }
+            }
+
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("name", className);
+            result.put("path", target.getAbsolutePath());
+            result.put("replaced", replaced);
+            result.put("subanimations", subanimations);
+            return createSuccessResult("Animation imported to " + target.getAbsolutePath() + "\n"
+                    + objectMapper.writeValueAsString(result));
+        } catch (Exception e) {
+            LOG.error("Error importing animation", e);
+            return createErrorResult("Failed to import animation: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Delete a Java model animation from the workspace animation directory.
+     */
+    private McpTypes.ToolResult deleteAnimation(MCreator mcreator, Map<String, Object> params) {
+        String animationName = (String) params.get("animationName");
+        if (animationName == null || animationName.isBlank())
+            return createErrorResult("animationName is required");
+
+        try {
+            Workspace workspace = mcreator.getWorkspace();
+            if (workspace == null) return createErrorResult("No workspace loaded");
+
+            String baseName = animationName.replaceAll("\\.java$", "");
+            if (!baseName.matches("[A-Za-z_$][A-Za-z0-9_$]*"))
+                return createErrorResult("Invalid animation name: " + animationName);
+            File target = new File(workspace.getFolderManager().getModelAnimationsDir(), baseName + ".java");
+            if (!target.exists()) return createErrorResult("Animation not found: " + target.getAbsolutePath());
+
+            target.delete();
+            return createSuccessResult("Animation deleted: " + target.getAbsolutePath());
+        } catch (Exception e) {
+            LOG.error("Error deleting animation", e);
+            return createErrorResult("Failed to delete animation: " + e.getMessage());
+        }
+    }
+
+    /**
      * Import a model file into the workspace models directory.
      */
     private McpTypes.ToolResult importModel(MCreator mcreator, Map<String, Object> params) {
@@ -2497,6 +2632,10 @@ public class MCPToolsService {
 
     Map<String, Object> objectPropSchema(String description) {
         return Map.of("type", "object", "description", description);
+    }
+
+    Map<String, Object> booleanSchema(String description) {
+        return Map.of("type", "boolean", "description", description);
     }
 
     private Map<String, Object> arraySchema(String description, String itemType) {
