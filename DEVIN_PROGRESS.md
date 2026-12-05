@@ -1,7 +1,7 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, and keyed Java-model custom boss geometry support are merged, and the reusable `mcreator-mcp-development` repo skill is merged; continue the prioritized backlog on new feature branches off `devin-main`.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, and keyed Java-model custom boss geometry support are merged, and the reusable `mcreator-mcp-development` repo skill is merged and is being synchronized with a five-minute video-proof requirement; continue the prioritized backlog on new feature branches off `devin-main`.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
@@ -31,7 +31,8 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 ## Current state
 - PR #12 is merged and its branch was deleted on GitHub. Custom-geometry squash commit: `96a086e`; implementation/review commits included `8948a93`, `91d8722`, `5ac5ceb`, `741b7a6`, `68cfc76`, `177060b`, `5a00d78`.
 - PR #13 is merged and its branch was deleted on GitHub. Skill squash commit: `0bfc361`; feature/review commits included `ec66c12`, `e622d31`, `a531532`, `2f569d1`.
-- No active feature branch; continue the prioritized backlog from `devin-main` at `0bfc361`.
+- Active feature branch for video-proof skill synchronization: `devin/skill-video-duration`; skill commit `93c4b64`.
+- Previous skill work is merged: PR #13 squash `0bfc361`; tracker `ca7d498`.
 - PR #11 is merged and its branch was deleted on GitHub.
 - Arena-structure squash commit: `038a7d4`; feature/review commits included `89146ae`, `e33db83`, `83f9f4c`, `8b76737`, `6a2ea0c`, `69a8107`, `3865d33`.
 - PR #10 is merged and its branch was deleted on GitHub.
@@ -180,6 +181,17 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 | FEATURE VERIFICATION | PASS | Skill file exists at `.devin/skills/mcreator-mcp-development/SKILL.md`; automated content check passed for resume docs, gates, RCON, GPU evidence, idempotency, branch/merge rules, no-child-session rule, and incomplete-gate resumption |
 | VISUAL PROOF | N/A | No runtime/UI or Minecraft rendering change |
 | DIAGNOSTICS CLEAN | PASS | `git diff --check` passes; no diagnostics-affecting code changed |
+| DOCS | PASS | `DEVIN_PROGRESS.md` and `TEST_RESULTS.md` updated on the feature branch |
+
+## Skill video-duration gate results
+| Gate | Result | Evidence |
+|------|--------|----------|
+| BUILD | PASS | `./gradlew jar` succeeds; no plugin code changed |
+| PLUGIN LOAD | N/A | Documentation-only skill wording change |
+| REGRESSION | N/A | No MCP tool behavior changed |
+| FEATURE VERIFICATION | PASS | Content check passed for `captureSeconds` 300+, 1920x1080/60 fps, and at-least-five-minute visual proof requirements |
+| VISUAL PROOF | N/A | No runtime/UI or Minecraft rendering change |
+| DIAGNOSTICS CLEAN | PASS | `git diff --check` passes |
 | DOCS | PASS | `DEVIN_PROGRESS.md` and `TEST_RESULTS.md` updated on the feature branch |
 
 ## Prioritized backlog
