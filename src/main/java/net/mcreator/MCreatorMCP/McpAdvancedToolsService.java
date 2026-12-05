@@ -272,8 +272,10 @@ public class McpAdvancedToolsService {
                         "followRange", host.stringSchema("Follow range"),
                         "ranged", host.stringSchema("Use ranged attacks (true/false)"),
                         "rangedAttackItem", host.stringSchema("Ranged attack item, e.g. minecraft:arrow"),
+                        "rangedItemType", host.stringSchema("Custom projectile element name, or Default item"),
                         "rangedAttackInterval", host.stringSchema("Ticks between ranged attacks"),
                         "rangedAttackRadius", host.stringSchema("Ranged attack radius"),
+                        "aiTasksXml", host.stringSchema("Blockly AI tasks XML"),
                         "texture", host.stringSchema("Texture name"),
                         "model", host.stringSchema("Model name, e.g. Default")
                 ), "elementName"),
@@ -288,8 +290,10 @@ public class McpAdvancedToolsService {
                         "followRange", host.stringSchema("Follow range"),
                         "ranged", host.stringSchema("Use ranged attacks (true/false)"),
                         "rangedAttackItem", host.stringSchema("Ranged attack item"),
+                        "rangedItemType", host.stringSchema("Custom projectile element name, or Default item"),
                         "rangedAttackInterval", host.stringSchema("Ticks between ranged attacks"),
-                        "rangedAttackRadius", host.stringSchema("Ranged attack radius")
+                        "rangedAttackRadius", host.stringSchema("Ranged attack radius"),
+                        "aiTasksXml", host.stringSchema("Blockly AI tasks XML")
                 ), "elementName"),
                 params -> addAIGoal(params));
         mcpServer.registerTool("createCustomJava", "Create a custom Java class (CustomElement) and write its source file",
@@ -1178,8 +1182,11 @@ public class McpAdvancedToolsService {
         putIfPresent(props, params, "followRange");
         putIfPresent(props, params, "ranged");
         putIfPresent(props, params, "rangedAttackItem");
+        putIfPresent(props, params, "rangedItemType");
         putIfPresent(props, params, "rangedAttackInterval");
         putIfPresent(props, params, "rangedAttackRadius");
+        putIfPresent(props, params, "aiTasksXml", "aixml");
+        putIfPresent(props, params, "aixml");
         putIfPresent(props, params, "texture", "mobModelTexture");
         putIfPresent(props, params, "model", "mobModelName");
         return props;
