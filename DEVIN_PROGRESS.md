@@ -1,7 +1,7 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. The boss showcase work item is merged; the next work item should start on a new feature branch off `devin-main`.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. The active feature branch is `devin/regression-harness-isolation`, making the full MCP regression matrix safe to run without corrupting the active workspace.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
@@ -16,9 +16,13 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Fixed `diagnoseBuildErrors` so ordinary INFO lines about RCON startup/shutdown are not false-positive network errors.
 - Fixed init-import patching so default-model projectile workspaces do not import an absent custom renderer package; a clean `DefaultBolt` projectile workspace regenerated and built successfully.
 - Built the showcase mod successfully: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/build/libs/modid-1.0.jar` (40K, SHA-256 `f6be0614d5dc1400fc9039f6366e60624ff3a35b257e6f0cd28e53d23d5bcf44`).
+- Isolated the full regression matrix in a unique disposable workspace, added deterministic generator/build synchronization and a data-resource fixture, and restored the original workspace afterward; the boss workspace metadata checksum and zero-`mp_*` state remained unchanged.
 
 ## Current state
-- Active feature branch: none; PR #8 is merged and its branch was deleted on GitHub.
+- Active feature branch: `devin/regression-harness-isolation`
+- Regression-harness commit before documentation: `a3c76ff` Isolate matrix probes in a disposable workspace
+- Latest matrix output: `/tmp/mcp_matrix_results_isolated_gate.json` (118 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_boss_final2.json`)
+- PR #8 is merged and its branch was deleted on GitHub.
 - Boss showcase squash commit: `eb4eb06`.
 - Feature commits included in the squash:
   - `0a78d97` Fix living entity texture and scale defaults
@@ -73,7 +77,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Matrix output: `/tmp/mcp_matrix_results_boss_final2.json`; baseline comparison input: `/tmp/mcp_matrix_results_final.json`.
 
 ## Prioritized backlog
-1. Expand regression harness fixtures so generic matrix probes have valid prerequisites without corrupting the active workspace or depending on `/tmp` state.
-2. Build richer boss visuals: custom animated entity models, attack-phase procedures, boss loot/drop use for `VoidShard`, and arena structures generated as mod structures.
-3. Add broader visible-mod showcases: custom blocks/items with recipes, dimensions, structures, overlays/GUIs, and projectile/ability effects.
-4. Improve `generateTestReport` JAR detection for workspaces whose Gradle artifact name remains the generator default `modid-1.0.jar`.
+1. Build richer boss visuals: custom animated entity models, attack-phase procedures, boss loot/drop use for `VoidShard`, and arena structures generated as mod structures.
+2. Add broader visible-mod showcases: custom blocks/items with recipes, dimensions, structures, overlays/GUIs, and projectile/ability effects.
+3. Improve `generateTestReport` JAR detection for workspaces whose Gradle artifact name remains the generator default `modid-1.0.jar`.
+4. Expand matrix fixtures further so more generic prerequisite-error probes can become positive end-to-end checks.

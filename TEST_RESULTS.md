@@ -499,3 +499,19 @@ Environment: Ubuntu VM with real Xorg on NVIDIA Tesla T4 (`DISPLAY=:0`, driver 5
 - Matrix output: `/tmp/mcp_matrix_results_boss_final2.json`
 
 Phase 11 feature commits before documentation: `0a78d97`, `a2ddc9d`, `8b95dd9`, `4f38304`, `ae11f2a`, `fed159a`, `f574dd4`, `defa3ad`, `846261b`, `90e4bf6`, `204ac1f`.
+
+## Phase 12 — Isolated Regression Matrix Harness (2026-12-05)
+
+Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/regression-harness-isolation`.
+
+| Check | Payload / method | Result |
+|-------|------------------|--------|
+| Harness syntax | `python3 -m py_compile scripts/mcp_test.py` | PASS |
+| Plugin build | `./gradlew jar` | PASS, `BUILD SUCCESSFUL`; no new warnings observed |
+| Isolated matrix setup | matrix-created `/tmp/mcp_matrix_probe_4b5i31a5/matrix_workspace` | PASS; generator `setupInfo` completed before build, fixture data resource was included in the initial build |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_isolated_gate.json python3 -u scripts/mcp_test.py matrix` | PASS: 118 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
+| Baseline comparison | compare with `/tmp/mcp_matrix_results_boss_final2.json` | PASS: exact per-tool statuses unchanged; 0 regressions, 0 improvements, 0 exceptions |
+| Active-workspace isolation | checksum `boss_showcase.mcreator` before/after and count `mp_*` artifacts | PASS: checksum unchanged; count remained 0; restored workspace was `boss_showcase` with 6 elements |
+| Probe-path isolation | inspect matrix output paths | PASS: probes used unique `/tmp/mcp_matrix_probe_4b5i31a5` instead of fixed `/tmp/mcp_probe` |
+
+Phase 12 feature commit before documentation: `a3c76ff`.
