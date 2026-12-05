@@ -242,6 +242,22 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 | DIAGNOSTICS CLEAN | PASS | `generateTestReport` reports `errors=0`; `diagnoseBuildErrors` reports `errorCount=0`; copied verification server log has zero non-audio exceptions/errors; `git diff --check` passes |
 | DOCS | PASS | `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, and `MCP_FUNCTIONS.md` updated on the feature branch |
 
+## Documentation/comment-quality gate results
+| Gate | Result | Evidence |
+|------|--------|----------|
+| BUILD | PASS | `./gradlew jar` succeeds at the comment/documented revision; no errors/new warnings observed |
+| PLUGIN LOAD | PASS | Plugin restarted on GPU `:0`; health on `:5175` and launcher health on `:5176` report loaded workspace; no plugin startup exceptions observed |
+| REGRESSION | PASS | `/tmp/mcp_matrix_results_docs.json`: 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips across all 182 tools; no baseline file survived the VM `/tmp` cleanup, but behavior-preservation audit proves executable Java unchanged |
+| FEATURE VERIFICATION | PASS | Documentation/schema verification: live `tools/list` returned 182 unique tools; every `MCP_FUNCTIONS.md` section and every documented parameter name/required flag matched the live schema with 0 missing docs, 0 stale docs, 0 mismatches (`/tmp/docs_schema_audit.txt`); resource reads passed (`/tmp/docs-resources.txt`) |
+| VISUAL PROOF | N/A | Comment/documentation-only behavior-preserving change; no runtime Minecraft behavior or rendering path changed, so no new client video is applicable |
+| DIAGNOSTICS CLEAN | PASS | `generateTestReport` reports `errors=0`; `diagnoseBuildErrors` reports `errorCount=0` (`/tmp/docs-final-diagnostics.txt`); `git diff --check` passes |
+| DOCS | PASS | `README.md`, `MCP_FUNCTIONS.md`, `TEST_RESULTS.md`, repo skill, launcher/script documentation, package-level orientation, and `docs/ARCHITECTURE.md` updated |
+
+## Documentation behavior-preservation verification
+- `/tmp/docs_behavior_preservation.txt`: 9 modified pre-existing Java files compared against `origin/devin-main` after stripping comments/whitespace; 0 non-comment code differences.
+- Java documentation covers the plugin lifecycle, MCP request routing, workspace rebinding/EDT rules, element creation/regeneration, model import storage keys, property normalization, generator mappings, blockstate subtypes, RCON verification, GPU display handling, and the phases of `verifyInWorld`.
+
+
 ## Prioritized backlog
 1. Add broader visible-mod showcases: custom blocks/items with recipes, dimensions, and overlays/GUIs.
 2. Expand matrix fixtures further so more generic prerequisite-error probes can become positive end-to-end checks.
