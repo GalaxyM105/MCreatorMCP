@@ -2255,6 +2255,12 @@ public class McpLifecycleToolsService {
 										&& !listResponse.contains("There are 0")) {
 									clientJoined = true;
 									result.put("playerListResponse", listResponse.trim());
+									if (recordVideo && videoRecorder == null) {
+										File videoFile = requestedVideoPath != null ? new File(requestedVideoPath)
+												: McpDisplayHelper.defaultEvidenceFile(workspaceFolder, scenarioName);
+										videoRecorder = McpDisplayHelper.startVideoRecorder(displaySession.getDisplay(), videoFile);
+										Thread.sleep(1000);
+									}
 									if (!postJoinCommands.isEmpty()) {
 										List<String> postJoinResponses = new ArrayList<>();
 										for (String command : postJoinCommands) {
