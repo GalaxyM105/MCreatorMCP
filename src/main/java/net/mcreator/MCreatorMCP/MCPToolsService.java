@@ -2049,6 +2049,10 @@ public class MCPToolsService {
             if (!className.matches("[A-Za-z_$][A-Za-z0-9_$]*"))
                 return createErrorResult("Animation class name is not a valid Java identifier: " + className);
             classSource.setName(className);
+            for (org.jboss.forge.roaster.model.source.Import importEntry
+                    : new ArrayList<>(classSource.getImports())) {
+                classSource.removeImport(importEntry);
+            }
             classSource.setDefaultPackage();
 
             File animationsDir = workspace.getFolderManager().getModelAnimationsDir();
