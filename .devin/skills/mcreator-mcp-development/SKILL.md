@@ -61,14 +61,14 @@ For each iteration:
 4. Exercise the changed capability end-to-end through MCP tools.
 5. Regenerate/build the target mod workspace.
 6. Start the Minecraft server and verify behavior with RCON commands such as summon/place/inspect.
-7. If the scenario launches a client, record video and capture corroborating screenshots.
+7. If the scenario launches a client, record at least 5 minutes of video (use `captureSeconds` of 300 or more where supported) and capture corroborating screenshots.
 8. Inspect failures and fix them on the same feature branch. Do not open a replacement PR for the same work item.
 
 ## 6. GPU visual verification requirements
 
 - Use the real NVIDIA Xorg display, normally `:0`, through the existing display helper.
 - Never use Xvfb, llvmpipe, or Wayland for Minecraft rendering verification.
-- Every client-launching verification must produce an MP4 at 1920x1080 and 60 fps plus at least one corroborating screenshot.
+- Every client-launching verification must produce an MP4 at 1920x1080 and 60 fps, at least 5 minutes long, plus at least one corroborating screenshot.
 - The video is passing only when it visibly shows the expected content rendering smoothly: correct entity/model/texture, animations playing, particles/procedures firing, or other expected visible feature.
 - A black, frozen, obscured, or wrong-content video is a failure to diagnose, not a pass.
 
@@ -80,7 +80,7 @@ Do not merge unless every gate passes:
 2. **PLUGIN LOAD**: MCreator starts on the GPU display with the built plugin installed; `tools/list` responds on `:5175` (and `:5176` through the launcher when applicable); no plugin exceptions appear in the MCreator log.
 3. **REGRESSION**: run the full `scripts/mcp_test.py matrix` suite. Every scenario that passed on `devin-main` must still pass; compare exact per-tool statuses where a baseline exists.
 4. **FEATURE VERIFICATION**: changed capability is exercised end-to-end in-game; mod builds to a JAR; server starts; RCON returns expected results; `generateTestReport` reports no errors.
-5. **VISUAL PROOF**: 1080p60 GPU video and screenshots corroborate the expected visible result, unless the change is strictly non-visual and the PR explains why prior visual evidence is sufficient.
+5. **VISUAL PROOF**: 1080p60 GPU video at least 5 minutes long and screenshots corroborate the expected visible result, unless the change is strictly non-visual and the PR explains why prior visual evidence is sufficient.
 6. **DIAGNOSTICS CLEAN**: `diagnoseBuildErrors` reports no errors; server logs contain no new mod/plugin exceptions or stack traces. Headless OpenAL audio errors are environmental and exempt.
 7. **DOCS**: `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, and user-facing tool documentation such as `MCP_FUNCTIONS.md` (when applicable) are updated on the feature branch before merge.
 

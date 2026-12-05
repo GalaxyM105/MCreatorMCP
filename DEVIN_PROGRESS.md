@@ -1,7 +1,7 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, and keyed Java-model custom boss geometry support are merged, and the reusable `mcreator-mcp-development` repo skill is merged; continue the prioritized backlog on new feature branches off `devin-main`.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, and keyed Java-model custom boss geometry support are merged, and the reusable `mcreator-mcp-development` repo skill is merged and is being synchronized with a five-minute video-proof requirement; continue the prioritized backlog on new feature branches off `devin-main`.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
@@ -27,11 +27,13 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Improved `verifyInWorld` evidence capture: recording now starts after the client joins and `captureSeconds` controls the in-world capture duration, so MP4 artifacts show gameplay instead of mostly launcher/boot frames.
 - Added generator-keyed Java model import/list/delete handling, imported `VoidTyrantModel.java`, rebound the boss to non-humanoid crystalline geometry, and validated a looping halo/orbit/blade animation in-game.
 - Created repo-scoped skill `.devin/skills/mcreator-mcp-development/SKILL.md`, encoding resume-first persistent documentation, one-PR-per-item branching, all seven merge gates, NVIDIA-only visual proof, RCON verification, idempotency, and single-session execution.
+- Updated the skill to require at least five minutes of 1080p60 video proof and fixed launcher forwarding so `verifyInWorld` captures of 300 seconds or more do not time out before the plugin returns.
 
 ## Current state
 - PR #12 is merged and its branch was deleted on GitHub. Custom-geometry squash commit: `96a086e`; implementation/review commits included `8948a93`, `91d8722`, `5ac5ceb`, `741b7a6`, `68cfc76`, `177060b`, `5a00d78`.
 - PR #13 is merged and its branch was deleted on GitHub. Skill squash commit: `0bfc361`; feature/review commits included `ec66c12`, `e622d31`, `a531532`, `2f569d1`.
-- No active feature branch; continue the prioritized backlog from `devin-main` at `0bfc361`.
+- Active feature branch for video-proof skill synchronization: `devin/skill-video-duration`; feature/review commits include `93c4b64`, `f7652be`, `fc03fc7`, and `e2943ec`.
+- Previous skill work is merged: PR #13 squash `0bfc361`; tracker `ca7d498`.
 - PR #11 is merged and its branch was deleted on GitHub.
 - Arena-structure squash commit: `038a7d4`; feature/review commits included `89146ae`, `e33db83`, `83f9f4c`, `8b76737`, `6a2ea0c`, `69a8107`, `3865d33`.
 - PR #10 is merged and its branch was deleted on GitHub.
@@ -39,8 +41,9 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - PR #9 is merged and its branch was deleted on GitHub.
 - Regression-harness squash commit: `11f3eb4`.
 - Regression-harness commits included in the squash: `a3c76ff`, `bcde4df`, `6f2c87b`, `10f9c21`, `cabf876`, `5edc059`, `df00c71`, `9c03f78`, `ffa82d5`, `c35561b`
-- Latest matrix output: `/tmp/mcp_matrix_results_geometry.json` (119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_arena_review.json` across all 182 tools)
-- Latest isolated probe root: `/tmp/mcp_matrix_probe_mg7cz0pg`; matrix workspace was `/tmp/mcp_matrix_probe_mg7cz0pg/matrix_workspace_3820a545`
+- Latest matrix output: `/tmp/mcp_matrix_results_video300_final.json` (119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_geometry.json` across all 182 tools)
+- Latest isolated probe root: `/tmp/mcp_matrix_probe_rseuvyu8`; matrix workspace was `/tmp/mcp_matrix_probe_rseuvyu8/matrix_workspace_5b296750`
+- Previous geometry matrix output: `/tmp/mcp_matrix_results_geometry.json`; previous probe root `/tmp/mcp_matrix_probe_mg7cz0pg`
 - Latest isolated probe root: `/tmp/mcp_matrix_probe_79p4v8zf`; matrix workspace was `/tmp/mcp_matrix_probe_79p4v8zf/matrix_workspace_4a55a22b`
 - Final open-workspace verification: opening `boss_showcase` while it was already open returned `Rebound MCP server to already-open workspace`; matrix restoration emitted the same response and restored `boss_showcase`
 - PR #8 is merged and its branch was deleted on GitHub.
@@ -126,6 +129,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Corroborating screenshot: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final.png`
 - ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_094054_ffmpeg.log`
 - Prior GPU evidence from PR #7: `/home/ubuntu/MCreatorWorkspaces/mcp_finalcheck/run/logs/evidence/gpu_final_visual_20261205_085840.mp4`
+- Five-minute launcher evidence: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout_20261205_141145.mp4`; screenshot `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout.png`; ffmpeg log `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout_20261205_141145_ffmpeg.log`.
 - Videos are evidence artifacts only and are intentionally ignored by git.
 
 ## Feature verification snapshot
@@ -181,6 +185,17 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 | VISUAL PROOF | N/A | No runtime/UI or Minecraft rendering change |
 | DIAGNOSTICS CLEAN | PASS | `git diff --check` passes; no diagnostics-affecting code changed |
 | DOCS | PASS | `DEVIN_PROGRESS.md` and `TEST_RESULTS.md` updated on the feature branch |
+
+## Skill video-duration gate results
+| Gate | Result | Evidence |
+|------|--------|----------|
+| BUILD | PASS | `./gradlew jar` succeeds (`BUILD SUCCESSFUL`); launcher Python passes `py_compile`; timeout helper returns 900 seconds for `captureSeconds=300` plus `timeoutSeconds=240` |
+| PLUGIN LOAD | PASS | MCreator plugin healthy on `:5175`; restarted launcher healthy on `:5176` and forwarding to the loaded workspace |
+| REGRESSION | PASS | `/tmp/mcp_matrix_results_video300_final.json`: 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_geometry.json` across all 182 tools |
+| FEATURE VERIFICATION | PASS | `verifyInWorld` through launcher `:5176` with `captureSeconds=300` returned OK after 341.8 seconds; all 5 setup and 6 post-join RCON commands succeeded; final launcher timeout logic also covers both server and client startup budgets (`captureSeconds + 2*timeoutSeconds + 120`); boss workspace Gradle build completed successfully and `modid-1.0.jar` exists |
+| VISUAL PROOF | PASS | `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout_20261205_141145.mp4`: h264, 1920x1080, 60 fps, 302.566 seconds reported by `verifyInWorld` (ffprobe container duration 301.984 seconds); frame inspection shows the arena, boss bar, custom Void Tyrant, particles, and minion behavior; screenshot `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout.png` corroborates it |
+| DIAGNOSTICS CLEAN | PASS | `generateTestReport` reports `errors=0`; `diagnoseBuildErrors` reports `errorCount=0`; `git diff --check` passes |
+| DOCS | PASS | `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, and `MCP_FUNCTIONS.md` updated on the feature branch |
 
 ## Prioritized backlog
 1. Add broader visible-mod showcases: custom blocks/items with recipes, dimensions, structures, overlays/GUIs, and projectile/ability effects.

@@ -641,3 +641,39 @@ Environment: same repository; feature branch `devin/mcreator-mcp-skill`; documen
 | Applicability of runtime gates | plugin load/regression/in-game/visual/diagnostics | N/A by nature of docs-only skill addition; no MCP or Minecraft behavior changed |
 
 Phase 16 merged as PR #13 squash commit `0bfc361`. Feature/review commits before final documentation: `ec66c12`, `e622d31`. Review hardening clarifies that an existing implementation must resume incomplete verification/review/merge steps rather than exiting early.
+
+
+## Phase 17 — Five-Minute Skill Video Proof Requirement (2026-12-05)
+
+Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/skill-video-duration`; boss workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase`; launcher restarted from the feature branch.
+
+| Check | Payload / method | Result |
+|-------|------------------|--------|
+| Skill update | `.devin/skills/mcreator-mcp-development/SKILL.md` | PASS; requires at least 5 minutes of video for client-launching visual proof and `captureSeconds` of 300 or more where supported |
+| Content inspection | automated keyword/section check | PASS; confirms 300+ seconds, 1920x1080/60 fps, and at-least-five-minute visual-proof wording |
+| Launcher timeout helper | direct Python import/probe | PASS; `verifyInWorld` forwarding timeout is 900 seconds for `captureSeconds=300` with `timeoutSeconds=240`, 780 seconds for `captureSeconds=300` with the default 180-second stage timeout, and 300 for unrelated tools |
+| Plugin build | `./gradlew jar` | PASS; `BUILD SUCCESSFUL` |
+| Plugin/launcher load | health checks | PASS; plugin healthy on `:5175`; restarted feature-branch launcher healthy on `:5176` |
+| Long in-world verification | `verifyInWorld` through launcher `:5176`, `captureSeconds=300`, scenario `five_minute_skill_timeout` | PASS; returned OK after 341.8 seconds; `serverReady=true`, `clientLoaded=true`, `clientJoinedServer=true`, `videoRecorded=true` |
+| RCON verification | 5 setup commands and 6 post-join commands | PASS; arena template loaded, spectator/night-vision/teleport succeeded, `summon boss_showcase:void_tyrant` returned `Summoned new VoidTyrant`, damage returned `Applied 145.0 damage to VoidTyrant` |
+| Workspace build | `buildWorkspace` / Gradle progress | PASS; `BUILD SUCCESSFUL`; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/build/libs/modid-1.0.jar` present |
+| Visual proof | ffmpeg x11grab on real GPU display `:0` | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout_20261205_141145.mp4`, h264 1920x1080 60 fps, `videoDurationSeconds=302.566` (ffprobe container duration 301.984 s); non-black/non-frozen footage shows arena, boss bar, custom Void Tyrant, particles, and minion behavior |
+| Screenshot corroboration | root-window capture copied into evidence directory | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout.png` corroborates the same scene |
+| Diagnostics | `generateTestReport`, `diagnoseBuildErrors` | PASS; report `errors=0`; diagnostics `errorCount=0` |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_video300_final.json python3 -u scripts/mcp_test.py matrix` | PASS; 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
+| Baseline comparison | compare with `/tmp/mcp_matrix_results_geometry.json` | PASS; exact per-tool parity across all 182 tools: 0 regressions, 0 status differences |
+| Whitespace validation | `git diff --check` | PASS |
+
+### Phase 17 notes
+- Devin Review correctly identified that a fixed 300-second launcher proxy timeout could expire before a 300-second recording finished. The launcher now scales only `verifyInWorld` forwarding timeouts by `captureSeconds + 2*timeoutSeconds + 120`, covering separate server and client startup budgets plus capture/finalization time, while leaving unrelated tool calls at the existing timeout.
+- The long verification was run through `:5176` specifically to exercise launcher forwarding rather than only the direct plugin endpoint.
+
+### Evidence paths
+- Video: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout_20261205_141145.mp4`
+- Screenshot: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout.png`
+- ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout_20261205_141145_ffmpeg.log`
+- Matrix output: `/tmp/mcp_matrix_results_video300_final.json`
+- Isolated probe root: `/tmp/mcp_matrix_probe_rseuvyu8`
+- Launcher verification transcript: `/tmp/verify300_result.txt`
+
+Phase 17 feature/review commits before final documentation: `93c4b64`, `fc03fc7`, `e2943ec`.
