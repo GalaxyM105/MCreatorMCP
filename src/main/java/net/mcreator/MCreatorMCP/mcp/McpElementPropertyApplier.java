@@ -14,6 +14,7 @@ import net.mcreator.element.util.GEValidator;
 import net.mcreator.generator.mapping.MappableElement;
 import net.mcreator.minecraft.DataListEntry;
 import net.mcreator.minecraft.DataListLoader;
+import net.mcreator.minecraft.MCItem;
 import net.mcreator.minecraft.RegistryNameFixer;
 import net.mcreator.plugin.Plugin;
 import net.mcreator.plugin.PluginLoader;
@@ -625,6 +626,12 @@ public class McpElementPropertyApplier {
 			if (achievement.triggerxml == null || achievement.triggerxml.isEmpty()) {
 				achievement.triggerxml = "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"advancement_trigger\" deletable=\"false\" x=\"40\" y=\"80\"><next><shadow type=\"custom_trigger\"></shadow></next></block></xml>";
 			}
+		}
+
+		if (ge instanceof Dimension dimension) {
+			dimension.mainFillerBlock = concreteBlockStateReference(dimension.mainFillerBlock);
+			dimension.fluidBlock = concreteBlockStateReference(dimension.fluidBlock);
+			dimension.portalFrame = concreteBlockStateReference(dimension.portalFrame);
 		}
 
 		if (ge instanceof Projectile projectile) {
@@ -1891,6 +1898,19 @@ public class McpElementPropertyApplier {
 			raw = String.valueOf(value);
 		}
 		return new MItemBlock(workspace, normalizeItemBlockReference(raw));
+	}
+
+	private MItemBlock concreteBlockStateReference(MItemBlock block) {
+		if (block == null || block.isEmpty())
+			return block;
+		String value = block.getUnmappedValue();
+		if (value.startsWith("CUSTOM:") || value.startsWith("TAG:"))
+			return block;
+		Map<String, DataListEntry> blocksitems = getBlocksItemsMap();
+		DataListEntry entry = blocksitems.get(value);
+		if (entry instanceof MCItem mcItem && !mcItem.hasNoSubtypes() && blocksitems.containsKey(value + "#0"))
+			return new MItemBlock(workspace, value + "#0");
+		return block;
 	}
 
 	private String normalizeItemBlockReference(String value) {

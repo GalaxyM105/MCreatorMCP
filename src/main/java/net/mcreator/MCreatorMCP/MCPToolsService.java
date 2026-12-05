@@ -952,11 +952,11 @@ public class MCPToolsService {
                 if (dimension.biomesInDimension.isEmpty())
                     dimension.biomesInDimension.add(new BiomeEntry(workspace, "plains"));
                 if (dimension.mainFillerBlock == null || dimension.mainFillerBlock.isEmpty())
-                    dimension.mainFillerBlock = new MItemBlock(workspace, "Blocks.STONE");
+                    dimension.mainFillerBlock = new MItemBlock(workspace, "Blocks.STONE#0");
                 if (dimension.fluidBlock == null || dimension.fluidBlock.isEmpty())
                     dimension.fluidBlock = new MItemBlock(workspace, "Blocks.WATER");
                 if (dimension.portalFrame == null || dimension.portalFrame.isEmpty())
-                    dimension.portalFrame = new MItemBlock(workspace, "Blocks.STONE");
+                    dimension.portalFrame = new MItemBlock(workspace, "Blocks.STONE#0");
                 if (dimension.igniterName == null || dimension.igniterName.isEmpty())
                     dimension.igniterName = elementName;
                 dimension.bedWorks = true;
