@@ -131,7 +131,11 @@ def _forward_timeout(name, arguments):
             capture_seconds = int(arguments.get("captureSeconds") or 10)
         except (TypeError, ValueError):
             capture_seconds = 10
-        return max(timeout, capture_seconds + 300)
+        try:
+            stage_timeout = int(arguments.get("timeoutSeconds") or 180)
+        except (TypeError, ValueError):
+            stage_timeout = 180
+        return max(timeout, capture_seconds + (2 * stage_timeout) + 120)
     return timeout
 
 
