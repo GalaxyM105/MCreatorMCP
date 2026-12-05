@@ -640,4 +640,4 @@ Environment: same repository; feature branch `devin/mcreator-mcp-skill`; documen
 | Whitespace validation | `git diff --check` | PASS |
 | Applicability of runtime gates | plugin load/regression/in-game/visual/diagnostics | N/A by nature of docs-only skill addition; no MCP or Minecraft behavior changed |
 
-Phase 16 feature/review commits before final documentation: `ec66c12`, `e622d31`. Review hardening clarifies that an existing implementation must resume incomplete verification/review/merge steps rather than exiting early.
+Phase 16 merged as PR #13 squash commit `0bfc361`. Feature/review commits before final documentation: `ec66c12`, `e622d31`. Review hardening clarifies that an existing implementation must resume incomplete verification/review/merge steps rather than exiting early.
