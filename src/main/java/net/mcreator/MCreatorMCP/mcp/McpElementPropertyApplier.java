@@ -346,8 +346,6 @@ public class McpElementPropertyApplier {
 		if (properties == null || properties.isEmpty())
 			return;
 
-		boolean explicitEmptyModelLayers = properties.get("modelLayers") instanceof List<?> list && list.isEmpty();
-
 		preProcessSpecials(ge, properties);
 
 		for (Map.Entry<String, Object> entry : properties.entrySet()) {
@@ -377,7 +375,7 @@ public class McpElementPropertyApplier {
 			}
 		}
 
-		postProcess(ge, explicitEmptyModelLayers);
+		postProcess(ge);
 
 		try {
 			GEValidator.validateAndTryToCorrect(ge, null);
@@ -553,7 +551,7 @@ public class McpElementPropertyApplier {
 				&& Double.valueOf(0.0).equals(procedure.getFixedValue()));
 	}
 
-	private void postProcess(GeneratableElement ge, boolean explicitEmptyModelLayers) {
+	private void postProcess(GeneratableElement ge) {
 		if (ge instanceof Block block) {
 			if (block.transparencyType == null || block.transparencyType.isEmpty()) {
 				block.transparencyType = block.hasTransparency ? "CUTOUT" : "SOLID";
@@ -734,12 +732,6 @@ public class McpElementPropertyApplier {
 				} catch (Exception e) {
 					living.aixml = "";
 				}
-			}
-			if (!explicitEmptyModelLayers && (living.modelLayers == null || living.modelLayers.isEmpty())) {
-				LivingEntity.ModelLayerEntry entry = new LivingEntity.ModelLayerEntry();
-				entry.model = living.mobModelName;
-				entry.texture = living.mobModelTexture;
-				living.modelLayers = new ArrayList<>(List.of(entry));
 			}
 		}
 
