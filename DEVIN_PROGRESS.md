@@ -1,13 +1,14 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation is merged. Boss animation/resource enhancements are implemented on `devin/boss-animation-procedures`; the PR is ready to open after final documentation commit.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation and boss animation/resource enhancements are merged; continue the prioritized backlog on a new feature branch off `devin-main`.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
 - PR #7 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/7 as squash commit `c814630`.
 - PR #8 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/8 as squash commit `eb4eb06`.
 - PR #9 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/9 as squash commit `11f3eb4`.
+- PR #10 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/10 as squash commit `6560248`.
 - Built the boss showcase workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase` with six elements: `VoidTyrant`, `VoidAcolyte`, `VoidEmber`, `VoidShard`, `VoidTyrantArrival`, and `VoidTyrantAura`.
 - Created a GPU-visible boss encounter: scaled hostile boss entity, custom dark void texture with glowing magenta eyes, purple boss bar, two minions, lightning/minion/sound/explosion arrival procedure, repeating ember aura procedure, arena platform, crying-obsidian pillars, and end rods.
 - Fixed living-entity texture preservation, `.png` suffix handling, invalid generated `Biped` overlay layers, and zero default visual/bounding-box scales.
@@ -21,7 +22,9 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Fixed review findings in the harness/open-workspace path: reopening an already-open workspace now rebinds MCP to the existing MCreator window instead of constructing a competing duplicate, matrix workspaces use unique per-run directories without recursive deletion, and workspace restoration reads untruncated workspace metadata. The existing-window lookup and rebind are performed atomically on the Swing event thread so a close event cannot interleave between them.
 
 ## Current state
-- Active feature branch: `devin/boss-animation-procedures` off `devin-main` at `8d4dedc`.
+- No active feature branch; start the next backlog item from `devin-main` at `6560248`.
+- PR #10 is merged and its branch was deleted on GitHub.
+- Boss animation squash commit: `6560248`.
 - PR #9 is merged and its branch was deleted on GitHub.
 - Regression-harness squash commit: `11f3eb4`.
 - Regression-harness commits included in the squash: `a3c76ff`, `bcde4df`, `6f2c87b`, `10f9c21`, `cabf876`, `5edc059`, `df00c71`, `9c03f78`, `ffa82d5`, `c35561b`
