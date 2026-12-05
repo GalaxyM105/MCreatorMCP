@@ -103,9 +103,9 @@ def _wait_for_plugin(timeout=120):
 
 
 def _plugin_rpc(method, params=None, timeout=None, req_id=1):
+    """Forward a JSON-RPC request to the plugin's MCP server and return the parsed response."""
     if timeout is None:
         timeout = int(os.environ.get("MCP_PLUGIN_RPC_TIMEOUT", "300"))
-    """Forward a JSON-RPC request to the plugin's MCP server and return the parsed response."""
     payload = {
         "jsonrpc": "2.0",
         "method": method,
