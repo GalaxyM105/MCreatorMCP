@@ -2314,7 +2314,7 @@ public class McpLifecycleToolsService {
 				return host.createErrorResult("Client did not join the verification server: " + objectMapper.writeValueAsString(result));
 			}
 
-			if (videoRecorder != null && !videoRecorder.hasVideo()) {
+			if (includeClient && recordVideo && (videoRecorder == null || !videoRecorder.hasVideo())) {
 				return host.createErrorResult("Verification completed, but video evidence was not created: "
 						+ objectMapper.writeValueAsString(result));
 			}
