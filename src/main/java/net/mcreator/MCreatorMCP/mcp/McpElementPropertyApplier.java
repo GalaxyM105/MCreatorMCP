@@ -1926,8 +1926,17 @@ public class McpElementPropertyApplier {
 			return block;
 		Map<String, DataListEntry> blocksitems = getBlocksItemsMap();
 		DataListEntry entry = blocksitems.get(value);
-		if (entry instanceof MCItem mcItem && !mcItem.hasNoSubtypes() && blocksitems.containsKey(value + "#0"))
-			return new MItemBlock(workspace, value + "#0");
+		if (entry instanceof MCItem mcItem && !mcItem.hasNoSubtypes()) {
+			String wildcardMappedValue = block.getMappedValue(0);
+			for (int i = 0; i < 32; i++) {
+				String subtypeValue = value + "#" + i;
+				if (!blocksitems.containsKey(subtypeValue))
+					continue;
+				MItemBlock subtype = new MItemBlock(workspace, subtypeValue);
+				if (wildcardMappedValue.equals(subtype.getMappedValue(0)))
+					return subtype;
+			}
+		}
 		return block;
 	}
 
