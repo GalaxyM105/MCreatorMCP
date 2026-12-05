@@ -613,7 +613,7 @@ No parameters.
 - `elementName` (`string`, required) — Name of the new Projectile
 - `properties` (`object`, optional) — Customization properties for the Projectile
 
-**Verification:** **Test:** `elementName=McpFireball` — **Result:** created `Projectile` element and generated entity class
+**Verification:** **Test:** `elementName=VoidBolt` with `projectileItem=CUSTOM:VoidShard`, `entityModel=VoidBoltModel`, `customModelTexture=void_bolt_texture`, particle trail and lightning impact procedures — **Result:** generated compilable projectile/entity/renderer code, normalized the texture reference to `void_bolt_texture.png`, and fired the custom projectile from `VoidTyrant` in-game
 
 ### `createRecipe`
 
@@ -1237,9 +1237,11 @@ No parameters.
 - `rangedAttackInterval` (`string`, optional) — Ticks between ranged attacks
 - `rangedAttackItem` (`string`, optional) — Ranged attack item, e.g. minecraft:arrow
 - `rangedAttackRadius` (`string`, optional) — Ranged attack radius
+- `rangedItemType` (`string`, optional) — Custom projectile element name, or `Default item`
+- `aiTasksXml` (`string`, optional) — Blockly AI task XML used for target and movement goals
 - `texture` (`string`, optional) — Texture name
 
-**Verification:** **Test:** `elementName=VoidTyrant` and `VoidAcolyte` in `boss_showcase` — **Result:** created hostile scaled boss/minion entities with preserved custom texture, boss bar settings, compiled generated code, and visible in-game rendering in the final GPU video
+**Verification:** **Test:** `elementName=VoidTyrant` in `boss_showcase` — **Result:** boss was configured with `rangedItemType=VoidBolt`, custom target XML, compiled generated `RangedAttackGoal`/`VoidBoltEntity.shoot` code, and fired visible projectiles in GPU verification
 
 ### `addAIGoal`
 
@@ -1256,8 +1258,10 @@ No parameters.
 - `rangedAttackInterval` (`string`, optional) — Ticks between ranged attacks
 - `rangedAttackItem` (`string`, optional) — Ranged attack item
 - `rangedAttackRadius` (`string`, optional) — Ranged attack radius
+- `rangedItemType` (`string`, optional) — Custom projectile element name, or `Default item`
+- `aiTasksXml` (`string`, optional) — Blockly AI task XML used for target and movement goals
 
-**Verification:** **Test:** `elementName=ModelMob', 'aiBase=Skeleton', 'ranged=true', 'rangedAttackItem=minecraft:arrow', 'rangedAttackInterval=20', ...` — **Result:** updated existing mob to ranged Skeleton AI
+**Verification:** **Test:** `elementName=VoidTyrant`, `ranged=true`, `rangedItemType=VoidBolt`, `rangedAttackInterval=20`, `rangedAttackRadius=18`, custom armor-stand targeting XML — **Result:** persisted ranged AI properties, regenerated `RangedAttackGoal` targeting armor stands/players, and generated `VoidBoltEntity.shoot(this, target)`
 
 ### `createCustomJava`
 
