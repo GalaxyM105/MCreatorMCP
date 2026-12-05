@@ -26,7 +26,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Added generator-keyed Java model import/list/delete handling, imported `VoidTyrantModel.java`, rebound the boss to non-humanoid crystalline geometry, and validated a looping halo/orbit/blade animation in-game.
 
 ## Current state
-- Active feature branch: `devin/custom-boss-geometry`; implementation commit `8948a93`; documentation commit pending.
+- Active feature branch: `devin/custom-boss-geometry`; implementation/review commits `8948a93`, `91d8722`, `5ac5ceb`, `741b7a6`, `68cfc76`, `177060b`.
 - PR #11 is merged and its branch was deleted on GitHub.
 - Arena-structure squash commit: `038a7d4`; feature/review commits included `89146ae`, `e33db83`, `83f9f4c`, `8b76737`, `6a2ea0c`, `69a8107`, `3865d33`.
 - PR #10 is merged and its branch was deleted on GitHub.
@@ -35,7 +35,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Regression-harness squash commit: `11f3eb4`.
 - Regression-harness commits included in the squash: `a3c76ff`, `bcde4df`, `6f2c87b`, `10f9c21`, `cabf876`, `5edc059`, `df00c71`, `9c03f78`, `ffa82d5`, `c35561b`
 - Latest matrix output: `/tmp/mcp_matrix_results_geometry.json` (119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_arena_review.json` across all 182 tools)
-- Latest isolated probe root: `/tmp/mcp_matrix_probe_agkyes0p`; matrix workspace was `/tmp/mcp_matrix_probe_agkyes0p/matrix_workspace_747daad2`
+- Latest isolated probe root: `/tmp/mcp_matrix_probe_mg7cz0pg`; matrix workspace was `/tmp/mcp_matrix_probe_mg7cz0pg/matrix_workspace_747daad2`
 - Latest isolated probe root: `/tmp/mcp_matrix_probe_79p4v8zf`; matrix workspace was `/tmp/mcp_matrix_probe_79p4v8zf/matrix_workspace_4a55a22b`
 - Final open-workspace verification: opening `boss_showcase` while it was already open returned `Rebound MCP server to already-open workspace`; matrix restoration emitted the same response and restored `boss_showcase`
 - PR #8 is merged and its branch was deleted on GitHub.
@@ -160,6 +160,11 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Final scenario: `void_geometry_final2`; display `:0`; `usingXvfbFallback=false`; `serverReady=true`; `clientLoaded=true`; `clientJoinedServer=true`; `videoRecorded=true`.
 - Video: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_geometry_final2_20261205_124337.mp4`; screenshot `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_geometry_final2.png`; ffmpeg log `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_geometry_final2_20261205_124337_ffmpeg.log`.
 - Positive MCP checks: keyed `importModel`, recursive `listModels`, `importAnimation` with explicit overwrite, custom entity `updateElementProperties`, regeneration/build, `verifyInWorld`, `generateTestReport`, and `diagnoseBuildErrors`.
+
+## Custom geometry review-fix verification
+- `91d8722`/`5ac5ceb`: keyed and legacy Java model candidates are resolved consistently for deletion, metadata, and binding; duplicate names are rejected as ambiguous rather than deleting the wrong file.
+- Runtime proof: metadata for `VoidTyrantModel.java` resolves to `models/mojmap-26.1.x/VoidTyrantModel.java`; duplicate keyed/root `DummyGeometryModel.java` is preserved on ambiguity and the keyed copy deletes cleanly after the root copy is removed.
+- `741b7a6`, `68cfc76`, `177060b`: first-use keyed bind directories are created; path separators and exact `.`/`..` model names are rejected while ordinary dotted names remain valid.
 
 ## Prioritized backlog
 1. Add broader visible-mod showcases: custom blocks/items with recipes, dimensions, structures, overlays/GUIs, and projectile/ability effects.

@@ -623,6 +623,6 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/cust
 - Screenshot: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_geometry_final2.png`
 - ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_geometry_final2_20261205_124337_ffmpeg.log`
 - Matrix output: `/tmp/mcp_matrix_results_geometry.json`
-- Isolated probe root: `/tmp/mcp_matrix_probe_agkyes0p`
+- Isolated probe root: `/tmp/mcp_matrix_probe_mg7cz0pg`
 
-Phase 15 feature commits before final documentation: `8948a93`.
+Phase 15 feature/review commits before final documentation: `8948a93`, `91d8722`, `5ac5ceb`, `741b7a6`, `68cfc76`, `177060b`. Review hardening covers compatible keyed/legacy lookup, ambiguity-safe deletion, keyed bind directory creation, and path traversal validation.
