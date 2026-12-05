@@ -484,16 +484,29 @@ public class McpElementPropertyApplier {
 			Object texture = properties.remove("texture");
 			if (texture == null)
 				texture = properties.remove("mobModelTexture");
-			String modelName = model != null ? String.valueOf(model) : "Default";
-			String textureName = texture != null ? String.valueOf(texture) : (elementName.toLowerCase(Locale.ROOT) + "_texture");
+			boolean modelProvided = model != null;
+			boolean textureProvided = texture != null;
+			String modelName = modelProvided ? String.valueOf(model)
+					: (living.mobModelName != null && !living.mobModelName.isEmpty() ? living.mobModelName : "Default");
+			String textureName = textureProvided ? String.valueOf(texture)
+					: (living.mobModelTexture != null && !living.mobModelTexture.isEmpty() ? living.mobModelTexture
+							: (elementName.toLowerCase(Locale.ROOT) + "_texture.png"));
+			if (!textureName.endsWith(".png"))
+				textureName += ".png";
 			living.mobModelName = modelName;
 			living.mobModelTexture = textureName;
-			LivingEntity.ModelLayerEntry entry = new LivingEntity.ModelLayerEntry();
-			entry.model = modelName;
-			entry.texture = textureName;
 			if (living.modelLayers == null)
 				living.modelLayers = new ArrayList<>();
-			living.modelLayers.add(entry);
+			final String layerModelName = modelName;
+			final String layerTextureName = textureName;
+			boolean layerExists = living.modelLayers.stream().anyMatch(layer ->
+					layerModelName.equals(layer.model) && layerTextureName.equals(layer.texture));
+			if (!layerExists && (modelProvided || textureProvided || living.modelLayers.isEmpty())) {
+				LivingEntity.ModelLayerEntry entry = new LivingEntity.ModelLayerEntry();
+				entry.model = layerModelName;
+				entry.texture = layerTextureName;
+				living.modelLayers.add(entry);
+			}
 			Object animations = properties.remove("animations");
 			if (animations instanceof List<?> list && !list.isEmpty()) {
 				if (living.animations == null)
@@ -518,6 +531,11 @@ public class McpElementPropertyApplier {
 				}
 			}
 		}
+	}
+
+	private boolean isZeroFixedNumberProcedure(NumberProcedure procedure) {
+		return procedure == null || ((procedure.getName() == null || procedure.getName().isEmpty())
+				&& Double.valueOf(0.0).equals(procedure.getFixedValue()));
 	}
 
 	private void postProcess(GeneratableElement ge) {
@@ -563,6 +581,13 @@ public class McpElementPropertyApplier {
 				item.customModelName = "Normal";
 			if (item.specialInformation == null)
 				item.specialInformation = new StringListProcedure(null, new ArrayList<>());
+		}
+
+		if (ge instanceof LivingEntity living) {
+			if (isZeroFixedNumberProcedure(living.visualScale))
+				living.visualScale = new NumberProcedure(null, 1.0);
+			if (isZeroFixedNumberProcedure(living.boundingBoxScale))
+				living.boundingBoxScale = new NumberProcedure(null, 1.0);
 		}
 
 		if (ge instanceof Fluid fluid) {
