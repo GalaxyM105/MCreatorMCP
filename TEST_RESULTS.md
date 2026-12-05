@@ -739,3 +739,35 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/test
 - Baseline comparison: `/tmp/mcp_matrix_jardetect_compare.txt`
 
 Phase 19 merged as PR #16 squash commit `62706f3`. Feature/docs commits before final documentation: `ac29ebd`, `cd0d63f`.
+
+
+## Phase 20 — Void Dimension Creation and In-World Verification (2026-12-05)
+
+Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/void-dimension-showcase`; boss workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase`; implementation commit `a08ec81` before final documentation.
+
+| Check | Payload / method | Result |
+|-------|------------------|--------|
+| Plugin build | `./gradlew jar` | PASS; `BUILD SUCCESSFUL` with no new warnings observed |
+| Plugin/launcher load | feature ZIP installed, MCreator/launcher restarted on GPU `:0` | PASS; launcher health reports `mcreatorRunning=true`, `pluginReady=true`, `pluginWorkspace=loaded` |
+| Custom terrain block | `importTexture` `void_stone`, then `createBlock` `VoidStone` | PASS; element created with purple void texture, hardness 8, resistance 1200, luminance 3 |
+| Dimension creation | `createDimension` `VoidRealm` with friendly `end` generation/effects/sky values and dimension aliases | PASS; stored values normalized to `End like gen`, `the_end`, `END`; `mainFillerBlock=CUSTOM:VoidStone`; `portalFrame=CUSTOM:VoidStone`; `biomesInDimension=[the_end]` |
+| Workspace build | `buildWorkspace`, then direct Gradle build with `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle` | PASS; `BUILD SUCCESSFUL`; generated `VoidStoneBlock.java`, `VoidRealmPortalBlock.java`, `dimension/void_realm.json`, `dimension_type/void_realm.json`, and `modid-1.0.jar` |
+| Server-only RCON probe | `verifyInWorld` without client | PASS after force-load: `Marked 4 chunks ... to be force loaded`; `Successfully filled 81 block(s)`; `Changed the block at 0, 79, 0`; `Summoned new VoidTyrant` |
+| In-world feature verification | `verifyInWorld` through launcher `:5176` | PASS; `serverReady=true`, `clientLoaded=true`, `clientJoinedServer=true`, `videoRecorded=true`; 11 setup commands and 3 post-join commands executed; player teleported into `boss_showcase:void_realm` |
+| Visual proof | ffmpeg x11grab on GPU display `:0` | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_realm_final_5min.mp4` is h264, 1920x1080, 60 fps, ffprobe duration 302.25 seconds; corroborating screenshot `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_realm_final.png` shows the purple dimension, VoidStone arena/pillars, boss bar, boss, minions, and particles |
+| Diagnostics | `generateTestReport`, `diagnoseBuildErrors`, copied verification server log | PASS; report `errors=0`; diagnostics `errorCount=0`; zero non-audio exception/error hits in copied verification server log |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_dimension.json python3 -u scripts/mcp_test.py matrix` | PASS; 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
+| Baseline comparison | compare with `/tmp/mcp_matrix_results_jardetect.json` | PASS; exact per-tool status parity across all 182 tools: 0 missing tools, 0 status differences, 0 regressions |
+| Whitespace validation | `git diff --check` | PASS |
+
+### Evidence paths
+- Visual verification output: `/tmp/voidrealm-visual-run.txt`
+- Server-only probes: `/tmp/voidrealm-rcon-pretest.txt`, `/tmp/voidrealm-rcon-pretest2.txt`
+- Video: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_realm_final_5min.mp4`
+- Screenshot: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_realm_final.png`
+- Contact-sheet inspection artifact: `/tmp/voidrealm_contact.png`
+- Matrix output: `/tmp/mcp_matrix_results_dimension.json`; isolated probe root `/tmp/mcp_matrix_probe_nwtxo5_u`
+- Baseline comparison: `/tmp/mcp_matrix_dimension_compare.txt`
+- Final diagnostics: `/tmp/voidrealm-final-diagnostics.txt`
+
+Phase 20 feature commits before final documentation: `a08ec81`.
