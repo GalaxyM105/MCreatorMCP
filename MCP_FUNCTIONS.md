@@ -1365,7 +1365,7 @@ No parameters.
 
 ### `listModels`
 
-**Description:** List custom models in the workspace
+**Description:** List custom models in the workspace, including generator-keyed Java model subdirectories while excluding animation resources.
 
 **Parameters:**
 No parameters.
@@ -1402,20 +1402,20 @@ No parameters.
 
 ### `importModel`
 
-**Description:** Import a model into the workspace
+**Description:** Import a model into the workspace. `.java` entity models are stored under the active generator's Java model key (for example `models/mojmap-26.1.x/`) so they can be referenced by living entities.
 
 **Parameters:**
-- `modelName` (`string`, required) — Name for the model
+- `modelName` (`string`, required) — Name for the model, including `.java` for Java entity models
 - `sourcePath` (`string`, required) — Source file path
 
 **Verification:** Registered and exercised as part of the `MCPTtest7` workspace build/regenerate/runServer cycle; no isolated table entry recorded.
 
 ### `deleteModel`
 
-**Description:** Delete a model from the workspace
+**Description:** Delete a model from the workspace. `.java` entity models are resolved from the active generator's Java model key.
 
 **Parameters:**
-- `modelName` (`string`, required) — Model name
+- `modelName` (`string`, required) — Model name, including `.java` for Java entity models
 
 **Verification:** Registered and exercised as part of the `MCPTtest7` workspace build/regenerate/runServer cycle; no isolated table entry recorded.
 

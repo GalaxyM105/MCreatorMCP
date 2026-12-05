@@ -804,7 +804,11 @@ public class McpLifecycleToolsService {
 				default -> ".json";
 			};
 			String safeModelName = modelName.replaceAll("\\.(json|obj|java)$", "");
-			File modelFile = new File(modelsDir, safeModelName + extension);
+			if (safeModelName.contains("/") || safeModelName.contains("\\") || safeModelName.equals(".") || safeModelName.equals(".."))
+				return host.createErrorResult("modelName must be a plain file name");
+			String fileName = safeModelName + extension;
+			File modelFile = new File(MCPToolsService.getModelStorageDirectory(workspace, fileName), fileName);
+			modelFile.getParentFile().mkdirs();
 
 			if (sourcePath != null && !sourcePath.isEmpty()) {
 				File source = new File(sourcePath);
@@ -819,7 +823,11 @@ public class McpLifecycleToolsService {
 						return host.createErrorResult("modelDefinition is only supported for json model type");
 					}
 				} else if (!modelFile.exists()) {
-					return host.createErrorResult("No sourcePath or modelDefinition provided and model file does not exist");
+					List<File> matches = MCPToolsService.findModelFiles(workspace, fileName);
+					if (!matches.isEmpty())
+						modelFile = matches.get(0);
+					if (!modelFile.exists())
+						return host.createErrorResult("No sourcePath or modelDefinition provided and model file does not exist");
 				}
 			}
 
