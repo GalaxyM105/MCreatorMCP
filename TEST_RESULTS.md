@@ -651,7 +651,7 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/skil
 |-------|------------------|--------|
 | Skill update | `.devin/skills/mcreator-mcp-development/SKILL.md` | PASS; requires at least 5 minutes of video for client-launching visual proof and `captureSeconds` of 300 or more where supported |
 | Content inspection | automated keyword/section check | PASS; confirms 300+ seconds, 1920x1080/60 fps, and at-least-five-minute visual-proof wording |
-| Launcher timeout helper | direct Python import/probe | PASS; `verifyInWorld` forwarding timeout is 600 seconds for `captureSeconds=300`, 601 for 301, and 300 for unrelated tools |
+| Launcher timeout helper | direct Python import/probe | PASS; `verifyInWorld` forwarding timeout is 900 seconds for `captureSeconds=300` with `timeoutSeconds=240`, 780 seconds for `captureSeconds=300` with the default 180-second stage timeout, and 300 for unrelated tools |
 | Plugin build | `./gradlew jar` | PASS; `BUILD SUCCESSFUL` |
 | Plugin/launcher load | health checks | PASS; plugin healthy on `:5175`; restarted feature-branch launcher healthy on `:5176` |
 | Long in-world verification | `verifyInWorld` through launcher `:5176`, `captureSeconds=300`, scenario `five_minute_skill_timeout` | PASS; returned OK after 341.8 seconds; `serverReady=true`, `clientLoaded=true`, `clientJoinedServer=true`, `videoRecorded=true` |
@@ -665,7 +665,7 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/skil
 | Whitespace validation | `git diff --check` | PASS |
 
 ### Phase 17 notes
-- Devin Review correctly identified that a fixed 300-second launcher proxy timeout could expire before a 300-second recording finished. The launcher now scales only `verifyInWorld` forwarding timeouts by `captureSeconds + 300`, leaving unrelated tool calls at the existing timeout.
+- Devin Review correctly identified that a fixed 300-second launcher proxy timeout could expire before a 300-second recording finished. The launcher now scales only `verifyInWorld` forwarding timeouts by `captureSeconds + 2*timeoutSeconds + 120`, covering separate server and client startup budgets plus capture/finalization time, while leaving unrelated tool calls at the existing timeout.
 - The long verification was run through `:5176` specifically to exercise launcher forwarding rather than only the direct plugin endpoint.
 
 ### Evidence paths
@@ -676,4 +676,4 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/skil
 - Isolated probe root: `/tmp/mcp_matrix_probe_wc30rvdh`
 - Launcher verification transcript: `/tmp/verify300_result.txt`
 
-Phase 17 feature/review commits before final documentation: `93c4b64`, `fc03fc7`.
+Phase 17 feature/review commits before final documentation: `93c4b64`, `fc03fc7`, `e2943ec`.

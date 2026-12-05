@@ -32,7 +32,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 ## Current state
 - PR #12 is merged and its branch was deleted on GitHub. Custom-geometry squash commit: `96a086e`; implementation/review commits included `8948a93`, `91d8722`, `5ac5ceb`, `741b7a6`, `68cfc76`, `177060b`, `5a00d78`.
 - PR #13 is merged and its branch was deleted on GitHub. Skill squash commit: `0bfc361`; feature/review commits included `ec66c12`, `e622d31`, `a531532`, `2f569d1`.
-- Active feature branch for video-proof skill synchronization: `devin/skill-video-duration`; feature/review commits include `93c4b64`, `f7652be`, and `fc03fc7`.
+- Active feature branch for video-proof skill synchronization: `devin/skill-video-duration`; feature/review commits include `93c4b64`, `f7652be`, `fc03fc7`, and `e2943ec`.
 - Previous skill work is merged: PR #13 squash `0bfc361`; tracker `ca7d498`.
 - PR #11 is merged and its branch was deleted on GitHub.
 - Arena-structure squash commit: `038a7d4`; feature/review commits included `89146ae`, `e33db83`, `83f9f4c`, `8b76737`, `6a2ea0c`, `69a8107`, `3865d33`.
@@ -189,10 +189,10 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 ## Skill video-duration gate results
 | Gate | Result | Evidence |
 |------|--------|----------|
-| BUILD | PASS | `./gradlew jar` succeeds (`BUILD SUCCESSFUL`); launcher Python passes `py_compile` |
+| BUILD | PASS | `./gradlew jar` succeeds (`BUILD SUCCESSFUL`); launcher Python passes `py_compile`; timeout helper returns 900 seconds for `captureSeconds=300` plus `timeoutSeconds=240` |
 | PLUGIN LOAD | PASS | MCreator plugin healthy on `:5175`; restarted launcher healthy on `:5176` and forwarding to the loaded workspace |
 | REGRESSION | PASS | `/tmp/mcp_matrix_results_video300.json`: 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_geometry.json` across all 182 tools |
-| FEATURE VERIFICATION | PASS | `verifyInWorld` through launcher `:5176` with `captureSeconds=300` returned OK after 341.8 seconds; all 5 setup and 6 post-join RCON commands succeeded; boss workspace Gradle build completed successfully and `modid-1.0.jar` exists |
+| FEATURE VERIFICATION | PASS | `verifyInWorld` through launcher `:5176` with `captureSeconds=300` returned OK after 341.8 seconds; all 5 setup and 6 post-join RCON commands succeeded; final launcher timeout logic also covers both server and client startup budgets (`captureSeconds + 2*timeoutSeconds + 120`); boss workspace Gradle build completed successfully and `modid-1.0.jar` exists |
 | VISUAL PROOF | PASS | `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout_20261205_141145.mp4`: h264, 1920x1080, 60 fps, 302.566 seconds reported by `verifyInWorld` (ffprobe container duration 301.984 seconds); frame inspection shows the arena, boss bar, custom Void Tyrant, particles, and minion behavior; screenshot `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/five_minute_skill_timeout.png` corroborates it |
 | DIAGNOSTICS CLEAN | PASS | `generateTestReport` reports `errors=0`; `diagnoseBuildErrors` reports `errorCount=0`; `git diff --check` passes |
 | DOCS | PASS | `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, and `MCP_FUNCTIONS.md` updated on the feature branch |
