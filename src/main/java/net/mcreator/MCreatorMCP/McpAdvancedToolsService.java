@@ -272,8 +272,10 @@ public class McpAdvancedToolsService {
                         "followRange", host.stringSchema("Follow range"),
                         "ranged", host.stringSchema("Use ranged attacks (true/false)"),
                         "rangedAttackItem", host.stringSchema("Ranged attack item, e.g. minecraft:arrow"),
+                        "rangedItemType", host.stringSchema("Custom projectile element name, or Default item"),
                         "rangedAttackInterval", host.stringSchema("Ticks between ranged attacks"),
                         "rangedAttackRadius", host.stringSchema("Ranged attack radius"),
+                        "aiTasksXml", host.stringSchema("Blockly AI tasks XML"),
                         "texture", host.stringSchema("Texture name"),
                         "model", host.stringSchema("Model name, e.g. Default")
                 ), "elementName"),
@@ -288,8 +290,10 @@ public class McpAdvancedToolsService {
                         "followRange", host.stringSchema("Follow range"),
                         "ranged", host.stringSchema("Use ranged attacks (true/false)"),
                         "rangedAttackItem", host.stringSchema("Ranged attack item"),
+                        "rangedItemType", host.stringSchema("Custom projectile element name, or Default item"),
                         "rangedAttackInterval", host.stringSchema("Ticks between ranged attacks"),
-                        "rangedAttackRadius", host.stringSchema("Ranged attack radius")
+                        "rangedAttackRadius", host.stringSchema("Ranged attack radius"),
+                        "aiTasksXml", host.stringSchema("Blockly AI tasks XML")
                 ), "elementName"),
                 params -> addAIGoal(params));
         mcpServer.registerTool("createCustomJava", "Create a custom Java class (CustomElement) and write its source file",
@@ -1129,6 +1133,8 @@ public class McpAdvancedToolsService {
                 return host.createErrorResult("Element already exists: " + elementName);
 
             Map<String, Object> props = buildAIProperties(params);
+            if (hasDiscardedCustomAI(workspace, (String) props.get("aiBase"), (String) props.get("aixml")))
+                return host.createErrorResult("AI base '" + props.get("aiBase") + "' does not support custom AI task XML in this generator; use a modifiable base such as Zombie or (none)");
             props.put("mobName", elementName);
             if (!props.containsKey("mobModelName")) props.put("mobModelName", "Default");
             if (!props.containsKey("mobModelTexture")) props.put("mobModelTexture", elementName.toLowerCase(Locale.ROOT) + "_texture");
@@ -1152,10 +1158,23 @@ public class McpAdvancedToolsService {
             if (workspace == null) return host.createErrorResult("No workspace loaded");
             ModElement me = workspace.getModElementByName(elementName);
             if (me == null) return host.createErrorResult("Element not found: " + elementName);
-            if (!(me.getGeneratableElement() instanceof net.mcreator.element.types.LivingEntity))
+            if (!(me.getGeneratableElement() instanceof net.mcreator.element.types.LivingEntity living))
                 return host.createErrorResult("Element is not a LivingEntity");
 
+            String effectiveAiBase = params.containsKey("aiBase") ? (String) params.get("aiBase") : living.aiBase;
+            String submittedAiXml = params.containsKey("aiTasksXml") ? (String) params.get("aiTasksXml")
+                    : params.containsKey("aixml") ? (String) params.get("aixml") : null;
+            if (hasDiscardedCustomAI(workspace, effectiveAiBase, submittedAiXml))
+                return host.createErrorResult("AI base '" + effectiveAiBase + "' does not support custom AI task XML in this generator; use a modifiable base such as Zombie or (none)");
+
             Map<String, Object> props = buildAIProperties(params);
+            for (String behaviorKey : List.of("aiBase", "mobBehaviourType", "mobCreatureType", "ranged", "rangedAttackItem",
+                    "rangedItemType", "rangedAttackInterval", "rangedAttackRadius", "aiTasksXml", "aixml")) {
+                if (params.containsKey(behaviorKey)) {
+                    props.put("hasAI", true);
+                    break;
+                }
+            }
             Map<String, Object> updateParams = new HashMap<>();
             updateParams.put("elementName", elementName);
             updateParams.put("properties", props);
@@ -1163,6 +1182,20 @@ public class McpAdvancedToolsService {
         } catch (Exception e) {
             LOG.error("Error adding AI goal", e);
             return host.createErrorResult("Failed to add AI goal: " + e.getMessage());
+        }
+    }
+
+    private boolean hasDiscardedCustomAI(Workspace workspace, String aiBase, String aiXml) {
+        if (aiBase == null || aiXml == null || aiXml.isBlank())
+            return false;
+        try {
+            List<?> unmodifiableAIBases = (List<?>) workspace.getGenerator().getGeneratorConfiguration()
+                    .getDefinitionsProvider().getModElementDefinition(ModElementType.LIVINGENTITY)
+                    .get("unmodifiable_ai_bases");
+            return unmodifiableAIBases != null && unmodifiableAIBases.contains(aiBase);
+        } catch (Exception e) {
+            LOG.debug("Unable to inspect unmodifiable AI bases: {}", e.getMessage());
+            return false;
         }
     }
 
@@ -1178,8 +1211,11 @@ public class McpAdvancedToolsService {
         putIfPresent(props, params, "followRange");
         putIfPresent(props, params, "ranged");
         putIfPresent(props, params, "rangedAttackItem");
+        putIfPresent(props, params, "rangedItemType");
         putIfPresent(props, params, "rangedAttackInterval");
         putIfPresent(props, params, "rangedAttackRadius");
+        putIfPresent(props, params, "aiTasksXml", "aixml");
+        putIfPresent(props, params, "aixml");
         putIfPresent(props, params, "texture", "mobModelTexture");
         putIfPresent(props, params, "model", "mobModelName");
         return props;

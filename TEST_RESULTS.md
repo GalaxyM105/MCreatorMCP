@@ -677,3 +677,42 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/skil
 - Launcher verification transcript: `/tmp/verify300_result.txt`
 
 Phase 17 merged as PR #14 squash commit `ec352ff`. Feature/review commits before final documentation: `93c4b64`, `fc03fc7`, `e2943ec`.
+
+
+## Phase 18 — Custom VoidBolt Projectile Ability (2026-12-05)
+
+Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/boss-projectile-abilities`; boss workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase`; real Xorg display `:0`.
+
+| Check | Payload / method | Result |
+|-------|------------------|--------|
+| Plugin build | `./gradlew jar` | PASS; `BUILD SUCCESSFUL`; no errors/new warnings observed |
+| Plugin/launcher load | feature ZIP installed, MCreator/launcher restarted on GPU `:0` | PASS; launcher health reports `mcreatorRunning=true`, `pluginReady=true`, `pluginWorkspace=loaded` |
+| Projectile creation | `importTexture`, `importModel`, `createProjectile VoidBolt` | PASS; 64x64 entity texture and keyed `VoidBoltModel.java` imported; projectile generated with `CUSTOM:VoidShard`, power/damage/knockback, particle critical effects, sound, custom model/texture |
+| Texture normalization | `updateElementProperties VoidBolt customModelTexture=void_bolt_texture` | PASS; persisted as `void_bolt_texture.png`; generated renderer references `boss_showcase:textures/entities/void_bolt_texture.png` |
+| Projectile procedures | `createProcedure` + `updateEventProcedure` | PASS; `onFlyingTick` linked to `VoidBoltTrail`; block/entity/player impact events linked to `VoidBoltImpact` with explosion emitter, void embers, sound, and lightning |
+| Ranged AI integration | `addAIGoal VoidTyrant ranged=true rangedItemType=VoidBolt rangedAttackInterval=20 rangedAttackRadius=18 aiTasksXml=<zombie target XML>` | PASS; persisted properties; generated `RangedAttackGoal` and `VoidBoltEntity.shoot(this, target)` |
+| Workspace regeneration/build | `regenerateCode`, `buildWorkspace` | PASS; `BUILD SUCCESSFUL`; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/build/libs/modid-1.0.jar` exists |
+| In-world verification | `verifyInWorld` through launcher `:5176`, `captureSeconds=300` | PASS; returned OK after 350.6 seconds; `serverReady=true`, `clientLoaded=true`, `clientJoinedServer=true`, `videoRecorded=true`; all 11 setup and 4 post-join commands succeeded |
+| RCON projectile evidence | direct RCON probes during recording | PASS; zombie target health dropped from 1000 to 829.76807; `boss_showcase:void_bolt` entities were present and `boss_showcase:void_tyrant` existed |
+| Visual proof | ffmpeg x11grab on real GPU display `:0` | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/voidbolt_projectile_final_5min.mp4`, h264 1920x1080 60 fps, ffprobe duration 302.067 s; non-black/non-frozen footage shows boss, target, boss bar, projectile trails, explosion particles, lightning/fire impacts |
+| Screenshot corroboration | verification screenshot plus mid-run root capture | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/voidbolt_projectile_final.png` and `voidbolt_projectile_midproof.png` corroborate the same visible scene |
+| Diagnostics | `generateTestReport`, `diagnoseBuildErrors` | PASS; report `errors=0`; diagnostics `errorCount=0` on 173 scanned server-log lines |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_projectile_final.json python3 -u scripts/mcp_test.py matrix` | PASS; 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
+| Fresh baseline comparison | `devin-main` plugin rebuilt from `/home/ubuntu/repos/MCreatorMCP-devin-main` and matrix written to `/tmp/mcp_matrix_results_devinmain_now.json` | PASS; exact per-tool status parity across all 182 tools: 0 missing tools, 0 status differences, 0 regressions |
+| Whitespace validation | `git diff --check` | PASS |
+
+### Phase 18 notes
+- The first armor-stand targeting iteration exposed two Minecraft behavior constraints: creative/spectator players are unsuitable targets, and the boss could retain a player target if it was summoned before the observer became a spectator. The final deterministic scenario uses a high-health `NoAI` zombie target, places the observer in spectator mode before summoning the boss, and leaves the player out of the boss target XML.
+- Disabling projectile gravity made the generator's upward gravity-compensation angle unsuitable for reliable target hits. Final showcase settings use gravity enabled with `power=1.5`, producing visible bolts and confirmed target damage.
+- `generateTestReport` still reports `jarExists=false` even though the Gradle `modid-1.0.jar` exists; this is the already-tracked JAR-name detection backlog item, not a regression or an error in this verification.
+
+### Evidence paths
+- Video: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/voidbolt_projectile_final_5min.mp4`
+- Screenshots: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/voidbolt_projectile_final.png`, `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/voidbolt_projectile_midproof.png`
+- ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/voidbolt_projectile_final_5min_ffmpeg.log`
+- Verification transcript: `/tmp/voidbolt_verify_response.json`
+- RCON probe evidence: `/tmp/voidbolt_zombie_rcon.txt`
+- Feature matrix output: `/tmp/mcp_matrix_results_projectile_final.json`; isolated probe root `/tmp/mcp_matrix_probe_o25bccwa`
+- Fresh baseline matrix output: `/tmp/mcp_matrix_results_devinmain_now.json`; isolated probe root `/tmp/mcp_matrix_probe_yfg4vo69`
+
+Phase 18 feature/review commits before final documentation: `9358071`, `1c2ade3`, `0570acd`, `c525856`, `08002c6`, `ab8546d`, `0bd4556`. Review fixes enable `hasAI` when `addAIGoal` applies AI behavior and reject custom AI task XML for generator-unmodifiable Bat/MagmaCube/Slime bases instead of silently discarding it.

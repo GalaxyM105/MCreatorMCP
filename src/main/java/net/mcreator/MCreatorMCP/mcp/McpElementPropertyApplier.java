@@ -622,6 +622,9 @@ public class McpElementPropertyApplier {
 		if (ge instanceof Projectile projectile) {
 			if (projectile.entityModel == null || projectile.entityModel.isEmpty())
 				projectile.entityModel = "Default";
+			if (projectile.customModelTexture != null && !projectile.customModelTexture.isEmpty()
+					&& !projectile.customModelTexture.endsWith(".png"))
+				projectile.customModelTexture += ".png";
 		}
 
 		if (ge instanceof Plant plant) {

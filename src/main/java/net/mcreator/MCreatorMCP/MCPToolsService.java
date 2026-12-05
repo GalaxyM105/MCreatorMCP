@@ -934,6 +934,8 @@ public class MCPToolsService {
                     projectile.entityModel = "Default";
                 if (projectile.customModelTexture == null)
                     projectile.customModelTexture = "";
+                else if (!projectile.customModelTexture.isEmpty() && !projectile.customModelTexture.endsWith(".png"))
+                    projectile.customModelTexture += ".png";
             }
 
             if (generatableElement instanceof LivingEntity living) {
