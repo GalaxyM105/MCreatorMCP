@@ -2126,12 +2126,7 @@ public class MCPToolsService {
             File source = new File(sourcePath);
             if (!source.exists()) return createErrorResult("Source file not found: " + sourcePath);
 
-            File modelsDir = workspace.getFolderManager().getModelsDir();
-            if (modelName.endsWith(".java")) {
-                String javaModelsKey = workspace.getGeneratorConfiguration().getJavaModelsKey();
-                if (!"legacy".equals(javaModelsKey))
-                    modelsDir = new File(modelsDir, javaModelsKey);
-            }
+            File modelsDir = getModelStorageDirectory(workspace, modelName);
             modelsDir.mkdirs();
             File target = new File(modelsDir, modelName);
             java.nio.file.Files.copy(source.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
@@ -2152,14 +2147,12 @@ public class MCPToolsService {
             Workspace workspace = mcreator.getWorkspace();
             if (workspace == null) return createErrorResult("No workspace loaded");
 
-            File modelsDir = workspace.getFolderManager().getModelsDir();
-            if (modelName.endsWith(".java")) {
-                String javaModelsKey = workspace.getGeneratorConfiguration().getJavaModelsKey();
-                if (!"legacy".equals(javaModelsKey))
-                    modelsDir = new File(modelsDir, javaModelsKey);
-            }
-            File target = new File(modelsDir, modelName);
-            if (!target.exists()) return createErrorResult("Model not found: " + target.getAbsolutePath());
+            List<File> matches = findModelFiles(workspace, modelName);
+            if (matches.isEmpty())
+                return createErrorResult("Model not found: " + modelName);
+            if (matches.size() > 1)
+                return createErrorResult("Model name is ambiguous: " + matches.stream().map(File::getAbsolutePath).collect(Collectors.joining(", ")));
+            File target = matches.get(0);
 
             target.delete();
             return createSuccessResult("Model deleted: " + target.getAbsolutePath());
@@ -2198,7 +2191,8 @@ public class MCPToolsService {
                     }
                 }
             } else if ("model".equalsIgnoreCase(assetType)) {
-                file = new File(workspace.getFolderManager().getModelsDir(), assetName);
+                List<File> matches = findModelFiles(workspace, assetName);
+                file = matches.isEmpty() ? new File(getModelStorageDirectory(workspace, assetName), assetName) : matches.get(0);
             }
 
             if (file == null || !file.exists()) return createErrorResult("Asset not found: " + assetName);
@@ -2618,6 +2612,35 @@ public class MCPToolsService {
         } else {
             java.nio.file.Files.copy(source.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         }
+    }
+
+    static File getModelStorageDirectory(Workspace workspace, String modelName) {
+        File modelsDir = workspace.getFolderManager().getModelsDir();
+        if (modelName.toLowerCase(Locale.ROOT).endsWith(".java")) {
+            String javaModelsKey = workspace.getGeneratorConfiguration().getJavaModelsKey();
+            if (!"legacy".equals(javaModelsKey))
+                modelsDir = new File(modelsDir, javaModelsKey);
+        }
+        return modelsDir;
+    }
+
+    static List<File> findModelFiles(Workspace workspace, String modelName) {
+        File modelsDir = workspace.getFolderManager().getModelsDir();
+        if (!modelName.toLowerCase(Locale.ROOT).endsWith(".java")) {
+            File rootFile = new File(modelsDir, modelName);
+            return rootFile.exists() ? List.of(rootFile) : List.of();
+        }
+
+        List<File> matches = new ArrayList<>();
+        Set<String> keys = new LinkedHashSet<>(workspace.getGeneratorConfiguration().getCompatibleJavaModelKeys());
+        keys.add("legacy");
+        for (String key : keys) {
+            File dir = "legacy".equals(key) ? modelsDir : new File(modelsDir, key);
+            File candidate = new File(dir, modelName);
+            if (candidate.isFile())
+                matches.add(candidate);
+        }
+        return matches;
     }
 
     // ---- JSON schema helpers ----
