@@ -40,7 +40,7 @@ def rpc(method, params=None, timeout=120):
         return json.loads(r.read().decode())
 
 
-def call_tool(name, arguments, timeout=120):
+def call_tool(name, arguments, timeout=120, text_limit=2000):
     res = rpc("tools/call", {"name": name, "arguments": arguments}, timeout=timeout)
     if "error" in res:
         return {"status": "rpc_error", "detail": res["error"]}
@@ -49,8 +49,10 @@ def call_tool(name, arguments, timeout=120):
     for c in result.get("content", []):
         if c.get("type") == "text":
             text += c.get("text", "")
+    if text_limit is not None:
+        text = text[:text_limit]
     return {"status": "error" if result.get("isError") else "ok",
-            "text": text[:2000]}
+            "text": text}
 
 
 def init():
@@ -169,7 +171,7 @@ def wait_for_plugin(timeout=120):
 
 def current_workspace_folder():
     try:
-        r = call_tool("getWorkspaceInfo", {})
+        r = call_tool("getWorkspaceInfo", {}, text_limit=None)
         text = r.get("text", "")
         if r.get("status") == "ok" and "{" in text:
             return json.loads(text[text.index("{"):]).get("workspaceFolder")
