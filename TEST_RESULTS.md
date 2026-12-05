@@ -697,7 +697,7 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/boss
 | Visual proof | ffmpeg x11grab on real GPU display `:0` | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/voidbolt_projectile_final_5min.mp4`, h264 1920x1080 60 fps, ffprobe duration 302.067 s; non-black/non-frozen footage shows boss, target, boss bar, projectile trails, explosion particles, lightning/fire impacts |
 | Screenshot corroboration | verification screenshot plus mid-run root capture | PASS; `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/voidbolt_projectile_final.png` and `voidbolt_projectile_midproof.png` corroborate the same visible scene |
 | Diagnostics | `generateTestReport`, `diagnoseBuildErrors` | PASS; report `errors=0`; diagnostics `errorCount=0` on 173 scanned server-log lines |
-| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_projectile_review.json python3 -u scripts/mcp_test.py matrix` | PASS; 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_projectile_final.json python3 -u scripts/mcp_test.py matrix` | PASS; 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
 | Fresh baseline comparison | `devin-main` plugin rebuilt from `/home/ubuntu/repos/MCreatorMCP-devin-main` and matrix written to `/tmp/mcp_matrix_results_devinmain_now.json` | PASS; exact per-tool status parity across all 182 tools: 0 missing tools, 0 status differences, 0 regressions |
 | Whitespace validation | `git diff --check` | PASS |
 
@@ -712,7 +712,7 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/boss
 - ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/voidbolt_projectile_final_5min_ffmpeg.log`
 - Verification transcript: `/tmp/voidbolt_verify_response.json`
 - RCON probe evidence: `/tmp/voidbolt_zombie_rcon.txt`
-- Feature matrix output: `/tmp/mcp_matrix_results_projectile_review.json`; isolated probe root `/tmp/mcp_matrix_probe_hadjepnz`
+- Feature matrix output: `/tmp/mcp_matrix_results_projectile_final.json`; isolated probe root `/tmp/mcp_matrix_probe_o25bccwa`
 - Fresh baseline matrix output: `/tmp/mcp_matrix_results_devinmain_now.json`; isolated probe root `/tmp/mcp_matrix_probe_yfg4vo69`
 
-Phase 18 feature/review commits before final documentation: `9358071`, `1c2ade3`, `0570acd`, `c525856`, `08002c6`. Review fixes enable `hasAI` when `addAIGoal` applies AI behavior and reject custom AI task XML for generator-unmodifiable Bat/MagmaCube/Slime bases instead of silently discarding it.
+Phase 18 feature/review commits before final documentation: `9358071`, `1c2ade3`, `0570acd`, `c525856`, `08002c6`, `ab8546d`, `0bd4556`. Review fixes enable `hasAI` when `addAIGoal` applies AI behavior and reject custom AI task XML for generator-unmodifiable Bat/MagmaCube/Slime bases instead of silently discarding it.

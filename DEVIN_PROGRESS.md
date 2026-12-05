@@ -35,7 +35,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - PR #12 is merged and its branch was deleted on GitHub. Custom-geometry squash commit: `96a086e`; implementation/review commits included `8948a93`, `91d8722`, `5ac5ceb`, `741b7a6`, `68cfc76`, `177060b`, `5a00d78`.
 - PR #13 is merged and its branch was deleted on GitHub. Skill squash commit: `0bfc361`; feature/review commits included `ec66c12`, `e622d31`, `a531532`, `2f569d1`.
 - PR #14 is merged and its branch was deleted on GitHub. Five-minute video-proof squash commit: `ec352ff`; feature/review commits included `93c4b64`, `f7652be`, `fc03fc7`, `e2943ec`, `ed77723`, `6d2d164`.
-- Active feature branch: `devin/boss-projectile-abilities`; implementation commits currently include `9358071`, `1c2ade3`, `0570acd`, `c525856`, and `08002c6` before final documentation.
+- Active feature branch: `devin/boss-projectile-abilities`; implementation commits currently include `9358071`, `1c2ade3`, `0570acd`, `c525856`, `08002c6`, `ab8546d`, and `0bd4556` before final documentation.
 - Previous skill work is merged: PR #13 squash `0bfc361`; tracker `ca7d498`.
 - PR #11 is merged and its branch was deleted on GitHub.
 - Arena-structure squash commit: `038a7d4`; feature/review commits included `89146ae`, `e33db83`, `83f9f4c`, `8b76737`, `6a2ea0c`, `69a8107`, `3865d33`.
@@ -205,7 +205,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 |------|--------|----------|
 | BUILD | PASS | `./gradlew jar` succeeds; boss workspace regeneration/build reaches `BUILD SUCCESSFUL` and produces `modid-1.0.jar` |
 | PLUGIN LOAD | PASS | Feature plugin restarted on GPU `:0`; launcher health reports `mcreatorRunning=true`, `pluginReady=true`, `pluginWorkspace=loaded` |
-| REGRESSION | PASS | `/tmp/mcp_matrix_results_projectile_review.json`: 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; fresh `devin-main` comparison `/tmp/mcp_matrix_results_devinmain_now.json` has exact per-tool status parity across all 182 tools |
+| REGRESSION | PASS | `/tmp/mcp_matrix_results_projectile_final.json`: 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; fresh `devin-main` comparison `/tmp/mcp_matrix_results_devinmain_now.json` has exact per-tool status parity across all 182 tools |
 | FEATURE VERIFICATION | PASS | `verifyInWorld` through launcher `:5176` returned `serverReady=true`, `clientLoaded=true`, `clientJoinedServer=true`, `videoRecorded=true`; all 11 setup and 4 post-join commands succeeded; RCON showed target health dropping from 1000 to 829.76807 and active `boss_showcase:void_bolt` entities |
 | VISUAL PROOF | PASS | `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/voidbolt_projectile_final_5min.mp4`: h264, 1920x1080, 60 fps, ffprobe duration 302.067 seconds; screenshots `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/voidbolt_projectile_final.png` and `voidbolt_projectile_midproof.png` show the boss, target, boss bar, particles, explosions, and projectile effects |
 | DIAGNOSTICS CLEAN | PASS | `generateTestReport` reports `errors=0`; `diagnoseBuildErrors` reports `errorCount=0`; `git diff --check` passes |
