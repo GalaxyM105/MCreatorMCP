@@ -1,12 +1,13 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. The active feature branch is `devin/regression-harness-isolation`, making the full MCP regression matrix safe to run without corrupting the active workspace.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation is merged; the next work item should start on a new feature branch off `devin-main`.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
 - PR #7 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/7 as squash commit `c814630`.
 - PR #8 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/8 as squash commit `eb4eb06`.
+- PR #9 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/9 as squash commit `11f3eb4`.
 - Built the boss showcase workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase` with six elements: `VoidTyrant`, `VoidAcolyte`, `VoidEmber`, `VoidShard`, `VoidTyrantArrival`, and `VoidTyrantAura`.
 - Created a GPU-visible boss encounter: scaled hostile boss entity, custom dark void texture with glowing magenta eyes, purple boss bar, two minions, lightning/minion/sound/explosion arrival procedure, repeating ember aura procedure, arena platform, crying-obsidian pillars, and end rods.
 - Fixed living-entity texture preservation, `.png` suffix handling, invalid generated `Biped` overlay layers, and zero default visual/bounding-box scales.
@@ -20,9 +21,10 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Fixed review findings in the harness/open-workspace path: reopening an already-open workspace now rebinds MCP to the existing MCreator window instead of constructing a competing duplicate, matrix workspaces use unique per-run directories without recursive deletion, and workspace restoration reads untruncated workspace metadata. The existing-window lookup and rebind are performed atomically on the Swing event thread so a close event cannot interleave between them.
 
 ## Current state
-- Active feature branch: `devin/regression-harness-isolation`
-- Regression-harness commits before final documentation: `a3c76ff`, `bcde4df`, `6f2c87b`, `10f9c21`, `cabf876`, `5edc059`, `df00c71`, `9c03f78`, `ffa82d5`
-- PR #9 is open: https://github.com/GalaxyM105/MCreatorMCP/pull/9
+- No active feature branch; start the next backlog item from `devin-main` at `11f3eb4`.
+- PR #9 is merged and its branch was deleted on GitHub.
+- Regression-harness squash commit: `11f3eb4`.
+- Regression-harness commits included in the squash: `a3c76ff`, `bcde4df`, `6f2c87b`, `10f9c21`, `cabf876`, `5edc059`, `df00c71`, `9c03f78`, `ffa82d5`, `c35561b`
 - Latest matrix output: `/tmp/mcp_matrix_results_isolated_final.json` (118 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_boss_final2.json`)
 - Latest isolated probe root: `/tmp/mcp_matrix_probe_79p4v8zf`; matrix workspace was `/tmp/mcp_matrix_probe_79p4v8zf/matrix_workspace_4a55a22b`
 - Final open-workspace verification: opening `boss_showcase` while it was already open returned `Rebound MCP server to already-open workspace`; matrix restoration emitted the same response and restored `boss_showcase`
