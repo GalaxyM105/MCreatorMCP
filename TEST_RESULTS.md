@@ -715,4 +715,4 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/boss
 - Feature matrix output: `/tmp/mcp_matrix_results_projectile_final.json`; isolated probe root `/tmp/mcp_matrix_probe_o25bccwa`
 - Fresh baseline matrix output: `/tmp/mcp_matrix_results_devinmain_now.json`; isolated probe root `/tmp/mcp_matrix_probe_yfg4vo69`
 
-Phase 18 feature/review commits before final documentation: `9358071`, `1c2ade3`, `0570acd`, `c525856`, `08002c6`, `ab8546d`, `0bd4556`. Review fixes enable `hasAI` when `addAIGoal` applies AI behavior and reject custom AI task XML for generator-unmodifiable Bat/MagmaCube/Slime bases instead of silently discarding it.
+Phase 18 merged as PR #15 squash commit `079bc67`. Feature/review commits before final documentation: `9358071`, `1c2ade3`, `0570acd`, `c525856`, `08002c6`, `ab8546d`, `0bd4556`. Review fixes enable `hasAI` when `addAIGoal` applies AI behavior and reject custom AI task XML for generator-unmodifiable Bat/MagmaCube/Slime bases instead of silently discarding it.

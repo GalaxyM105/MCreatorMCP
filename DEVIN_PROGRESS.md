@@ -1,7 +1,7 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. The active work item is custom boss projectile/ability effects on `devin/boss-projectile-abilities`; continue the remaining prioritized backlog on new feature branches off `devin-main` after it merges.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. Continue the remaining prioritized backlog on new feature branches off `devin-main`.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
@@ -13,6 +13,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - PR #12 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/12 as squash commit `96a086e`.
 - PR #13 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/13 as squash commit `0bfc361`.
 - PR #14 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/14 as squash commit `ec352ff`.
+- PR #15 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/15 as squash commit `079bc67`.
 - Implemented custom projectile ranged AI support: `createAIBehavior`/`addAIGoal` now accept `rangedItemType` and `aiTasksXml`, custom projectile model textures are normalized to `.png`, and the boss workspace now includes a textured `VoidBolt` projectile with trail/impact procedures fired by `VoidTyrant`.
 - Built the boss showcase workspace `/home/ubuntu/MCreatorWorkspaces/boss_showcase` with six elements: `VoidTyrant`, `VoidAcolyte`, `VoidEmber`, `VoidShard`, `VoidTyrantArrival`, and `VoidTyrantAura`.
 - Created a GPU-visible boss encounter: scaled hostile boss entity, custom dark void texture with glowing magenta eyes, purple boss bar, two minions, lightning/minion/sound/explosion arrival procedure, repeating ember aura procedure, arena platform, crying-obsidian pillars, and end rods.
@@ -35,7 +36,8 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - PR #12 is merged and its branch was deleted on GitHub. Custom-geometry squash commit: `96a086e`; implementation/review commits included `8948a93`, `91d8722`, `5ac5ceb`, `741b7a6`, `68cfc76`, `177060b`, `5a00d78`.
 - PR #13 is merged and its branch was deleted on GitHub. Skill squash commit: `0bfc361`; feature/review commits included `ec66c12`, `e622d31`, `a531532`, `2f569d1`.
 - PR #14 is merged and its branch was deleted on GitHub. Five-minute video-proof squash commit: `ec352ff`; feature/review commits included `93c4b64`, `f7652be`, `fc03fc7`, `e2943ec`, `ed77723`, `6d2d164`.
-- Active feature branch: `devin/boss-projectile-abilities`; implementation commits currently include `9358071`, `1c2ade3`, `0570acd`, `c525856`, `08002c6`, `ab8546d`, and `0bd4556` before final documentation.
+- PR #15 is merged and its branch was deleted on GitHub. Projectile squash commit: `079bc67`; feature/review commits included `9358071`, `1c2ade3`, `0570acd`, `610999e`, `c525856`, `08002c6`, `4842b31`, `ab8546d`, `0bd4556`, `cea53f9`.
+- No active feature branch; continue the prioritized backlog from latest `origin/devin-main`.
 - Previous skill work is merged: PR #13 squash `0bfc361`; tracker `ca7d498`.
 - PR #11 is merged and its branch was deleted on GitHub.
 - Arena-structure squash commit: `038a7d4`; feature/review commits included `89146ae`, `e33db83`, `83f9f4c`, `8b76737`, `6a2ea0c`, `69a8107`, `3865d33`.
