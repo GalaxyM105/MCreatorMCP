@@ -484,11 +484,9 @@ public class McpElementPropertyApplier {
 			Object texture = properties.remove("texture");
 			if (texture == null)
 				texture = properties.remove("mobModelTexture");
-			boolean modelProvided = model != null;
-			boolean textureProvided = texture != null;
-			String modelName = modelProvided ? String.valueOf(model)
+			String modelName = model != null ? String.valueOf(model)
 					: (living.mobModelName != null && !living.mobModelName.isEmpty() ? living.mobModelName : "Default");
-			String textureName = textureProvided ? String.valueOf(texture)
+			String textureName = texture != null ? String.valueOf(texture)
 					: (living.mobModelTexture != null && !living.mobModelTexture.isEmpty() ? living.mobModelTexture
 							: (elementName.toLowerCase(Locale.ROOT) + "_texture.png"));
 			if (!textureName.endsWith(".png"))
@@ -497,16 +495,6 @@ public class McpElementPropertyApplier {
 			living.mobModelTexture = textureName;
 			if (living.modelLayers == null)
 				living.modelLayers = new ArrayList<>();
-			final String layerModelName = modelName;
-			final String layerTextureName = textureName;
-			boolean layerExists = living.modelLayers.stream().anyMatch(layer ->
-					layerModelName.equals(layer.model) && layerTextureName.equals(layer.texture));
-			if (!layerExists && (modelProvided || textureProvided || living.modelLayers.isEmpty())) {
-				LivingEntity.ModelLayerEntry entry = new LivingEntity.ModelLayerEntry();
-				entry.model = layerModelName;
-				entry.texture = layerTextureName;
-				living.modelLayers.add(entry);
-			}
 			Object animations = properties.remove("animations");
 			if (animations instanceof List<?> list && !list.isEmpty()) {
 				if (living.animations == null)
