@@ -613,6 +613,8 @@ public class MCPToolsService {
                 for (Map.Entry<String, String> e : suffixToSubpackage.entrySet()) {
                     if (p.toString().endsWith(e.getKey())) {
                         String targetPkg = pkg.replace(".init", e.getValue());
+                        if (!packageHasJavaSources(srcDir, targetPkg))
+                            break;
                         String importLine = "import " + targetPkg + ".*;";
                         if (!content.contains(importLine)) {
                             content = content.replaceFirst("package [^;]+;", "$0\n\n" + importLine);
@@ -623,6 +625,17 @@ public class MCPToolsService {
                     }
                 }
             }
+        }
+    }
+
+    private boolean packageHasJavaSources(File srcDir, String packageName) {
+        Path packageDir = srcDir.toPath().resolve(packageName.replace('.', '/'));
+        if (!Files.isDirectory(packageDir))
+            return false;
+        try (java.util.stream.Stream<Path> files = Files.list(packageDir)) {
+            return files.anyMatch(p -> p.getFileName().toString().endsWith(".java"));
+        } catch (IOException e) {
+            return false;
         }
     }
 
