@@ -449,14 +449,9 @@ public class MCPToolsService {
 
     private MCreator findOpenMCreator(MCreatorApplication application, File workspaceFile) {
         try {
-            Field field = MCreatorApplication.class.getDeclaredField("openMCreators");
-            field.setAccessible(true);
-            Object value = field.get(application);
-            if (!(value instanceof List<?> openMCreators))
-                return null;
             String target = workspaceFile.getCanonicalPath();
-            for (Object item : openMCreators) {
-                if (item instanceof MCreator mcreator && mcreator.getWorkspace() != null
+            for (MCreator mcreator : application.getOpenMCreators()) {
+                if (mcreator.getWorkspace() != null
                         && mcreator.getWorkspace().getFileManager() != null) {
                     File openFile = mcreator.getWorkspace().getFileManager().getWorkspaceFile();
                     if (openFile != null && openFile.getCanonicalPath().equals(target))
