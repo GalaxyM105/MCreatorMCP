@@ -129,6 +129,12 @@ public final class McpDisplayHelper {
 				String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 				process.waitFor(5, TimeUnit.SECONDS);
 				detected = output.contains("h264_nvenc");
+				if (detected) {
+					Process probe = new ProcessBuilder("ffmpeg", "-hide_banner", "-loglevel", "error",
+							"-f", "lavfi", "-i", "testsrc2=size=64x64:rate=1", "-frames:v", "1",
+							"-c:v", "h264_nvenc", "-f", "null", "-").start();
+					detected = probe.waitFor(10, TimeUnit.SECONDS) && probe.exitValue() == 0;
+				}
 			} catch (Exception ignored) {
 				detected = false;
 			}
