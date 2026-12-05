@@ -507,14 +507,14 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/regr
 | Check | Payload / method | Result |
 |-------|------------------|--------|
 | Harness syntax | `python3 -m py_compile scripts/mcp_test.py` | PASS |
-| Plugin build | `./gradlew jar` at final pre-documentation commit `9c03f78` | PASS, `BUILD SUCCESSFUL`; no new warnings observed |
-| Review fix: duplicate workspace rebind | open projectile workspace, then reopen already-open `boss_showcase` | PASS; reopen returned `Rebound MCP server to already-open workspace /home/ubuntu/MCreatorWorkspaces/boss_showcase/boss_showcase.mcreator`, and `getWorkspaceInfo` then reported `boss_showcase` |
-| Review fix: unique matrix workspace | inspect matrix paths | PASS; workspace path was unique `/tmp/mcp_matrix_probe_v4g79h8_/matrix_workspace_346ce142`; setup refuses to reuse an existing path instead of deleting it |
+| Plugin build | `./gradlew jar` at final pre-documentation commit `ffa82d5` | PASS, `BUILD SUCCESSFUL`; no new warnings observed |
+| Review fix: duplicate workspace rebind | open projectile workspace, then reopen already-open `boss_showcase`; lookup/rebind are atomic on the Swing event thread | PASS; reopen returned `Rebound MCP server to already-open workspace /home/ubuntu/MCreatorWorkspaces/boss_showcase/boss_showcase.mcreator`, and `getWorkspaceInfo` then reported `boss_showcase` |
+| Review fix: unique matrix workspace | inspect matrix paths | PASS; workspace path was unique `/tmp/mcp_matrix_probe_79p4v8zf/matrix_workspace_4a55a22b`; setup refuses to reuse an existing path instead of deleting it |
 | Review fix: workspace restore parsing | full matrix completion and final rebind | PASS; restoration parsed untruncated workspace metadata and reopened `boss_showcase` successfully |
-| Isolated matrix setup | matrix-created `/tmp/mcp_matrix_probe_v4g79h8_/matrix_workspace_346ce142` | PASS; generator `setupInfo` completed before build, fixture data resource was included in the initial build |
-| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_isolated_reviewfix.json python3 -u scripts/mcp_test.py matrix` | PASS: 118 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
+| Isolated matrix setup | matrix-created `/tmp/mcp_matrix_probe_79p4v8zf/matrix_workspace_4a55a22b` | PASS; generator `setupInfo` completed before build, fixture data resource was included in the initial build |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_isolated_final.json python3 -u scripts/mcp_test.py matrix` | PASS: 118 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions |
 | Baseline comparison | compare with `/tmp/mcp_matrix_results_boss_final2.json` | PASS: exact per-tool statuses unchanged; 0 regressions, 0 improvements, 0 exceptions |
 | Active-workspace isolation | checksum `boss_showcase.mcreator` before/after and count `mp_*` artifacts | PASS: checksum `29f3f8be5eddb08d5a358e451327b20be76e1a6906ad732f1fe2c116591195fc` unchanged; count remained 0 |
-| Probe-path isolation | inspect matrix output paths | PASS: probes used unique `/tmp/mcp_matrix_probe_v4g79h8_` instead of fixed `/tmp/mcp_probe` |
+| Probe-path isolation | inspect matrix output paths | PASS: probes used unique `/tmp/mcp_matrix_probe_79p4v8zf` instead of fixed `/tmp/mcp_probe` |
 
-Phase 12 feature commits before final documentation: `a3c76ff`, `bcde4df`, `6f2c87b`, `10f9c21`, `cabf876`, `5edc059`, `df00c71`, `9c03f78`.
+Phase 12 feature commits before final documentation: `a3c76ff`, `bcde4df`, `6f2c87b`, `10f9c21`, `cabf876`, `5edc059`, `df00c71`, `9c03f78`, `ffa82d5`.
