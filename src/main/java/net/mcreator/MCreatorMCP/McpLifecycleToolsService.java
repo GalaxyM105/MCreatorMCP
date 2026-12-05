@@ -804,7 +804,7 @@ public class McpLifecycleToolsService {
 				default -> ".json";
 			};
 			String safeModelName = modelName.replaceAll("\\.(json|obj|java)$", "");
-			if (safeModelName.contains("/") || safeModelName.contains("\\") || safeModelName.contains(".."))
+			if (safeModelName.contains("/") || safeModelName.contains("\\") || safeModelName.equals(".") || safeModelName.equals(".."))
 				return host.createErrorResult("modelName must be a plain file name");
 			String fileName = safeModelName + extension;
 			File modelFile = new File(MCPToolsService.getModelStorageDirectory(workspace, fileName), fileName);
