@@ -806,6 +806,7 @@ public class McpLifecycleToolsService {
 			String safeModelName = modelName.replaceAll("\\.(json|obj|java)$", "");
 			String fileName = safeModelName + extension;
 			File modelFile = new File(MCPToolsService.getModelStorageDirectory(workspace, fileName), fileName);
+			modelFile.getParentFile().mkdirs();
 
 			if (sourcePath != null && !sourcePath.isEmpty()) {
 				File source = new File(sourcePath);
