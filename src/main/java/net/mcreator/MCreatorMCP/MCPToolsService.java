@@ -52,8 +52,18 @@ import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 
 /**
- * Service that implements MCreator tools for the MCP server.
- * This replaces the old IPC-based communication with direct integration.
+ * Central registry and implementation for workspace-level MCP tools.
+ *
+ * <p>This service owns the operations that need the core MCreator object most
+ * directly: opening/creating workspaces, creating mod elements, importing
+ * models/textures, regenerating code, building, and inspecting workspace state.
+ * Large feature areas are delegated to {@code McpAdvancedToolsService},
+ * {@code McpLifecycleToolsService}, {@code McpPublishingAndVerificationService},
+ * and {@code McpExtraToolsService} at the end of {@link #registerTools}.</p>
+ *
+ * <p>Many methods run on Swing's Event Dispatch Thread (EDT). That is required
+ * because MCreator workspaces are UI-backed Swing objects, not plain immutable
+ * data models.</p>
  */
 public class MCPToolsService {
 
@@ -61,7 +71,16 @@ public class MCPToolsService {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
-     * Register all MCreator tools with the MCP server
+     * Registers the full MCP tool catalog for an already-open workspace.
+     *
+     * <p>The method first registers workspace-opening tools, then core workspace
+     * and element tools, then dynamically creates one {@code create<Type>} tool
+     * for every MCreator element type. Finally it constructs the specialized
+     * services. Because registration replaces same-named definitions, calling
+     * this after {@link #registerNoWorkspaceTools} is safe and idempotent.</p>
+     *
+     * @param mcpServer protocol server that owns schemas and handlers
+     * @param mcreator UI/workspace instance all project operations will use
      */
     public void registerTools(McpServer mcpServer, MCreator mcreator) {
         LOG.info("Registering MCreator tools with MCP server");
@@ -396,7 +415,13 @@ public class MCPToolsService {
     }
 
     /**
-     * Open a workspace in MCreator from a cold/no-workspace state
+     * Opens a workspace file or rebinds this server to an already-open window.
+     *
+     * <p>The EDT lookup and rebind are intentionally atomic. Without that, a
+     * user closing the window between the lookup and registration could leave
+     * MCP bound to a dead workspace. When a matching window exists this method
+     * does not create a duplicate MCreator window; it focuses the existing one
+     * and swaps the server's workspace/tool handlers to it.</p>
      */
     private McpTypes.ToolResult executeOpenWorkspace(McpServer mcpServer, Map<String, Object> params) {
         String workspacePath = (String) params.get("workspacePath");
@@ -571,6 +596,17 @@ public class MCPToolsService {
         }
     }
 
+    /**
+     * Regenerates all generator output for the workspace.
+     *
+     * <p>This method performs more than a template loop because MCreator's
+     * generator caches can be absent after a failed first setup. It restores the
+     * settings back-reference, reloads Gradle import caches when needed,
+     * generates base files before elements, generates procedures first so later
+     * elements can reference them, runs resource setup, and patches known
+     * generator import omissions. It mutates generated files under the workspace
+     * but does not run the final Gradle build.</p>
+     */
     McpTypes.ToolResult regenerateWorkspaceCode(Workspace workspace) {
         try {
             // MCreator 2026.2 dereferences the settings' workspace back-reference in
@@ -725,7 +761,14 @@ public class MCPToolsService {
     }
 
     /**
-     * Create element tool
+     * Creates one mod element from MCP JSON arguments.
+     *
+     * <p>The flow is: resolve the MCreator element type, reject duplicates,
+     * construct {@code ModElement} and its concrete {@code GeneratableElement}
+     * on the EDT, apply generator-safe defaults, overlay user properties through
+     * {@link McpElementPropertyApplier}, and persist the element through
+     * MCreator's {@code ModElementManager}. Generation is intentionally separate;
+     * callers use {@code regenerateCode} or {@code buildWorkspace} afterward.</p>
      */
     McpTypes.ToolResult createElement(MCreator mcreator, Map<String, Object> params) {
         String elementType = (String) params.get("elementType");
@@ -2131,7 +2174,13 @@ public class MCPToolsService {
     }
 
     /**
-     * Import a model file into the workspace models directory.
+     * Imports a model file into the correct workspace model storage directory.
+     *
+     * <p>JSON/OBJ models stay in the shared model root. Java entity models are
+     * generator-keyed (for example {@code models/mojmap-26.1.x}) because each
+     * MCreator generator can require a different Java model format. Use the
+     * filename including extension as {@code modelName}; binding and deletion use
+     * the same lookup rules.</p>
      */
     private McpTypes.ToolResult importModel(MCreator mcreator, Map<String, Object> params) {
         String modelName = (String) params.get("modelName");
@@ -2632,6 +2681,14 @@ public class MCPToolsService {
         }
     }
 
+    /**
+     * Returns the storage directory appropriate for the model filename.
+     *
+     * <p>The {@code legacy} key means Java models live directly in the model root;
+     * newer generators use a key such as {@code mojmap-26.1.x}. Keeping this
+     * decision in one helper prevents import, list, metadata, bind, and delete
+     * operations from disagreeing about where a Java model lives.</p>
+     */
     static File getModelStorageDirectory(Workspace workspace, String modelName) {
         File modelsDir = workspace.getFolderManager().getModelsDir();
         if (modelName.toLowerCase(Locale.ROOT).endsWith(".java")) {

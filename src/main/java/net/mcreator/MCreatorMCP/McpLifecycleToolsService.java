@@ -57,6 +57,16 @@ import net.mcreator.plugin.modapis.ModAPI;
 import net.mcreator.plugin.modapis.ModAPIImplementation;
 import net.mcreator.plugin.modapis.ModAPIManager;
 
+/**
+ * Implements element lifecycle, automation, and in-game verification tools.
+ *
+ * <p>The class covers two related areas: lifecycle/editing operations inside
+ * the workspace (clone, rename, folders, bulk edits, export/import) and process
+ * orchestration outside it (Gradle tasks, RCON commands, test scenarios, CI
+ * builds, client/server verification). RCON is the machine-checkable command
+ * channel; screenshots and videos corroborate visual behavior but are not the
+ * primary pass/fail oracle.</p>
+ */
 public class McpLifecycleToolsService {
 
 	private static final Logger LOG = LogManager.getLogger("MCP-Lifecycle");
@@ -896,6 +906,14 @@ public class McpLifecycleToolsService {
 		}
 	}
 
+	/**
+	 * Sends one command to an already-running Minecraft server using RCON.
+	 *
+	 * <p>RCON (remote console) returns the server's textual response, making it a
+	 * reliable verification oracle for actions such as summoning entities,
+	 * placing blocks, teleporting players, or checking whether a client joined.
+	 * The command should not include a leading slash.</p>
+	 */
 	private McpTypes.ToolResult executeServerCommand(Map<String, Object> params) {
 		String command = stringParam(params, "command");
 		String password = stringParam(params, "rconPassword", "mcp12345");
@@ -2110,6 +2128,16 @@ public class McpLifecycleToolsService {
 		return out;
 	}
 
+	/**
+	 * Runs an end-to-end server/client verification and collects evidence.
+	 *
+	 * <p>Phases: configure an isolated server run, wait for RCON readiness,
+	 * execute pre-join commands, optionally launch the client through QuickPlay,
+	 * detect the join with {@code list}, execute post-join commands, capture
+	 * video/screenshot evidence, then restore server properties and terminate
+	 * child processes. Server responses provide pass/fail data; video provides
+	 * visual proof but is not parsed as the oracle.</p>
+	 */
 	private McpTypes.ToolResult verifyInWorld(Map<String, Object> params) {
 		Object commandsObj = params.get("commands");
 		boolean includeClient = toBoolean(params.get("includeClientScreenshot"), false);
@@ -2151,6 +2179,7 @@ public class McpLifecycleToolsService {
 
 		Map<String, Object> result = new LinkedHashMap<>();
 		try {
+			// Phase 1: create an isolated server configuration and remember the original bytes.
 			File runDir = new File(workspaceFolder, "run");
 			runDir.mkdirs();
 			ensureEula(runDir);
@@ -2172,6 +2201,7 @@ public class McpLifecycleToolsService {
 				result.put("usingXvfbFallback", displaySession.isXvfb());
 			}
 
+			// Phase 2: launch the dedicated server and wait until its RCON listener is ready.
 			ProcessBuilder serverPb = new ProcessBuilder(gradlew.getAbsolutePath(), "runServer", "--no-daemon");
 			serverPb.directory(workspaceFolder);
 			serverPb.environment().put("GRADLE_USER_HOME", System.getProperty("user.home") + "/.mcreator/gradle");
@@ -2201,6 +2231,7 @@ public class McpLifecycleToolsService {
 				return host.createErrorResult("Server did not start RCON within timeout");
 			}
 
+			// Phase 3: execute the caller's deterministic setup/inspection commands.
 			List<String> responses = new ArrayList<>();
 			try (RConClient rcon = new RConClient("127.0.0.1", port, 30000)) {
 				if (rcon.login(password)) {
@@ -2217,6 +2248,8 @@ public class McpLifecycleToolsService {
 			result.put("commandsExecuted", commands.size());
 			result.put("responses", responses);
 
+			// Phase 4: optionally launch the client on the resolved display and use
+			// the server's player list as proof that QuickPlay joined successfully.
 			if (includeClient) {
 				String displayStr = displaySession.getDisplay();
 				File clientLog = new File(logsDir, "client_run.log");
@@ -2287,6 +2320,8 @@ public class McpLifecycleToolsService {
 					Thread.sleep(3000);
 				}
 
+				// Phase 5: only after the client is in-world, record the requested
+				// duration and take the corroborating screenshot.
 				boolean visualReady = joinServer ? clientJoined : clientLoaded;
 				if (visualReady) {
 					if (recordVideo && videoRecorder == null) {

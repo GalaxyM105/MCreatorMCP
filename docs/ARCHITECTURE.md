@@ -1,0 +1,77 @@
+# MCreatorMCP Architecture for New Contributors
+
+## Big picture
+
+MCreatorMCP embeds a Model Context Protocol (MCP) server in MCreator. MCP is a JSON-RPC protocol: clients ask for `tools/list`, then invoke operations with `tools/call`. The plugin turns those calls into direct MCreator API operations.
+
+```text
+AI/editor client
+  -> launcher/mcp_launcher.py on :5176 (optional cold-start proxy)
+  -> plugin MCP endpoint on :5175/mcp
+  -> McpServer JSON-RPC routing
+  -> one of the Mcp*ToolsService implementations
+  -> MCreator Workspace / ModElement / GeneratableElement APIs
+  -> generator output, Gradle build, Minecraft server/client verification
+```
+
+The launcher is optional. Use it when MCreator is not already running; once the plugin is healthy it forwards ordinary MCP calls to `:5175`.
+
+## Core Java components
+
+| Component | Responsibility |
+|---|---|
+| `MCreatorMCP` | MCreator plugin entry point. Starts/stops transports at application/workspace lifecycle events and keeps workspace-opening calls available before a workspace exists. |
+| `mcp/McpServer` | Minimal MCP protocol implementation: initialize handshake, `tools/list`, `tools/call`, resources, errors, and tool registry. |
+| `mcp/McpHttpTransport` / `McpStdioTransport` | Network/stdio transport adapters. They deliver JSON-RPC messages but do not implement workspace behavior. |
+| `MCPToolsService` | Central workspace, element, texture/model import, build, and regeneration tools. Creates the specialized service instances. |
+| `McpAdvancedToolsService` | Higher-level workflows: procedures/templates, compound mod creation, particle/projectile/AI helpers, custom Java, Bedrock helpers. |
+| `McpLifecycleToolsService` | Element lifecycle/editing, asset processing, bulk operations, Gradle/CI helpers, RCON, server scenarios, and `verifyInWorld`. |
+| `McpPublishingAndVerificationService` | Logs, diagnostics, publishing helpers, datapack JSON helpers, and `verifyClientInGame`. |
+| `McpExtraToolsService` | Tags, creative tabs, backups, generator switching, procedure files, load verification, and model conversion. |
+| `McpDisplayHelper` | Isolates display/video details. Visual checks use the real Xorg/NVIDIA display selected by `MCP_DISPLAY`/`DISPLAY` (normally `:0`); Xvfb exists only as an explicit compatibility fallback. |
+| `mcp/McpElementPropertyApplier` | Reflection bridge from user JSON property names/types to exact MCreator `GeneratableElement` fields and generator data-list values. |
+
+## Terms that appear in comments and tool output
+
+- **Workspace**: one MCreator mod project on disk and in memory.
+- **Mod element**: one named object in that workspace, such as a block, dimension, procedure, entity, or projectile.
+- **GeneratableElement**: the Java data object behind a mod element. MCreator generator templates consume this object.
+- **Generator**: MCreator's target-specific code/data generator (for example NeoForge for a Minecraft version).
+- **Generator mapping**: a mapping from MCreator data-list keys to runtime registry IDs. Some legacy keys differ from modern Minecraft names; `snowy_tundra` can map to `snowy_plains`.
+- **Datalist**: MCreator's canonical list of blocks, items, biomes, sounds, etc. Wildcard entries such as `Blocks.STONE_SLAB` represent variants; `#N` entries are concrete blockstate subtypes.
+- **EDT**: Swing Event Dispatch Thread. MCreator UI and some workspace operations must run there to avoid races.
+- **RCON**: Minecraft server's remote console protocol. Verification uses it as the primary machine-checkable oracle for summon/place/inspect commands.
+- **QuickPlay**: Minecraft client launch path that joins a server directly, used so recorded evidence shows in-world gameplay rather than menus.
+
+## Central flows
+
+### Create or update an element (for example a dimension)
+
+1. `tools/call` reaches `McpServer.handleToolCall`.
+2. The handler registered in `MCPToolsService` or a specialized service runs.
+3. Creation happens on the Swing EDT. The service constructs `ModElement`, instantiates its `GeneratableElement`, applies safe defaults, then calls `McpElementPropertyApplier`.
+4. The applier resolves aliases case-insensitively, handles special structured properties, converts values by target field type, and performs post-processing.
+5. Post-processing fills generator-required defaults and normalizes generator-specific references. For dimensions, wildcard block datalist entries become the concrete subtype matching the wildcard's primary generator mapping, and modern biome IDs are reverse-mapped to legacy MCreator keys when necessary.
+6. `regenerateCode`/`buildWorkspace` invokes MCreator generator templates and Gradle. Generated Java/JSON should be treated as output, not hand-edited source of truth.
+
+### Import a Java model or animation
+
+1. `importModel`/`importAnimation` validates the source file and class name.
+2. Files are copied into workspace resource locations. Java entity models are generator-keyed (for example under `models/mojmap-26.1.x`) because MCreator supports multiple generator model formats.
+3. Binding or entity properties reference the imported model. Regeneration wraps the model in the mod package/renderer code.
+4. In-game verification is needed because compile success does not prove the model is visible or animated correctly.
+
+### Run client/server verification
+
+1. `runTestScenario` or `verifyInWorld` writes server settings, starts the workspace server process, waits for readiness, and uses RCON for commands.
+2. If client evidence is requested, the client is launched on the display resolved by `McpDisplayHelper` and QuickPlay joins the verification server.
+3. Video recording starts after the join when possible, so artifacts show gameplay. `captureSeconds` controls in-world recording duration; long proofs should use at least 300 seconds.
+4. `diagnoseBuildErrors` and `generateTestReport` inspect logs/build output. Headless OpenAL audio errors are environmental in the GPU VM, not automatically mod defects.
+
+## Invariants for contributors
+
+- Do not bypass the EDT serialization around workspace/UI mutation.
+- Do not hard-code modern Minecraft IDs when a generator mapping exists; use the mapping because MCreator retains legacy keys.
+- Do not treat wildcard datalist blocks as concrete blocks. Convert them only where the generator requires a concrete blockstate.
+- Keep secrets and generated evidence out of git.
+- Add comments where they explain architecture, threading, compatibility, or non-obvious generator behavior; avoid narrating obvious Java statements.

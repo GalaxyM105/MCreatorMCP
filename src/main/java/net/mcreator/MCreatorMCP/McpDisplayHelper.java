@@ -29,6 +29,14 @@ public final class McpDisplayHelper {
 	private McpDisplayHelper() {
 	}
 
+	/**
+	 * Chooses the display used by Minecraft client verification.
+	 *
+	 * <p>Normal verification uses {@code MCP_DISPLAY}, then {@code DISPLAY}, then
+	 * the GPU Xorg default {@code :0}. Xvfb is started only when explicitly forced;
+	 * this preserves real NVIDIA OpenGL rendering unless a compatibility fallback
+	 * was deliberately requested.</p>
+	 */
 	public static DisplaySession resolveDisplay(File workspaceFolder) throws IOException, InterruptedException {
 		String configuredDisplay = blankToNull(System.getenv("MCP_DISPLAY"));
 		boolean forceXvfb = "1".equals(System.getenv("MCP_FORCE_XVFB"))
@@ -74,6 +82,14 @@ public final class McpDisplayHelper {
 		return startVideoRecorder(display, outputFile, "1920x1080", 60);
 	}
 
+	/**
+	 * Starts ffmpeg x11grab recording for the supplied X display.
+	 *
+	 * <p>NVENC is preferred when the local ffmpeg build can actually initialize it;
+	 * otherwise the helper falls back to libx264. The caller owns stopping the
+	 * returned recorder, usually after the client has joined and the requested
+	 * in-world capture duration has elapsed.</p>
+	 */
 	public static VideoRecorder startVideoRecorder(String display, File outputFile, String videoSize, int frameRate)
 			throws IOException {
 		outputFile = outputFile.getAbsoluteFile();

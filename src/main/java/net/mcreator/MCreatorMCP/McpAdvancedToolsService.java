@@ -39,6 +39,15 @@ import java.util.*;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+/**
+ * Implements higher-level MCP workflows built from primitive element operations.
+ *
+ * <p>Examples include procedure creation/attachment, procedure templates,
+ * compound mod templates, particle/projectile helpers, mob AI settings, custom
+ * Java stubs, Bedrock project helpers, and test-report generation. These tools
+ * often create several MCreator objects or files as one logical operation, so
+ * the class keeps that orchestration out of the already-large central service.</p>
+ */
 public class McpAdvancedToolsService {
 
     private static final Logger LOG = LogManager.getLogger("MCP-AdvancedTools");

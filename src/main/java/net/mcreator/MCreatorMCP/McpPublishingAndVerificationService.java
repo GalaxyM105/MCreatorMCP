@@ -20,6 +20,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.*;
 
+/**
+ * Implements publishing, diagnostics, datapack file, and client verification tools.
+ *
+ * <p>These tools are grouped because they mostly operate on artifacts after
+ * workspace generation: logs, built JARs, datapack JSON files, publishing
+ * packages, and the Minecraft client used for visual evidence.</p>
+ */
 public class McpPublishingAndVerificationService {
 
 	private static final Logger LOG = LogManager.getLogger("MCP-PubVerify");
@@ -576,6 +583,13 @@ public class McpPublishingAndVerificationService {
 		}
 	}
 
+	/**
+	 * Scans recent server/build logs for actionable errors.
+	 *
+	 * <p>The goal is signal extraction, not a complete compiler. Known noisy or
+	 * environmental lines (for example expected RCON startup/shutdown messages)
+	 * are filtered so automation does not report false regressions.</p>
+	 */
 	private McpTypes.ToolResult diagnoseBuildErrors(Map<String, Object> params) {
 		String logName = stringParam(params, "logName", "latest");
 		int lines = toInt(params.get("lines"), 200);
@@ -681,6 +695,13 @@ public class McpPublishingAndVerificationService {
 		}
 	}
 
+	/**
+	 * Launches the Minecraft client on the configured display and captures visual evidence.
+	 *
+	 * <p>Unlike {@code verifyInWorld}, this is a client-load check rather than a
+	 * server-orchestrated scenario. Display selection is delegated to
+	 * {@link McpDisplayHelper} so GPU/Xorg policy remains isolated in one place.</p>
+	 */
 	private McpTypes.ToolResult verifyClientInGame(Map<String, Object> params) {
 		int timeout = toInt(params.get("timeoutSeconds"), 180);
 		String outputPath = stringParam(params, "outputPath", "/tmp/mcp_client_screenshot.png");
