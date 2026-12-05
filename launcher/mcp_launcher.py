@@ -45,7 +45,9 @@ def _pid_from_ps():
         )
         for line in out.splitlines():
             lower = line.lower()
-            if "mcreator" in lower and "java" in lower and "gradle" not in lower:
+            # Match the MCreator entrypoint specifically. Gradle daemons often use the
+            # MCreator-bundled JDK, so matching only "mcreator" can kill the wrong Java process.
+            if "net.mcreator.launcher" in lower:
                 parts = line.split()
                 if parts and parts[1].isdigit():
                     return int(parts[1])
@@ -157,6 +159,7 @@ class LauncherTools:
         workspace_path = arguments.get("workspacePath")
         headless = arguments.get("headless", True)
         display = arguments.get("display", "1280x720x24")
+        gpu_display = arguments.get("gpuDisplay") or os.environ.get("MCP_DISPLAY")
 
         if not install_path:
             raise ValueError("installPath not provided and no default MCreator installation found")
@@ -181,7 +184,14 @@ class LauncherTools:
                 except Exception:
                     pass
 
-            cmd = ["xvfb-run", "-a", "-s", f"-screen 0 {display}", "./mcreator.sh"]
+            launch_env = os.environ.copy()
+            if gpu_display:
+                cmd = ["./mcreator.sh"]
+                launch_env["DISPLAY"] = gpu_display
+            elif not headless:
+                cmd = ["./mcreator.sh"]
+            else:
+                cmd = ["xvfb-run", "-a", "-s", f"-screen 0 {display}", "./mcreator.sh"]
             if resolved_workspace:
                 cmd.append(resolved_workspace)
 
@@ -193,6 +203,7 @@ class LauncherTools:
                     stdout=log_file,
                     stderr=subprocess.STDOUT,
                     cwd=install_path,
+                    env=launch_env,
                     start_new_session=True,
                 )
             except Exception as e:
@@ -454,6 +465,7 @@ def _launcher_tool_definitions():
                     "workspacePath": {"type": "string", "description": "Optional path to a workspace folder or .mcreator file"},
                     "headless": {"type": "boolean", "description": "Run under xvfb (default true on Linux)"},
                     "display": {"type": "string", "description": "xvfb display dimensions, e.g. 1280x720x24"},
+                    "gpuDisplay": {"type": "string", "description": "Existing GPU-backed X display such as :0; bypasses xvfb when set"},
                 },
             },
         },
@@ -467,6 +479,7 @@ def _launcher_tool_definitions():
                     "workspacePath": {"type": "string"},
                     "headless": {"type": "boolean"},
                     "display": {"type": "string"},
+                    "gpuDisplay": {"type": "string"},
                 },
             },
         },

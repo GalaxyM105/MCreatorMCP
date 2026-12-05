@@ -407,3 +407,37 @@ Environment: Ubuntu 24.04 VM, Xvfb `:99`, MCreator 2026.2 build **33518** (offic
 
 ### Environment note
 Maven Central returns HTTP 429 on this box; workspace Gradle builds needed a Google mirror (`~/.mcreator/gradle/init.d/mirror.gradle` — MCreator's Tooling API uses GRADLE_USER_HOME=`~/.mcreator/gradle`). This is an environment workaround, not a plugin change.
+
+## Phase 10 — GPU Display, QuickPlay, and 1080p60 Video Evidence (2026-12-05)
+
+Environment: Ubuntu VM with real Xorg on NVIDIA Tesla T4 (`DISPLAY=:0`, driver 580.196.07), MCreator 2026.2 build 33518, generator `neoforge-26.1.2`, workspace `/home/ubuntu/MCreatorWorkspaces/mcp_showcase`.
+
+| Check | Payload / method | Result |
+|-------|------------------|--------|
+| GPU rendering sanity | `nvidia-smi`; `DISPLAY=:0 glxinfo -B` | Tesla T4, 15360 MiB; OpenGL vendor `NVIDIA Corporation`, renderer `Tesla T4/PCIe/SSE2` |
+| Plugin build | `./gradlew jar --console=plain` | `BUILD SUCCESSFUL`; `build/libs/MCreatorMCP.zip` produced |
+| Baseline warning comparison | same build on `devin-main` worktree vs feature branch | no new warning categories on feature branch; remaining warnings are pre-existing Gradle/JDK/deprecation notices |
+| Plugin load | launcher `launchMCreator` with `gpuDisplay=:0` | MCP plugin healthy on `:5175`; 179 unique tools; launcher endpoint `:5176` available; no plugin exception or stdin stack trace after restart |
+| Workspace creation | `createWorkspace` for `/home/ubuntu/MCreatorWorkspaces/mcp_showcase` | workspace created/opened with generator `neoforge-26.1.2` |
+| Showcase build | create `GpuTestBlock`/`GpuTestItem`, `regenerateCode`, direct Gradle build with `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle` | `BUILD SUCCESSFUL`; `build/libs/modid-1.0.jar` produced |
+| RCON in-world verification | `verifyInWorld` commands force-load chunk, clear/fill platform, fill four walls with `mcp_showcase:gpu_test_block` | all four custom-block fill commands succeeded (20/20/12/12 blocks); server accepted RCON commands |
+| QuickPlay client join | `verifyInWorld includeClientScreenshot=true joinServer=true recordVideo=true` | client launched on `:0`, connected to `127.0.0.1:25463`, RCON `list` returned `There are 1 of a max of 20 players online: Dev`; result included `clientLoaded=true`, `clientJoinedServer=true` |
+| Visual proof | ffmpeg x11grab evidence video | `/home/ubuntu/MCreatorWorkspaces/mcp_showcase/run/logs/evidence/gpu_block_visual_final_20261205_083246.mp4`: h264, 1920x1080, 60 fps, 47.767 s, non-black/non-frozen; shows the bright checkerboard custom block wall in multiplayer |
+| Screenshot corroboration | ImageMagick root-window capture | `/home/ubuntu/MCreatorWorkspaces/mcp_showcase/run/logs/evidence/gpu_block_visual_final.png` corroborates the same in-game custom-block scene |
+| Diagnostics | `generateTestReport` on showcase `server_run.log` | zero error samples; only vanilla command ambiguity warnings; no mod/plugin stack traces |
+| Tool schema smoke | `scripts/mcp_test.py list` and `resources` | 179 tools, no duplicates, no malformed schemas; all three workspace resources read successfully |
+| Full matrix regression | `scripts/mcp_test.py matrix` | pending final evaluation in this run |
+
+### Phase 10 defects found and fixed
+- QuickPlay initially targeted hard-coded `localhost:25565` while the ModDev server properties use port `25463`; `verifyInWorld` now reads `server-port` or accepts `serverPort`.
+- Server/client shared `run/logs/latest.log`, so client startup could overwrite the server join line before detection; join verification now polls RCON `list` instead.
+- Direct Gradle builds used `~/.gradle` unless `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle` was set; verification process environments now set it explicitly.
+- A block-only workspace exposed a generator import edge case (`item` package absent); adding a simple item plus regenerating code produced a valid compilable showcase workspace.
+- GUI-launched MCreator closes stdin; the stdio transport now debug-logs `Stream closed` without an error stack trace.
+
+### Evidence paths
+- Video: `/home/ubuntu/MCreatorWorkspaces/mcp_showcase/run/logs/evidence/gpu_block_visual_final_20261205_083246.mp4`
+- Screenshot: `/home/ubuntu/MCreatorWorkspaces/mcp_showcase/run/logs/evidence/gpu_block_visual_final.png`
+- ffmpeg log: `/home/ubuntu/MCreatorWorkspaces/mcp_showcase/run/logs/evidence/gpu_block_visual_final_20261205_083246_ffmpeg.log`
+
+Videos and screenshots are local evidence artifacts and are intentionally excluded from git by the new evidence ignore rules.

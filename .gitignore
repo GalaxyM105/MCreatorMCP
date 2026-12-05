@@ -24,6 +24,11 @@ Thumbs.db
 debug.log
 hs_err_pid*
 
+#MCreatorMCP test evidence
+#==========================
+run/logs/evidence/
+**/run/logs/evidence/
+
 #MACOS
 #=====================
 .DS_Store
