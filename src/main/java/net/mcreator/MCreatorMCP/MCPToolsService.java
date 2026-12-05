@@ -417,6 +417,23 @@ public class MCPToolsService {
         }
 
         try {
+            AtomicReference<MCreator> existingRef = new AtomicReference<>();
+            SwingUtilities.invokeAndWait(() -> {
+                MCreator existing = findOpenMCreator(application, file);
+                if (existing != null) {
+                    existing.requestFocusInWindow();
+                    existing.toFront();
+                    mcpServer.setWorkspace(existing.getWorkspace());
+                    mcpServer.clearTools();
+                    registerTools(mcpServer, existing);
+                    existingRef.set(existing);
+                }
+            });
+            if (existingRef.get() != null) {
+                return createSuccessResult("Rebound MCP server to already-open workspace "
+                        + file.getAbsolutePath());
+            }
+
             AtomicReference<MCreator> ref = new AtomicReference<>();
             SwingUtilities.invokeAndWait(() -> ref.set(application.openWorkspaceInMCreator(file)));
             MCreator newMCreator = ref.get();
@@ -430,6 +447,23 @@ public class MCPToolsService {
             LOG.error("Failed to open workspace", e);
             return createErrorResult("Failed to open workspace: " + e.getMessage());
         }
+    }
+
+    private MCreator findOpenMCreator(MCreatorApplication application, File workspaceFile) {
+        try {
+            String target = workspaceFile.getCanonicalPath();
+            for (MCreator mcreator : application.getOpenMCreators()) {
+                if (mcreator.getWorkspace() != null
+                        && mcreator.getWorkspace().getFileManager() != null) {
+                    File openFile = mcreator.getWorkspace().getFileManager().getWorkspaceFile();
+                    if (openFile != null && openFile.getCanonicalPath().equals(target))
+                        return mcreator;
+                }
+            }
+        } catch (Exception e) {
+            LOG.warn("Could not inspect open MCreator workspaces: {}", e.getMessage());
+        }
+        return null;
     }
 
     /**

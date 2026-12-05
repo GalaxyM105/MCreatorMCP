@@ -18,9 +18,13 @@ import os
 import sys
 import urllib.request
 import urllib.error
+import tempfile
+import uuid
 
 MCP_URL = os.environ.get("MCP_URL", "http://localhost:5175/mcp")
 OUT = os.environ.get("MCP_OUT", "/tmp/mcp_matrix_results.json")
+PROBE_ROOT = os.environ.get("MCP_PROBE_DIR") or tempfile.mkdtemp(prefix="mcp_matrix_probe_")
+MATRIX_WORKSPACE = os.path.join(PROBE_ROOT, "matrix_workspace_" + uuid.uuid4().hex[:8])
 _id = [0]
 
 
@@ -36,7 +40,7 @@ def rpc(method, params=None, timeout=120):
         return json.loads(r.read().decode())
 
 
-def call_tool(name, arguments, timeout=120):
+def call_tool(name, arguments, timeout=120, text_limit=2000):
     res = rpc("tools/call", {"name": name, "arguments": arguments}, timeout=timeout)
     if "error" in res:
         return {"status": "rpc_error", "detail": res["error"]}
@@ -45,8 +49,10 @@ def call_tool(name, arguments, timeout=120):
     for c in result.get("content", []):
         if c.get("type") == "text":
             text += c.get("text", "")
+    if text_limit is not None:
+        text = text[:text_limit]
     return {"status": "error" if result.get("isError") else "ok",
-            "text": text[:2000]}
+            "text": text}
 
 
 def init():
@@ -93,7 +99,7 @@ def synth_string(key, seed="probe"):
     if "elementtype" in k or k == "type":
         return "block"
     if "path" in k or "folder" in k:
-        return "/tmp/mcp_probe"
+        return PROBE_ROOT
     if "url" in k:
         return "http://localhost:1/invalid"
     if "xml" in k:
@@ -163,35 +169,124 @@ def wait_for_plugin(timeout=120):
     return False
 
 
+def current_workspace_folder():
+    try:
+        r = call_tool("getWorkspaceInfo", {}, text_limit=None)
+        text = r.get("text", "")
+        if r.get("status") == "ok" and "{" in text:
+            return json.loads(text[text.index("{"):]).get("workspaceFolder")
+    except Exception:
+        pass
+    return None
+
+
+def wait_for_file(path, timeout=240):
+    import time
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if os.path.exists(path):
+            return True
+        time.sleep(2)
+    return False
+
+
+def wait_for_workspace(workspace_folder, timeout=180):
+    import time
+    expected = os.path.abspath(workspace_folder)
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            if current_workspace_folder() == expected:
+                return True
+        except Exception:
+            pass
+        time.sleep(2)
+    return False
+
+
+def prepare_isolated_workspace():
+    workspace = MATRIX_WORKSPACE
+    if os.path.exists(workspace):
+        return "refusing to reuse existing matrix workspace: " + workspace
+    try:
+        r = call_tool("createWorkspace", {
+            "workspacePath": workspace,
+            "modid": "mpmatrix",
+            "modName": "MCP Matrix Probe",
+            "openWorkspace": "true",
+        })
+    except Exception as e:
+        r = {"status": "exception", "detail": str(e)}
+    if not wait_for_workspace(workspace):
+        return "could not open isolated matrix workspace: " + (r.get("text") or r.get("detail", ""))
+    setup_info = os.path.join(workspace, ".mcreator", "setupInfo")
+    if not wait_for_file(setup_info, timeout=300):
+        return "generator setup did not complete in isolated matrix workspace"
+    fixture_dir = os.path.join(workspace, "src", "main", "resources", "data", "mpmatrix", "function")
+    os.makedirs(fixture_dir, exist_ok=True)
+    with open(os.path.join(fixture_dir, "mp_fixture.mcfunction"), "w") as f:
+        f.write("say matrix fixture\n")
+    return None
+
+
+def restore_workspace(workspace_folder):
+    if not workspace_folder:
+        return False
+    try:
+        call_tool("openWorkspace", {"workspacePath": workspace_folder})
+    except Exception:
+        pass
+    return wait_for_workspace(workspace_folder)
+
+
 def cmd_matrix():
     init()
+    original_workspace = current_workspace_folder()
+    setup_error = prepare_isolated_workspace()
+    if setup_error:
+        print("ERROR matrix setup:", setup_error)
+        if original_workspace and not restore_workspace(original_workspace):
+            print("WARNING: failed to restore original workspace:", original_workspace)
+        return 1
     tools = list_tools()
     results = {}
-    for tool in tools:
-        name = tool["name"]
-        if name in SKIP:
-            results[name] = {"status": "skipped", "detail": SKIP[name]}
-            print(f"SKIP {name}: {SKIP[name]}")
-            continue
-        args = dict(default_args(tool))
-        if name == "createWorkspace":
-            args["openWorkspace"] = "false"
-        try:
-            r = call_tool(name, args)
-        except Exception as e:
-            r = {"status": "exception", "detail": str(e)}
-        if name in {"openWorkspace", "createWorkspace"} and r.get("status") == "ok":
-            if not wait_for_plugin():
-                r = {"status": "exception", "detail": "plugin did not return after workspace open"}
-        r["args"] = args
-        results[name] = r
-        line = r.get("text") or r.get("detail") or ""
-        print(f"{r['status'].upper():9} {name}: {str(line)[:140]}")
+    try:
+        for tool in tools:
+            name = tool["name"]
+            if name in SKIP:
+                results[name] = {"status": "skipped", "detail": SKIP[name]}
+                print(f"SKIP {name}: {SKIP[name]}")
+                continue
+            args = dict(default_args(tool))
+            if name == "createWorkspace":
+                args["openWorkspace"] = "false"
+                args["workspacePath"] = os.path.join(PROBE_ROOT, "created_workspace_probe")
+            elif name == "openWorkspace":
+                args["workspacePath"] = os.path.join(PROBE_ROOT, "missing_workspace_probe")
+            try:
+                r = call_tool(name, args)
+            except Exception as e:
+                r = {"status": "exception", "detail": str(e)}
+            if name in {"openWorkspace", "createWorkspace"} and r.get("status") == "ok":
+                if not wait_for_plugin():
+                    r = {"status": "exception", "detail": "plugin did not return after workspace open"}
+            if name == "buildWorkspace" and r.get("status") == "ok":
+                jar = os.path.join(MATRIX_WORKSPACE, "build", "libs", "modid-1.0.jar")
+                if not wait_for_file(jar):
+                    r = {"status": "exception", "detail": "workspace build did not produce " + jar}
+            r["args"] = args
+            results[name] = r
+            line = r.get("text") or r.get("detail") or ""
+            print(f"{r['status'].upper():9} {name}: {str(line)[:140]}")
+    finally:
+        if original_workspace and not restore_workspace(original_workspace):
+            print("WARNING: failed to restore original workspace:", original_workspace)
     with open(OUT, "w") as f:
         json.dump(results, f, indent=2)
     from collections import Counter
     print("\nsummary:", dict(Counter(v["status"] for v in results.values())))
     print("results written to", OUT)
+    print("isolated probe workspace:", PROBE_ROOT)
     return 0
 
 

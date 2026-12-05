@@ -1,7 +1,7 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. The boss showcase work item is merged; the next work item should start on a new feature branch off `devin-main`.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. The active feature branch is `devin/regression-harness-isolation`, making the full MCP regression matrix safe to run without corrupting the active workspace.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
@@ -16,9 +16,17 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Fixed `diagnoseBuildErrors` so ordinary INFO lines about RCON startup/shutdown are not false-positive network errors.
 - Fixed init-import patching so default-model projectile workspaces do not import an absent custom renderer package; a clean `DefaultBolt` projectile workspace regenerated and built successfully.
 - Built the showcase mod successfully: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/build/libs/modid-1.0.jar` (40K, SHA-256 `f6be0614d5dc1400fc9039f6366e60624ff3a35b257e6f0cd28e53d23d5bcf44`).
+- Isolated the full regression matrix in a unique disposable workspace, added deterministic generator/build synchronization and a data-resource fixture, and restored the original workspace afterward; the boss workspace metadata checksum and zero-`mp_*` state remained unchanged.
+- Fixed review findings in the harness/open-workspace path: reopening an already-open workspace now rebinds MCP to the existing MCreator window instead of constructing a competing duplicate, matrix workspaces use unique per-run directories without recursive deletion, and workspace restoration reads untruncated workspace metadata. The existing-window lookup and rebind are performed atomically on the Swing event thread so a close event cannot interleave between them.
 
 ## Current state
-- Active feature branch: none; PR #8 is merged and its branch was deleted on GitHub.
+- Active feature branch: `devin/regression-harness-isolation`
+- Regression-harness commits before final documentation: `a3c76ff`, `bcde4df`, `6f2c87b`, `10f9c21`, `cabf876`, `5edc059`, `df00c71`, `9c03f78`, `ffa82d5`
+- PR #9 is open: https://github.com/GalaxyM105/MCreatorMCP/pull/9
+- Latest matrix output: `/tmp/mcp_matrix_results_isolated_final.json` (118 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_boss_final2.json`)
+- Latest isolated probe root: `/tmp/mcp_matrix_probe_79p4v8zf`; matrix workspace was `/tmp/mcp_matrix_probe_79p4v8zf/matrix_workspace_4a55a22b`
+- Final open-workspace verification: opening `boss_showcase` while it was already open returned `Rebound MCP server to already-open workspace`; matrix restoration emitted the same response and restored `boss_showcase`
+- PR #8 is merged and its branch was deleted on GitHub.
 - Boss showcase squash commit: `eb4eb06`.
 - Feature commits included in the squash:
   - `0a78d97` Fix living entity texture and scale defaults
@@ -45,6 +53,17 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - GPU: NVIDIA Tesla T4, driver 580.196.07, 15360 MiB VRAM
 - Xorg display: `:0` at 1920x1080; ffmpeg x11grab evidence capture working
 - Direct workspace Gradle commands must use `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle`.
+
+## Regression harness gate results
+| Gate | Result | Evidence |
+|------|--------|----------|
+| BUILD | PASS | `./gradlew jar` succeeds at final pre-documentation commit `ffa82d5`; no new warnings observed |
+| PLUGIN LOAD | PASS | MCreator restarted with the final plugin ZIP on GPU `:0`; 179 unique plugin tools on `:5175`; no MCP startup failure in the launch log |
+| REGRESSION | PASS | `/tmp/mcp_matrix_results_isolated_final.json`: 118 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions; exact per-tool parity with `/tmp/mcp_matrix_results_boss_final2.json` |
+| FEATURE VERIFICATION | PASS | Final plugin runtime test opened a second workspace, reopened `boss_showcase`, received `Rebound MCP server to already-open workspace`, and subsequent `getWorkspaceInfo` reported `boss_showcase`; full matrix restoration used the same path |
+| VISUAL PROOF | PASS | No runtime/UI rendering change in this infrastructure PR; prior GPU boss evidence remains `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_tyrant_boss_final_20261205_094054.mp4` |
+| DIAGNOSTICS CLEAN | PASS | Matrix had 0 harness exceptions; `verifyServerLoads` and `verifyClientLoads` each reported `errorCount=0`; probe-reported validation errors are expected negative-test outcomes |
+| DOCS | PASS | `DEVIN_PROGRESS.md` and `TEST_RESULTS.md` updated on the feature branch |
 
 ## Boss showcase gate results
 | Gate | Result | Evidence |
@@ -73,7 +92,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Matrix output: `/tmp/mcp_matrix_results_boss_final2.json`; baseline comparison input: `/tmp/mcp_matrix_results_final.json`.
 
 ## Prioritized backlog
-1. Expand regression harness fixtures so generic matrix probes have valid prerequisites without corrupting the active workspace or depending on `/tmp` state.
-2. Build richer boss visuals: custom animated entity models, attack-phase procedures, boss loot/drop use for `VoidShard`, and arena structures generated as mod structures.
-3. Add broader visible-mod showcases: custom blocks/items with recipes, dimensions, structures, overlays/GUIs, and projectile/ability effects.
-4. Improve `generateTestReport` JAR detection for workspaces whose Gradle artifact name remains the generator default `modid-1.0.jar`.
+1. Build richer boss visuals: custom animated entity models, attack-phase procedures, boss loot/drop use for `VoidShard`, and arena structures generated as mod structures.
+2. Add broader visible-mod showcases: custom blocks/items with recipes, dimensions, structures, overlays/GUIs, and projectile/ability effects.
+3. Improve `generateTestReport` JAR detection for workspaces whose Gradle artifact name remains the generator default `modid-1.0.jar`.
+4. Expand matrix fixtures further so more generic prerequisite-error probes can become positive end-to-end checks.
