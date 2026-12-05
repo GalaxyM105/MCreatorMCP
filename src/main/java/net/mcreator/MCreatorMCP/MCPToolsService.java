@@ -417,6 +417,21 @@ public class MCPToolsService {
         }
 
         try {
+            AtomicReference<MCreator> existingRef = new AtomicReference<>();
+            SwingUtilities.invokeAndWait(() -> existingRef.set(findOpenMCreator(application, file)));
+            MCreator existing = existingRef.get();
+            if (existing != null) {
+                SwingUtilities.invokeAndWait(() -> {
+                    existing.requestFocusInWindow();
+                    existing.toFront();
+                    mcpServer.setWorkspace(existing.getWorkspace());
+                    mcpServer.clearTools();
+                    registerTools(mcpServer, existing);
+                });
+                return createSuccessResult("Rebound MCP server to already-open workspace "
+                        + file.getAbsolutePath());
+            }
+
             AtomicReference<MCreator> ref = new AtomicReference<>();
             SwingUtilities.invokeAndWait(() -> ref.set(application.openWorkspaceInMCreator(file)));
             MCreator newMCreator = ref.get();
@@ -430,6 +445,28 @@ public class MCPToolsService {
             LOG.error("Failed to open workspace", e);
             return createErrorResult("Failed to open workspace: " + e.getMessage());
         }
+    }
+
+    private MCreator findOpenMCreator(MCreatorApplication application, File workspaceFile) {
+        try {
+            Field field = MCreatorApplication.class.getDeclaredField("openMCreators");
+            field.setAccessible(true);
+            Object value = field.get(application);
+            if (!(value instanceof List<?> openMCreators))
+                return null;
+            String target = workspaceFile.getCanonicalPath();
+            for (Object item : openMCreators) {
+                if (item instanceof MCreator mcreator && mcreator.getWorkspace() != null
+                        && mcreator.getWorkspace().getFileManager() != null) {
+                    File openFile = mcreator.getWorkspace().getFileManager().getWorkspaceFile();
+                    if (openFile != null && openFile.getCanonicalPath().equals(target))
+                        return mcreator;
+                }
+            }
+        } catch (Exception e) {
+            LOG.warn("Could not inspect open MCreator workspaces: {}", e.getMessage());
+        }
+        return null;
     }
 
     /**
