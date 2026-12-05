@@ -1162,9 +1162,9 @@ public class McpAdvancedToolsService {
                 return host.createErrorResult("Element is not a LivingEntity");
 
             String effectiveAiBase = params.containsKey("aiBase") ? (String) params.get("aiBase") : living.aiBase;
-            String effectiveAiXml = params.containsKey("aiTasksXml") ? (String) params.get("aiTasksXml")
-                    : params.containsKey("aixml") ? (String) params.get("aixml") : living.aixml;
-            if (hasDiscardedCustomAI(workspace, effectiveAiBase, effectiveAiXml))
+            String submittedAiXml = params.containsKey("aiTasksXml") ? (String) params.get("aiTasksXml")
+                    : params.containsKey("aixml") ? (String) params.get("aixml") : null;
+            if (hasDiscardedCustomAI(workspace, effectiveAiBase, submittedAiXml))
                 return host.createErrorResult("AI base '" + effectiveAiBase + "' does not support custom AI task XML in this generator; use a modifiable base such as Zombie or (none)");
 
             Map<String, Object> props = buildAIProperties(params);
