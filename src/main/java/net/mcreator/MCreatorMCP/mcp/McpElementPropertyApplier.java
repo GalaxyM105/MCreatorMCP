@@ -41,6 +41,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -453,7 +454,15 @@ public class McpElementPropertyApplier {
 			Object hudImages = properties.remove("hudImages");
 			if (hudImages == null)
 				hudImages = properties.remove("images");
-			if (components != null || hudLabels != null || hudImages != null) {
+			Object guiButtons = properties.remove("buttons");
+			Object guiImageButtons = properties.remove("imageButtons");
+			Object guiInputSlots = properties.remove("inputSlots");
+			Object guiOutputSlots = properties.remove("outputSlots");
+			Object guiTextFields = properties.remove("textFields");
+			Object guiCheckboxes = properties.remove("checkboxes");
+			boolean interactiveParts = guiButtons != null || guiImageButtons != null || guiInputSlots != null
+					|| guiOutputSlots != null || guiTextFields != null || guiCheckboxes != null;
+			if (components != null || hudLabels != null || hudImages != null || interactiveParts) {
 				List<GUIComponent> list = new ArrayList<>();
 				if (components != null)
 					list.addAll(parseGuiComponents(components));
@@ -461,15 +470,55 @@ public class McpElementPropertyApplier {
 					list.addAll(g.components);
 				else if (ge instanceof Overlay o && o.components != null)
 					list.addAll(o.components);
+
+				Set<String> usedNames = collectComponentNames(list);
 				if (hudLabels != null) {
 					if (components == null)
 						list.removeIf(component -> component instanceof Label);
-					list.addAll(parseHudLabels(hudLabels));
+					list.addAll(ge instanceof GUI ? parseInteractiveGuiLabels(hudLabels, usedNames) : parseHudLabels(hudLabels));
 				}
 				if (hudImages != null) {
 					if (components == null)
 						list.removeIf(component -> component instanceof Image);
-					list.addAll(parseHudImages(hudImages));
+					list.addAll(ge instanceof GUI ? parseInteractiveGuiImages(hudImages) : parseHudImages(hudImages));
+				}
+
+				if (ge instanceof GUI) {
+					Set<Integer> usedSlotIds = collectSlotIds(list);
+					AtomicInteger nextSlotId = new AtomicInteger(0);
+					while (usedSlotIds.contains(nextSlotId.get()))
+						nextSlotId.incrementAndGet();
+
+					if (guiButtons != null) {
+						if (components == null)
+							list.removeIf(component -> component instanceof Button);
+						list.addAll(parseInteractiveButtons(guiButtons, usedNames));
+					}
+					if (guiImageButtons != null) {
+						if (components == null)
+							list.removeIf(component -> component instanceof ImageButton);
+						list.addAll(parseInteractiveImageButtons(guiImageButtons, usedNames));
+					}
+					if (guiInputSlots != null) {
+						if (components == null)
+							list.removeIf(component -> component instanceof InputSlot);
+						list.addAll(parseInteractiveInputSlots(guiInputSlots, usedSlotIds, nextSlotId));
+					}
+					if (guiOutputSlots != null) {
+						if (components == null)
+							list.removeIf(component -> component instanceof OutputSlot);
+						list.addAll(parseInteractiveOutputSlots(guiOutputSlots, usedSlotIds, nextSlotId));
+					}
+					if (guiTextFields != null) {
+						if (components == null)
+							list.removeIf(component -> component instanceof TextField);
+						list.addAll(parseInteractiveTextFields(guiTextFields, usedNames));
+					}
+					if (guiCheckboxes != null) {
+						if (components == null)
+							list.removeIf(component -> component instanceof Checkbox);
+						list.addAll(parseInteractiveCheckboxes(guiCheckboxes, usedNames));
+					}
 				}
 				if (ge instanceof GUI g)
 					g.components = list;
@@ -2300,6 +2349,286 @@ public class McpElementPropertyApplier {
 			parsed.add(image);
 		}
 		return parsed;
+	}
+
+	/**
+	 * Parses beginner-friendly labels for container GUI screens. GUI components use
+	 * the same 427x240 editor grid as overlays, but the generated GUI is centered
+	 * inside that grid, so useful vertical defaults start around the middle rather
+	 * than at the HUD's top edge.
+	 */
+	private List<GUIComponent> parseInteractiveGuiLabels(Object value, Set<String> usedNames) {
+		List<GUIComponent> parsed = new ArrayList<>();
+		List<?> entries = asList(value);
+		for (int i = 0; i < entries.size(); i++) {
+			if (!(entries.get(i) instanceof Map<?, ?> map))
+				continue;
+
+			String text = toString(firstValue(map, "text", "value", "label", "title"));
+			if (text.isBlank())
+				text = "GUI";
+			String name = uniqueComponentName(usedNames, firstValue(map, "name"), "label", i);
+			int x = toInt(firstValue(map, "x"), 140);
+			int y = toInt(firstValue(map, "y"), 48 + i * 10);
+			Color color = toColor(firstValue(map, "color", "colour"));
+			Object shadowValue = firstValue(map, "shadow", "hasShadow");
+			boolean shadow = shadowValue == null || toBoolean(shadowValue);
+			Procedure condition = procedureOption(firstValue(map, "condition", "displayCondition"));
+			GUIComponent.AnchorPoint anchor = parseAnchor(firstValue(map, "anchor", "anchorPoint"),
+					GUIComponent.AnchorPoint.TOP_LEFT);
+
+			Label label = new Label(name, x, y, new StringProcedure(null, text), color, shadow, condition, anchor);
+			Object centerValue = firstValue(map, "center", "centerHorizontally");
+			if (centerValue != null && toBoolean(centerValue))
+				label.x -= measureLabelWidth(label, text) / 2;
+			parsed.add(label);
+		}
+		return parsed;
+	}
+
+	private List<GUIComponent> parseInteractiveGuiImages(Object value) {
+		List<GUIComponent> parsed = new ArrayList<>();
+		List<?> entries = asList(value);
+		for (int i = 0; i < entries.size(); i++) {
+			if (!(entries.get(i) instanceof Map<?, ?> map))
+				continue;
+
+			String texture = normalizeScreenTexture(firstValue(map, "texture", "textureName", "image", "name"));
+			if (texture.isBlank())
+				continue;
+			int x = toInt(firstValue(map, "x"), 140 + i * 20);
+			int y = toInt(firstValue(map, "y"), 58);
+			Object scaleValue = firstValue(map, "use1Xscale", "use1xScale", "use1xscale", "scale1x");
+			boolean use1Xscale = scaleValue == null || toBoolean(scaleValue);
+			Procedure condition = procedureOption(firstValue(map, "condition", "displayCondition"));
+			GUIComponent.AnchorPoint anchor = parseAnchor(firstValue(map, "anchor", "anchorPoint"),
+					GUIComponent.AnchorPoint.TOP_LEFT);
+
+			Image image = new Image(x, y, texture, use1Xscale, condition, anchor);
+			Object centerValue = firstValue(map, "center", "centerHorizontally");
+			if (centerValue != null && toBoolean(centerValue)) {
+				int width = image.getWidth(workspace);
+				if (width > 0)
+					image.x -= width / 2;
+			}
+			parsed.add(image);
+		}
+		return parsed;
+	}
+
+	private List<GUIComponent> parseInteractiveButtons(Object value, Set<String> usedNames) {
+		List<GUIComponent> parsed = new ArrayList<>();
+		List<?> entries = asList(value);
+		for (int i = 0; i < entries.size(); i++) {
+			if (!(entries.get(i) instanceof Map<?, ?> map))
+				continue;
+
+			String text = toString(firstValue(map, "text", "label", "title"));
+			if (text.isBlank())
+				text = "Button";
+			String name = uniqueComponentName(usedNames, firstValue(map, "name"), "button", i);
+			int x = toInt(firstValue(map, "x"), 140);
+			int y = toInt(firstValue(map, "y"), 76 + i * 24);
+			int width = toInt(firstValue(map, "width", "w"), 90);
+			int height = toInt(firstValue(map, "height", "h"), 20);
+			boolean undecorated = toBoolean(firstValue(map, "undecorated", "plain"));
+			Procedure onClick = procedureOption(firstValue(map, "onClick", "procedure", "clickProcedure"));
+			Procedure condition = procedureOption(firstValue(map, "condition", "displayCondition"));
+			parsed.add(new Button(name, x, y, text, width, height, undecorated, onClick, condition));
+		}
+		return parsed;
+	}
+
+	private List<GUIComponent> parseInteractiveImageButtons(Object value, Set<String> usedNames) {
+		List<GUIComponent> parsed = new ArrayList<>();
+		List<?> entries = asList(value);
+		for (int i = 0; i < entries.size(); i++) {
+			if (!(entries.get(i) instanceof Map<?, ?> map))
+				continue;
+
+			String texture = normalizeScreenTexture(firstValue(map, "texture", "image", "textureName"));
+			if (texture.isBlank())
+				continue;
+			String hovered = normalizeScreenTexture(firstValue(map, "hoveredTexture", "hoveredImage", "hoverImage"));
+			if (hovered.isBlank())
+				hovered = texture;
+			String name = uniqueComponentName(usedNames, firstValue(map, "name"), "imagebutton", i);
+			int x = toInt(firstValue(map, "x"), 140 + i * 22);
+			int y = toInt(firstValue(map, "y"), 104);
+			Procedure onClick = procedureOption(firstValue(map, "onClick", "procedure", "clickProcedure"));
+			Procedure condition = procedureOption(firstValue(map, "condition", "displayCondition"));
+			parsed.add(new ImageButton(name, x, y, texture, hovered, onClick, condition));
+		}
+		return parsed;
+	}
+
+	private List<GUIComponent> parseInteractiveInputSlots(Object value, Set<Integer> usedSlotIds,
+			AtomicInteger nextSlotId) {
+		List<GUIComponent> parsed = new ArrayList<>();
+		List<?> entries = asList(value);
+		for (int i = 0; i < entries.size(); i++) {
+			if (!(entries.get(i) instanceof Map<?, ?> map))
+				continue;
+
+			int id = nextSlotId(firstValue(map, "id", "slot"), usedSlotIds, nextSlotId);
+			if (id < 0)
+				continue;
+			int x = toInt(firstValue(map, "x"), 150 + i * 20);
+			int y = toInt(firstValue(map, "y"), 104);
+			Color color = colorOrNull(firstValue(map, "color", "colour"));
+			LogicProcedure disablePickup = logicProcedureOption(firstValue(map, "disablePickup"));
+			LogicProcedure disablePlacement = logicProcedureOption(firstValue(map, "disablePlacement"));
+			Object dropValue = firstValue(map, "dropItemsWhenNotBound", "dropWhenNotBound");
+			boolean dropItems = dropValue == null || toBoolean(dropValue);
+			Procedure onSlotChanged = procedureOption(firstValue(map, "onSlotChanged"));
+			Procedure onTakenFromSlot = procedureOption(firstValue(map, "onTakenFromSlot", "onTaken"));
+			Procedure onStackTransfer = procedureOption(firstValue(map, "onStackTransfer"));
+			Object inputLimitValue = firstValue(map, "inputLimit", "limit", "item");
+			MItemBlock inputLimit = inputLimitValue == null ? new MItemBlock(workspace, "") : toMItemBlock(inputLimitValue);
+			parsed.add(new InputSlot(x, y, id, color, disablePickup, disablePlacement, dropItems,
+					onSlotChanged, onTakenFromSlot, onStackTransfer, inputLimit));
+		}
+		return parsed;
+	}
+
+	private List<GUIComponent> parseInteractiveOutputSlots(Object value, Set<Integer> usedSlotIds,
+			AtomicInteger nextSlotId) {
+		List<GUIComponent> parsed = new ArrayList<>();
+		List<?> entries = asList(value);
+		for (int i = 0; i < entries.size(); i++) {
+			if (!(entries.get(i) instanceof Map<?, ?> map))
+				continue;
+
+			int id = nextSlotId(firstValue(map, "id", "slot"), usedSlotIds, nextSlotId);
+			if (id < 0)
+				continue;
+			int x = toInt(firstValue(map, "x"), 250 + i * 20);
+			int y = toInt(firstValue(map, "y"), 104);
+			Color color = colorOrNull(firstValue(map, "color", "colour"));
+			LogicProcedure disablePickup = logicProcedureOption(firstValue(map, "disablePickup"));
+			Object dropValue = firstValue(map, "dropItemsWhenNotBound", "dropWhenNotBound");
+			boolean dropItems = dropValue == null || toBoolean(dropValue);
+			Procedure onSlotChanged = procedureOption(firstValue(map, "onSlotChanged"));
+			Procedure onTakenFromSlot = procedureOption(firstValue(map, "onTakenFromSlot", "onTaken"));
+			Procedure onStackTransfer = procedureOption(firstValue(map, "onStackTransfer"));
+			parsed.add(new OutputSlot(x, y, id, color, disablePickup, dropItems,
+					onSlotChanged, onTakenFromSlot, onStackTransfer));
+		}
+		return parsed;
+	}
+
+	private List<GUIComponent> parseInteractiveTextFields(Object value, Set<String> usedNames) {
+		List<GUIComponent> parsed = new ArrayList<>();
+		List<?> entries = asList(value);
+		for (int i = 0; i < entries.size(); i++) {
+			if (!(entries.get(i) instanceof Map<?, ?> map))
+				continue;
+
+			String name = uniqueComponentName(usedNames, firstValue(map, "name"), "textfield", i);
+			int x = toInt(firstValue(map, "x"), 140);
+			int y = toInt(firstValue(map, "y"), 132 + i * 22);
+			int width = toInt(firstValue(map, "width", "w"), 100);
+			int height = toInt(firstValue(map, "height", "h"), 18);
+			String placeholder = toString(firstValue(map, "placeholder", "hint", "text"));
+			parsed.add(new TextField(name, x, y, width, height, placeholder));
+		}
+		return parsed;
+	}
+
+	private List<GUIComponent> parseInteractiveCheckboxes(Object value, Set<String> usedNames) {
+		List<GUIComponent> parsed = new ArrayList<>();
+		List<?> entries = asList(value);
+		for (int i = 0; i < entries.size(); i++) {
+			if (!(entries.get(i) instanceof Map<?, ?> map))
+				continue;
+
+			String text = toString(firstValue(map, "text", "label", "title"));
+			if (text.isBlank())
+				text = "Enabled";
+			String name = uniqueComponentName(usedNames, firstValue(map, "name"), "checkbox", i);
+			int x = toInt(firstValue(map, "x"), 140);
+			int y = toInt(firstValue(map, "y"), 158 + i * 20);
+			LogicProcedure checked = logicProcedureOption(firstValue(map, "checked", "isChecked", "isCheckedProcedure"));
+			parsed.add(new Checkbox(name, x, y, text, checked));
+		}
+		return parsed;
+	}
+
+	private int nextSlotId(Object requested, Set<Integer> usedSlotIds, AtomicInteger nextSlotId) {
+		if (requested == null) {
+			int id;
+			do {
+				id = nextSlotId.getAndIncrement();
+			} while (!usedSlotIds.add(id));
+			return id;
+		}
+
+		int id = toInt(requested, -1);
+		if (id < 0 || !usedSlotIds.add(id)) {
+			LOG.warn("Ignoring duplicate or invalid GUI slot id '{}'", requested);
+			return -1;
+		}
+		if (id >= nextSlotId.get())
+			nextSlotId.set(id + 1);
+		return id;
+	}
+
+	private LogicProcedure logicProcedureOption(Object value) {
+		if (value == null)
+			return new LogicProcedure(null, false);
+		if (value instanceof Boolean b)
+			return new LogicProcedure(null, b);
+		String procedure = toString(value).trim();
+		if (procedure.isEmpty())
+			return new LogicProcedure(null, false);
+		if ("true".equalsIgnoreCase(procedure) || "false".equalsIgnoreCase(procedure))
+			return new LogicProcedure(null, Boolean.parseBoolean(procedure));
+		return new LogicProcedure(procedure, false);
+	}
+
+	private Color colorOrNull(Object value) {
+		return value == null ? null : toColor(value);
+	}
+
+	private String normalizeScreenTexture(Object value) {
+		String texture = toString(value).trim();
+		int slash = Math.max(texture.lastIndexOf('/'), texture.lastIndexOf('\\'));
+		if (slash >= 0)
+			texture = texture.substring(slash + 1);
+		if (!texture.isEmpty() && !texture.toLowerCase(Locale.ROOT).endsWith(".png"))
+			texture += ".png";
+		return texture;
+	}
+
+	private Set<String> collectComponentNames(List<GUIComponent> components) {
+		Set<String> names = new HashSet<>();
+		for (GUIComponent component : components) {
+			try {
+				String name = component.getName();
+				if (name != null && !name.isBlank())
+					names.add(name);
+			} catch (Exception ignored) {
+			}
+		}
+		return names;
+	}
+
+	private Set<Integer> collectSlotIds(List<GUIComponent> components) {
+		Set<Integer> ids = new HashSet<>();
+		for (GUIComponent component : components) {
+			if (component instanceof Slot slot)
+				ids.add(slot.id);
+		}
+		return ids;
+	}
+
+	private String uniqueComponentName(Set<String> usedNames, Object requested, String prefix, int index) {
+		String name = componentName(requested, prefix, index);
+		String baseName = name;
+		int suffix = 2;
+		while (!usedNames.add(name))
+			name = baseName + "_" + suffix++;
+		return name;
 	}
 
 	private List<?> asList(Object value) {
