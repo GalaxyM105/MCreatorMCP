@@ -45,14 +45,35 @@ curl -fL --retry 3 --retry-delay 5 -o "$tmp_archive" "$download_url"
 tar -xzf "$tmp_archive" -C "$tmp_dir" --strip-components=1
 rm -f "$tmp_archive"
 
+# Record which plugin files came from this release before adding user files back.
+# Future upgrades use that list to drop removed bundled generators without
+# mistaking user-installed plugins for release artifacts.
+if [[ -d "$tmp_dir/plugins" ]]; then
+  find "$tmp_dir/plugins" -mindepth 1 -maxdepth 1 -type f -printf '%f\n' | sort > "$tmp_dir/.mcreator-mcp-bundled-plugins"
+else
+  : > "$tmp_dir/.mcreator-mcp-bundled-plugins"
+fi
+
 # Reinstalling a newer build of the same release replaces the install directory.
-# Preserve user-installed plugin files that are not part of the extracted release;
-# built-in generator/core zips always come from the fresh extraction.
+# Preserve only files that were not part of the previous extracted release. If the
+# previous install predates the manifest, use MCreator's bundled naming scheme as
+# a one-time legacy fallback.
+bundled_manifest="$install_dir/.mcreator-mcp-bundled-plugins"
 if [[ -d "$install_dir/plugins" ]]; then
   mkdir -p "$tmp_dir/plugins"
+  declare -A bundled_plugins=()
+  if [[ -f "$bundled_manifest" ]]; then
+    while IFS= read -r plugin_name; do
+      [[ -n "$plugin_name" ]] && bundled_plugins["$plugin_name"]=1
+    done < "$bundled_manifest"
+  else
+    while IFS= read -r -d '' plugin_file; do
+      bundled_plugins["$(basename "$plugin_file")"]=1
+    done < <(find "$install_dir/plugins" -mindepth 1 -maxdepth 1 -type f \( -name 'generator-*.zip' -o -name 'mcreator-*.zip' \) -print0)
+  fi
   while IFS= read -r -d '' plugin_file; do
     plugin_name="$(basename "$plugin_file")"
-    if [[ ! -e "$tmp_dir/plugins/$plugin_name" ]]; then
+    if [[ -z "${bundled_plugins[$plugin_name]:-}" && ! -e "$tmp_dir/plugins/$plugin_name" ]]; then
       cp -a "$plugin_file" "$tmp_dir/plugins/$plugin_name"
     fi
   done < <(find "$install_dir/plugins" -mindepth 1 -maxdepth 1 -type f -print0)
