@@ -1,6 +1,6 @@
 /*
  * Shared display and video-capture helpers for MCP verification tools.
- * SPDX-License-Identifier: GPL-2.0-only
+ * SPDX-License-Identifier: GPL-3.0-or-later
  */
 package net.mcreator.MCreatorMCP;
 

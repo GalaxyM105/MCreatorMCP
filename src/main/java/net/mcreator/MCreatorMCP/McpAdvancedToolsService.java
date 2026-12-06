@@ -1,6 +1,6 @@
 /*
  * MCreatorMCP advanced tools: events/workflows/textures/Bedrock/test reporting.
- * SPDX-License-Identifier: GPL-2.0-only
+ * SPDX-License-Identifier: GPL-3.0-or-later
  */
 package net.mcreator.MCreatorMCP;
 

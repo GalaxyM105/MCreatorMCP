@@ -8,13 +8,13 @@
   "info": {
     "name": "MCreatorMCP",
     "version": "1.0.0",
-    "description": "Model Context Protocol (MCP) server integration for MCreator. Provides LLM tools to interact with MCreator workspaces, build projects, manage elements, and access workspace resources.",
-    "author": "modpotato",
-    "website": "https://github.com/modpotato/MCreatorMCP/",
+    "description": "Independent unofficial Model Context Protocol (MCP) integration for MCreator. Provides LLM tools to interact with MCreator workspaces, build projects, manage elements, and access workspace resources. Not affiliated with or endorsed by Pylo.",
+    "author": "GalaxyM105 / MCreatorMCP contributors",
+    "website": "https://github.com/GalaxyM105/MCreatorMCP/",
     "tags": ["mcp", "llm", "ai", "integration", "tools"],
     "requirements": {
-      "java": "21+",
-      "mcreator": "2025.2+"
+      "java": "25+",
+      "mcreator": "2026.3+"
     }
   }
 }

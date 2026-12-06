@@ -1,7 +1,7 @@
 /*
  * MCreatorMCP extra tools: tags, creative tabs, backups, generator switching,
  * procedure editing, in-game verification, and model validation/conversion.
- * SPDX-License-Identifier: GPL-2.0-only
+ * SPDX-License-Identifier: GPL-3.0-or-later
  */
 package net.mcreator.MCreatorMCP;
 
