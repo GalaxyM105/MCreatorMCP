@@ -898,7 +898,7 @@ Note: the intentionally invalid matrix workspace can trigger MCreator's modal co
 
 ## Phase 25 — GPL-3.0-or-later License, Provenance, and Packaging Cleanup (2026-12-06)
 
-Environment: same Ubuntu/NVIDIA MCreator 2026.3.49611 environment; feature branch `devin/1796596013-license-provenance-cleanup`; verification workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`.
+Environment: same Ubuntu/NVIDIA MCreator 2026.3.49611 environment; feature branch `devin/1796596013-license-provenance-cleanup` (merged in PR #22 as squash commit `a8a2388`); verification workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`.
 
 | Check | Payload / method | Result |
 |-------|------------------|--------|

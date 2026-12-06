@@ -1,7 +1,7 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. Generator-default JAR detection is merged. The custom Void dimension showcase is merged. The beginner-friendly documentation/comment-quality pass is merged. The HUD overlay showcase is merged. Beginner-friendly interactive GUI screens are merged. The latest-stable MCreator 2026.3 startup compatibility workflow is merged. At the user's direction, the release/installer/distrobox task is skipped. The active work item is GPL-3.0-or-later license/provenance/notice cleanup before built-in MCreator MCP research.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. Generator-default JAR detection is merged. The custom Void dimension showcase is merged. The beginner-friendly documentation/comment-quality pass is merged. The HUD overlay showcase is merged. Beginner-friendly interactive GUI screens are merged. The latest-stable MCreator 2026.3 startup compatibility workflow is merged. At the user's direction, the release/installer/distrobox task is skipped. The GPL-3.0-or-later license/provenance/notice cleanup is merged. Continue with built-in MCreator MCP research/comparison and a user-reviewed migration plan next.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
@@ -20,6 +20,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - PR #19 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/19 as squash commit `9201f2f`.
 - PR #20 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/20 as squash commit `56f68cb`.
 - PR #21 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/21 as squash commit `ec41c56`.
+- PR #22 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/22 as squash commit `a8a2388`.
 - Added the required latest-stable MCreator startup gate: the skill now checks/installs the latest stable release before feature work, the plugin build injects the current MCreator compatibility version, workspace creation dynamically selects the newest NeoForge generator, generated `gradlew` permissions are normalized, startup no longer opens an automation-blocking modal, and the launcher discovers `mcreator-current`.
 - Review hardening for the startup workflow preserves user plugins across same-release reinstalls while dropping release-owned plugins removed by the new build, refuses to delete unrelated cache-warmer directories, and tracks the computed MCreator compatibility version as a Gradle resource input.
 - Fixed `generateTestReport` JAR detection so workspaces whose Gradle artifact keeps the generator-default `modid-1.0.jar` name report `jarExists=true`, `jarName=modid-1.0.jar`, and the correct size.
@@ -44,7 +45,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Updated the skill to require at least five minutes of 1080p60 video proof and fixed launcher forwarding so `verifyInWorld` captures of 300 seconds or more do not time out before the plugin returns.
 
 ## Current state
-- License/provenance cleanup is on branch `devin/1796596013-license-provenance-cleanup`; implementation commits `2d41910` and `d565a02` are local and PR creation is pending final documentation.
+- License/provenance cleanup is merged in PR #22; the remote feature branch was deleted.
 - Latest license-cleanup verification: build passed; final plugin ZIP contains canonical GPL-3 text, `NOTICE`, and `licenses/Apache-2.0.txt`; live plugin metadata identifies GalaxyM105/MCreatorMCP contributors and the unofficial non-affiliation notice; full matrix `/tmp/mcp_matrix_results_license_cleanup_final.json` passed 123 ok / 59 expected errors / 2 skips / 0 exceptions with exact per-tool parity to `/tmp/mcp_matrix_results_mcreator20263_final4.json`; compatibility-workspace diagnostics `/tmp/license-cleanup-diagnostics.json` report `errorCount=0`.
 - PR #12 is merged and its branch was deleted on GitHub. Custom-geometry squash commit: `96a086e`; implementation/review commits included `8948a93`, `91d8722`, `5ac5ceb`, `741b7a6`, `68cfc76`, `177060b`, `5a00d78`.
 - PR #13 is merged and its branch was deleted on GitHub. Skill squash commit: `0bfc361`; feature/review commits included `ec66c12`, `e622d31`, `a531532`, `2f569d1`.
@@ -304,9 +305,8 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Feature commits: `fce06b9`, `c996246`, `2713371`, `00e7879`, `c3a6631`, `7f8c737`; review-fix commits: `029219a`, `c044791`, `fbc56d5`. Probes confirmed explicit slot ID 0 is reserved, adding slots to a type-0 GUI enables inventory mode, and empty slot edits leave type 0 unchanged.
 
 ## Prioritized backlog
-1. Finish and merge the GPL-3.0-or-later license/provenance/notice cleanup PR.
-2. Research and test MCreator's built-in MCP support, compare its tool coverage/integration with MCreatorMCP, and produce a user-reviewed plan before any fork/migration implementation.
-3. Add broader visible-mod showcases: custom blocks/items with recipes and additional gameplay-visible features.
-4. Expand matrix fixtures further so more generic prerequisite-error probes can become positive end-to-end checks.
+1. Research and test MCreator's built-in MCP support, compare its tool coverage/integration with MCreatorMCP, and produce a user-reviewed plan before any fork/migration implementation.
+2. Add broader visible-mod showcases: custom blocks/items with recipes and additional gameplay-visible features.
+3. Expand matrix fixtures further so more generic prerequisite-error probes can become positive end-to-end checks.
 
 Skipped by user direction: GitHub releases, all-in-one installers, and distrobox OS compatibility implementation/planning.
