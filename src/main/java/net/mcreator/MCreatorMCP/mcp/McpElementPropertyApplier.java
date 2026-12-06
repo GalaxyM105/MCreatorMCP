@@ -504,6 +504,8 @@ public class McpElementPropertyApplier {
 					list.addAll(ge instanceof GUI ? parseInteractiveGuiImages(hudImages) : parseHudImages(hudImages));
 
 				if (ge instanceof GUI gui) {
+					if ((guiInputSlots != null || guiOutputSlots != null) && gui.type == 0 && !properties.containsKey("type"))
+						gui.type = 1;
 					if (guiButtons != null)
 						list.addAll(parseInteractiveButtons(guiButtons, usedNames));
 					if (guiImageButtons != null)
