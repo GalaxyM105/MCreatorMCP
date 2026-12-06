@@ -66,11 +66,20 @@ processResources {
 tasks.jar {
     archiveFileName.set("MCreatorMCP.zip")
 
-    // Handle duplicate files
+    // Dependency jars are unpacked into the plugin archive. Identical upstream
+    // META-INF license files may be deduplicated, so keep authoritative project
+    // and third-party notice copies in stable paths that cannot be overwritten.
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
     // include normal exported deps (Jackson for JSON processing)
     from { configurations.export.collect { it.isDirectory() ? it : zipTree(it) } }
+    from(rootDir) {
+        include 'LICENSE'
+        include 'NOTICE'
+    }
+    from(rootDir) {
+        include 'licenses/**'
+    }
 }
 
 tasks.register('runMCreatorWithPlugin', JavaExec) {

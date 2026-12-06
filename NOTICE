@@ -1,0 +1,30 @@
+MCreatorMCP
+
+Copyright (C) 2025-2026 GalaxyM105 / MCreatorMCP contributors
+
+MCreatorMCP is an independent, unofficial integration for MCreator. It is not
+affiliated with, endorsed by, or sponsored by Pylo. "MCreator" is a trademark
+of Pylo; references here are nominative references to the separate MCreator
+application.
+
+Upstream provenance
+-------------------
+
+MCreatorMCP began as a fork of https://github.com/modpotato/MCreatorMCP/.
+The upstream plugin metadata identifies its author as "modpotato". The
+upstream repository was distributed with an MIT license file naming Pylo as
+the copyright holder. That notice is preserved in LICENSE. This repository's
+combined work and subsequent modifications are distributed under
+GPL-3.0-or-later.
+
+Bundled/runtime third-party components
+--------------------------------------
+
+The built plugin embeds Jackson JSON processor components
+(com.fasterxml.jackson.core:jackson-core, jackson-databind, and
+jackson-annotations), Copyright 2007- Tatu Saloranta and Jackson contributors.
+Jackson is licensed under the Apache License, Version 2.0. A copy is included
+in licenses/Apache-2.0.txt and in the built plugin archive.
+
+Gradle wrapper files are part of the Gradle project and are likewise licensed
+under the Apache License, Version 2.0.

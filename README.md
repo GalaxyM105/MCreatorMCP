@@ -550,13 +550,23 @@ curl -X POST http://localhost:<port>/mcp \
 
 ## License
 
-This repository is licensed under the **GNU General Public License v2.0 only
-(GPL-2.0-only)** - see the [LICENSE](LICENSE) file for details.
+This repository is licensed under the **GNU General Public License v3.0 or
+later (GPL-3.0-or-later)** - see the [LICENSE](LICENSE) file for details.
 
-The original MCreatorMCP code by Pylo was released under the MIT License. The
-MIT License is compatible with the GPL and that code is included in this
-combined work under GPL-2.0-only, with the original MIT copyright and
-permission notices preserved in the [LICENSE](LICENSE) file for attribution.
+MCreatorMCP began as a fork of the upstream
+[`modpotato/MCreatorMCP`](https://github.com/modpotato/MCreatorMCP/) project.
+The upstream plugin metadata identifies `modpotato` as the author; the upstream
+repository was distributed with an MIT license file naming Pylo. That MIT
+copyright and permission notice is preserved in [LICENSE](LICENSE). This
+repository does not independently claim that Pylo authored the upstream plugin.
+
+MCreatorMCP is an independent, unofficial integration for MCreator. It is not
+affiliated with, endorsed by, or sponsored by Pylo. "MCreator" is a trademark
+of Pylo; references in this repository are nominative references to the
+separate MCreator application. No MCreator logo or official branding is used.
+
+Third-party license texts and notices are in [licenses/](licenses/) and
+[NOTICE](NOTICE).
 
 ## Links
 

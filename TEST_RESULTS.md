@@ -895,3 +895,31 @@ Environment: Ubuntu/NVIDIA MCreator environment; feature branch `devin/179659103
 - Resource invalidation: switching `mcreator-current` between 2026.2 and 2026.3 reran `processResources` and regenerated `supportedversions` as `2026002` then `2026003`.
 
 Note: the intentionally invalid matrix workspace can trigger MCreator's modal compilation-error dialog. During the final matrix it had to be dismissed once so workspace restoration could finish; restoration of the disposable chmod probe then failed harmlessly with a warning after all 184 tool results had already been collected. This is harness/UI friction rather than a 2026.3 regression and should be hardened separately.
+
+## Phase 25 — GPL-3.0-or-later License, Provenance, and Packaging Cleanup (2026-12-06)
+
+Environment: same Ubuntu/NVIDIA MCreator 2026.3.49611 environment; feature branch `devin/1796596013-license-provenance-cleanup`; verification workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`.
+
+| Check | Payload / method | Result |
+|-------|------------------|--------|
+| License text | compare embedded GPL text in `LICENSE` with `/usr/share/common-licenses/GPL-3` | PASS; exact canonical GPL-3 match, 738 total license-file lines, upstream MIT notice preserved (`/tmp/license-cleanup-legal-validation.txt`) |
+| License/provenance documentation | inspect `LICENSE`, `NOTICE`, and `README.md` | PASS; project is GPL-3.0-or-later, upstream provenance says the upstream plugin metadata identifies `modpotato` while the upstream MIT file names Pylo, and no unsupported claim that Pylo authored the upstream plugin remains in active documentation |
+| Non-affiliation/trademark notice | inspect `README.md`, `NOTICE`, generated `plugin.json`, and live `listInstalledPlugins` | PASS; user-facing metadata says the integration is independent/unofficial and not affiliated with or endorsed by Pylo; no MCreator logo or image assets were added |
+| Plugin build | `./gradlew jar --warning-mode all` | PASS; `BUILD SUCCESSFUL`; no errors and no new warning classes (`/tmp/license-cleanup-build-final.log`) |
+| Plugin archive notices | inspect `build/libs/MCreatorMCP.zip` | PASS; archive contains root `LICENSE` whose embedded GPL text exactly matches canonical GPL-3, root `NOTICE`, `licenses/Apache-2.0.txt`, and Jackson's upstream `META-INF/LICENSE`/`META-INF/NOTICE` |
+| Plugin metadata | generated `plugin.json` plus live `listInstalledPlugins` | PASS; author is `GalaxyM105 / MCreatorMCP contributors`, website is the GalaxyM105 repository, description includes the unofficial/non-affiliation notice (`/tmp/license-cleanup-installed-plugins.json`) |
+| Plugin load | install final ZIP into `/home/ubuntu/repos/mcreator-current/plugins`, restart MCreator on GPU `:0` | PASS; plugin health reached `initialized=true`; live catalog exposed 184 unique tools after workspace load; launcher remained healthy |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_license_cleanup_final.json python3 -u scripts/mcp_test.py matrix` | PASS; 123 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 184 tools; exact per-tool status parity with `/tmp/mcp_matrix_results_mcreator20263_final4.json` (`/tmp/license-cleanup-matrix-compare.txt`) |
+| Feature verification | license/provenance/packaging probes plus clean compatibility workspace | PASS; archive/license/metadata checks passed; `generateTestReport` on `compat20263` reported `jarExists=true` and no error entries (`/tmp/license-cleanup-generate-report.json`) |
+| Diagnostics | `diagnoseBuildErrors` on clean compatibility workspace | PASS; `errorCount=0`, `errors=[]` (`/tmp/license-cleanup-diagnostics.json`) |
+| Visual proof | N/A | Non-runtime legal/documentation/packaging cleanup; no Minecraft rendering behavior changed. Prior GPU visual evidence from PR #20/PR #21 remains applicable, and plugin-load/matrix/server diagnostics are the relevant proof here. |
+| Whitespace validation | `git diff --check` | PASS |
+
+### Evidence paths
+- Matrix: `/tmp/mcp_matrix_results_license_cleanup_final.json`; comparison `/tmp/license-cleanup-matrix-compare.txt`; log `/tmp/license-cleanup-matrix-final.log`
+- Legal validation: `/tmp/license-cleanup-legal-validation.txt`
+- Build: `/tmp/license-cleanup-build-final.log`
+- Plugin metadata: `/tmp/license-cleanup-installed-plugins.json`
+- Report/diagnostics: `/tmp/license-cleanup-generate-report.json`, `/tmp/license-cleanup-diagnostics.json`
+
+Note: the first matrix attempt timed out in `verifyClientLoads` because MCreator's known compilation-error modal blocked the intentionally invalid matrix workspace before it was dismissed. The final matrix rerun used the final packaged plugin and passed with exact per-tool parity; two modal dialogs were dismissed promptly during that run. This remains the previously documented harness/UI friction, not a license-cleanup regression.
