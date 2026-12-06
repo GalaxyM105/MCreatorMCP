@@ -888,4 +888,10 @@ Environment: Ubuntu/NVIDIA MCreator environment; feature branch `devin/179659103
 - Launcher proof: `/tmp/launcher-20263-proof.json`; installer proof `/tmp/install-latest-final-check.txt`; manifest `/tmp/mcreator-20263-manifest.txt`
 - Compatibility workspace: `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`
 
+
+### Review-fix verification
+- Plugin reinstall preservation: simulated same-release replacement preserved a user-only plugin while extracted built-in generator files still won; `install_latest_mcreator.sh` syntax passes.
+- Cache-warmer ownership guard: an unrelated nonempty `CACHE_WARMER_DIR` was refused and preserved, while the real cache warmer prepared `neoforge-26.3` successfully and wrote `.mcreator-mcp-cache-warmer`.
+- Resource invalidation: switching `mcreator-current` between 2026.2 and 2026.3 reran `processResources` and regenerated `supportedversions` as `2026002` then `2026003`.
+
 Note: the intentionally invalid matrix workspace can trigger MCreator's modal compilation-error dialog. During the final matrix it had to be dismissed once so workspace restoration could finish; restoration of the disposable chmod probe then failed harmlessly with a warning after all 184 tool results had already been collected. This is harness/UI friction rather than a 2026.3 regression and should be hardened separately.
