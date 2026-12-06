@@ -457,10 +457,18 @@ public class McpElementPropertyApplier {
 				List<GUIComponent> list = new ArrayList<>();
 				if (components != null)
 					list.addAll(parseGuiComponents(components));
-				if (hudLabels != null)
+				else if (ge instanceof GUI g && g.components != null)
+					list.addAll(g.components);
+				else if (ge instanceof Overlay o && o.components != null)
+					list.addAll(o.components);
+				if (hudLabels != null) {
+					list.removeIf(component -> component instanceof Label);
 					list.addAll(parseHudLabels(hudLabels));
-				if (hudImages != null)
+				}
+				if (hudImages != null) {
+					list.removeIf(component -> component instanceof Image);
 					list.addAll(parseHudImages(hudImages));
+				}
 				if (ge instanceof GUI g)
 					g.components = list;
 				else
@@ -2195,6 +2203,7 @@ public class McpElementPropertyApplier {
 	 */
 	private List<GUIComponent> parseHudLabels(Object value) {
 		List<GUIComponent> parsed = new ArrayList<>();
+		Set<String> usedNames = new HashSet<>();
 		List<?> entries = asList(value);
 		for (int i = 0; i < entries.size(); i++) {
 			if (!(entries.get(i) instanceof Map<?, ?> map))
@@ -2204,6 +2213,10 @@ public class McpElementPropertyApplier {
 			if (text.isBlank())
 				text = "HUD";
 			String name = componentName(firstValue(map, "name"), "label", i);
+			String baseName = name;
+			int suffix = 2;
+			while (!usedNames.add(name))
+				name = baseName + "_" + suffix++;
 			int x = toInt(firstValue(map, "x"), 213);
 			int y = toInt(firstValue(map, "y"), 10 + i * 10);
 			Color color = toColor(firstValue(map, "color", "colour"));

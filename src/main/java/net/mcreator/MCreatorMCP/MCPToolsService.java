@@ -1970,8 +1970,19 @@ public class MCPToolsService {
         }
 
         for (String key : List.of("baseTexture", "priority", "overlayTarget", "displayCondition")) {
-            if (params.containsKey(key))
-                properties.put(key, params.get(key));
+            if (params.containsKey(key)) {
+                Object value = params.get(key);
+                if ("baseTexture".equals(key) && value != null) {
+                    String texture = String.valueOf(value).trim();
+                    int slash = Math.max(texture.lastIndexOf('/'), texture.lastIndexOf('\\'));
+                    if (slash >= 0)
+                        texture = texture.substring(slash + 1);
+                    if (!texture.isEmpty() && !texture.toLowerCase(Locale.ROOT).endsWith(".png"))
+                        texture += ".png";
+                    value = texture;
+                }
+                properties.put(key, value);
+            }
         }
 
         Map<String, Object> copy = new HashMap<>(params != null ? params : Map.of());
