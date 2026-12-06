@@ -49,9 +49,17 @@ if best is None:
 
 _, zip_path, generator, build_version = best
 prefix = generator + '/workspacebase/'
+marker = target / '.mcreator-mcp-cache-warmer'
 if target.exists():
+    cache_warmer_signature = (target / 'mcreator.gradle').exists() and (
+        target / 'src/main/java/com/example/cachewarmer/CacheWarmer.java').exists()
+    if any(target.iterdir()) and not marker.exists() and not cache_warmer_signature:
+        raise SystemExit(
+            f'Refusing to replace {target}: it does not look like an MCreatorMCP cache warmer. '
+            'Choose an empty CACHE_WARMER_DIR or remove it manually.')
     shutil.rmtree(target)
 target.mkdir(parents=True)
+marker.write_text(generator + '\n')
 
 with zipfile.ZipFile(zip_path) as zf:
     for member in zf.infolist():
