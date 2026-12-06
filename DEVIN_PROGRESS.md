@@ -295,7 +295,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Positive MCP checks: `createProcedure`, `createItem`, `createBlock`, `importTexture`, `createInteractiveGui`, `updateElementProperties`, `regenerateCode`, `buildWorkspace`, `verifyInWorld`, `generateTestReport`, and `diagnoseBuildErrors`.
 - Generated-code proof: `VoidForgeGuiScreen.java` contains the text field, checkbox, procedure-backed button, and orb image; `VoidForgeGuiMenu.java` contains input slot 0 restricted to `VoidCrystal` and output slot 1 rejecting placement; `VoidForgeBlockEntity.java` persists the two-slot inventory.
 - Initial automated world-setup commands reported `That position is not loaded`; corrective RCON force-load/setup commands were applied live, after which block placement, client join, GUI interaction, and item insertion succeeded. This harness limitation is recorded in `/tmp/interactive-gui-verify.json` and does not affect the final RCON/visual proof.
-- Feature commits: `fce06b9`, `c996246`, `2713371`, `00e7879`, `c3a6631`, `7f8c737`.
+- Feature commits: `fce06b9`, `c996246`, `2713371`, `00e7879`, `c3a6631`, `7f8c737`; review-fix commits: `029219a`, `c044791`, `fbc56d5`. Probes confirmed explicit slot ID 0 is reserved, adding slots to a type-0 GUI enables inventory mode, and empty slot edits leave type 0 unchanged.
 
 ## Prioritized backlog
 1. Add broader visible-mod showcases: custom blocks/items with recipes and interactive GUI screens.
