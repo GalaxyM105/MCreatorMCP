@@ -890,7 +890,7 @@ Environment: Ubuntu/NVIDIA MCreator environment; feature branch `devin/179659103
 
 
 ### Review-fix verification
-- Plugin reinstall preservation: simulated same-release replacement preserved a user-only plugin, dropped a removed bundled generator through the bundled-plugin manifest, kept the fresh generator, and passed `bash -n`.
+- Plugin reinstall preservation: simulated same-release replacement preserved a user-only plugin, dropped a removed bundled generator through the bundled-plugin manifest, preserved a user-created `generator-custom-user.zip` in the legacy no-manifest path, kept the fresh generator, and passed `bash -n`.
 - Cache-warmer ownership guard: an unrelated nonempty `CACHE_WARMER_DIR` was refused and preserved, while the real cache warmer prepared `neoforge-26.3` successfully and wrote `.mcreator-mcp-cache-warmer`.
 - Resource invalidation: switching `mcreator-current` between 2026.2 and 2026.3 reran `processResources` and regenerated `supportedversions` as `2026002` then `2026003`.
 
