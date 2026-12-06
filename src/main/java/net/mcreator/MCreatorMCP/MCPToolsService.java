@@ -898,7 +898,10 @@ public class MCPToolsService {
 
         } catch (Exception e) {
             LOG.error("Error creating element", e);
-            return createErrorResult("Failed to create element: " + e.getMessage());
+            Throwable failure = e;
+            while (failure instanceof java.lang.reflect.InvocationTargetException && failure.getCause() != null)
+                failure = failure.getCause();
+            return createErrorResult("Failed to create element: " + failure.getMessage());
         }
     }
 
