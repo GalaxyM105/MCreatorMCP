@@ -2545,7 +2545,12 @@ public class McpElementPropertyApplier {
 			String name = uniqueComponentName(usedNames, firstValue(map, "name"), "checkbox", i);
 			int x = toInt(firstValue(map, "x"), 140);
 			int y = toInt(firstValue(map, "y"), 158 + i * 20);
-			LogicProcedure checked = logicProcedureOption(firstValue(map, "checked", "isChecked", "isCheckedProcedure"));
+			Object checkedValue = firstValue(map, "checked", "isChecked", "isCheckedProcedure");
+			if (checkedValue instanceof Boolean || "true".equalsIgnoreCase(String.valueOf(checkedValue))
+					|| "false".equalsIgnoreCase(String.valueOf(checkedValue)))
+				throw new IllegalArgumentException(
+						"GUI checkbox checked state must be a logic procedure element name, not a boolean");
+			Procedure checked = procedureOption(checkedValue);
 			parsed.add(new Checkbox(name, x, y, text, checked));
 		}
 		return parsed;

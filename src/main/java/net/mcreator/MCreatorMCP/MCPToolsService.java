@@ -178,7 +178,7 @@ public class MCPToolsService {
                         "inputSlots", arraySchema("List of input slot objects: optional id, x, y, color, inputLimit item, event procedure names", "object"),
                         "outputSlots", arraySchema("List of output slot objects: optional id, x, y, color, event procedure names", "object"),
                         "textFields", arraySchema("List of text field objects: name, x, y, width, height, placeholder", "object"),
-                        "checkboxes", arraySchema("List of checkbox objects: text, x, y, optional name and checked procedure/boolean", "object"),
+                        "checkboxes", arraySchema("List of checkbox objects: text, x, y, optional name and checked procedure element name", "object"),
                         "onOpen", stringSchema("Optional procedure element run when the GUI opens"),
                         "onTick", stringSchema("Optional procedure element run every GUI tick"),
                         "onClosed", stringSchema("Optional procedure element run when the GUI closes")
