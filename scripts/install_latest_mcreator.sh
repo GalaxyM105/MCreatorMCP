@@ -56,8 +56,9 @@ fi
 
 # Reinstalling a newer build of the same release replaces the install directory.
 # Preserve only files that were not part of the previous extracted release. If the
-# previous install predates the manifest, use MCreator's bundled naming scheme as
-# a one-time legacy fallback.
+# previous install predates the manifest, use the exact timestamp tarball
+# extraction gives MCreator's bundled zips as a one-time legacy fallback; normal
+# user-installed zips keep their download/copy time even when named generator-*.
 bundled_manifest="$install_dir/.mcreator-mcp-bundled-plugins"
 if [[ -d "$install_dir/plugins" ]]; then
   mkdir -p "$tmp_dir/plugins"
@@ -68,8 +69,10 @@ if [[ -d "$install_dir/plugins" ]]; then
     done < "$bundled_manifest"
   else
     while IFS= read -r -d '' plugin_file; do
-      bundled_plugins["$(basename "$plugin_file")"]=1
-    done < <(find "$install_dir/plugins" -mindepth 1 -maxdepth 1 -type f \( -name 'generator-*.zip' -o -name 'mcreator-*.zip' \) -print0)
+      if [[ "$(stat -c %Y "$plugin_file")" == "86400" ]]; then
+        bundled_plugins["$(basename "$plugin_file")"]=1
+      fi
+    done < <(find "$install_dir/plugins" -mindepth 1 -maxdepth 1 -type f -print0)
   fi
   while IFS= read -r -d '' plugin_file; do
     plugin_name="$(basename "$plugin_file")"
