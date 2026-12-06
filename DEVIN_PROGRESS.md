@@ -301,5 +301,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Feature commits: `fce06b9`, `c996246`, `2713371`, `00e7879`, `c3a6631`, `7f8c737`; review-fix commits: `029219a`, `c044791`, `fbc56d5`. Probes confirmed explicit slot ID 0 is reserved, adding slots to a type-0 GUI enables inventory mode, and empty slot edits leave type 0 unchanged.
 
 ## Prioritized backlog
-1. Add broader visible-mod showcases: custom blocks/items with recipes and interactive GUI screens.
-2. Expand matrix fixtures further so more generic prerequisite-error probes can become positive end-to-end checks.
+1. Plan GitHub releases, all-in-one MCreator+MCP installers, license constraints, release history, documentation updates, and distrobox-based Linux OS compatibility testing; produce the plan for user review before implementation.
+2. Research and test MCreator's built-in MCP support, compare its tool coverage/integration with MCreatorMCP, and produce a user-reviewed plan before any fork/migration implementation.
+3. Add broader visible-mod showcases: custom blocks/items with recipes and additional gameplay-visible features.
+4. Expand matrix fixtures further so more generic prerequisite-error probes can become positive end-to-end checks.
