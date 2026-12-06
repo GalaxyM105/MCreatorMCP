@@ -2485,7 +2485,7 @@ public class McpElementPropertyApplier {
 			Procedure onStackTransfer = procedureOption(firstValue(map, "onStackTransfer"));
 			Object inputLimitValue = firstValue(map, "inputLimit", "limit", "item");
 			MItemBlock inputLimit = inputLimitValue == null ? new MItemBlock(workspace, "") : toMItemBlock(inputLimitValue);
-			parsed.add(new InputSlot(x, y, id, color, disablePickup, disablePlacement, dropItems,
+			parsed.add(new InputSlot(id, x, y, color, disablePickup, disablePlacement, dropItems,
 					onSlotChanged, onTakenFromSlot, onStackTransfer, inputLimit));
 		}
 		return parsed;
@@ -2511,7 +2511,7 @@ public class McpElementPropertyApplier {
 			Procedure onSlotChanged = procedureOption(firstValue(map, "onSlotChanged"));
 			Procedure onTakenFromSlot = procedureOption(firstValue(map, "onTakenFromSlot", "onTaken"));
 			Procedure onStackTransfer = procedureOption(firstValue(map, "onStackTransfer"));
-			parsed.add(new OutputSlot(x, y, id, color, disablePickup, dropItems,
+			parsed.add(new OutputSlot(id, x, y, color, disablePickup, dropItems,
 					onSlotChanged, onTakenFromSlot, onStackTransfer));
 		}
 		return parsed;
