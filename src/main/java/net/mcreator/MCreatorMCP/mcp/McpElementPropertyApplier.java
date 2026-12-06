@@ -504,7 +504,7 @@ public class McpElementPropertyApplier {
 					list.addAll(ge instanceof GUI ? parseInteractiveGuiImages(hudImages) : parseHudImages(hudImages));
 
 				if (ge instanceof GUI gui) {
-					if ((guiInputSlots != null || guiOutputSlots != null) && gui.type == 0 && !properties.containsKey("type"))
+					if ((hasSlotEntries(guiInputSlots) || hasSlotEntries(guiOutputSlots)) && gui.type == 0 && !properties.containsKey("type"))
 						gui.type = 1;
 					if (guiButtons != null)
 						list.addAll(parseInteractiveButtons(guiButtons, usedNames));
@@ -2559,6 +2559,13 @@ public class McpElementPropertyApplier {
 		return parsed;
 	}
 
+	private boolean hasSlotEntries(Object value) {
+		for (Object entry : asList(value)) {
+			if (entry instanceof Map<?, ?>)
+				return true;
+		}
+		return false;
+	}
 
 	private Set<Integer> collectRequestedSlotIds(Object... values) {
 		Set<Integer> ids = new HashSet<>();
