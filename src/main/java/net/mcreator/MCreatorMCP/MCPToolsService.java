@@ -152,6 +152,39 @@ public class MCPToolsService {
                 ), "elementName"),
                 params -> createHudOverlay(mcreator, params));
 
+        // Beginner-friendly interactive GUI creation. This helper hides the raw
+        // GUIComponent constructors for common container-screen widgets while
+        // still producing an ordinary MCreator GUI element.
+        mcpServer.registerTool("createInteractiveGui", "Create an interactive container GUI with labels, images, buttons, slots, text fields, and checkboxes",
+                objectSchema(props(
+                        "elementName", stringSchema("Name of the new GUI element"),
+                        "text", stringSchema("Convenience title text for one centered GUI label"),
+                        "x", integerSchema("Title X position in MCreator's 427x240 design grid"),
+                        "y", integerSchema("Title Y position in MCreator's 427x240 design grid"),
+                        "color", stringSchema("Title color as #RRGGBB, 0xRRGGBB, or a decimal RGB integer"),
+                        "shadow", booleanSchema("Draw the convenience title with a shadow"),
+                        "width", integerSchema("GUI width in generated screen pixels (default 176)"),
+                        "height", integerSchema("GUI height in generated screen pixels (default 166)"),
+                        "inventory", booleanSchema("Use an inventory/container GUI type; defaults to true when slots are supplied"),
+                        "type", integerSchema("Advanced MCreator GUI type override (0 without player inventory, 1 with inventory)"),
+                        "renderBgLayer", booleanSchema("Render the generated GUI background texture"),
+                        "doesPauseGame", booleanSchema("Pause single-player game while this GUI is open"),
+                        "inventoryOffsetX", integerSchema("Player inventory X offset"),
+                        "inventoryOffsetY", integerSchema("Player inventory Y offset"),
+                        "labels", arraySchema("List of label objects: text, x, y, anchor, color, shadow, center, optional condition/name", "object"),
+                        "images", arraySchema("List of image objects: texture, x, y, anchor, use1Xscale, center, optional condition", "object"),
+                        "buttons", arraySchema("List of button objects: text, x, y, width, height, onClick procedure, optional name/display condition", "object"),
+                        "imageButtons", arraySchema("List of image button objects: texture, hoveredTexture, x, y, onClick procedure, optional name/display condition", "object"),
+                        "inputSlots", arraySchema("List of input slot objects: optional id, x, y, color, inputLimit item, event procedure names", "object"),
+                        "outputSlots", arraySchema("List of output slot objects: optional id, x, y, color, event procedure names", "object"),
+                        "textFields", arraySchema("List of text field objects: name, x, y, width, height, placeholder", "object"),
+                        "checkboxes", arraySchema("List of checkbox objects: text, x, y, optional name and checked procedure element name", "object"),
+                        "onOpen", stringSchema("Optional procedure element run when the GUI opens"),
+                        "onTick", stringSchema("Optional procedure element run every GUI tick"),
+                        "onClosed", stringSchema("Optional procedure element run when the GUI closes")
+                ), "elementName"),
+                params -> createInteractiveGui(mcreator, params));
+
         // Per-type creation shortcuts
         for (ModElementType type : ModElementTypeLoader.getAllModElementTypes()) {
             String typeName = type.getRegistryName();
@@ -853,8 +886,8 @@ public class MCPToolsService {
 
                     workspace.getModElementManager().storeModElement(generatableElement);
                 } catch (Exception e) {
-                    LOG.warn("Could not instantiate generatable element for type {}: {}", finalType.getRegistryName(),
-                            e.getMessage());
+                    throw new IllegalStateException("Could not instantiate generatable element for type "
+                            + finalType.getRegistryName() + ": " + e.getMessage(), e);
                 }
 
                 workspace.addModElement(element);
@@ -865,7 +898,10 @@ public class MCPToolsService {
 
         } catch (Exception e) {
             LOG.error("Error creating element", e);
-            return createErrorResult("Failed to create element: " + e.getMessage());
+            Throwable failure = e;
+            while (failure instanceof java.lang.reflect.InvocationTargetException && failure.getCause() != null)
+                failure = failure.getCause();
+            return createErrorResult("Failed to create element: " + failure.getMessage());
         }
     }
 
@@ -1988,6 +2024,56 @@ public class MCPToolsService {
         Map<String, Object> copy = new HashMap<>(params != null ? params : Map.of());
         copy.put("properties", properties);
         return createTypedElement(mcreator, "overlay", copy);
+    }
+
+    /**
+     * Creates an ordinary GUI element from simple interactive-screen parameters.
+     * Component positions use MCreator's 427x240 editor coordinate system; the
+     * generated screen recenters them into the configured GUI width and height.
+     */
+    private McpTypes.ToolResult createInteractiveGui(MCreator mcreator, Map<String, Object> params) {
+        Map<String, Object> properties = new HashMap<>();
+        Object labels = params.get("labels");
+        Object images = params.get("images");
+        Object buttons = params.get("buttons");
+        Object imageButtons = params.get("imageButtons");
+        Object inputSlots = params.get("inputSlots");
+        Object outputSlots = params.get("outputSlots");
+        Object textFields = params.get("textFields");
+        Object checkboxes = params.get("checkboxes");
+
+        for (String key : List.of("labels", "images", "buttons", "imageButtons", "inputSlots", "outputSlots",
+                "textFields", "checkboxes", "width", "height", "renderBgLayer", "doesPauseGame",
+                "inventoryOffsetX", "inventoryOffsetY", "onOpen", "onTick", "onClosed")) {
+            if (params.containsKey(key))
+                properties.put(key, params.get(key));
+        }
+
+        boolean hasInteractiveParts = images != null || buttons != null || imageButtons != null || inputSlots != null
+                || outputSlots != null || textFields != null || checkboxes != null;
+        if (labels == null && (params.containsKey("text") || !hasInteractiveParts)) {
+            String elementName = stringParam(params, "elementName", "GUI");
+            Map<String, Object> label = new LinkedHashMap<>();
+            label.put("text", stringParam(params, "text", elementName));
+            label.put("x", toInt(params.get("x"), 213));
+            label.put("y", toInt(params.get("y"), 48));
+            label.put("anchor", "TOP_LEFT");
+            label.put("color", stringParam(params, "color", "#ffffff"));
+            label.put("shadow", toBoolean(params.get("shadow"), true));
+            label.put("center", true);
+            properties.put("labels", List.of(label));
+        }
+
+        if (params.containsKey("type"))
+            properties.put("type", params.get("type"));
+        else if (params.containsKey("inventory"))
+            properties.put("type", toBoolean(params.get("inventory"), false) ? 1 : 0);
+        else if (inputSlots != null || outputSlots != null)
+            properties.put("type", 1);
+
+        Map<String, Object> copy = new HashMap<>(params != null ? params : Map.of());
+        copy.put("properties", properties);
+        return createTypedElement(mcreator, "gui", copy);
     }
 
     /**

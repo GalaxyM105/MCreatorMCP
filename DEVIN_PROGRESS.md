@@ -1,7 +1,7 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. Generator-default JAR detection is merged. The custom Void dimension showcase is merged. The beginner-friendly documentation/comment-quality pass is merged. The HUD overlay showcase is merged; continue remaining backlog work on new feature branches off `devin-main`.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. Generator-default JAR detection is merged. The custom Void dimension showcase is merged. The beginner-friendly documentation/comment-quality pass is merged. The HUD overlay showcase is merged. Beginner-friendly interactive GUI screens are implemented and validated on `devin/1796587153-interactive-gui`; continue remaining backlog work on new feature branches off `devin-main`.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
@@ -278,6 +278,24 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Post-join responses include `Applied effect Night Vision to Dev` and `Showing new actionbar title for Dev`.
 - Review fix `6921faa`: partial HUD updates preserve existing components, bare `baseTexture` names normalize to `.png`, and duplicate label names receive unique localization keys; compile passed and live probes confirmed all three cases.
 - Positive MCP checks: `createHudOverlay`, `importTexture`, `updateElementProperties` with centered labels/images, `regenerateCode`, `buildWorkspace`, `verifyInWorld`, `generateTestReport`, and `diagnoseBuildErrors`.
+
+## Interactive GUI gate results
+| Gate | Result | Evidence |
+|------|--------|----------|
+| BUILD | PASS | `./gradlew jar` succeeds in `/tmp/interactive-gui-build-final.log`; no errors and no new warning classes relative to the HUD baseline build |
+| PLUGIN LOAD | PASS | Feature plugin runs on GPU `:0`; live `tools/list` exposes 184 unique tools including `createInteractiveGui`; launcher health reports `mcreatorRunning=true`, `pluginReady=true`, `pluginWorkspace=loaded` |
+| REGRESSION | PASS | `/tmp/mcp_matrix_results_interactive_gui.json`: 121 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 184 tools; exact per-tool status parity with `/tmp/mcp_matrix_results_hud_final.json` for all 183 pre-existing tools; only added tool is `createInteractiveGui` |
+| FEATURE VERIFICATION | PASS | `VoidForgeGui` generated a compiling inventory GUI/menu/screen; direct workspace Gradle build passed; RCON proof `/tmp/interactive-gui-rcon-proof.txt` shows one client online and block data `{count: 4, Slot: 0b, id: "guishowcase:void_crystal"}` in input slot 0; verification JSON `/tmp/interactive-gui-verify.json` reports `serverReady=true`, `clientLoaded=true`, `clientJoinedServer=true`, `videoRecorded=true` |
+| VISUAL PROOF | PASS | `/home/ubuntu/MCreatorWorkspaces/interactive_gui_showcase/run/logs/evidence/interactive_gui_final_5min.mp4`: h264, 1920x1080, 60 fps, ffprobe duration 306.867 seconds, SHA-256 `6d92365ca1f8ab042c18216a043d91562d282b3b4411feddaba2a95637bc76d8`; screenshot `interactive_gui_final.png` SHA-256 `a4d73464245391f41badad5e1b99367924591b3a4460b73f600513207c2270ab`; frame inspection shows GUI opening, crystal slot interaction, typing, checkbox/button use, and final screen |
+| DIAGNOSTICS CLEAN | PASS | `generateTestReport` returned no errors (only vanilla command ambiguity warnings); `diagnoseBuildErrors` reports `errorCount=0`; copied final server/client logs have no non-audio ERROR/Exception lines |
+| DOCS | PASS | `MCP_FUNCTIONS.md`, `DEVIN_PROGRESS.md`, and `TEST_RESULTS.md` updated; schema audit `/tmp/interactive_gui_schema_audit.txt` found 184 live tools, 184 documented tools, 0 missing/stale docs, and 0 parameter/required mismatches |
+
+## Interactive GUI verification snapshot
+- Workspace: `/home/ubuntu/MCreatorWorkspaces/interactive_gui_showcase`; modid `guishowcase`; generator `neoforge-26.1.2`; workspace JAR SHA-256 `0a22a7ef04b2fa87d1cac8b4c68f32a0da6144a3b4be44dfe312e640afba5fef`.
+- Positive MCP checks: `createProcedure`, `createItem`, `createBlock`, `importTexture`, `createInteractiveGui`, `updateElementProperties`, `regenerateCode`, `buildWorkspace`, `verifyInWorld`, `generateTestReport`, and `diagnoseBuildErrors`.
+- Generated-code proof: `VoidForgeGuiScreen.java` contains the text field, checkbox, procedure-backed button, and orb image; `VoidForgeGuiMenu.java` contains input slot 0 restricted to `VoidCrystal` and output slot 1 rejecting placement; `VoidForgeBlockEntity.java` persists the two-slot inventory.
+- Initial automated world-setup commands reported `That position is not loaded`; corrective RCON force-load/setup commands were applied live, after which block placement, client join, GUI interaction, and item insertion succeeded. This harness limitation is recorded in `/tmp/interactive-gui-verify.json` and does not affect the final RCON/visual proof.
+- Feature commits: `fce06b9`, `c996246`, `2713371`, `00e7879`, `c3a6631`, `7f8c737`; review-fix commits: `029219a`, `c044791`, `fbc56d5`. Probes confirmed explicit slot ID 0 is reserved, adding slots to a type-0 GUI enables inventory mode, and empty slot edits leave type 0 unchanged.
 
 ## Prioritized backlog
 1. Add broader visible-mod showcases: custom blocks/items with recipes and interactive GUI screens.
