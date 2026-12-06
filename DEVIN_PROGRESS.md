@@ -1,7 +1,7 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. Generator-default JAR detection is merged. The custom Void dimension showcase is merged. The beginner-friendly documentation/comment-quality pass is merged. The HUD overlay showcase is merged. Beginner-friendly interactive GUI screens are implemented and validated on `devin/1796587153-interactive-gui`; continue remaining backlog work on new feature branches off `devin-main`.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. Generator-default JAR detection is merged. The custom Void dimension showcase is merged. The beginner-friendly documentation/comment-quality pass is merged. The HUD overlay showcase is merged. Beginner-friendly interactive GUI screens are merged; continue remaining backlog work on new feature branches off `devin-main`.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
@@ -18,6 +18,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - PR #17 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/17 as squash commit `f4c91c2`.
 - PR #18 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/18 as squash commit `e1415e1`.
 - PR #19 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/19 as squash commit `9201f2f`.
+- PR #20 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/20 as squash commit `56f68cb`.
 - Fixed `generateTestReport` JAR detection so workspaces whose Gradle artifact keeps the generator-default `modid-1.0.jar` name report `jarExists=true`, `jarName=modid-1.0.jar`, and the correct size.
 - Improved dimension element creation: dimension elements now receive safe MCreator UI-style defaults; `biomes`, `fillerBlock`, `frameBlock`, `igniter`, and `fogColor` aliases work; mixed-case aliases resolve case-insensitively; friendly dimension effect/generation/sky values normalize to generator values; biome references accept vanilla `minecraft:` names or workspace custom biome names; vanilla registry IDs reverse-map to legacy MCreator biome keys; wildcard block datalist entries are converted to concrete blockstates for dimension generation.
 - Created `VoidStone` and `VoidRealm` in the boss showcase workspace. `VoidRealm` is an End-like custom dimension with purple fog/sky, `CUSTOM:VoidStone` terrain/portal frame, an igniter, a boss arena platform, Void Tyrant, minions, and particles.
