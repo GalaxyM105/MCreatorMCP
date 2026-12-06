@@ -50,7 +50,7 @@ The launcher is optional. Use it when MCreator is not already running; once the 
 1. `tools/call` reaches `McpServer.handleToolCall`.
 2. The handler registered in `MCPToolsService` or a specialized service runs.
 3. Creation happens on the Swing EDT. The service constructs `ModElement`, instantiates its `GeneratableElement`, applies safe defaults, then calls `McpElementPropertyApplier`.
-4. The applier resolves aliases case-insensitively, handles special structured properties, converts values by target field type, and performs post-processing.
+4. The applier resolves aliases case-insensitively, handles special structured properties, converts values by target field type, and performs post-processing. HUD helpers such as `createHudOverlay` are converted here into ordinary MCreator `Label`/`Image` components using the 427x240 editor coordinate grid.
 5. Post-processing fills generator-required defaults and normalizes generator-specific references. For dimensions, wildcard block datalist entries become the concrete subtype matching the wildcard's primary generator mapping, and modern biome IDs are reverse-mapped to legacy MCreator keys when necessary.
 6. `regenerateCode`/`buildWorkspace` invokes MCreator generator templates and Gradle. Generated Java/JSON should be treated as output, not hand-edited source of truth.
 

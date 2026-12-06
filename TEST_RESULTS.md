@@ -10,7 +10,7 @@ Workspace used: `MCPTtest7` (Neoforge 1.21.1 generator, mod id `mcptest7`). `MCP
 - Health endpoint: `http://localhost:5175/health`
 
 
-> **Current-state note (documentation audit, 2026-12-05):** entries in this file are historical phase records. Tool counts and display behavior in older phases reflect the implementation at that time. The current plugin exposes 182 tools; current visual verification uses the real configured Xorg/NVIDIA display (normally `:0`) rather than routine Xvfb verification, and client evidence requirements are documented in `README.md` and `docs/ARCHITECTURE.md`. Historical results below are preserved as evidence of what was tested then, not edited retroactively.
+> **Current-state note (documentation audit, 2026-12-05):** entries in this file are historical phase records. Tool counts and display behavior in older phases reflect the implementation at that time. The current plugin exposes 183 tools; current visual verification uses the real configured Xorg/NVIDIA display (normally `:0`) rather than routine Xvfb verification, and client evidence requirements are documented in `README.md` and `docs/ARCHITECTURE.md`. Historical results below are preserved as evidence of what was tested then, not edited retroactively.
 
 ## Tool Count
 `tools/list` returned **178 tools** after Phase 9 (Phase 8 features plus `exportElement`/`importElement`, `cloneElements`/`renameElements`/`deleteElements`/`searchAndReplace`, `addGradleDependency`/`editAccessTransformer`/`editServerProperties`, real `generateTextureFromPrompt`, advanced mob AI, full Code element editing, and the expanded procedure-template library).
@@ -793,6 +793,7 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/docs
 | Plugin/launcher load | feature ZIP installed, MCreator/launcher restarted on GPU `:0` | PASS; plugin health reports workspace loaded on `:5175`; launcher health reports `mcreatorRunning=true`, `pluginReady=true`, `pluginWorkspace=loaded` |
 | Tool catalog smoke | `python3 scripts/mcp_test.py list` | PASS; 182 tools, no duplicate names, no malformed schemas (`/tmp/docs-tools-list.txt`) |
 | Resources smoke | `python3 scripts/mcp_test.py resources` | PASS; all three workspace resources read successfully (`/tmp/docs-resources.txt`) |
+| Review-fix probes | `CollisionProbe` partial-update/baseTexture/duplicate-label checks at `6921faa` | PASS; labels-only update retained the image, bare texture generated `void_hud_orb.png`, duplicate names generated `same` and `same_2` keys |
 | Documentation/schema audit | compare `MCP_FUNCTIONS.md` sections/parameters against live `tools/list` schemas | PASS; 182 live unique tools, 0 missing docs, 0 stale docs, 0 parameter-name or required-flag mismatches (`/tmp/docs_schema_audit.txt`) |
 | Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_docs.json python3 -u scripts/mcp_test.py matrix` | PASS; 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips across all 182 tools; isolated probe `/tmp/mcp_matrix_probe_feie2apa` |
 | Diagnostics | `generateTestReport`, `diagnoseBuildErrors` | PASS; report `errors=0`; diagnostics `errorCount=0` (`/tmp/docs-final-diagnostics.txt`) |
@@ -804,3 +805,30 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/docs
 - Added beginner-oriented JavaDoc/comments for plugin lifecycle, request routing, workspace rebinding/EDT rules, element creation/regeneration, model import storage, property normalization, generator mappings, blockstate subtypes, RCON verification, GPU display handling, and `verifyInWorld` phases.
 - Corrected stale user-facing documentation: Java 25/MCreator 2026.x prerequisites, current 182-tool count, typed tool names, `openWorkspace` catalog entry, model storage behavior, GPU display/evidence requirements, and current `verifyInWorld`/`verifyClientInGame` parameters.
 - Preserved historical `TEST_RESULTS.md` entries and added a current-state note instead of rewriting old evidence.
+
+
+## Phase 22 — HUD Overlay Creation and In-World Verification (2026-12-06)
+
+Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/hud-overlay-showcase`; HUD workspace `/home/ubuntu/MCreatorWorkspaces/hud_showcase`.
+
+| Check | Payload / method | Result |
+|-------|------------------|--------|
+| Plugin build | `./gradlew jar` | PASS; `BUILD SUCCESSFUL` with no errors or Java compilation warnings observed |
+| Plugin load | feature ZIP installed, MCreator restarted on GPU `:0` | PASS; plugin health reports workspace loaded and live `tools/list` returns 183 unique tools |
+| HUD creation | `createHudOverlay` `VoidHud`, then `updateElementProperties` with two labels and two `void_hud_orb` images | PASS; ordinary Overlay element created; generated `VoidHudOverlay.java` renders both images and localized labels |
+| Centering/headless fallback | `center=true` labels outside the WYSIWYG editor | PASS; generated title/status positions are centered (`w / 2 + -40`, `w / 2 + -72`) without relying on uninitialized editor font state |
+| Workspace build | `buildWorkspace`, then direct Gradle build with `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle` | PASS; `BUILD SUCCESSFUL`; `modid-1.0.jar` SHA-256 `1d28e12a4820cccb862ae3ede98d21ad4cc7f578a2361e1b24002c39b0dc9a3e` |
+| In-world feature verification | `verifyInWorld` with client, QuickPlay, RCON setup/post-join commands | PASS; `serverReady=true`, `clientLoaded=true`, `clientJoinedServer=true`, `videoRecorded=true`; RCON `list` response `There are 1 of a max of 20 players online: Dev` |
+| Visual proof | ffmpeg x11grab on GPU display `:0` | PASS; `/home/ubuntu/MCreatorWorkspaces/hud_showcase/run/logs/evidence/hud_overlay_final_20261206.mp4` is h264, 1920x1080, 60 fps, ffprobe duration 301.7 seconds; screenshot shows both orb icons plus centered title/status HUD text |
+| Diagnostics | `generateTestReport`, `diagnoseBuildErrors` | PASS; diagnostics `errorCount=0` after final verification (`/tmp/hud-final-diagnostics.json`); report has no error entries, only vanilla command ambiguity warnings |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_hud_final.json python3 -u scripts/mcp_test.py matrix` | PASS; 120 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 183 tools; `createHudOverlay` passed positively; no prior baseline file survived the VM `/tmp` cleanup |
+| Review-fix probes | `CollisionProbe` partial-update/baseTexture/duplicate-label checks at `6921faa` | PASS; labels-only update retained the image, bare texture generated `void_hud_orb.png`, duplicate names generated `same` and `same_2` keys |
+| Documentation/schema audit | compare `MCP_FUNCTIONS.md` sections/parameters against live `tools/list` schemas | PASS; 183 live tools, 183 documented tools, 0 missing/stale docs, 0 parameter mismatches (`/tmp/hud_schema_audit.txt`) |
+| Whitespace validation | `git diff --check` | PASS |
+
+### Evidence paths
+- Final verification output: `/tmp/hud_verify_final.json`
+- Video: `/home/ubuntu/MCreatorWorkspaces/hud_showcase/run/logs/evidence/hud_overlay_final_20261206.mp4` (SHA-256 `1bc9842dcc3cf5e16fc8a2d9ffc7e9353f07b0aa220aadb553b17b7194de7689`)
+- Screenshot: `/home/ubuntu/MCreatorWorkspaces/hud_showcase/run/logs/evidence/hud_overlay_final_20261206.png`
+- Matrix output: `/tmp/mcp_matrix_results_hud_final.json`
+- Schema audit: `/tmp/hud_schema_audit.txt`

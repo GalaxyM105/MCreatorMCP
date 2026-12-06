@@ -130,7 +130,7 @@ MCreatorMCP/
 
 ## Available Tools
 
-The MCP server currently exposes **182 tools** across workspace, element, asset, build, localization, validation, tags, creative tabs, backups, generators, procedures, procedure templates, lifecycle, folders, fine-grained editing, texture/model processing, prompt-driven texture generation, in-game verification, publishing, datapack/Bedrock helpers, log streaming, CI automation, workspace import/export, addon/plugin integration, custom model binding, build-error diagnostics, element JSON export/import, bulk element operations, advanced mob AI, full Code element editing, build-system hooks, and workspace opening. Call the `tools/list` endpoint to receive the full live list with JSON input schemas. The standalone launcher adds `launchMCreator`, `openMCreator`, `listMCreatorInstallations`, `getMCreatorStatus`, and `stopMCreator` for cold-starting MCreator.
+The MCP server currently exposes **183 tools** across workspace, element, asset, build, localization, validation, tags, creative tabs, backups, generators, procedures, procedure templates, lifecycle, folders, fine-grained editing, texture/model processing, prompt-driven texture generation, in-game verification, publishing, datapack/Bedrock helpers, log streaming, CI automation, workspace import/export, addon/plugin integration, custom model binding, build-error diagnostics, element JSON export/import, bulk element operations, advanced mob AI, full Code element editing, build-system hooks, and workspace opening. Call the `tools/list` endpoint to receive the full live list with JSON input schemas. The standalone launcher adds `launchMCreator`, `openMCreator`, `listMCreatorInstallations`, `getMCreatorStatus`, and `stopMCreator` for cold-starting MCreator.
 
 ### Workspace Management
 - `buildWorkspace()` - Build the current workspace
@@ -154,6 +154,7 @@ The MCP server currently exposes **182 tools** across workspace, element, asset,
 
 ### Generic & Typed Element Creation
 - `createElement(elementType, elementName, properties?)` - Create any mod element with a rich JSON property object
+- `createHudOverlay(elementName, text?, labels?, images?, ...)` - Create a visible in-game HUD overlay using beginner-friendly labels/images in MCreator's 427x240 design grid
 - `createItem`, `createBlock`, `createTool`, `createArmor`, `createEnchantment`, `createPotion`, `createLivingentity`, `createRecipe`, `createParticle`, `createFluid`, `createBiome`, `createDimension`, `createAchievement`, `createLoottable`, `createFunction`, `createCommand`, `createFeature`, `createStructure`, `createPlant`, `createProjectile`, `createVillagerprofession`, `createVillagertrade`, `createPotioneffect`, `createAttribute`, `createKeybind`, `createDamagetype`, `createPainting`, `createBannerpattern`, `createGui`, `createOverlay`, `createGamerule`, `createItemextension`, `createArmortrim`, `createCode`, ... — one shortcut per registered `ModElementType`
 - `createBedrockItem`, `createBedrockBlock`, `createBedrockEntity` — Bedrock Edition aliases (where the generator supports them)
 - `registerLootTable`, `registerAdvancement`, `registerFunction` — data-pack style helpers
