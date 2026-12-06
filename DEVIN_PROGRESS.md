@@ -1,7 +1,7 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. Generator-default JAR detection is merged. The custom Void dimension showcase is merged. The beginner-friendly documentation/comment-quality pass is merged. The HUD overlay showcase is merged. Beginner-friendly interactive GUI screens are merged. The latest-stable MCreator 2026.3 startup compatibility workflow is implemented and verified on its feature branch; continue remaining backlog work only after that migration PR is merged.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. Generator-default JAR detection is merged. The custom Void dimension showcase is merged. The beginner-friendly documentation/comment-quality pass is merged. The HUD overlay showcase is merged. Beginner-friendly interactive GUI screens are merged. The latest-stable MCreator 2026.3 startup compatibility workflow is merged. Continue with the user-reviewed release/installer/distrobox planning backlog next.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
@@ -19,6 +19,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - PR #18 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/18 as squash commit `e1415e1`.
 - PR #19 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/19 as squash commit `9201f2f`.
 - PR #20 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/20 as squash commit `56f68cb`.
+- PR #21 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/21 as squash commit `ec41c56`.
 - Added the required latest-stable MCreator startup gate: the skill now checks/installs the latest stable release before feature work, the plugin build injects the current MCreator compatibility version, workspace creation dynamically selects the newest NeoForge generator, generated `gradlew` permissions are normalized, startup no longer opens an automation-blocking modal, and the launcher discovers `mcreator-current`.
 - Review hardening for the startup workflow preserves user plugins across same-release reinstalls while dropping release-owned plugins removed by the new build, refuses to delete unrelated cache-warmer directories, and tracks the computed MCreator compatibility version as a Gradle resource input.
 - Fixed `generateTestReport` JAR detection so workspaces whose Gradle artifact keeps the generator-default `modid-1.0.jar` name report `jarExists=true`, `jarName=modid-1.0.jar`, and the correct size.
