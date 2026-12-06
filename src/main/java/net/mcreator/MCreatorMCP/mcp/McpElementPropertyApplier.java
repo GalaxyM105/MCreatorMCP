@@ -503,15 +503,16 @@ public class McpElementPropertyApplier {
 				if (hudImages != null)
 					list.addAll(ge instanceof GUI ? parseInteractiveGuiImages(hudImages) : parseHudImages(hudImages));
 
-				if (ge instanceof GUI) {
+				if (ge instanceof GUI gui) {
 					if (guiButtons != null)
 						list.addAll(parseInteractiveButtons(guiButtons, usedNames));
 					if (guiImageButtons != null)
 						list.addAll(parseInteractiveImageButtons(guiImageButtons, usedNames));
+					Set<Integer> reservedSlotIds = collectRequestedSlotIds(guiInputSlots, guiOutputSlots);
 					if (guiInputSlots != null)
-						list.addAll(parseInteractiveInputSlots(guiInputSlots, usedSlotIds, nextSlotId));
+						list.addAll(parseInteractiveInputSlots(guiInputSlots, usedSlotIds, nextSlotId, reservedSlotIds));
 					if (guiOutputSlots != null)
-						list.addAll(parseInteractiveOutputSlots(guiOutputSlots, usedSlotIds, nextSlotId));
+						list.addAll(parseInteractiveOutputSlots(guiOutputSlots, usedSlotIds, nextSlotId, reservedSlotIds));
 					if (guiTextFields != null)
 						list.addAll(parseInteractiveTextFields(guiTextFields, usedNames));
 					if (guiCheckboxes != null)
@@ -2460,14 +2461,14 @@ public class McpElementPropertyApplier {
 	}
 
 	private List<GUIComponent> parseInteractiveInputSlots(Object value, Set<Integer> usedSlotIds,
-			AtomicInteger nextSlotId) {
+			AtomicInteger nextSlotId, Set<Integer> reservedSlotIds) {
 		List<GUIComponent> parsed = new ArrayList<>();
 		List<?> entries = asList(value);
 		for (int i = 0; i < entries.size(); i++) {
 			if (!(entries.get(i) instanceof Map<?, ?> map))
 				continue;
 
-			int id = nextSlotId(firstValue(map, "id", "slot"), usedSlotIds, nextSlotId);
+			int id = nextSlotId(firstValue(map, "id", "slot"), usedSlotIds, nextSlotId, reservedSlotIds);
 			if (id < 0)
 				continue;
 			int x = toInt(firstValue(map, "x"), 150 + i * 20);
@@ -2489,14 +2490,14 @@ public class McpElementPropertyApplier {
 	}
 
 	private List<GUIComponent> parseInteractiveOutputSlots(Object value, Set<Integer> usedSlotIds,
-			AtomicInteger nextSlotId) {
+			AtomicInteger nextSlotId, Set<Integer> reservedSlotIds) {
 		List<GUIComponent> parsed = new ArrayList<>();
 		List<?> entries = asList(value);
 		for (int i = 0; i < entries.size(); i++) {
 			if (!(entries.get(i) instanceof Map<?, ?> map))
 				continue;
 
-			int id = nextSlotId(firstValue(map, "id", "slot"), usedSlotIds, nextSlotId);
+			int id = nextSlotId(firstValue(map, "id", "slot"), usedSlotIds, nextSlotId, reservedSlotIds);
 			if (id < 0)
 				continue;
 			int x = toInt(firstValue(map, "x"), 250 + i * 20);
@@ -2556,12 +2557,29 @@ public class McpElementPropertyApplier {
 		return parsed;
 	}
 
-	private int nextSlotId(Object requested, Set<Integer> usedSlotIds, AtomicInteger nextSlotId) {
+
+	private Set<Integer> collectRequestedSlotIds(Object... values) {
+		Set<Integer> ids = new HashSet<>();
+		for (Object value : values) {
+			for (Object entry : asList(value)) {
+				if (!(entry instanceof Map<?, ?> map))
+					continue;
+				Object requested = firstValue(map, "id", "slot");
+				int id = toInt(requested, -1);
+				if (requested != null && id >= 0)
+					ids.add(id);
+			}
+		}
+		return ids;
+	}
+
+	private int nextSlotId(Object requested, Set<Integer> usedSlotIds, AtomicInteger nextSlotId,
+			Set<Integer> reservedSlotIds) {
 		if (requested == null) {
 			int id;
 			do {
 				id = nextSlotId.getAndIncrement();
-			} while (!usedSlotIds.add(id));
+			} while (reservedSlotIds.contains(id) || !usedSlotIds.add(id));
 			return id;
 		}
 
