@@ -2,7 +2,7 @@
 
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
-- **Total tools:** 183
+- **Total tools:** 184
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -352,6 +352,34 @@ No parameters.
 - `displayCondition` (`string`, optional) — Optional procedure element controlling whether the whole overlay renders
 
 **Verification:** **Test:** `elementName=VoidHud` in `/home/ubuntu/MCreatorWorkspaces/hud_showcase` with two centered labels and two `void_hud_orb` screen images — **Result:** generated `VoidHudOverlay.java`, localization entries, and a compiling mod; in-world GPU verification evidence is recorded in `TEST_RESULTS.md`
+
+### `createInteractiveGui`
+
+**Description:** Create an interactive container GUI with labels, images, buttons, slots, text fields, and checkboxes
+
+**Parameters:**
+- `elementName` (`string`, required) — Name of the new GUI element
+- `text` (`string`, optional) — Convenience title text for one centered GUI label
+- `x` / `y` (`integer`, optional) — Convenience title position in MCreator's 427x240 design grid
+- `color` (`string`, optional) — Convenience title color as `#RRGGBB`, `0xRRGGBB`, or a decimal RGB integer
+- `shadow` (`boolean`, optional) — Draw the convenience title with a shadow
+- `width` / `height` (`integer`, optional) — Generated GUI dimensions in screen pixels (defaults 176x166)
+- `inventory` (`boolean`, optional) — Use an inventory/container GUI type; defaults to true when slots are supplied
+- `type` (`integer`, optional) — Advanced MCreator GUI type override (`0` without player inventory, `1` with inventory)
+- `renderBgLayer` (`boolean`, optional) — Render the generated GUI background texture
+- `doesPauseGame` (`boolean`, optional) — Pause single-player game while this GUI is open
+- `inventoryOffsetX` / `inventoryOffsetY` (`integer`, optional) — Player inventory offsets
+- `labels` (`array`, optional) — Label objects: `text`, `x`, `y`, `anchor`, `color`, `shadow`, `center`, optional `condition`/`name`
+- `images` (`array`, optional) — Image objects: `texture`, `x`, `y`, `anchor`, `use1Xscale`, `center`, optional `condition`
+- `buttons` (`array`, optional) — Button objects: `text`, `x`, `y`, `width`, `height`, `onClick` procedure, optional `name`/`displayCondition`
+- `imageButtons` (`array`, optional) — Image-button objects: `texture`, `hoveredTexture`, `x`, `y`, `onClick` procedure, optional `name`/`displayCondition`
+- `inputSlots` (`array`, optional) — Input slot objects: optional `id`, `x`, `y`, `color`, `inputLimit` item, and slot event procedure names
+- `outputSlots` (`array`, optional) — Output slot objects: optional `id`, `x`, `y`, `color`, and slot event procedure names
+- `textFields` (`array`, optional) — Text field objects: `name`, `x`, `y`, `width`, `height`, `placeholder`
+- `checkboxes` (`array`, optional) — Checkbox objects: `text`, `x`, `y`, optional `name` and `checked` logic-procedure element name
+- `onOpen` / `onTick` / `onClosed` (`string`, optional) — Procedure elements for GUI lifecycle events
+
+**Verification:** **Test:** `elementName=VoidForgeGui` in `/home/ubuntu/MCreatorWorkspaces/interactive_gui_showcase` with labels, an image, a procedure-backed button, limited input/output slots, a text field, and a checkbox — **Result:** generated a compiling container screen/menu; in-game interaction placed `guishowcase:void_crystal` in slot 0 and the button displayed `Void Forge energized!`; full evidence is recorded in `TEST_RESULTS.md`
 
 ## Typed Element Creation — Java Edition
 

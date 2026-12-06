@@ -832,3 +832,32 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/hud-
 - Screenshot: `/home/ubuntu/MCreatorWorkspaces/hud_showcase/run/logs/evidence/hud_overlay_final_20261206.png`
 - Matrix output: `/tmp/mcp_matrix_results_hud_final.json`
 - Schema audit: `/tmp/hud_schema_audit.txt`
+
+
+## Phase 23 — Beginner-Friendly Interactive GUI Creation (2026-12-06)
+
+Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/1796587153-interactive-gui`; validation workspace `/home/ubuntu/MCreatorWorkspaces/interactive_gui_showcase`.
+
+| Check | Payload / method | Result |
+|-------|------------------|--------|
+| Plugin build | `./gradlew jar` | PASS; final build `BUILD SUCCESSFUL` with no errors and no new warning classes (`/tmp/interactive-gui-build-final.log`) |
+| Plugin load | feature ZIP installed in MCreator 2026.2 on GPU `:0` | PASS; live plugin catalog exposes 184 unique tools including `createInteractiveGui`; launcher reports plugin ready |
+| Interactive GUI creation | `createInteractiveGui` for `VoidForgeGui` with labels, image, procedure-backed button, input/output slots, text field, checkbox, and inventory GUI dimensions | PASS; ordinary MCreator GUI element created and serialized with correct slot IDs/coordinates |
+| Component update preservation | create a disposable probe GUI, then update only `labels` | PASS; existing image/button/slot/text-field/checkbox components were preserved while labels were replaced |
+| Validation failure surfacing | intentionally pass boolean checkbox `checked` state | PASS; creation returns a validation error instead of adding a corrupt empty GUI element |
+| Workspace generation/build | `regenerateCode`, `buildWorkspace`, direct Gradle build with `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle` | PASS; generated screen/menu/block-entity code compiles; `modid-1.0.jar` SHA-256 `0a22a7ef04b2fa87d1cac8b4c68f32a0da6144a3b4be44dfe312e640afba5fef` |
+| In-world feature verification | `verifyInWorld` plus corrective RCON force-load/setup and manual GUI interactions | PASS; client joined, GUI opened, crystal interaction placed 4 `guishowcase:void_crystal` items in slot 0, typing entered text in the field, checkbox/button were used, and the button actionbar displayed `Void Forge energized!` |
+| RCON proof | `list` and `data get block 0 76 3` | PASS; `/tmp/interactive-gui-rcon-proof.txt` shows one player online and `{count: 4, Slot: 0b, id: "guishowcase:void_crystal"}` in the block inventory |
+| Visual proof | ffmpeg x11grab on GPU display `:0` | PASS; `/home/ubuntu/MCreatorWorkspaces/interactive_gui_showcase/run/logs/evidence/interactive_gui_final_5min.mp4` is h264, 1920x1080, 60 fps, ffprobe duration 306.867 seconds; screenshot corroborates the final GUI |
+| Diagnostics | `generateTestReport`, `diagnoseBuildErrors`, copied server/client logs | PASS; diagnostics `errorCount=0`; report has no errors, only vanilla command ambiguity warnings; no non-audio mod/plugin exceptions in copied logs |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_interactive_gui.json python3 -u scripts/mcp_test.py matrix` | PASS; 121 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 184 tools; exact per-tool status parity for all 183 pre-existing tools versus `/tmp/mcp_matrix_results_hud_final.json`; only added tool is `createInteractiveGui` |
+| Documentation/schema audit | compare `MCP_FUNCTIONS.md` sections/parameters against live `tools/list` schemas | PASS; 184 live tools, 184 documented tools, 0 missing/stale docs, 0 parameter or required-flag mismatches (`/tmp/interactive_gui_schema_audit.txt`) |
+
+### Evidence paths
+- Final verification output: `/tmp/interactive-gui-verify.json`
+- RCON proof: `/tmp/interactive-gui-rcon-proof.txt`
+- Video: `/home/ubuntu/MCreatorWorkspaces/interactive_gui_showcase/run/logs/evidence/interactive_gui_final_5min.mp4` (SHA-256 `6d92365ca1f8ab042c18216a043d91562d282b3b4411feddaba2a95637bc76d8`)
+- Screenshot: `/home/ubuntu/MCreatorWorkspaces/interactive_gui_showcase/run/logs/evidence/interactive_gui_final.png` (SHA-256 `a4d73464245391f41badad5e1b99367924591b3a4460b73f600513207c2270ab`)
+- Matrix output: `/tmp/mcp_matrix_results_interactive_gui.json`; schema audit: `/tmp/interactive_gui_schema_audit.txt`
+
+Note: the first automated world-setup pass omitted chunk force-loading and therefore returned `That position is not loaded`; corrective live RCON force-load/setup commands were applied before the successful verification. A separate recipe-generation edge case (`Recipe.getOptimisedRecipe()` with empty slots) remains a backlog bug and is not part of this GUI proof.
