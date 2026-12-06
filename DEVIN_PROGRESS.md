@@ -1,7 +1,7 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. Generator-default JAR detection is merged. The custom Void dimension showcase is merged. The beginner-friendly documentation/comment-quality pass is merged. The HUD overlay showcase is merged. Beginner-friendly interactive GUI screens are merged; continue remaining backlog work on new feature branches off `devin-main`.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. Generator-default JAR detection is merged. The custom Void dimension showcase is merged. The beginner-friendly documentation/comment-quality pass is merged. The HUD overlay showcase is merged. Beginner-friendly interactive GUI screens are merged. The latest-stable MCreator 2026.3 startup compatibility workflow is implemented and verified on its feature branch; continue remaining backlog work only after that migration PR is merged.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
@@ -19,6 +19,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - PR #18 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/18 as squash commit `e1415e1`.
 - PR #19 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/19 as squash commit `9201f2f`.
 - PR #20 merged into `devin-main`: https://github.com/GalaxyM105/MCreatorMCP/pull/20 as squash commit `56f68cb`.
+- Added the required latest-stable MCreator startup gate: the skill now checks/installs the latest stable release before feature work, the plugin build injects the current MCreator compatibility version, workspace creation dynamically selects the newest NeoForge generator, generated `gradlew` permissions are normalized, startup no longer opens an automation-blocking modal, and the launcher discovers `mcreator-current`.
 - Fixed `generateTestReport` JAR detection so workspaces whose Gradle artifact keeps the generator-default `modid-1.0.jar` name report `jarExists=true`, `jarName=modid-1.0.jar`, and the correct size.
 - Improved dimension element creation: dimension elements now receive safe MCreator UI-style defaults; `biomes`, `fillerBlock`, `frameBlock`, `igniter`, and `fogColor` aliases work; mixed-case aliases resolve case-insensitively; friendly dimension effect/generation/sky values normalize to generator values; biome references accept vanilla `minecraft:` names or workspace custom biome names; vanilla registry IDs reverse-map to legacy MCreator biome keys; wildcard block datalist entries are converted to concrete blockstates for dimension generation.
 - Created `VoidStone` and `VoidRealm` in the boss showcase workspace. `VoidRealm` is an End-like custom dimension with purple fog/sky, `CUSTOM:VoidStone` terrain/portal frame, an igniter, a boss arena platform, Void Tyrant, minions, and particles.
@@ -84,8 +85,8 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 ## Environment state
 - Repository: `/home/ubuntu/repos/MCreatorMCP`
 - Baseline `devin-main` worktree: `/home/ubuntu/repos/MCreatorMCP-devin-main`
-- MCreator install: `/home/ubuntu/repos/MCreator20262`
-- Plugin install path: `/home/ubuntu/repos/MCreator20262/plugins/MCreatorMCP.zip`
+- MCreator install: `/home/ubuntu/repos/mcreator-current` (currently `/home/ubuntu/repos/MCreator20263`, stable 2026.3.49611)
+- Plugin install path: `/home/ubuntu/repos/mcreator-current/plugins/MCreatorMCP.zip`
 - Boss validation workspace: `/home/ubuntu/MCreatorWorkspaces/boss_showcase`
 - Plugin endpoint: `http://localhost:5175/mcp`; launcher endpoint: `http://localhost:5176/mcp`
 - GPU: NVIDIA Tesla T4, driver 580.196.07, 15360 MiB VRAM

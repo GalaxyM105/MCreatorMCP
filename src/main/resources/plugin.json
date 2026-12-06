@@ -1,8 +1,7 @@
 {
   "id": "mcreator_mcp_plugin",
   "supportedversions": [
-    202600299999,
-    2026002
+    ${mcreatorSupportedVersion}
   ],
   "weight": 0,
   "javaplugin": "net.mcreator.MCreatorMCP.MCreatorMCP",

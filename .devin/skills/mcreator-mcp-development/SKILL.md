@@ -19,9 +19,15 @@ The ongoing product goal is iterative improvement of MCreatorMCP until it can ge
    - blockers;
    - prioritized backlog.
 2. Read the newest relevant phases in `TEST_RESULTS.md` for verification details.
-3. Resume from that recorded state. Never restart or duplicate completed work.
-4. Inspect the current git branch/status before editing. If the requested state already exists and recorded evidence shows that verification, documentation, review, and merge are complete, make no changes and report that; otherwise resume the incomplete gate or PR step.
-5. `devin-main` is the long-lived mainline. Never rebase it onto `master`, rewrite it, force-push it, or merge `master` into it unless the user explicitly instructs otherwise.
+3. Perform the latest-stable MCreator compatibility gate before selecting feature work:
+   - Run `scripts/install_latest_mcreator.sh`. It resolves `https://github.com/MCreator/MCreator/releases/latest` without the rate-limited GitHub API, installs the current Linux release under `/home/ubuntu/repos/MCreatorYYYYM`, and refreshes `/home/ubuntu/repos/mcreator-current`. If it refuses because MCreator is running, stop MCreator safely and rerun it.
+   - Read the installed `lib/mcreator.jar` manifest and compare the full version/build with the environment state recorded in `DEVIN_PROGRESS.md`.
+   - Keep `gradle.properties` pointed at `../mcreator-current` and build the plugin against that install. The build injects the installed MCreator major version into `plugin.json` `supportedversions`; do not hard-code that version back into the source file.
+   - If the latest stable version is newer than the verified version, or `DEVIN_PROGRESS.md` does not record a passing compatibility verification for it, treat MCreator migration/compatibility as the first work item before any feature work: install the plugin ZIP into the current install, verify MCP on `:5175` and launcher `:5176`, verify default `createWorkspace` selects the newest available NeoForge generator, regenerate/build a probe workspace, run the full regression matrix, fix all compatibility bugs, and update docs/blueprint evidence before resuming feature backlog work.
+   - If the recorded version already matches the latest stable release and its matrix verification passed, do not repeat the migration matrix merely because the skill was invoked again; continue the normal resume flow.
+4. Resume from that recorded state. Never restart or duplicate completed work.
+5. Inspect the current git branch/status before editing. If the requested state already exists and recorded evidence shows that verification, documentation, review, and merge are complete, make no changes and report that; otherwise resume the incomplete gate or PR step.
+6. `devin-main` is the long-lived mainline. Never rebase it onto `master`, rewrite it, force-push it, or merge `master` into it unless the user explicitly instructs otherwise.
 
 ## 2. Idempotency requirements
 

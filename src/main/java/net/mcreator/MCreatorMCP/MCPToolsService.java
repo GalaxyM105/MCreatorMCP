@@ -373,7 +373,7 @@ public class MCPToolsService {
                         "workspacePath", stringSchema("Folder where the workspace should be created"),
                         "modid", stringSchema("Mod ID (lowercase letters, numbers, and underscores)"),
                         "modName", stringSchema("Display name (defaults to modid)"),
-                        "generator", stringSchema("Generator name (default neoforge-26.1.2)"),
+                        "generator", stringSchema("Generator name (default: latest stable NeoForge generator available in this MCreator install)"),
                         "packageName", stringSchema("Java package (default net.mcreator.<modid>)"),
                         "version", stringSchema("Mod version (default 1.0.0)"),
                         "author", stringSchema("Author name"),
@@ -385,6 +385,74 @@ public class MCPToolsService {
         mcpServer.registerTool("listRecentWorkspaces", "List recently opened MCreator workspaces",
                 objectSchema(),
                 params -> listRecentWorkspaces(params));
+    }
+
+    /**
+     * Pick the newest NeoForge generator supplied by the currently running MCreator.
+     * MCreator renames generators across releases (for example neoforge-26.1.2 became
+     * neoforge-26.3 in 2026.3), so a hard-coded default would break every upgrade.
+     */
+    private String selectDefaultNeoForgeGenerator() {
+        String best = null;
+        int[] bestParts = new int[0];
+        for (String key : Generator.GENERATOR_CACHE.keySet()) {
+            if (!key.startsWith("neoforge-"))
+                continue;
+            String[] tokens = key.substring("neoforge-".length()).split("\\.");
+            int[] parts = new int[tokens.length];
+            for (int i = 0; i < tokens.length; i++) {
+                try {
+                    parts[i] = Integer.parseInt(tokens[i]);
+                } catch (NumberFormatException e) {
+                    parts[i] = -1;
+                }
+            }
+            if (best == null || compareVersionParts(parts, bestParts) > 0) {
+                best = key;
+                bestParts = parts;
+            }
+        }
+        return best != null ? best : "neoforge-26.3";
+    }
+
+    /**
+     * Restore the executable bit on gradlew after asynchronous generator setup.
+     * MCreator 2026.3 extracts wrapper scripts without executable permissions; its
+     * own Tooling API sync does not care, but direct MCP/user Gradle commands do.
+     */
+    private void normalizeGradlewExecutableAsync(File workspaceFolder) {
+        Thread normalizer = new Thread(() -> {
+            File setupInfo = new File(new File(workspaceFolder, ".mcreator"), "setupInfo");
+            long deadline = System.currentTimeMillis() + 300_000;
+            while (!setupInfo.exists() && System.currentTimeMillis() < deadline) {
+                try {
+                    Thread.sleep(2000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+            File gradlew = new File(workspaceFolder, "gradlew");
+            if (gradlew.isFile() && !gradlew.canExecute()) {
+                if (gradlew.setExecutable(true, false))
+                    LOG.info("Restored executable permission on {}", gradlew.getAbsolutePath());
+                else
+                    LOG.warn("Could not restore executable permission on {}", gradlew.getAbsolutePath());
+            }
+        }, "mcp-gradlew-permissions");
+        normalizer.setDaemon(true);
+        normalizer.start();
+    }
+
+    private int compareVersionParts(int[] left, int[] right) {
+        int length = Math.max(left.length, right.length);
+        for (int i = 0; i < length; i++) {
+            int a = i < left.length ? left[i] : 0;
+            int b = i < right.length ? right[i] : 0;
+            if (a != b)
+                return Integer.compare(a, b);
+        }
+        return 0;
     }
 
     /**
@@ -401,7 +469,9 @@ public class MCPToolsService {
             return createErrorResult("modid must start with a letter and contain only lowercase letters, numbers, and underscores");
         }
 
-        String generator = stringParam(params, "generator", "neoforge-26.1.2");
+        String generator = stringParam(params, "generator");
+        if (generator == null || generator.isBlank())
+            generator = selectDefaultNeoForgeGenerator();
         if (!Generator.GENERATOR_CACHE.containsKey(generator)) {
             return createErrorResult("Unknown generator '" + generator + "'. Available: "
                     + String.join(", ", Generator.GENERATOR_CACHE.keySet()));
@@ -428,6 +498,7 @@ public class MCPToolsService {
         try {
             AtomicReference<Workspace> created = new AtomicReference<>();
             String finalModid = modid;
+            String finalGenerator = generator;
             SwingUtilities.invokeAndWait(() -> {
                 WorkspaceSettings settings = new WorkspaceSettings(finalModid);
                 settings.setModName(modName);
@@ -435,12 +506,15 @@ public class MCPToolsService {
                 settings.setDescription(description);
                 settings.setAuthor(author);
                 settings.setModElementsPackage(packageName);
-                settings.setCurrentGenerator(generator);
+                settings.setCurrentGenerator(finalGenerator);
                 created.set(Workspace.createWorkspace(workspaceFile, settings));
             });
 
             Workspace workspace = created.get();
             if (workspace == null) return createErrorResult("MCreator did not return a created workspace");
+
+            normalizeGradlewExecutableAsync(workspaceFolder);
+
             workspace.close();
 
             Map<String, Object> creation = new LinkedHashMap<>();

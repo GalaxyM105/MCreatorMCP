@@ -862,3 +862,30 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/1796
 - Matrix output: `/tmp/mcp_matrix_results_interactive_gui.json`; schema audit: `/tmp/interactive_gui_schema_audit.txt`
 
 Note: the first automated world-setup pass omitted chunk force-loading and therefore returned `That position is not loaded`; corrective live RCON force-load/setup commands were applied before the successful verification. A separate recipe-generation edge case (`Recipe.getOptimisedRecipe()` with empty slots) remains a backlog bug and is not part of this GUI proof.
+
+## Phase 24 — Latest-Stable MCreator Startup Compatibility (2026-12-06)
+
+Environment: Ubuntu/NVIDIA MCreator environment; feature branch `devin/1796591033-latest-mcreator-startup`; latest stable MCreator 2026.3.49611 installed at `/home/ubuntu/repos/MCreator20263` with `/home/ubuntu/repos/mcreator-current` pointing to it.
+
+| Check | Payload / method | Result |
+|-------|------------------|--------|
+| Latest-stable installer | `scripts/install_latest_mcreator.sh` | PASS; resolved/install verified as MCreator 2026.3.49611, stable manifest `MCreator-Version: 2026.3`, `Build-Date: 49611`, `Build-Is-Snapshot: false`; repeat run was idempotent (`/tmp/install-latest-final-check.txt`, `/tmp/mcreator-20263-manifest.txt`) |
+| Generator cache warmer | `scripts/warm_latest_neoforge_cache.sh` | PASS; selected bundled `neoforge-26.3` / NeoForge `26.3.0.99`; `downloadAssets createMinecraftArtifacts compileJava` completed successfully (`/tmp/cache-warmer-20263.log`) |
+| Plugin build | `./gradlew jar` | PASS; `BUILD SUCCESSFUL`; built plugin reads the current install manifest and packages `supportedversions: [2026003]` dynamically (`/tmp/mcreator20263-plugin-build7.log`) |
+| Plugin/launcher load | install ZIP into `mcreator-current/plugins`, restart on GPU `:0` | PASS; plugin healthy on `:5175`; launcher healthy on `:5176` with `mcreatorRunning=true`, `pluginReady=true`; launcher lists `mcreator-current` version `2026.3.49611` (`/tmp/launcher-20263-proof.json`) |
+| Dynamic generator default | `createWorkspace` without explicit `generator` | PASS; probe workspace selected `neoforge-26.3` and recorded `mcreatorVersion=202600349611` |
+| Gradle wrapper permission | probe workspace after `.mcreator/setupInfo` appeared | PASS; asynchronous normalizer restored `gradlew` to mode `0755`; matrix workspace wrapper also became executable and log contains `Restored executable permission` |
+| Clean feature workspace | create `compat20263` workspace, import block texture, create `CompatStone`, regenerate/build | PASS; `Code regenerated for 1 elements`; direct Gradle build used `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle`; `modid-1.0.jar` exists (`/tmp/mcreator20263-feature-verification.json`) |
+| RCON feature verification | `runTestScenario` on clean 2026.3 workspace | PASS server startup/RCON; first placement probe showed unloaded-position responses, corrective force-load proof recorded in `/tmp/mcreator20263-rcon-proof.json` |
+| Diagnostics | `generateTestReport`, `diagnoseBuildErrors` on clean workspace | PASS; report `errors=0`, JAR present, no missing texture or recipe parse errors; diagnostics `errorCount=0` |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_mcreator20263_final2.json python3 -u scripts/mcp_test.py matrix` | PASS; 123 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 184 tools; exact tool-set parity with the interactive-GUI baseline; no baseline-passing tool regressed. `diagnoseBuildErrors` and `getLatestLog` improved from baseline error to ok because 2026.3 produced the expected log files (`/tmp/mcreator20263-matrix-compare.txt`) |
+| Blueprint workflow | repo blueprint suggestion | PASS locally; exact commands verified before the approval suggestion was sent |
+| Visual proof | N/A | Infrastructure/compatibility migration; no Minecraft rendering behavior changed. RCON/server, Gradle, launcher, plugin-load, and full-matrix evidence are the applicable proof. |
+
+### Evidence paths
+- Matrix: `/tmp/mcp_matrix_results_mcreator20263_final2.json`; comparison `/tmp/mcreator20263-matrix-compare.txt`; log `/tmp/mcreator20263-matrix-final2.log`
+- Feature verification: `/tmp/mcreator20263-feature-verification.json`; RCON proof `/tmp/mcreator20263-rcon-proof.json`
+- Launcher proof: `/tmp/launcher-20263-proof.json`; installer proof `/tmp/install-latest-final-check.txt`; manifest `/tmp/mcreator-20263-manifest.txt`
+- Compatibility workspace: `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`
+
+Note: the intentionally invalid matrix workspace can trigger MCreator's modal compilation-error dialog. During the final matrix it had to be dismissed once so workspace restoration could finish; restoration of the disposable chmod probe then failed harmlessly with a warning after all 184 tool results had already been collected. This is harness/UI friction rather than a 2026.3 regression and should be hardened separately.
