@@ -132,6 +132,26 @@ public class MCPToolsService {
                 ), "elementType", "elementName"),
                 params -> createElement(mcreator, params));
 
+        // Beginner-friendly overlay creation. This helper hides MCreator's raw
+        // GUIComponent serialization while still producing ordinary Overlay elements.
+        mcpServer.registerTool("createHudOverlay", "Create a visible in-game HUD overlay with simple labels and screen images",
+                objectSchema(props(
+                        "elementName", stringSchema("Name of the new overlay element"),
+                        "text", stringSchema("Convenience text for one centered HUD label"),
+                        "x", integerSchema("Label X position in MCreator's 427x240 design grid"),
+                        "y", integerSchema("Label Y position in MCreator's 427x240 design grid"),
+                        "anchor", stringSchema("Anchor point such as TOP_LEFT, TOP_CENTER, CENTER, or BOTTOM_RIGHT"),
+                        "color", stringSchema("Label color as #RRGGBB, 0xRRGGBB, or a decimal RGB integer"),
+                        "shadow", booleanSchema("Draw the convenience label with a shadow"),
+                        "labels", arraySchema("List of label objects: text, x, y, anchor, color, shadow, center, optional condition/name", "object"),
+                        "images", arraySchema("List of image objects: texture, x, y, anchor, use1Xscale, center, optional condition", "object"),
+                        "baseTexture", stringSchema("Optional fullscreen screen texture for the overlay"),
+                        "priority", stringSchema("Overlay render priority (default NORMAL)"),
+                        "overlayTarget", stringSchema("Overlay target screen (default Ingame)"),
+                        "displayCondition", stringSchema("Optional procedure element controlling whether the whole overlay renders")
+                ), "elementName"),
+                params -> createHudOverlay(mcreator, params));
+
         // Per-type creation shortcuts
         for (ModElementType type : ModElementTypeLoader.getAllModElementTypes()) {
             String typeName = type.getRegistryName();
@@ -1919,6 +1939,47 @@ public class MCPToolsService {
     }
 
     /**
+     * Creates an ordinary Overlay element from simple HUD-oriented parameters.
+     * The label positions use MCreator's 427x240 editor coordinate system; the
+     * generator scales those positions relative to the chosen anchor at runtime.
+     */
+    private McpTypes.ToolResult createHudOverlay(MCreator mcreator, Map<String, Object> params) {
+        Map<String, Object> properties = new HashMap<>();
+        Object labels = params.get("labels");
+        Object images = params.get("images");
+
+        if (labels != null)
+            properties.put("hudLabels", labels);
+        if (images != null)
+            properties.put("hudImages", images);
+
+        // With no explicit component lists, create a visible centered label so
+        // even the smallest valid call produces a useful overlay. If callers only
+        // supply images, they can omit text and get an image-only HUD instead.
+        if (labels == null && (params.containsKey("text") || images == null)) {
+            String elementName = stringParam(params, "elementName", "HUD");
+            Map<String, Object> label = new LinkedHashMap<>();
+            label.put("text", stringParam(params, "text", elementName));
+            label.put("x", toInt(params.get("x"), 213));
+            label.put("y", toInt(params.get("y"), 10));
+            label.put("anchor", stringParam(params, "anchor", "TOP_CENTER"));
+            label.put("color", stringParam(params, "color", "#ffffff"));
+            label.put("shadow", toBoolean(params.get("shadow"), true));
+            label.put("center", true);
+            properties.put("hudLabels", List.of(label));
+        }
+
+        for (String key : List.of("baseTexture", "priority", "overlayTarget", "displayCondition")) {
+            if (params.containsKey(key))
+                properties.put(key, params.get(key));
+        }
+
+        Map<String, Object> copy = new HashMap<>(params != null ? params : Map.of());
+        copy.put("properties", properties);
+        return createTypedElement(mcreator, "overlay", copy);
+    }
+
+    /**
      * Import a texture into the workspace. Supports file path, base64 data URI,
      * optional resize, and .mcmeta animation generation.
      */
@@ -2747,6 +2808,10 @@ public class MCPToolsService {
 
     Map<String, Object> booleanSchema(String description) {
         return Map.of("type", "boolean", "description", description);
+    }
+
+    Map<String, Object> integerSchema(String description) {
+        return Map.of("type", "integer", "description", description);
     }
 
     private Map<String, Object> arraySchema(String description, String itemType) {

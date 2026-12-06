@@ -8,6 +8,7 @@ import net.mcreator.element.parts.procedure.NumberProcedure;
 import net.mcreator.element.parts.procedure.Procedure;
 import net.mcreator.element.parts.procedure.RetvalProcedure;
 import net.mcreator.element.parts.procedure.StringListProcedure;
+import net.mcreator.element.parts.procedure.StringProcedure;
 import net.mcreator.element.types.*;
 import net.mcreator.element.types.interfaces.IBlockWithBoundingBox;
 import net.mcreator.element.util.GEValidator;
@@ -446,8 +447,20 @@ public class McpElementPropertyApplier {
 
 		if (ge instanceof GUI gui || ge instanceof Overlay overlay) {
 			Object components = properties.remove("components");
-			if (components != null) {
-				List<GUIComponent> list = parseGuiComponents(components);
+			Object hudLabels = properties.remove("hudLabels");
+			if (hudLabels == null)
+				hudLabels = properties.remove("labels");
+			Object hudImages = properties.remove("hudImages");
+			if (hudImages == null)
+				hudImages = properties.remove("images");
+			if (components != null || hudLabels != null || hudImages != null) {
+				List<GUIComponent> list = new ArrayList<>();
+				if (components != null)
+					list.addAll(parseGuiComponents(components));
+				if (hudLabels != null)
+					list.addAll(parseHudLabels(hudLabels));
+				if (hudImages != null)
+					list.addAll(parseHudImages(hudImages));
 				if (ge instanceof GUI g)
 					g.components = list;
 				else
@@ -2174,6 +2187,152 @@ public class McpElementPropertyApplier {
 			LOG.warn("Could not parse GUI/Overlay components: {}", e.getMessage());
 		}
 		return new ArrayList<>();
+	}
+
+	/**
+	 * Parses beginner-friendly HUD label definitions into MCreator Label components.
+	 * Labels use MCreator's 427x240 WYSIWYG design coordinates, not raw screen pixels.
+	 */
+	private List<GUIComponent> parseHudLabels(Object value) {
+		List<GUIComponent> parsed = new ArrayList<>();
+		List<?> entries = asList(value);
+		for (int i = 0; i < entries.size(); i++) {
+			if (!(entries.get(i) instanceof Map<?, ?> map))
+				continue;
+
+			String text = toString(firstValue(map, "text", "value", "label", "title"));
+			if (text.isBlank())
+				text = "HUD";
+			String name = componentName(firstValue(map, "name"), "label", i);
+			int x = toInt(firstValue(map, "x"), 213);
+			int y = toInt(firstValue(map, "y"), 10 + i * 10);
+			Color color = toColor(firstValue(map, "color", "colour"));
+			Object shadowValue = firstValue(map, "shadow", "hasShadow");
+			boolean shadow = shadowValue == null || toBoolean(shadowValue);
+			Procedure condition = procedureOption(firstValue(map, "condition", "displayCondition"));
+			GUIComponent.AnchorPoint anchor = parseAnchor(firstValue(map, "anchor", "anchorPoint"),
+					GUIComponent.AnchorPoint.TOP_CENTER);
+
+			Label label = new Label(name, x, y, new StringProcedure(null, text), color, shadow, condition, anchor);
+			Object centerValue = firstValue(map, "center", "centerHorizontally");
+			if (centerValue != null && toBoolean(centerValue))
+				label.x -= measureLabelWidth(label, text) / 2;
+			parsed.add(label);
+		}
+		return parsed;
+	}
+
+	/**
+	 * Measures a label when the WYSIWYG font is available. Outside the editor the
+	 * font may not be initialized, so fall back to approximate Minecraft glyph widths.
+	 */
+	private int measureLabelWidth(Label label, String text) {
+		try {
+			int measured = label.getWidth(workspace);
+			if (measured > 0)
+				return measured;
+		} catch (Exception e) {
+			LOG.debug("Falling back to approximate HUD label width: {}", e.getMessage());
+		}
+
+		int width = 0;
+		for (char c : text.toCharArray()) {
+			if (c == ' ')
+				width += 4;
+			else if ("iIljft.,:;!'".indexOf(c) >= 0)
+				width += 3;
+			else
+				width += 6;
+		}
+		return width;
+	}
+
+	/**
+	 * Parses beginner-friendly HUD image definitions into MCreator Image components.
+	 * Texture names refer to screen textures already imported into the workspace.
+	 */
+	private List<GUIComponent> parseHudImages(Object value) {
+		List<GUIComponent> parsed = new ArrayList<>();
+		List<?> entries = asList(value);
+		for (int i = 0; i < entries.size(); i++) {
+			if (!(entries.get(i) instanceof Map<?, ?> map))
+				continue;
+
+			String texture = toString(firstValue(map, "texture", "textureName", "image", "name")).trim();
+			if (texture.isBlank())
+				continue;
+			int slash = Math.max(texture.lastIndexOf('/'), texture.lastIndexOf('\\'));
+			if (slash >= 0)
+				texture = texture.substring(slash + 1);
+			if (!texture.toLowerCase(Locale.ROOT).endsWith(".png"))
+				texture += ".png";
+
+			int x = toInt(firstValue(map, "x"), 10 + i * 20);
+			int y = toInt(firstValue(map, "y"), 10);
+			Object scaleValue = firstValue(map, "use1Xscale", "use1xScale", "use1xscale", "scale1x");
+			boolean use1Xscale = scaleValue == null || toBoolean(scaleValue);
+			Procedure condition = procedureOption(firstValue(map, "condition", "displayCondition"));
+			GUIComponent.AnchorPoint anchor = parseAnchor(firstValue(map, "anchor", "anchorPoint"),
+					GUIComponent.AnchorPoint.TOP_LEFT);
+
+			Image image = new Image(x, y, texture, use1Xscale, condition, anchor);
+			Object centerValue = firstValue(map, "center", "centerHorizontally");
+			if (centerValue != null && toBoolean(centerValue)) {
+				int width = image.getWidth(workspace);
+				if (width > 0)
+					image.x -= width / 2;
+			}
+			parsed.add(image);
+		}
+		return parsed;
+	}
+
+	private List<?> asList(Object value) {
+		if (value instanceof List<?> list)
+			return list;
+		if (value instanceof Map<?, ?>)
+			return List.of(value);
+		return List.of();
+	}
+
+	private Object firstValue(Map<?, ?> map, String... keys) {
+		for (String key : keys) {
+			if (map.containsKey(key))
+				return map.get(key);
+		}
+		for (Map.Entry<?, ?> entry : map.entrySet()) {
+			for (String key : keys) {
+				if (entry.getKey() instanceof String actual && actual.equalsIgnoreCase(key))
+					return entry.getValue();
+			}
+		}
+		return null;
+	}
+
+	private String componentName(Object requested, String prefix, int index) {
+		String name = toString(requested).trim();
+		if (name.isEmpty())
+			name = prefix + (index + 1);
+		name = name.replaceAll("[^A-Za-z0-9_]", "_").toLowerCase(Locale.ROOT);
+		return name.isEmpty() ? prefix + (index + 1) : name;
+	}
+
+	private Procedure procedureOption(Object value) {
+		String procedure = toString(value).trim();
+		return new Procedure(procedure.isEmpty() ? null : procedure);
+	}
+
+	private GUIComponent.AnchorPoint parseAnchor(Object value, GUIComponent.AnchorPoint fallback) {
+		if (value == null)
+			return fallback;
+		String normalized = String.valueOf(value).trim().toUpperCase(Locale.ROOT)
+				.replaceAll("[^A-Z0-9]+", "_");
+		try {
+			return GUIComponent.AnchorPoint.valueOf(normalized);
+		} catch (Exception e) {
+			LOG.warn("Unknown GUI anchor '{}', using {}", value, fallback);
+			return fallback;
+		}
 	}
 
 	private GridSettings parseGridSettings(Object value) {
