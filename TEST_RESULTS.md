@@ -793,6 +793,7 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/docs
 | Plugin/launcher load | feature ZIP installed, MCreator/launcher restarted on GPU `:0` | PASS; plugin health reports workspace loaded on `:5175`; launcher health reports `mcreatorRunning=true`, `pluginReady=true`, `pluginWorkspace=loaded` |
 | Tool catalog smoke | `python3 scripts/mcp_test.py list` | PASS; 182 tools, no duplicate names, no malformed schemas (`/tmp/docs-tools-list.txt`) |
 | Resources smoke | `python3 scripts/mcp_test.py resources` | PASS; all three workspace resources read successfully (`/tmp/docs-resources.txt`) |
+| Review-fix probes | `CollisionProbe` partial-update/baseTexture/duplicate-label checks at `6921faa` | PASS; labels-only update retained the image, bare texture generated `void_hud_orb.png`, duplicate names generated `same` and `same_2` keys |
 | Documentation/schema audit | compare `MCP_FUNCTIONS.md` sections/parameters against live `tools/list` schemas | PASS; 182 live unique tools, 0 missing docs, 0 stale docs, 0 parameter-name or required-flag mismatches (`/tmp/docs_schema_audit.txt`) |
 | Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_docs.json python3 -u scripts/mcp_test.py matrix` | PASS; 119 ok, 61 expected validation/prerequisite errors, 2 intentional skips across all 182 tools; isolated probe `/tmp/mcp_matrix_probe_feie2apa` |
 | Diagnostics | `generateTestReport`, `diagnoseBuildErrors` | PASS; report `errors=0`; diagnostics `errorCount=0` (`/tmp/docs-final-diagnostics.txt`) |
@@ -821,6 +822,7 @@ Environment: same Ubuntu/NVIDIA MCreator environment; feature branch `devin/hud-
 | Visual proof | ffmpeg x11grab on GPU display `:0` | PASS; `/home/ubuntu/MCreatorWorkspaces/hud_showcase/run/logs/evidence/hud_overlay_final_20261206.mp4` is h264, 1920x1080, 60 fps, ffprobe duration 301.7 seconds; screenshot shows both orb icons plus centered title/status HUD text |
 | Diagnostics | `generateTestReport`, `diagnoseBuildErrors` | PASS; diagnostics `errorCount=0` after final verification (`/tmp/hud-final-diagnostics.json`); report has no error entries, only vanilla command ambiguity warnings |
 | Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_hud_final.json python3 -u scripts/mcp_test.py matrix` | PASS; 120 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 183 tools; `createHudOverlay` passed positively; no prior baseline file survived the VM `/tmp` cleanup |
+| Review-fix probes | `CollisionProbe` partial-update/baseTexture/duplicate-label checks at `6921faa` | PASS; labels-only update retained the image, bare texture generated `void_hud_orb.png`, duplicate names generated `same` and `same_2` keys |
 | Documentation/schema audit | compare `MCP_FUNCTIONS.md` sections/parameters against live `tools/list` schemas | PASS; 183 live tools, 183 documented tools, 0 missing/stale docs, 0 parameter mismatches (`/tmp/hud_schema_audit.txt`) |
 | Whitespace validation | `git diff --check` | PASS |
 

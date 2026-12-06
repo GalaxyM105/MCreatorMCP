@@ -181,6 +181,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 ## Custom geometry verification snapshot
 - Final scenario: `void_geometry_final2`; display `:0`; `usingXvfbFallback=false`; `serverReady=true`; `clientLoaded=true`; `clientJoinedServer=true`; `videoRecorded=true`.
 - Video: `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_geometry_final2_20261205_124337.mp4`; screenshot `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_geometry_final2.png`; ffmpeg log `/home/ubuntu/MCreatorWorkspaces/boss_showcase/run/logs/evidence/void_geometry_final2_20261205_124337_ffmpeg.log`.
+- Review fix `6921faa`: partial HUD updates preserve existing components, bare `baseTexture` names normalize to `.png`, and duplicate label names receive unique localization keys; compile passed and live probes confirmed all three cases.
 - Positive MCP checks: keyed `importModel`, recursive `listModels`, `importAnimation` with explicit overwrite, custom entity `updateElementProperties`, regeneration/build, `verifyInWorld`, `generateTestReport`, and `diagnoseBuildErrors`.
 
 ## Custom geometry review-fix verification
@@ -274,6 +275,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Final scenario: `hud_overlay_final`; display `:0`; `usingXvfbFallback=false`; video duration reported by recorder 302.004 seconds.
 - RCON setup responses: `time set 1000 -> Set minecraft:overworld to 1000 tick(s)`; `weather clear -> Set the weather to clear`; `setworldspawn 0 -60 0 -> Set the world spawn point to 0, -60, 0 [0.0]`.
 - Post-join responses include `Applied effect Night Vision to Dev` and `Showing new actionbar title for Dev`.
+- Review fix `6921faa`: partial HUD updates preserve existing components, bare `baseTexture` names normalize to `.png`, and duplicate label names receive unique localization keys; compile passed and live probes confirmed all three cases.
 - Positive MCP checks: `createHudOverlay`, `importTexture`, `updateElementProperties` with centered labels/images, `regenerateCode`, `buildWorkspace`, `verifyInWorld`, `generateTestReport`, and `diagnoseBuildErrors`.
 
 ## Prioritized backlog
