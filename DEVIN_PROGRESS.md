@@ -1,7 +1,7 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. Generator-default JAR detection is merged. The custom Void dimension showcase is merged. The beginner-friendly documentation/comment-quality pass is merged; continue remaining backlog work on new feature branches off `devin-main`.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. Generator-default JAR detection is merged. The custom Void dimension showcase is merged. The beginner-friendly documentation/comment-quality pass is merged. The HUD overlay showcase is implemented on `devin/hud-overlay-showcase`; all seven merge gates are green locally and the PR/review/merge step is next.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
@@ -259,6 +259,23 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Java documentation covers the plugin lifecycle, MCP request routing, workspace rebinding/EDT rules, element creation/regeneration, model import storage keys, property normalization, generator mappings, blockstate subtypes, RCON verification, GPU display handling, and the phases of `verifyInWorld`.
 
 
+## HUD overlay gate results
+| Gate | Result | Evidence |
+|------|--------|----------|
+| BUILD | PASS | `./gradlew jar` succeeds at `17d79b7`; no errors or Java compilation warnings observed |
+| PLUGIN LOAD | PASS | MCreator restarted with final plugin ZIP on GPU `:0`; 183 plugin tools on `:5175`; no duplicate/malformed schemas; no plugin startup exceptions observed |
+| REGRESSION | PASS | `/tmp/mcp_matrix_results_hud_final.json`: 120 ok, 61 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 183 tools; `createHudOverlay` passed positively; no prior baseline file survived the VM `/tmp` cleanup |
+| FEATURE VERIFICATION | PASS | `createHudOverlay`/`updateElementProperties` created `VoidHud`; generated `VoidHudOverlay.java`; workspace built `modid-1.0.jar` (SHA-256 `1d28e12a4820cccb862ae3ede98d21ad4cc7f578a2361e1b24002c39b0dc9a3e`); `verifyInWorld` returned `serverReady=true`, `clientLoaded=true`, `clientJoinedServer=true`, `videoRecorded=true`; RCON `list` response `There are 1 of a max of 20 players online: Dev` |
+| VISUAL PROOF | PASS | `/home/ubuntu/MCreatorWorkspaces/hud_showcase/run/logs/evidence/hud_overlay_final_20261206.mp4`: h264, 1920x1080, 60 fps, ffprobe duration 301.7 seconds; screenshot `/home/ubuntu/MCreatorWorkspaces/hud_showcase/run/logs/evidence/hud_overlay_final_20261206.png` shows both orb images and centered HUD labels |
+| DIAGNOSTICS CLEAN | PASS | `generateTestReport` reports no errors and `diagnoseBuildErrors` reports `errorCount=0` after regeneration/build |
+| DOCS | PASS | `README.md`, `MCP_FUNCTIONS.md`, `TEST_RESULTS.md`, and `docs/ARCHITECTURE.md` updated on the feature branch; schema audit found 183 live/documented tools and 0 mismatches |
+
+## HUD verification snapshot
+- Final scenario: `hud_overlay_final`; display `:0`; `usingXvfbFallback=false`; video duration reported by recorder 302.004 seconds.
+- RCON setup responses: `time set 1000 -> Set minecraft:overworld to 1000 tick(s)`; `weather clear -> Set the weather to clear`; `setworldspawn 0 -60 0 -> Set the world spawn point to 0, -60, 0 [0.0]`.
+- Post-join responses include `Applied effect Night Vision to Dev` and `Showing new actionbar title for Dev`.
+- Positive MCP checks: `createHudOverlay`, `importTexture`, `updateElementProperties` with centered labels/images, `regenerateCode`, `buildWorkspace`, `verifyInWorld`, `generateTestReport`, and `diagnoseBuildErrors`.
+
 ## Prioritized backlog
-1. Add broader visible-mod showcases: custom blocks/items with recipes, dimensions, and overlays/GUIs.
+1. Add broader visible-mod showcases: custom blocks/items with recipes and interactive GUI screens.
 2. Expand matrix fixtures further so more generic prerequisite-error probes can become positive end-to-end checks.

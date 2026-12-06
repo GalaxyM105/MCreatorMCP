@@ -2,7 +2,7 @@
 
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
-- **Total tools:** 182
+- **Total tools:** 183
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -331,6 +331,27 @@ No parameters.
 
 **Verification:** Registered and exercised as part of the `MCPTtest7` workspace build/regenerate/runServer cycle; no isolated table entry recorded.
 
+
+### `createHudOverlay`
+
+**Description:** Create a visible in-game HUD overlay with simple labels and screen images
+
+**Parameters:**
+- `elementName` (`string`, required) — Name of the new overlay element
+- `text` (`string`, optional) — Convenience text for one centered HUD label
+- `x` (`integer`, optional) — Label X position in MCreator's 427x240 design grid
+- `y` (`integer`, optional) — Label Y position in MCreator's 427x240 design grid
+- `anchor` (`string`, optional) — Anchor point such as `TOP_LEFT`, `TOP_CENTER`, `CENTER`, or `BOTTOM_RIGHT`
+- `color` (`string`, optional) — Label color as `#RRGGBB`, `0xRRGGBB`, or a decimal RGB integer
+- `shadow` (`boolean`, optional) — Draw the convenience label with a shadow
+- `labels` (`array`, optional) — List of label objects: `text`, `x`, `y`, `anchor`, `color`, `shadow`, `center`, optional `condition`/`name`
+- `images` (`array`, optional) — List of image objects: `texture`, `x`, `y`, `anchor`, `use1Xscale`, `center`, optional `condition`
+- `baseTexture` (`string`, optional) — Optional fullscreen screen texture for the overlay
+- `priority` (`string`, optional) — Overlay render priority (default `NORMAL`)
+- `overlayTarget` (`string`, optional) — Overlay target screen (default `Ingame`)
+- `displayCondition` (`string`, optional) — Optional procedure element controlling whether the whole overlay renders
+
+**Verification:** **Test:** `elementName=VoidHud` in `/home/ubuntu/MCreatorWorkspaces/hud_showcase` with two centered labels and two `void_hud_orb` screen images — **Result:** generated `VoidHudOverlay.java`, localization entries, and a compiling mod; in-world GPU verification evidence is recorded in `TEST_RESULTS.md`
 
 ## Typed Element Creation — Java Edition
 
