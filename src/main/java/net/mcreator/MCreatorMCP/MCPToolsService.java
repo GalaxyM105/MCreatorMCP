@@ -886,8 +886,8 @@ public class MCPToolsService {
 
                     workspace.getModElementManager().storeModElement(generatableElement);
                 } catch (Exception e) {
-                    LOG.warn("Could not instantiate generatable element for type {}: {}", finalType.getRegistryName(),
-                            e.getMessage());
+                    throw new IllegalStateException("Could not instantiate generatable element for type "
+                            + finalType.getRegistryName() + ": " + e.getMessage(), e);
                 }
 
                 workspace.addModElement(element);
