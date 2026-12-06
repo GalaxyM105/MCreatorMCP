@@ -471,54 +471,51 @@ public class McpElementPropertyApplier {
 				else if (ge instanceof Overlay o && o.components != null)
 					list.addAll(o.components);
 
-				Set<String> usedNames = collectComponentNames(list);
-				if (hudLabels != null) {
-					if (components == null)
+				if (components == null) {
+					if (hudLabels != null)
 						list.removeIf(component -> component instanceof Label);
-					list.addAll(ge instanceof GUI ? parseInteractiveGuiLabels(hudLabels, usedNames) : parseHudLabels(hudLabels));
-				}
-				if (hudImages != null) {
-					if (components == null)
+					if (hudImages != null)
 						list.removeIf(component -> component instanceof Image);
-					list.addAll(ge instanceof GUI ? parseInteractiveGuiImages(hudImages) : parseHudImages(hudImages));
+					if (ge instanceof GUI) {
+						if (guiButtons != null)
+							list.removeIf(component -> component instanceof Button);
+						if (guiImageButtons != null)
+							list.removeIf(component -> component instanceof ImageButton);
+						if (guiInputSlots != null)
+							list.removeIf(component -> component instanceof InputSlot);
+						if (guiOutputSlots != null)
+							list.removeIf(component -> component instanceof OutputSlot);
+						if (guiTextFields != null)
+							list.removeIf(component -> component instanceof TextField);
+						if (guiCheckboxes != null)
+							list.removeIf(component -> component instanceof Checkbox);
+					}
 				}
+
+				Set<String> usedNames = collectComponentNames(list);
+				Set<Integer> usedSlotIds = collectSlotIds(list);
+				AtomicInteger nextSlotId = new AtomicInteger(0);
+				while (usedSlotIds.contains(nextSlotId.get()))
+					nextSlotId.incrementAndGet();
+
+				if (hudLabels != null)
+					list.addAll(ge instanceof GUI ? parseInteractiveGuiLabels(hudLabels, usedNames) : parseHudLabels(hudLabels));
+				if (hudImages != null)
+					list.addAll(ge instanceof GUI ? parseInteractiveGuiImages(hudImages) : parseHudImages(hudImages));
 
 				if (ge instanceof GUI) {
-					Set<Integer> usedSlotIds = collectSlotIds(list);
-					AtomicInteger nextSlotId = new AtomicInteger(0);
-					while (usedSlotIds.contains(nextSlotId.get()))
-						nextSlotId.incrementAndGet();
-
-					if (guiButtons != null) {
-						if (components == null)
-							list.removeIf(component -> component instanceof Button);
+					if (guiButtons != null)
 						list.addAll(parseInteractiveButtons(guiButtons, usedNames));
-					}
-					if (guiImageButtons != null) {
-						if (components == null)
-							list.removeIf(component -> component instanceof ImageButton);
+					if (guiImageButtons != null)
 						list.addAll(parseInteractiveImageButtons(guiImageButtons, usedNames));
-					}
-					if (guiInputSlots != null) {
-						if (components == null)
-							list.removeIf(component -> component instanceof InputSlot);
+					if (guiInputSlots != null)
 						list.addAll(parseInteractiveInputSlots(guiInputSlots, usedSlotIds, nextSlotId));
-					}
-					if (guiOutputSlots != null) {
-						if (components == null)
-							list.removeIf(component -> component instanceof OutputSlot);
+					if (guiOutputSlots != null)
 						list.addAll(parseInteractiveOutputSlots(guiOutputSlots, usedSlotIds, nextSlotId));
-					}
-					if (guiTextFields != null) {
-						if (components == null)
-							list.removeIf(component -> component instanceof TextField);
+					if (guiTextFields != null)
 						list.addAll(parseInteractiveTextFields(guiTextFields, usedNames));
-					}
-					if (guiCheckboxes != null) {
-						if (components == null)
-							list.removeIf(component -> component instanceof Checkbox);
+					if (guiCheckboxes != null)
 						list.addAll(parseInteractiveCheckboxes(guiCheckboxes, usedNames));
-					}
 				}
 				if (ge instanceof GUI g)
 					g.components = list;
