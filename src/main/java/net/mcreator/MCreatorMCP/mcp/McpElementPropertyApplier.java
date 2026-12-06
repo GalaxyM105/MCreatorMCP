@@ -462,11 +462,13 @@ public class McpElementPropertyApplier {
 				else if (ge instanceof Overlay o && o.components != null)
 					list.addAll(o.components);
 				if (hudLabels != null) {
-					list.removeIf(component -> component instanceof Label);
+					if (components == null)
+						list.removeIf(component -> component instanceof Label);
 					list.addAll(parseHudLabels(hudLabels));
 				}
 				if (hudImages != null) {
-					list.removeIf(component -> component instanceof Image);
+					if (components == null)
+						list.removeIf(component -> component instanceof Image);
 					list.addAll(parseHudImages(hudImages));
 				}
 				if (ge instanceof GUI g)
