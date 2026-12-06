@@ -271,7 +271,12 @@ def cmd_matrix():
             elif name == "openWorkspace":
                 args["workspacePath"] = os.path.join(PROBE_ROOT, "missing_workspace_probe")
             try:
-                r = call_tool(name, args)
+                # Composite lifecycle tools can legitimately regenerate dozens of
+                # intentionally varied matrix elements before reaching a validation
+                # failure. Give them enough time to return their real result instead
+                # of turning a slow expected error into an RPC timeout exception.
+                timeout = 420 if name == "runCIBuild" else 120
+                r = call_tool(name, args, timeout=timeout)
             except Exception as e:
                 r = {"status": "exception", "detail": str(e)}
             if name in {"openWorkspace", "createWorkspace"} and r.get("status") == "ok":

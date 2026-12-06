@@ -32,17 +32,20 @@ A lightweight Model Context Protocol (MCP) server implementation for MCreator th
 
 ### Prerequisites
 - Java 25 (the bundled MCreator JDK is sufficient)
-- MCreator 2026.2 or compatible 2026.x install
+- Latest stable MCreator 2026.x install (use `scripts/install_latest_mcreator.sh`; currently verified with 2026.3.49611)
 - Git (for development)
 
 ### Installation
 
-1. **Download/Build the Plugin**:
+1. **Install the latest stable MCreator and build the plugin**:
    ```bash
    git clone <repository-url>
    cd MCreatorMCP1
+   scripts/install_latest_mcreator.sh
    ./gradlew jar
    ```
+
+   The build reads `lib/mcreator.jar` from `/home/ubuntu/repos/mcreator-current` and writes the matching MCreator major version into the packaged plugin metadata.
 
 2. **Install Plugin**:
    - Copy `build/libs/MCreatorMCP.zip` to your MCreator plugins folder

@@ -155,12 +155,11 @@ public class MCreatorMCP extends JavaPlugin {
             stdioTransport.start();
 
             LOG.info("MCP server started successfully");
-            showInfoDialog("MCP Server Started", 
-                "MCP server is running:\n" +
-                "HTTP: http://localhost:" + httpPort + "/mcp\n" +
-                "SSE (legacy): http://localhost:" + httpPort + "/mcp/sse\n" +
-                "Stdio: Available for traditional MCP clients\n" +
-                "Health: http://localhost:" + httpPort + "/health");
+            // Do not open a modal here. Workspace open/create restarts this server,
+            // and a modal dialog blocks MCreator's EDT and unattended MCP automation.
+            // Users can still request the same information through the MCP Status menu action.
+            LOG.info("MCP endpoints: HTTP=http://localhost:{}/mcp SSE=http://localhost:{}/mcp/sse Health=http://localhost:{}/health",
+                    httpPort, httpPort, httpPort);
 
         } catch (IOException e) {
             LOG.error("Failed to start MCP server", e);

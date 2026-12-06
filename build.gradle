@@ -1,5 +1,3 @@
-import groovy.json.JsonSlurper
-
 import org.gradle.api.file.DuplicatesStrategy
 
 plugins {
@@ -12,8 +10,26 @@ repositories {
     flatDir { dirs mcreator_path + '/lib' }
 }
 
+
+// Read the exact MCreator major version from the installation used for compilation.
+// Plugin compatibility is intentionally tied to the verified installed version; the
+// latest-stable startup workflow rebuilds the plugin whenever MCreator is upgraded.
+def mcreatorMajorVersion = {
+    def manifestFile = new File(mcreator_path + '/lib/mcreator.jar')
+    java.util.jar.JarFile jar = new java.util.jar.JarFile(manifestFile)
+    try {
+        String major = jar.manifest.mainAttributes.getValue('MCreator-Version')
+        if (!major)
+            throw new GradleException('MCreator-Version missing from ' + manifestFile)
+        String[] parts = major.split('\\.')
+        return parts[0].toLong() * 1000L + parts[1].toLong()
+    } finally {
+        jar.close()
+    }
+}()
+
 group = 'net.mcreator.MCreatorMCP'
-version = new JsonSlurper().parse(file('src/main/resources/plugin.json'))['info']['version']
+version = (file('src/main/resources/plugin.json').text =~ /\"version\"\s*:\s*\"([^\"]+)\"/)[0][1]
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
@@ -38,6 +54,13 @@ dependencies {
 
 test {
     useJUnitPlatform()
+}
+
+processResources {
+    inputs.property('mcreatorSupportedVersion', mcreatorMajorVersion)
+    filesMatching('plugin.json') {
+        expand(mcreatorSupportedVersion: mcreatorMajorVersion)
+    }
 }
 
 tasks.jar {

@@ -37,3 +37,6 @@ run/logs/evidence/
 /.idea/runConfigurations.xml
 
 ./MCreator/
+# Python/cache-warmer local artifacts
+__pycache__/
+test-workspace/

@@ -1,6 +1,6 @@
 # MCreatorMCP Tool Catalog
 
-This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
+This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Total tools:** 184
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
@@ -43,7 +43,7 @@ This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by
 - `workspacePath` (`string`, required) — Folder where the workspace should be created
 - `modid` (`string`, required) — Mod ID (lowercase letters, numbers, and underscores)
 - `modName` (`string`, optional) — Display name (defaults to modid)
-- `generator` (`string`, optional) — Generator name (default neoforge-26.1.2)
+- `generator` (`string`, optional) — Generator name (default: newest NeoForge generator available in the running MCreator install)
 - `packageName` (`string`, optional) — Java package (default net.mcreator.<modid>)
 - `version` (`string`, optional) — Mod version (default 1.0.0)
 - `author` (`string`, optional) — Author name

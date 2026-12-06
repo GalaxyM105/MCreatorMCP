@@ -64,19 +64,48 @@ def _pid_from_ps():
     return None
 
 
+def _mcreator_sort_key(path):
+    """Sort MCreatorYYYYM-style installs with newer release numbers first."""
+    match = re.match(r"MCreator(\d{4})(\d+)$", path.name)
+    if not match:
+        return (-1, -1, str(path))
+    return (int(match.group(1)), int(match.group(2)), str(path))
+
+
+def _iter_install_candidates():
+    """Yield valid MCreator installs, preferring the current-release symlink."""
+    roots = [Path("/home/ubuntu/repos"), Path("/opt"), Path.home()]
+    seen = set()
+    for root in roots:
+        for cand in [root / "mcreator-current", root / "MCreator20262"]:
+            try:
+                resolved = cand.resolve()
+            except Exception:
+                resolved = cand
+            if (cand / "mcreator.sh").is_file() and str(resolved) not in seen:
+                seen.add(str(resolved))
+                yield cand
+    versioned = []
+    for root in roots:
+        if root.is_dir():
+            versioned.extend(p for p in root.glob("MCreator*") if p.is_dir())
+    for cand in sorted(versioned, key=_mcreator_sort_key, reverse=True):
+        try:
+            resolved = cand.resolve()
+        except Exception:
+            resolved = cand
+        if (cand / "mcreator.sh").is_file() and str(resolved) not in seen:
+            seen.add(str(resolved))
+            yield cand
+
+
 def _default_install_path():
-    """Try to find a MCreator installation on this machine."""
-    candidates = [
-        "/home/ubuntu/repos/MCreator20262",
-        "/opt/MCreator20262",
-        str(Path.home() / "MCreator20262"),
-    ]
-    for path in candidates:
-        if os.path.isfile(os.path.join(path, "mcreator.sh")):
-            return path
-    home = Path.home()
-    for p in home.glob("MCreator*/mcreator.sh"):
-        return str(p.parent)
+    """Try to find the newest MCreator installation on this machine."""
+    env_path = os.environ.get("MCREATOR_HOME")
+    if env_path and os.path.isfile(os.path.join(env_path, "mcreator.sh")):
+        return env_path
+    for path in _iter_install_candidates():
+        return str(path)
     return None
 
 
@@ -278,18 +307,8 @@ class LauncherTools:
     @staticmethod
     def list_installations(_arguments):
         installs = []
-        home = Path.home()
-        candidates = [
-            Path("/home/ubuntu/repos/MCreator20262"),
-            Path("/opt/MCreator20262"),
-            home / "MCreator20262",
-        ]
-        for cand in candidates:
-            if (cand / "mcreator.sh").is_file():
-                installs.append({"path": str(cand), "version": _read_version(cand)})
-        for cand in home.glob("MCreator*"):
-            if cand.is_dir() and (cand / "mcreator.sh").is_file():
-                installs.append({"path": str(cand), "version": _read_version(cand)})
+        for cand in _iter_install_candidates():
+            installs.append({"path": str(cand), "version": _read_version(cand)})
         return installs
 
     @staticmethod
@@ -333,6 +352,23 @@ def _read_version(install_path):
         m = re.search(r"mcreator.version=([^\s]+)", text)
         if m:
             return m.group(1)
+    except Exception:
+        pass
+    marker = Path(install_path) / ".mcreator-mcp-install-version"
+    try:
+        tag = marker.read_text().strip()
+        if tag:
+            return tag
+    except Exception:
+        pass
+    try:
+        import zipfile
+        with zipfile.ZipFile(Path(install_path) / "lib" / "mcreator.jar") as jar:
+            manifest = jar.read("META-INF/MANIFEST.MF").decode("utf-8", "replace")
+        major = re.search(r"^MCreator-Version:\s*([^\r\n]+)", manifest, re.M)
+        build = re.search(r"^Build-Date:\s*([^\r\n]+)", manifest, re.M)
+        if major and build:
+            return major.group(1).strip() + "." + build.group(1).strip()
     except Exception:
         pass
     return "unknown"
