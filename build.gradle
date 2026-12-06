@@ -57,6 +57,7 @@ test {
 }
 
 processResources {
+    inputs.property('mcreatorSupportedVersion', mcreatorMajorVersion)
     filesMatching('plugin.json') {
         expand(mcreatorSupportedVersion: mcreatorMajorVersion)
     }
