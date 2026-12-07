@@ -10,7 +10,7 @@ Workspace used: `MCPTtest7` (Neoforge 1.21.1 generator, mod id `mcptest7`). `MCP
 - Health endpoint: `http://localhost:5175/health`
 
 
-> **Current-state note (documentation audit, 2026-12-05):** entries in this file are historical phase records. Tool counts and display behavior in older phases reflect the implementation at that time. The current plugin exposes 183 tools; current visual verification uses the real configured Xorg/NVIDIA display (normally `:0`) rather than routine Xvfb verification, and client evidence requirements are documented in `README.md` and `docs/ARCHITECTURE.md`. Historical results below are preserved as evidence of what was tested then, not edited retroactively.
+> **Current-state note (documentation audit, 2026-12-05):** entries in this file are historical phase records. Tool counts and display behavior in older phases reflect the implementation at that time. The current legacy endpoint exposes 184 tools and the built-in MCP bridge exposes 34 extension tools; current visual verification uses the real configured Xorg/NVIDIA display (normally `:0`) rather than routine Xvfb verification, and client evidence requirements are documented in `README.md` and `docs/ARCHITECTURE.md`. Historical results below are preserved as evidence of what was tested then, not edited retroactively.
 
 ## Tool Count
 `tools/list` returned **178 tools** after Phase 9 (Phase 8 features plus `exportElement`/`importElement`, `cloneElements`/`renameElements`/`deleteElements`/`searchAndReplace`, `addGradleDependency`/`editAccessTransformer`/`editServerProperties`, real `generateTextureFromPrompt`, advanced mob AI, full Code element editing, and the expanded procedure-template library).
@@ -1170,3 +1170,22 @@ Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; fea
 | Visual proof | N/A | MCP element lifecycle/text-maintenance infrastructure only; no Minecraft rendering, generated mod content, or visual behavior changed. Prior GPU visual evidence remains applicable. |
 
 Atomicity note: batch clone/rename input validation happens before mutation, including target-name and same-type registry collisions. Execution rollback removes completed clones or reverse-renames completed renames where possible. Successful rollback restores the pre-batch localization snapshot; incomplete rollback is reported explicitly and does not discard live localization state needed by elements that could not be rolled back.
+
+
+## Phase 38 — Built-in MCP Validation and Code Regeneration Bridge (2026-12-07 UTC)
+
+Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; feature branch `devin/1796669296-builtin-maintenance-tools`; verification workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`; isolated final matrix workspace recorded in `/tmp/maintenance-final5-matrix.log`. No Minecraft mod/runtime visual behavior changed.
+
+| Check | Method | Result |
+|-------|--------|--------|
+| Unit tests/build | `./gradlew test jar --console=plain` | PASS; `BUILD SUCCESSFUL`; no new warnings relative to the PR #34 baseline (`/tmp/maintenance-final5-build.log`) |
+| Plugin load | install rebuilt ZIP SHA-256 `428e050d43926138ca00332c4a5feec80d6d921ecb655dad4f2dc86f0737ccc0` and restart MCreator on GPU `:0` with the compatibility workspace selected | PASS; plugin loaded with no `MCreatorMCP` exceptions; built-in MCP responds on `localhost:3025` |
+| Built-in bridge enabled | `python3 scripts/test_builtin_mcp_bridge.py --require-workspace` | PASS; 59 total tools, exactly 34 `mcpext_` tools, no legacy duplicates, `elementName` is required for `mcpext_validate_element`, and `mcpext_regenerate_code` is marked destructive (`/tmp/maintenance-final5-bridge.txt`) |
+| Single-element validation | `mcpext_validate_element` positive/missing/corrupted probes | PASS; clean `CompatStone` returned `valid=true`; missing element failed closed; deliberate legacy-corrupted `customDrop=CUSTOM:MissingThing` returned `valid=false` with the invalid reference warning (`/tmp/maintenance-final5-runtime.log`) |
+| Workspace validation regression | `mcpext_validate_workspace` with the same corrupted probe | PASS; workspace-level validation also reported `ValidationWorkspaceProbe: invalid reference CUSTOM:MissingThing in customDrop` and cleanup restored one `CompatStone` (`/tmp/maintenance-final5-workspace-validation.log`) |
+| Headless regeneration | `mcpext_regenerate_code` on the one-element compatibility workspace | PASS; returned `success=true`, `regeneratedCount=1`, `elementCount=1`, empty `regenerationErrors`, `baseGenerationError=null`, and `buildStarted=false`; generated files remained present after regeneration (`/tmp/maintenance-final5-runtime.log`) |
+| Full matrix regression | `MCP_OUT=/tmp/maintenance-final5-matrix.json python3 scripts/mcp_test.py matrix` | PASS; 123 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 184 legacy tools; exact per-tool parity with `/tmp/pr34-final5-matrix.json` (`/tmp/maintenance-final5-matrix-compare.txt`) |
+| Diagnostics | final clean regeneration, legacy `diagnoseBuildErrors`, `generateTestReport`, `listModElements`, plus plugin-error log scan | PASS; `errorCount=0`, `errors=[]`, `generateTestReport` succeeded, zero `MCreatorMCP` plugin error log lines, only `CompatStone` remains, and `workspaceSelected=true` (`/tmp/maintenance-final5-diagnostics.txt`) |
+| Visual proof | N/A | MCP validation/code-maintenance infrastructure only; no Minecraft rendering, generated mod content, or visual behavior changed. Prior GPU visual evidence remains applicable. |
+
+Safety note: canonical `mod_element_definition PATCH` normalizes an invalid block `customDrop` back to empty, so the broken-reference probe deliberately uses the legacy `updateElementProperties` endpoint to create a corrupted in-memory state. That is the class of preexisting/corrupted workspace data the diagnostics extension is intended to detect; it is not a bypass used for normal editing.
