@@ -4,7 +4,6 @@ import net.mcreator.plugin.modapis.ModAPIImplementation;
 import net.mcreator.plugin.modapis.ModAPIManager;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.action.impl.workspace.WorkspaceSettingsAction;
-import net.mcreator.util.diff.GSONCompare;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.settings.WorkspaceSettings;
 import net.mcreator.workspace.settings.WorkspaceSettingsChange;
@@ -17,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -99,7 +99,8 @@ final class BridgeWorkspaceSettings {
                 updatedFields.add("mcreatorDependencies");
             }
 
-            boolean changed = !GSONCompare.deepEquals(newSettings, oldSettings);
+            List<String> changedFields = changedFields(oldSettings, newSettings);
+            boolean changed = !changedFields.isEmpty();
             WorkspaceSettingsChange change = new WorkspaceSettingsChange(newSettings, oldSettings);
             if (changed) {
                 workspace.getHistoryManager().checkpoint("settings_changed");
@@ -109,7 +110,7 @@ final class BridgeWorkspaceSettings {
             }
 
             Map<String, Object> item = new LinkedHashMap<>();
-            item.put("updatedFields", List.copyOf(updatedFields));
+            item.put("updatedFields", List.copyOf(changedFields));
             item.put("changed", changed);
             item.put("refactorNeeded", change.refactorNeeded());
             item.put("packageChanged", change.packagechanged);
@@ -119,6 +120,29 @@ final class BridgeWorkspaceSettings {
             result.set(item);
         });
         return result.get();
+    }
+
+    private static List<String> changedFields(WorkspaceSettings oldSettings, WorkspaceSettings newSettings) {
+        List<String> changed = new ArrayList<>();
+        if (!Objects.equals(oldSettings.getModName(), newSettings.getModName())) changed.add("modName");
+        if (!Objects.equals(oldSettings.getVersion(), newSettings.getVersion())) changed.add("version");
+        if (!Objects.equals(oldSettings.getDescription(), newSettings.getDescription())) changed.add("description");
+        if (!Objects.equals(oldSettings.getAuthor(), newSettings.getAuthor())) changed.add("author");
+        if (!Objects.equals(oldSettings.getWebsiteURL(), newSettings.getWebsiteURL())) changed.add("websiteURL");
+        if (!Objects.equals(oldSettings.getLicense(), newSettings.getLicense())) changed.add("license");
+        if (!Objects.equals(oldSettings.getCredits(), newSettings.getCredits())) changed.add("credits");
+        if (!Objects.equals(oldSettings.getModPicture(), newSettings.getModPicture())) changed.add("modPicture");
+        if (!Objects.equals(oldSettings.getModIcon(), newSettings.getModIcon())) changed.add("modIcon");
+        if (!Objects.equals(oldSettings.getUpdateURL(), newSettings.getUpdateURL())) changed.add("updateURL");
+        if (!Objects.equals(oldSettings.getModElementsPackage(), newSettings.getModElementsPackage())) changed.add("modElementsPackage");
+        if (oldSettings.isServerSideOnly() != newSettings.isServerSideOnly()) changed.add("serverSideOnly");
+        if (!Objects.equals(oldSettings.requiredMods, newSettings.requiredMods)) changed.add("requiredMods");
+        if (!Objects.equals(oldSettings.dependencies, newSettings.dependencies)) changed.add("dependencies");
+        if (!Objects.equals(oldSettings.dependants, newSettings.dependants)) changed.add("dependants");
+        if (!Objects.equals(oldSettings.getMCreatorDependenciesRaw(), newSettings.getMCreatorDependenciesRaw())) {
+            changed.add("mcreatorDependencies");
+        }
+        return changed;
     }
 
     static Map<String, Object> listModApis(Workspace workspace) {
