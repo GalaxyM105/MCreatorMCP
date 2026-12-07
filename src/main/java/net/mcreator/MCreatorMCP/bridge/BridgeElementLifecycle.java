@@ -613,7 +613,7 @@ final class BridgeElementLifecycle {
         if (type == ModElementType.ATTRIBUTE)
             return List.of("Attributes");
         if (type == ModElementType.FEATURE)
-            return List.of("FeatureTypes");
+            return List.of("Features", "FeatureTypes");
         if (type == ModElementType.GAMERULE)
             return List.of("GameRules");
         if (type == ModElementType.KEYBIND)
