@@ -955,7 +955,7 @@ Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; fea
 
 ## Phase 28 — Minimal Built-in MCP Bridge (2026-12-07 UTC)
 
-Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; feature branch `devin/1796619397-builtin-mcp-bridge`; verification workspaces `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat` and the isolated matrix workspace. No Minecraft mod/runtime visual behavior changed.
+Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; feature branch `devin/1796619397-builtin-mcp-bridge` merged in PR #25 as squash commit `a3f095e`; verification workspaces `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat` and the isolated matrix workspace. No Minecraft mod/runtime visual behavior changed.
 
 | Check | Method | Result |
 |-------|--------|--------|
