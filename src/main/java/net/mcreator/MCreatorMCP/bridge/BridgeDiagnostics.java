@@ -21,7 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Read-only workspace diagnostics shared by built-in MCP extension tools.
+ * Workspace diagnostics shared by built-in MCP extension tools.
  */
 final class BridgeDiagnostics {
 
