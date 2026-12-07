@@ -173,6 +173,7 @@ final class BridgeElementLifecycle {
         duplicate.setParentFolder(folderForPath(mcreator, source.getFolderPath()));
         mcreator.getModElementManager().storeModElementPicture(duplicateElement);
         mcreator.getWorkspace().addModElement(duplicate);
+        Map<String, LinkedHashMap<String, String>> localizationSnapshot = snapshotLocalizations(mcreator.getWorkspace());
         try {
             mcreator.getGenerator().generateElement(duplicateElement, true);
             mcreator.getModElementManager().storeModElementPicture(duplicateElement);
@@ -199,6 +200,7 @@ final class BridgeElementLifecycle {
             return result;
         } catch (Exception e) {
             mcreator.getWorkspace().removeModElement(duplicate);
+            restoreLocalizations(mcreator.getWorkspace(), localizationSnapshot);
             ThreadUtil.runOnSwingThreadAndWait(mcreator::reloadWorkspaceTabContents);
             throw e;
         }
@@ -723,6 +725,19 @@ final class BridgeElementLifecycle {
         }
         if (copied)
             mcreator.getWorkspace().markDirty();
+    }
+
+    private static Map<String, LinkedHashMap<String, String>> snapshotLocalizations(Workspace workspace) {
+        Map<String, LinkedHashMap<String, String>> snapshot = new LinkedHashMap<>();
+        workspace.getLanguageMap().forEach((language, entries) -> snapshot.put(language, new LinkedHashMap<>(entries)));
+        return snapshot;
+    }
+
+    private static void restoreLocalizations(Workspace workspace,
+            Map<String, LinkedHashMap<String, String>> snapshot) {
+        workspace.getLanguageMap().clear();
+        snapshot.forEach((language, entries) -> workspace.getLanguageMap().put(language, new LinkedHashMap<>(entries)));
+        workspace.markDirty();
     }
 
     private static List<String> elementSpecificLocalizationKeys(MCreator mcreator, GeneratableElement element) {

@@ -40,6 +40,7 @@ final class BridgeBatchLifecycle {
 
     static Map<String, Object> cloneElements(MCreator mcreator, List<CloneMapping> mappings) throws Exception {
         List<PreparedClone> prepared = prepareCloneMappings(mcreator, mappings);
+        Map<String, LinkedHashMap<String, String>> localizationSnapshot = snapshotLocalizations(mcreator);
         List<ModElement> created = new ArrayList<>();
         List<Map<String, Object>> operations = new ArrayList<>();
         try {
@@ -54,6 +55,7 @@ final class BridgeBatchLifecycle {
             }
         } catch (Exception e) {
             List<String> rollbackErrors = rollbackCreatedElements(mcreator, created);
+            restoreLocalizations(mcreator, localizationSnapshot);
             String message = "Failed to clone elements atomically at " + prepared.get(operations.size()).sourceElementName()
                     + " -> " + prepared.get(operations.size()).targetElementName() + ": " + e.getMessage()
                     + ". Rolled back " + (created.size() - rollbackErrors.size()) + " of " + created.size()
@@ -73,6 +75,7 @@ final class BridgeBatchLifecycle {
 
     static Map<String, Object> renameElements(MCreator mcreator, List<RenameMapping> mappings) throws Exception {
         List<PreparedRename> prepared = prepareRenameMappings(mcreator, mappings);
+        Map<String, LinkedHashMap<String, String>> localizationSnapshot = snapshotLocalizations(mcreator);
         List<PreparedRename> completed = new ArrayList<>();
         List<Map<String, Object>> operations = new ArrayList<>();
         try {
@@ -86,6 +89,7 @@ final class BridgeBatchLifecycle {
             }
         } catch (Exception e) {
             List<String> rollbackErrors = rollbackRenamedElements(mcreator, completed);
+            restoreLocalizations(mcreator, localizationSnapshot);
             String message = "Failed to rename elements atomically at " + prepared.get(operations.size()).sourceElementName()
                     + " -> " + prepared.get(operations.size()).targetElementName() + ": " + e.getMessage()
                     + ". Rolled back " + (completed.size() - rollbackErrors.size()) + " of " + completed.size()
@@ -489,6 +493,21 @@ final class BridgeBatchLifecycle {
         for (String elementName : uniqueNames)
             result.add(BridgeElementLifecycle.requireElement(mcreator, elementName));
         return result;
+    }
+
+    private static Map<String, LinkedHashMap<String, String>> snapshotLocalizations(MCreator mcreator) {
+        Map<String, LinkedHashMap<String, String>> snapshot = new LinkedHashMap<>();
+        mcreator.getWorkspace().getLanguageMap()
+                .forEach((language, entries) -> snapshot.put(language, new LinkedHashMap<>(entries)));
+        return snapshot;
+    }
+
+    private static void restoreLocalizations(MCreator mcreator,
+            Map<String, LinkedHashMap<String, String>> snapshot) {
+        mcreator.getWorkspace().getLanguageMap().clear();
+        snapshot.forEach((language, entries) -> mcreator.getWorkspace().getLanguageMap()
+                .put(language, new LinkedHashMap<>(entries)));
+        mcreator.getWorkspace().markDirty();
     }
 
     private static Map<String, Object> successOperation(String status, String source, String target,
