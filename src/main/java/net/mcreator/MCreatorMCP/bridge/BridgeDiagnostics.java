@@ -22,16 +22,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Workspace diagnostics shared by built-in MCP extension tools.
  */
 final class BridgeDiagnostics {
-
-    private static final Pattern CUSTOM_ELEMENT_REFERENCE = Pattern.compile(
-            "CUSTOM:([A-Z][A-Za-z0-9_]*)(?:[.:][A-Za-z0-9_]+)?(?![A-Za-z0-9_.:])");
 
     private BridgeDiagnostics() {
     }
@@ -49,7 +44,7 @@ final class BridgeDiagnostics {
         List<String> warnings = new ArrayList<>();
         List<String> automaticCorrections = new ArrayList<>();
         validateGeneratableElement(element, warnings, automaticCorrections);
-        validateElementReferences(workspace, element, warnings,
+        validateElementReferences(element, warnings,
                 ReferencesFinder.searchBrokenReferences(workspace).get(element));
 
         Map<String, Object> result = baseValidationResult(warnings, automaticCorrections);
@@ -64,29 +59,17 @@ final class BridgeDiagnostics {
         Map<ModElement, Set<String>> brokenReferences = ReferencesFinder.searchBrokenReferences(workspace);
         for (ModElement element : workspace.getModElements()) {
             validateGeneratableElement(element, warnings, automaticCorrections);
-            validateElementReferences(workspace, element, warnings, brokenReferences.get(element));
+            validateElementReferences(element, warnings, brokenReferences.get(element));
         }
 
         return baseValidationResult(warnings, automaticCorrections);
     }
 
-    private static void validateElementReferences(Workspace workspace, ModElement element, List<String> warnings,
+    private static void validateElementReferences(ModElement element, List<String> warnings,
             Set<String> canonicalBroken) {
         Set<String> brokenReferences = new TreeSet<>();
         if (canonicalBroken != null) {
             brokenReferences.addAll(canonicalBroken);
-        }
-
-        GeneratableElement generatable = element.getGeneratableElement();
-        if (generatable != null) {
-            String json = workspace.getModElementManager().generatableElementToJSON(generatable);
-            Matcher customReferences = CUSTOM_ELEMENT_REFERENCE.matcher(json);
-            while (customReferences.find()) {
-                String referencedName = customReferences.group(1);
-                if (workspace.getModElementByName(referencedName) == null) {
-                    brokenReferences.add(referencedName);
-                }
-            }
         }
 
         for (String brokenReference : brokenReferences) {
