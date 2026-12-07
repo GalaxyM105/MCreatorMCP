@@ -142,8 +142,11 @@ def main():
         failures.append("mcpext_create_workspace does not expose required workspaceFolder/modid")
 
     open_workspace_schema = next((tool for tool in tools if tool.get("name") == "mcpext_open_workspace"), {})
-    if "workspacePath" not in open_workspace_schema.get("inputSchema", {}).get("required", []):
+    open_workspace_input = open_workspace_schema.get("inputSchema", {})
+    if "workspacePath" not in open_workspace_input.get("required", []):
         failures.append("mcpext_open_workspace does not expose required workspacePath")
+    if "focus" in open_workspace_input.get("properties", {}):
+        failures.append("mcpext_open_workspace exposes unsupported focus option")
 
     restore_schema = next((tool for tool in tools if tool.get("name") == "mcpext_restore_backup"), {})
     if restore_schema.get("annotations", {}).get("destructiveHint") is not True:
