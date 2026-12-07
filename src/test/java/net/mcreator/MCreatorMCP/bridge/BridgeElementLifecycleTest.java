@@ -15,4 +15,15 @@ class BridgeElementLifecycleTest {
                 BridgeElementLifecycle.replaceLastOccurrence(
                         "item.testmod.splash_stone.description_0", "splash_stone", "renamed_stone"));
     }
+
+
+    @Test
+    void resourceLocationReplacementRetargetsExactAndGeneratedPathReferences() {
+        String input = "name=compat20263:stone sequence=compat20263:blocks/stone model=compat20263:item/stone "
+                + "vanilla=minecraft:stone longer=compat20263:stone_bricks nested=compat20263:block/stone_slab";
+        String expected = "name=compat20263:dirt sequence=compat20263:blocks/dirt model=compat20263:item/dirt "
+                + "vanilla=minecraft:stone longer=compat20263:stone_bricks nested=compat20263:block/stone_slab";
+        assertEquals(expected,
+                BridgeElementLifecycle.replaceResourceLocations(input, "compat20263", "stone", "dirt"));
+    }
 }

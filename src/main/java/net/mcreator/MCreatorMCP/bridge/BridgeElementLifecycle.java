@@ -338,6 +338,20 @@ final class BridgeElementLifecycle {
                 mcreator.getWorkspace().getFoldersRoot());
     }
 
+    static String replaceResourceLocations(String content, String namespace, String originalRegistryName,
+            String duplicateRegistryName) {
+        Pattern resourceLocation = Pattern.compile("(?<![a-z0-9_])" + Pattern.quote(namespace)
+                + ":((?:[a-z0-9_.-]+/)*)" + Pattern.quote(originalRegistryName) + "(?![a-z0-9_./-])");
+        Matcher matcher = resourceLocation.matcher(content);
+        StringBuffer replaced = new StringBuffer();
+        while (matcher.find()) {
+            matcher.appendReplacement(replaced,
+                    Matcher.quoteReplacement(namespace + ":" + matcher.group(1) + duplicateRegistryName));
+        }
+        matcher.appendTail(replaced);
+        return replaced.toString();
+    }
+
     private static String readTextFileOrNull(File file) {
         if (!file.isFile() || file.length() > 10 * 1024 * 1024)
             return null;
@@ -433,17 +447,16 @@ final class BridgeElementLifecycle {
 
         List<Map.Entry<String, String>> replacements = identifierReplacements.entrySet().stream()
                 .sorted((a, b) -> Integer.compare(b.getKey().length(), a.getKey().length())).toList();
-        String originalResourceLocation = original.getModElement().getWorkspaceSettings().getModID() + ":"
-                + original.getModElement().getRegistryName();
-        String duplicateResourceLocation = duplicate.getModElement().getWorkspaceSettings().getModID() + ":"
-                + duplicate.getModElement().getRegistryName();
+        String modid = original.getModElement().getWorkspaceSettings().getModID();
+        String originalRegistryName = original.getModElement().getRegistryName();
+        String duplicateRegistryName = duplicate.getModElement().getRegistryName();
 
         for (Map.Entry<File, File> pair : filePairs.entrySet()) {
             File originalFile = pair.getKey();
             File duplicateFile = pair.getValue();
             String content = readTextFileOrNull(originalFile);
             if (content != null) {
-                content = content.replace(originalResourceLocation, duplicateResourceLocation);
+                content = replaceResourceLocations(content, modid, originalRegistryName, duplicateRegistryName);
                 if (originalFile.getName().endsWith(".java") && duplicateFile.getName().endsWith(".java")) {
                     for (Map.Entry<String, String> replacement : replacements) {
                         content = content.replaceAll("\\b" + Pattern.quote(replacement.getKey()) + "\\b",
