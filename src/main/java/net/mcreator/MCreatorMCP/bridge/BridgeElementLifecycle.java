@@ -422,9 +422,6 @@ final class BridgeElementLifecycle {
             }
         }
 
-        identifierReplacements.putIfAbsent(original.getModElement().getName(), duplicate.getModElement().getName());
-        identifierReplacements.putIfAbsent(original.getModElement().getRegistryNameUpper(),
-                duplicate.getModElement().getRegistryNameUpper());
         List<Map.Entry<String, String>> replacements = identifierReplacements.entrySet().stream()
                 .sorted((a, b) -> Integer.compare(b.getKey().length(), a.getKey().length())).toList();
         String originalResourceLocation = original.getModElement().getWorkspaceSettings().getModID() + ":"
