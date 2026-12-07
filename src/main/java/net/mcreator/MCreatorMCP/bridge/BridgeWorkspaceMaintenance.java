@@ -4,7 +4,6 @@ import net.mcreator.element.GeneratableElement;
 import net.mcreator.generator.GeneratorFile;
 import net.mcreator.generator.io.JavaWriter;
 import net.mcreator.io.FileIO;
-import net.mcreator.plugin.modapis.ModAPIManager;
 import net.mcreator.ui.MCreator;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.WorkspaceUtils;
@@ -97,7 +96,7 @@ final class BridgeWorkspaceMaintenance {
         }
 
         runOnEdt(mcreator::reloadWorkspaceTabContents);
-        ModAPIManager.deleteAPIs(workspace, workspace.getWorkspaceSettings());
+        // Unlike the interactive action, no Gradle build follows to re-download API update files.
         JavaWriter.formatAndOrganiseImportsForFiles(workspace, filesToReformat, null);
         if (baseGenerationError == null) {
             try {
