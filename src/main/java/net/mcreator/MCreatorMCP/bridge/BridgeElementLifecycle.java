@@ -643,8 +643,12 @@ final class BridgeElementLifecycle {
             if (block.hasInventory)
                 suffixes.add("BlockEntities");
         }
-        if (type == ModElementType.PLANT && element instanceof net.mcreator.element.types.Plant plant && plant.hasBlockItem)
-            suffixes.add("Items");
+        if (type == ModElementType.PLANT && element instanceof net.mcreator.element.types.Plant plant) {
+            if (plant.hasBlockItem)
+                suffixes.add("Items");
+            if (plant.hasTileEntity)
+                suffixes.add("BlockEntities");
+        }
         if (type == ModElementType.DIMENSION && element instanceof net.mcreator.element.types.Dimension dimension
                 && dimension.hasIgniter())
             suffixes.add("Items");
