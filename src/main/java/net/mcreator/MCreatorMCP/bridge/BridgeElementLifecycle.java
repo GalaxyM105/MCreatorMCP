@@ -796,13 +796,19 @@ final class BridgeElementLifecycle {
                                 javaModName + "Blocks."
                                         + wallRegistryName(duplicateRegistryName).toUpperCase(Locale.ENGLISH));
                     }
+                    for (Map.Entry<String, List<String>> initClass : initClassConstantSuffixes(original).entrySet()) {
+                        for (String constantSuffix : initClass.getValue()) {
+                            exactConstantReplacements.put(
+                                    javaModName + initClass.getKey() + "." + originalRegistryNameUpper + constantSuffix,
+                                    javaModName + initClass.getKey() + "." + duplicateRegistryNameUpper + constantSuffix);
+                        }
+                    }
+                    if (original.getModElement().getType() == ModElementType.FLUID) {
+                        exactConstantReplacements.put(
+                                javaModName + "Fluids.FLOWING_" + originalRegistryNameUpper,
+                                javaModName + "Fluids.FLOWING_" + duplicateRegistryNameUpper);
+                    }
                     content = replaceQualifiedRegistryConstantMap(content, exactConstantReplacements);
-                    content = replaceSuffixedQualifiedRegistryConstants(content, javaModName,
-                            initClassConstantSuffixes(original), originalRegistryNameUpper,
-                            duplicateRegistryNameUpper);
-                    if (original.getModElement().getType() == ModElementType.FLUID)
-                        content = replacePrefixedQualifiedRegistryConstant(content, javaModName, "Fluids", "FLOWING_",
-                                originalRegistryNameUpper, duplicateRegistryNameUpper);
                     for (Map.Entry<String, String> replacement : replacements) {
                         content = content.replaceAll("\\b" + Pattern.quote(replacement.getKey()) + "\\b",
                                 Matcher.quoteReplacement(replacement.getValue()));

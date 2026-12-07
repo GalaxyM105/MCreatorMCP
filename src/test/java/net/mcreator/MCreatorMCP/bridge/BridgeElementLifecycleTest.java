@@ -166,4 +166,14 @@ class BridgeElementLifecycleTest {
                         "Compat20263ModBlocks.STONE_WALL_SIGN", "Compat20263ModBlocks.STONE_SIGN",
                         "Compat20263ModBlocks.STONE_WALL_WALL_SIGN", "Compat20263ModBlocks.STONE_WALL_SIGN")));
     }
+
+
+    @Test
+    void overlappingStillAndFlowingFluidConstantsAreRetargetedAtomically() {
+        String content = "still=Compat20263ModFluids.STONE flowing=Compat20263ModFluids.FLOWING_STONE";
+        assertEquals("still=Compat20263ModFluids.FLOWING_STONE flowing=Compat20263ModFluids.FLOWING_FLOWING_STONE",
+                BridgeElementLifecycle.replaceQualifiedRegistryConstantMap(content, java.util.Map.of(
+                        "Compat20263ModFluids.STONE", "Compat20263ModFluids.FLOWING_STONE",
+                        "Compat20263ModFluids.FLOWING_STONE", "Compat20263ModFluids.FLOWING_FLOWING_STONE")));
+    }
 }
