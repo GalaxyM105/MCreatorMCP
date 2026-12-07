@@ -67,6 +67,10 @@ def main():
         "mcpext_list_element_folders",
         "mcpext_create_element_folder",
         "mcpext_move_elements_to_folder",
+        "mcpext_create_backup",
+        "mcpext_list_backups",
+        "mcpext_restore_backup",
+        "mcpext_compare_element_versions",
     }
     for required in sorted(required_extension_tools):
         if required not in extension_names:
