@@ -27,10 +27,12 @@ import net.mcreator.MCreatorMCP.bridge.ImportElementTool;
 import net.mcreator.MCreatorMCP.bridge.ImportWorkspaceTool;
 import net.mcreator.MCreatorMCP.bridge.RenameElementTool;
 import net.mcreator.MCreatorMCP.bridge.RenameElementsTool;
+import net.mcreator.MCreatorMCP.bridge.RegenerateCodeTool;
 import net.mcreator.MCreatorMCP.bridge.RestoreBackupTool;
 import net.mcreator.MCreatorMCP.bridge.SearchAndReplaceTool;
 import net.mcreator.MCreatorMCP.bridge.SetLocalizationTool;
 import net.mcreator.MCreatorMCP.bridge.UpdateWorkspaceSettingsTool;
+import net.mcreator.MCreatorMCP.bridge.ValidateElementTool;
 import net.mcreator.MCreatorMCP.bridge.ValidateWorkspaceTool;
 import net.mcreator.MCreatorMCP.mcp.McpServer;
 import net.mcreator.MCreatorMCP.mcp.McpHttpTransport;
@@ -89,6 +91,8 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new ExtensionInfoTool(event.getMCreatorMcp().currentMCreator(),
                     plugin.getInfo().getVersion(), () -> currentHttpPort));
             event.registerTool(new ValidateWorkspaceTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new ValidateElementTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new RegenerateCodeTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new DiagnoseBuildErrorsTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ListElementFoldersTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateElementFolderTool(event.getMCreatorMcp().currentMCreator()));

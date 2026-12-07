@@ -7,6 +7,7 @@ import net.mcreator.generator.mapping.MappableElement;
 import net.mcreator.ui.workspace.resources.TextureType;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
+import net.mcreator.workspace.references.ReferencesFinder;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -19,61 +20,85 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Workspace diagnostics shared by built-in MCP extension tools.
  */
 final class BridgeDiagnostics {
 
+    private static final Pattern CUSTOM_ELEMENT_REFERENCE = Pattern.compile(
+            "CUSTOM:([A-Z][A-Za-z0-9_]*)(?:[.:][A-Za-z0-9_]+)?(?![A-Za-z0-9_.:])");
+
     private BridgeDiagnostics() {
+    }
+
+    static Map<String, Object> validateElement(Workspace workspace, String elementName) {
+        String cleanName = elementName == null ? "" : elementName.trim();
+        if (cleanName.isEmpty()) {
+            throw new IllegalArgumentException("elementName must not be empty");
+        }
+        ModElement element = workspace.getModElementByName(cleanName);
+        if (element == null) {
+            throw new IllegalArgumentException("Element not found: " + cleanName);
+        }
+
+        List<String> warnings = new ArrayList<>();
+        List<String> automaticCorrections = new ArrayList<>();
+        validateGeneratableElement(element, warnings, automaticCorrections);
+        validateElementReferences(workspace, element, warnings,
+                ReferencesFinder.searchBrokenReferences(workspace).get(element));
+
+        Map<String, Object> result = baseValidationResult(warnings, automaticCorrections);
+        result.put("elementName", element.getName());
+        result.put("elementType", element.getType().getRegistryName());
+        return result;
     }
 
     static Map<String, Object> validateWorkspace(Workspace workspace) {
         List<String> warnings = new ArrayList<>();
         List<String> automaticCorrections = new ArrayList<>();
+        Map<ModElement, Set<String>> brokenReferences = ReferencesFinder.searchBrokenReferences(workspace);
         for (ModElement element : workspace.getModElements()) {
-            GeneratableElement generatable = element.getGeneratableElement();
-            if (generatable == null) {
-                warnings.add(element.getName() + ": missing generatable data");
-                continue;
-            }
+            validateGeneratableElement(element, warnings, automaticCorrections);
+            validateElementReferences(workspace, element, warnings, brokenReferences.get(element));
+        }
 
-            try {
-                GEValidator.validateAndTryToCorrect(generatable,
-                        message -> automaticCorrections.add(element.getName() + ": " + message));
-            } catch (Exception e) {
-                warnings.add(element.getName() + ": validation error " + e.getMessage());
-            }
+        return baseValidationResult(warnings, automaticCorrections);
+    }
 
-            for (Field field : allFields(generatable.getClass())) {
-                field.setAccessible(true);
-                try {
-                    Object value = field.get(generatable);
-                    if (value instanceof TextureHolder textureHolder) {
-                        if (!textureExists(textureHolder) && textureHolder.toString() != null
-                                && !textureHolder.toString().isEmpty()) {
-                            warnings.add(element.getName() + ": missing texture " + textureHolder);
-                        }
-                    } else if (value instanceof MappableElement mappableElement) {
-                        if (!mappableElement.isValidReference() && !mappableElement.isEmpty()) {
-                            warnings.add(element.getName() + ": invalid reference "
-                                    + mappableElement.getUnmappedValue() + " in " + field.getName());
-                        }
-                    } else if (value instanceof List<?> list) {
-                        for (Object item : list) {
-                            if (item instanceof MappableElement mappableElement
-                                    && !mappableElement.isValidReference() && !mappableElement.isEmpty()) {
-                                warnings.add(element.getName() + ": invalid reference "
-                                        + mappableElement.getUnmappedValue() + " in " + field.getName());
-                            }
-                        }
-                    }
-                } catch (Exception ignored) {
-                    // Reflection is best-effort here; GEValidator remains the authoritative validation pass.
+    private static void validateElementReferences(Workspace workspace, ModElement element, List<String> warnings,
+            Set<String> canonicalBroken) {
+        Set<String> brokenReferences = new TreeSet<>();
+        if (canonicalBroken != null) {
+            brokenReferences.addAll(canonicalBroken);
+        }
+
+        GeneratableElement generatable = element.getGeneratableElement();
+        if (generatable != null) {
+            String json = workspace.getModElementManager().generatableElementToJSON(generatable);
+            Matcher customReferences = CUSTOM_ELEMENT_REFERENCE.matcher(json);
+            while (customReferences.find()) {
+                String referencedName = customReferences.group(1);
+                if (workspace.getModElementByName(referencedName) == null) {
+                    brokenReferences.add(referencedName);
                 }
             }
         }
 
+        for (String brokenReference : brokenReferences) {
+            boolean alreadyReported = warnings.stream().anyMatch(warning -> warning.contains(brokenReference));
+            if (!alreadyReported) {
+                warnings.add(element.getName() + ": broken reference " + brokenReference);
+            }
+        }
+    }
+
+    private static Map<String, Object> baseValidationResult(List<String> warnings,
+            List<String> automaticCorrections) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("valid", warnings.isEmpty());
         result.put("warningCount", warnings.size());
@@ -81,6 +106,50 @@ final class BridgeDiagnostics {
         result.put("automaticCorrectionCount", automaticCorrections.size());
         result.put("automaticCorrections", automaticCorrections);
         return result;
+    }
+
+    private static void validateGeneratableElement(ModElement element, List<String> warnings,
+            List<String> automaticCorrections) {
+        GeneratableElement generatable = element.getGeneratableElement();
+        if (generatable == null) {
+            warnings.add(element.getName() + ": missing generatable data");
+            return;
+        }
+
+        try {
+            GEValidator.validateAndTryToCorrect(generatable,
+                    message -> automaticCorrections.add(element.getName() + ": " + message));
+        } catch (Exception e) {
+            warnings.add(element.getName() + ": validation error " + e.getMessage());
+        }
+
+        for (Field field : allFields(generatable.getClass())) {
+            field.setAccessible(true);
+            try {
+                Object value = field.get(generatable);
+                if (value instanceof TextureHolder textureHolder) {
+                    if (!textureExists(textureHolder) && textureHolder.toString() != null
+                            && !textureHolder.toString().isEmpty()) {
+                        warnings.add(element.getName() + ": missing texture " + textureHolder);
+                    }
+                } else if (value instanceof MappableElement mappableElement) {
+                    if (!mappableElement.isValidReference() && !mappableElement.isEmpty()) {
+                        warnings.add(element.getName() + ": invalid reference "
+                                + mappableElement.getUnmappedValue() + " in " + field.getName());
+                    }
+                } else if (value instanceof List<?> list) {
+                    for (Object item : list) {
+                        if (item instanceof MappableElement mappableElement
+                                && !mappableElement.isValidReference() && !mappableElement.isEmpty()) {
+                            warnings.add(element.getName() + ": invalid reference "
+                                    + mappableElement.getUnmappedValue() + " in " + field.getName());
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+                // Reflection is best-effort here; GEValidator remains the authoritative validation pass.
+            }
+        }
     }
 
     static Map<String, Object> diagnoseBuildErrors(Workspace workspace, String logName, int lines)
