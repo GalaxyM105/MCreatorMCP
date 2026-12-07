@@ -159,7 +159,7 @@ No parameters.
 
 ### `mcpext_get_localizations`
 
-**Description:** Read workspace localization strings for one locale or all locales in the workspace selected for built-in MCP use
+**Description:** Read workspace localization strings for one locale or all locales in the workspace selected for built-in MCP use; normalized locale input can target legacy stored keys such as `pt_BR` without creating parallel canonical keys
 
 **Parameters:**
 - `language` (`string`, optional) — locale such as `en_us` or `fr_fr`; omit for all languages
@@ -178,7 +178,7 @@ No parameters.
 
 **Result fields:** `language`, `created`, `alreadyExisted`, optional `copiedFrom`, `entryCount`
 
-**Verification:** **Test:** add `fr-FR`, repeat `fr_fr`, then try unsupported `xx_zz` — **Result:** the first call copied `en_us` and returned `created=true`; the repeat returned `created=false`/`alreadyExisted=true` without adding a misleading checkpoint; the unsupported locale returned validation error.
+**Verification:** **Test:** add `fr-FR`, repeat `fr_fr`, then try unsupported `xx_zz` — **Result:** the first call copied `en_us` and returned `created=true`; the repeat returned `created=false`/`alreadyExisted=true` without adding a misleading checkpoint; the unsupported locale returned validation error. A legacy uppercase `pt_BR` key was likewise treated as existing rather than duplicated, and could be used as a copy source.
 
 ### `mcpext_set_localization`
 
@@ -191,7 +191,7 @@ No parameters.
 
 **Result fields:** `key`, `value`, `language`, `canonicalDefault`, `languageCount`
 
-**Verification:** **Test:** set `mcpext.test.localized_key` to `Hello MCP` by default and `Bonjour MCP` in `fr_fr` — **Result:** `en_us` read back `Hello MCP`, `fr_fr` read back `Bonjour MCP`, and workspace cleanup restored the original one-language state.
+**Verification:** **Test:** set `mcpext.test.localized_key` to `Hello MCP` by default and `Bonjour MCP` in `fr_fr` — **Result:** `en_us` read back `Hello MCP`, `fr_fr` read back `Bonjour MCP`, and workspace cleanup restored the original one-language state. A normalized `pt-br` write also updated a legacy stored `pt_BR` map in place.
 
 ---
 
