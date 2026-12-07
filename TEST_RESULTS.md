@@ -1017,3 +1017,20 @@ Post-fix verification:
 - Matrix comparison: PASS (`/tmp/folder-tools-reviewfix-matrix-compare.txt`): `EXACT_PER_TOOL_PARITY` with `/tmp/mcp_matrix_results_diagnostics_bridge_final.json`
 - Diagnostics: PASS (`/tmp/folder-tools-reviewfix-final-diagnostics.txt`); compatibility workspace `errorCount=0`, zero `ERROR` and zero `Exception` matches in `run/logs/latest.log`
 - The first post-fix matrix run had two infrastructure timeouts in `verifyServerLoads` and `verifyClientLoads` caused by the intentionally invalid accumulated matrix datapack/server startup state, not by the folder bridge. The clean rerun completed with exact parity.
+
+## Phase 31 — Built-in MCP Backup and History Bridge (2026-12-07 UTC)
+
+Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; feature branch `devin/1796625327-builtin-backup-history`; verification workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`; isolated matrix workspace `/tmp/mcp_matrix_probe_k6lxfxlc/matrix_workspace_6f5a84b8`. No Minecraft mod/runtime visual behavior changed.
+
+| Check | Method | Result |
+|-------|--------|--------|
+| Unit tests/build | `./gradlew test jar --console=plain` | PASS; `BUILD SUCCESSFUL`; backup/history metadata unit tests pass; only pre-existing Gradle deprecation/compile-note classes appeared (`/tmp/backup-history-build-final.log`) |
+| Plugin load | install rebuilt ZIP into `/home/ubuntu/repos/mcreator-current/plugins` and restart MCreator with the compatibility workspace selected | PASS; plugin healthy; legacy endpoint remained available; built-in MCP exposed ten extension tools |
+| Built-in bridge enabled | `python3 scripts/test_builtin_mcp_bridge.py --require-workspace` | PASS; 35 total tools, exactly ten `mcpext_` tools, no legacy duplicates, required typed `elementName`, and destructive annotation on restore (`/tmp/backup-history-script-proof.txt`) |
+| Backup/history execution | create a probe item, create/list checkpoints, repeat a no-change checkpoint, create a post-checkpoint probe, restore, and inspect elements | PASS; real checkpoint created and listed; no-change attempt returned `created=false`, `noChanges=true`; restore removed `BackupRestoreProbeItem` while preserving `BackupBaselineItem`, and upstream `Before revert`/`Reverted to:` safety checkpoints were listed (`/tmp/backup-history-runtime-final-proof.txt`) |
+| Workspace-backup comparison | compare `CompatStone` current/latest and against a temporary modified workspace-file-backup fixture | PASS; identical versions returned `differenceCount=0`; modified fixture returned one `/registry_name` difference; missing element returned validation error (`/tmp/backup-history-runtime-final-proof.txt`) |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_backup_history_final.json python3 -u scripts/mcp_test.py matrix` | PASS; 123 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 184 legacy tools; exact per-tool parity with `/tmp/mcp_matrix_results_diagnostics_bridge_final.json` (`/tmp/backup-history-matrix-compare.txt`) |
+| Diagnostics | legacy `diagnoseBuildErrors` plus direct log scan on clean compatibility workspace | PASS; `errorCount=0`, `errors=[]`, zero `ERROR` and zero `Exception` matches in `run/logs/latest.log` (`/tmp/backup-history-final-diagnostics.txt`) |
+| Visual proof | N/A | MCP backup/history infrastructure only; no Minecraft rendering, generated mod content, or visual behavior changed. Prior GPU visual evidence remains applicable. |
+
+Note: matrix workspace restoration again timed out after all 184 results had been collected, but manual `openWorkspace` immediately rebound to the already-open compatibility workspace. This is the previously documented harness/UI friction, not a backup/history regression. Custom backup labels currently appear in MCreator local history with a `local_history.checkpoint.` prefix because upstream `HistoryManager` expects localization keys; this cosmetic upstream-API limitation is documented in `MCP_FUNCTIONS.md`.

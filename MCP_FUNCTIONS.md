@@ -134,14 +134,14 @@ No parameters.
 
 ### `mcpext_restore_backup`
 
-**Description:** Restore the selected workspace to a local-history checkpoint. This rewrites workspace files to the checkpoint state and is marked destructive.
+**Description:** Restore the selected workspace to a local-history checkpoint using MCreator's upstream safety flow: create a pre-revert checkpoint when needed, rewrite workspace files to the checkpoint state, reload the workspace window, and record the revert event. This tool is marked destructive.
 
 **Parameters:**
 - `backupName` (`string`, optional) — exact checkpoint name, exact hash, partial checkpoint name, or `latest`; default `latest`
 
 **Result fields:** `restored`, `backupName`, `hash`
 
-**Verification:** **Test:** create `BackupRestoreProbeItem` after the checkpoint, restore `BackupBeforeRestore`, then list mod elements — **Result:** restore returned `restored=true`; the post-checkpoint probe item disappeared while the checkpointed baseline item remained
+**Verification:** **Test:** create `BackupRestoreProbeItem` after the checkpoint, restore `BackupBeforeRestore`, then list mod elements — **Result:** restore returned `restored=true`; the post-checkpoint probe item disappeared while the checkpointed baseline item remained, and local history listed `Before revert` plus `Reverted to:` safety checkpoints
 
 ### `mcpext_compare_element_versions`
 
