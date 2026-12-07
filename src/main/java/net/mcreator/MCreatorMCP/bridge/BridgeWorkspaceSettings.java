@@ -9,6 +9,7 @@ import net.mcreator.workspace.elements.ModElement;
 import net.mcreator.workspace.settings.WorkspaceSettings;
 import net.mcreator.workspace.settings.WorkspaceSettingsChange;
 
+import javax.lang.model.SourceVersion;
 import javax.swing.SwingUtilities;
 import java.lang.module.ModuleDescriptor;
 import java.lang.reflect.InvocationTargetException;
@@ -240,7 +241,7 @@ final class BridgeWorkspaceSettings {
     }
 
     private static void validatePackageName(String value) {
-        if (!value.matches("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*")) {
+        if (!SourceVersion.isName(value)) {
             throw new IllegalArgumentException("modElementsPackage must be a valid Java package name");
         }
     }
