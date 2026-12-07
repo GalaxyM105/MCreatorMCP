@@ -56,9 +56,11 @@ final class BridgeDiagnostics {
     static Map<String, Object> validateWorkspace(Workspace workspace) {
         List<String> warnings = new ArrayList<>();
         List<String> automaticCorrections = new ArrayList<>();
-        Map<ModElement, Set<String>> brokenReferences = ReferencesFinder.searchBrokenReferences(workspace);
         for (ModElement element : workspace.getModElements()) {
             validateGeneratableElement(element, warnings, automaticCorrections);
+        }
+        Map<ModElement, Set<String>> brokenReferences = ReferencesFinder.searchBrokenReferences(workspace);
+        for (ModElement element : workspace.getModElements()) {
             validateElementReferences(element, warnings, brokenReferences.get(element));
         }
 
