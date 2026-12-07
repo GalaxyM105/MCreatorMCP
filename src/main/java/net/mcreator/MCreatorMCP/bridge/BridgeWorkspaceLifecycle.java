@@ -121,7 +121,7 @@ final class BridgeWorkspaceLifecycle {
         Map<String, Object> item = result.get();
         if (openWorkspace) {
             normalizeGradlewExecutableAsync(workspaceFolder);
-            Map<String, Object> open = openWorkspace(application, currentMCreator, workspaceFile.getAbsolutePath(), true);
+            Map<String, Object> open = openWorkspace(application, currentMCreator, workspaceFile.getAbsolutePath());
             item.put("opened", open.get("opened"));
             item.put("alreadyOpen", open.get("alreadyOpen"));
             item.put("workspaceSelectedForMcp", open.get("workspaceSelectedForMcp"));
@@ -132,7 +132,7 @@ final class BridgeWorkspaceLifecycle {
     }
 
     static Map<String, Object> openWorkspace(MCreatorApplication application, Supplier<MCreator> currentMCreator,
-            String workspacePath, boolean focus) throws InvocationTargetException, InterruptedException {
+            String workspacePath) throws InvocationTargetException, InterruptedException {
         if (application == null)
             throw new IllegalStateException("MCreator application is not fully loaded");
         File workspaceFile = resolveWorkspaceFile(workspacePath);
@@ -146,10 +146,8 @@ final class BridgeWorkspaceLifecycle {
             boolean alreadyOpen = existing != null;
             MCreator opened = existing;
             if (existing != null) {
-                if (focus) {
-                    existing.requestFocusInWindow();
-                    existing.toFront();
-                }
+                existing.requestFocusInWindow();
+                existing.toFront();
             } else {
                 opened = application.openWorkspaceInMCreator(workspaceFile);
             }

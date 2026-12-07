@@ -7,7 +7,6 @@ import net.mcreator.io.mcp.tool.ToolResult;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.MCreatorApplication;
 
-import javax.annotation.Nullable;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
@@ -19,8 +18,6 @@ public class OpenWorkspaceTool extends McpTool<OpenWorkspaceTool.Args> {
     public static class Args {
         @SchemaDescription("Path to the workspace folder or .mcreator file to open")
         public String workspacePath;
-        @SchemaDescription("Focus the workspace window after opening or finding it (default true)")
-        @Nullable public Boolean focus;
     }
 
     public OpenWorkspaceTool(Supplier<MCreatorApplication> application, Supplier<MCreator> currentMCreator) {
@@ -34,7 +31,7 @@ public class OpenWorkspaceTool extends McpTool<OpenWorkspaceTool.Args> {
     }
 
     @Override public String getDescription() {
-        return "Opens or focuses a workspace window using MCreator's application-level workspace opener. The result reports whether that workspace is the one explicitly selected for built-in MCP use; this tool does not override the user's MCP workspace selection.";
+        return "Opens and focuses a workspace window using MCreator's application-level workspace opener. The result reports whether that workspace is the one explicitly selected for built-in MCP use; this tool does not override the user's MCP workspace selection.";
     }
 
     @Override public McpSchema.ToolAnnotations getAnnotations() {
@@ -44,7 +41,7 @@ public class OpenWorkspaceTool extends McpTool<OpenWorkspaceTool.Args> {
     @Override protected CompletableFuture<ToolResult> call(Args input) {
         try {
             return completedObject(BridgeWorkspaceLifecycle.openWorkspace(application.get(), currentMCreator,
-                    input.workspacePath, input.focus == null || input.focus));
+                    input.workspacePath));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return completedError(e.getMessage());
         } catch (Exception e) {
