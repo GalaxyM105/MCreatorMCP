@@ -8,6 +8,7 @@ import net.mcreator.element.ModElementTypeLoader;
 import net.mcreator.element.NamespacedGeneratableElement;
 import net.mcreator.element.types.CustomElement;
 import net.mcreator.generator.GeneratorTemplate;
+import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.io.FileIO;
 import net.mcreator.java.JavaConventions;
 import net.mcreator.ui.MCreator;
@@ -23,6 +24,7 @@ import net.mcreator.minecraft.RegistryNameFixer;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.FolderElement;
 import net.mcreator.workspace.elements.ModElement;
+import net.mcreator.workspace.elements.TagElement;
 import net.mcreator.workspace.references.ReferencesFinder;
 
 import javax.annotation.Nullable;
@@ -236,9 +238,13 @@ final class BridgeElementLifecycle {
         GeneratableElement sourceElement = source.getGeneratableElement();
         List<String> sourceLocalizationKeys = sourceElement == null ? List.of() :
                 elementSpecificLocalizationKeys(mcreator, sourceElement);
+        List<TagMembershipTransfer> tagMemberships = collectTagMemberships(mcreator.getWorkspace(), source);
         Map<String, Object> cloneResult = cloneElement(mcreator, source.getName(), targetName);
         mcreator.getWorkspace().removeModElement(source);
+        restoreTagMemberships(mcreator.getWorkspace(), tagMemberships, source.getName(), targetName);
         sourceLocalizationKeys.forEach(mcreator.getWorkspace()::removeLocalizationEntryByKey);
+        if (!tagMemberships.isEmpty())
+            mcreator.getGenerator().generateBase(true);
         mcreator.getWorkspace().getHistoryManager().checkpoint("mod_element_edited", targetName);
         ThreadUtil.runOnSwingThreadAndWait(mcreator::reloadWorkspaceTabContents);
 
@@ -298,6 +304,44 @@ final class BridgeElementLifecycle {
             }
         }
         return List.copyOf(references);
+    }
+
+    private static List<TagMembershipTransfer> collectTagMemberships(Workspace workspace, ModElement source) {
+        String sourceEntryName = NameMapper.MCREATOR_PREFIX + source.getName();
+        List<TagMembershipTransfer> transfers = new ArrayList<>();
+        workspace.getTagElements().forEach((tag, entries) -> {
+            for (int index = 0; index < entries.size(); index++) {
+                TagElement.Entry entry = entries.get(index);
+                if (sourceEntryName.equals(entry.name()))
+                    transfers.add(new TagMembershipTransfer(tag, index, entry));
+            }
+        });
+        return transfers;
+    }
+
+    private static void restoreTagMemberships(Workspace workspace, List<TagMembershipTransfer> transfers,
+            String sourceElementName, String targetElementName) {
+        String targetEntryName = NameMapper.MCREATOR_PREFIX + targetElementName;
+        for (TagMembershipTransfer transfer : transfers) {
+            ArrayList<TagElement.Entry> entries = workspace.getTagElements().get(transfer.tag());
+            if (entries == null) {
+                workspace.addTagElement(transfer.tag());
+                entries = workspace.getTagElements().get(transfer.tag());
+            }
+            boolean alreadyPresent = entries.stream().anyMatch(entry -> targetEntryName.equals(entry.name()));
+            if (alreadyPresent)
+                continue;
+            String owner = transfer.entry().owner();
+            if (sourceElementName.equals(owner))
+                owner = targetElementName;
+            entries.add(Math.min(transfer.index(), entries.size()),
+                    new TagElement.Entry(targetEntryName, transfer.entry().isManaged(), owner));
+        }
+        if (!transfers.isEmpty())
+            workspace.markDirty();
+    }
+
+    private record TagMembershipTransfer(TagElement tag, int index, TagElement.Entry entry) {
     }
 
     private static boolean lockedElementMayReference(ModElement candidate, List<Pattern> sourceCodePatterns,
