@@ -409,7 +409,7 @@ final class BridgeElementLifecycle {
             try {
                 String content = stripJavaComments(Files.readString(file.toPath(), StandardCharsets.UTF_8));
                 if (sourceCodePatterns.stream().anyMatch(pattern -> pattern.matcher(content).find())
-                        || constantPatterns.stream().anyMatch(pattern -> constantReferenceMatches(content, pattern))
+                        || constantPatterns.stream().anyMatch(pattern -> constantReferenceMatches(content, pattern, file))
                         || content.contains(sourceResourceLocation))
                     return true;
             } catch (Exception ignored) {
@@ -431,11 +431,11 @@ final class BridgeElementLifecycle {
         }
     }
 
-    private static boolean constantReferenceMatches(String content, ConstantReferencePattern constant) {
+    private static boolean constantReferenceMatches(String content, ConstantReferencePattern constant, File sourceFile) {
         java.util.regex.Matcher matcher = constant.pattern().matcher(content);
         while (matcher.find()) {
             String qualifier = javaQualifierBefore(content, matcher.start());
-            if (isExternalConstantHolderQualifier(qualifier))
+            if (isExternalConstantHolderQualifier(qualifier, content, sourceFile))
                 continue;
             if (qualifier == null && hasExternalConstantStaticImport(content, constant.identifier()))
                 continue;
@@ -460,12 +460,62 @@ final class BridgeElementLifecycle {
         return qualifier.isEmpty() ? null : qualifier;
     }
 
-    private static boolean isExternalConstantHolderQualifier(@Nullable String qualifier) {
+    static boolean isExternalConstantHolderQualifier(@Nullable String qualifier, String content,
+            File sourceFile) {
         if (qualifier == null)
             return false;
         int lastDot = qualifier.lastIndexOf('.');
         String simpleName = lastDot >= 0 ? qualifier.substring(lastDot + 1) : qualifier;
-        return EXTERNAL_CONSTANT_HOLDER_CLASSES.contains(simpleName);
+        if (!EXTERNAL_CONSTANT_HOLDER_CLASSES.contains(simpleName))
+            return false;
+        if (lastDot >= 0)
+            return qualifier.startsWith("net.minecraft.");
+
+        File customHolder = new File(sourceFile.getParentFile(), simpleName + ".java");
+        if (customHolder.isFile())
+            return false;
+
+        boolean vanillaImport = false;
+        boolean customImport = false;
+        java.util.regex.Matcher typeImports = Pattern.compile(
+                "(?m)^\\s*import\\s+(?!static\\s)([\\w.]+\\." + Pattern.quote(simpleName) + ")\\s*;")
+                .matcher(content);
+        while (typeImports.find()) {
+            if (typeImports.group(1).startsWith("net.minecraft."))
+                vanillaImport = true;
+            else
+                customImport = true;
+        }
+        if (customImport)
+            return false;
+        if (vanillaImport)
+            return true;
+
+        String vanillaPackage = vanillaPackageForHolder(simpleName);
+        if (vanillaPackage == null)
+            return false;
+        Pattern wildcardImport = Pattern.compile("(?m)^\\s*import\\s+" + Pattern.quote(vanillaPackage) + "\\.\\*\\s*;");
+        return wildcardImport.matcher(content).find();
+    }
+
+    private static @Nullable String vanillaPackageForHolder(String simpleName) {
+        return switch (simpleName) {
+        case "Items", "CreativeModeTabs" -> "net.minecraft.world.item";
+        case "Blocks" -> "net.minecraft.world.level.block";
+        case "EntityType" -> "net.minecraft.world.entity";
+        case "Fluids" -> "net.minecraft.world.level.material";
+        case "MobEffects" -> "net.minecraft.world.effect";
+        case "ParticleTypes" -> "net.minecraft.core.particles";
+        case "SoundEvents" -> "net.minecraft.sounds";
+        case "GameRules" -> "net.minecraft.world.level";
+        case "Attributes" -> "net.minecraft.world.entity.ai.attributes";
+        case "MenuType" -> "net.minecraft.world.inventory";
+        case "Potions" -> "net.minecraft.world.item.alchemy";
+        case "BlockEntityType" -> "net.minecraft.world.level.block.entity";
+        case "VillagerProfession" -> "net.minecraft.world.entity.npc";
+        case "Enchantments" -> "net.minecraft.world.item.enchantment";
+        default -> null;
+        };
     }
 
     static String stripJavaComments(String content) {

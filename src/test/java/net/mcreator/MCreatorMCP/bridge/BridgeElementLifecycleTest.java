@@ -2,9 +2,12 @@ package net.mcreator.MCreatorMCP.bridge;
 
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BridgeElementLifecycleTest {
 
@@ -254,4 +257,42 @@ class BridgeElementLifecycleTest {
         assertEquals(expected, BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
                 java.util.Map.of("\"stone\"", "\"dirt\"")));
     }
+
+    @Test
+    void javaCommentsAreBlankedWithoutTouchingStringContents() {
+        String input = "String url = \"https://example.test/a*b\"; // Blocks.STONE\n"
+                + "/*\nimport net.minecraft.world.level.block.Blocks;\n*/\n"
+                + "String template = \"\"\"\n// not a comment\n\"\"\";\n";
+        String stripped = BridgeElementLifecycle.stripJavaComments(input);
+
+        assertEquals(input.length(), stripped.length());
+        assertTrue(stripped.contains("https://example.test/a*b"));
+        assertTrue(stripped.contains("// not a comment"));
+        assertFalse(stripped.contains("import net.minecraft.world.level.block.Blocks"));
+        assertFalse(stripped.contains("// Blocks.STONE"));
+    }
+
+    @Test
+    void vanillaHolderQualifiersRequireVanillaImportsAndNoCustomHolder(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tempDir)
+            throws Exception {
+        java.nio.file.Path source = tempDir.resolve("Use.java");
+        Files.writeString(source, "");
+
+        assertFalse(BridgeElementLifecycle.isExternalConstantHolderQualifier(
+                "Blocks", "import com.example.Blocks;", source.toFile()));
+        assertFalse(BridgeElementLifecycle.isExternalConstantHolderQualifier("Blocks", "", source.toFile()));
+        assertTrue(BridgeElementLifecycle.isExternalConstantHolderQualifier(
+                "Blocks", "import net.minecraft.world.level.block.Blocks;", source.toFile()));
+        assertTrue(BridgeElementLifecycle.isExternalConstantHolderQualifier(
+                "Blocks", "import net.minecraft.world.level.block.*;", source.toFile()));
+        assertTrue(BridgeElementLifecycle.isExternalConstantHolderQualifier(
+                "net.minecraft.world.level.block.Blocks", "", source.toFile()));
+        assertFalse(BridgeElementLifecycle.isExternalConstantHolderQualifier(
+                "com.example.Blocks", "", source.toFile()));
+
+        Files.writeString(tempDir.resolve("Blocks.java"), "class Blocks {}");
+        assertFalse(BridgeElementLifecycle.isExternalConstantHolderQualifier(
+                "Blocks", "import net.minecraft.world.level.block.Blocks;", source.toFile()));
+    }
+
 }
