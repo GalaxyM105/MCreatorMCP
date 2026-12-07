@@ -168,6 +168,8 @@ def parse_catalog() -> list[dict[str, str]]:
 
 
 def replacement_for(name: str) -> str | None:
+    if name not in REMOVE_DUPLICATE:
+        return None
     if name in WORKSPACE_QUERY_REPLACEMENTS:
         return WORKSPACE_QUERY_REPLACEMENTS[name]
     if name in GENERIC_CRUD_REPLACEMENTS:

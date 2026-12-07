@@ -101,12 +101,12 @@ Detailed machine-readable rows are in [`mcp-tool-disposition.json`](mcp-tool-dis
 | `createBedrockItem` | `remove_duplicate` | `none` | `phase-6-deprecate-then-remove` | get_mod_element_schema + mod_element_definition ADD for the active generator |
 | `createBedrockBlock` | `remove_duplicate` | `none` | `phase-6-deprecate-then-remove` | get_mod_element_schema + mod_element_definition ADD for the active generator |
 | `createBedrockEntity` | `remove_duplicate` | `none` | `phase-6-deprecate-then-remove` | get_mod_element_schema + mod_element_definition ADD for the active generator |
-| `createBedrockTexturePack` | `bridge_builtin_extension` | `builtin-mcp` | `phase-5-canonical-helper-rewrite` | get_mod_element_schema + mod_element_definition ADD for the active generator |
-| `createBedrockResourcePack` | `bridge_builtin_extension` | `builtin-mcp` | `phase-5-canonical-helper-rewrite` | get_mod_element_schema + mod_element_definition ADD for the active generator |
-| `createBedrockBehaviorPack` | `bridge_builtin_extension` | `builtin-mcp` | `phase-5-canonical-helper-rewrite` | get_mod_element_schema + mod_element_definition ADD for the active generator |
+| `createBedrockTexturePack` | `bridge_builtin_extension` | `builtin-mcp` | `phase-5-canonical-helper-rewrite` | — |
+| `createBedrockResourcePack` | `bridge_builtin_extension` | `builtin-mcp` | `phase-5-canonical-helper-rewrite` | — |
+| `createBedrockBehaviorPack` | `bridge_builtin_extension` | `builtin-mcp` | `phase-5-canonical-helper-rewrite` | — |
 | `buildBedrockProject` | `bridge_builtin_extension` | `builtin-mcp` | `phase-5-canonical-helper-rewrite` | — |
 | `exportBedrockAddon` | `bridge_builtin_extension` | `builtin-mcp` | `phase-5-canonical-helper-rewrite` | — |
-| `createBedrockBehaviorJson` | `bridge_builtin_extension` | `builtin-mcp` | `phase-5-canonical-helper-rewrite` | get_mod_element_schema + mod_element_definition ADD for the active generator |
+| `createBedrockBehaviorJson` | `bridge_builtin_extension` | `builtin-mcp` | `phase-5-canonical-helper-rewrite` | — |
 | `createTextureSet` | `bridge_builtin_extension` | `builtin-mcp` | `phase-5-canonical-helper-rewrite` | — |
 | `createRecipeChain` | `bridge_builtin_extension` | `builtin-mcp` | `phase-5-canonical-helper-rewrite` | — |
 | `createModelFromDefinition` | `bridge_builtin_extension` | `builtin-mcp` | `phase-5-canonical-helper-rewrite` | — |

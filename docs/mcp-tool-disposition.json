@@ -960,7 +960,7 @@
       "disposition": "bridge_builtin_extension",
       "targetEndpoint": "builtin-mcp",
       "migrationPhase": "phase-5-canonical-helper-rewrite",
-      "upstreamReplacement": "get_mod_element_schema + mod_element_definition ADD for the active generator",
+      "upstreamReplacement": null,
       "canonicalRewriteRequired": true,
       "rationale": "Unique or meaningfully higher-level extension capability; retain only after typed-schema review and canonical MCreator schema/workspace rewrite where applicable."
     },
@@ -971,7 +971,7 @@
       "disposition": "bridge_builtin_extension",
       "targetEndpoint": "builtin-mcp",
       "migrationPhase": "phase-5-canonical-helper-rewrite",
-      "upstreamReplacement": "get_mod_element_schema + mod_element_definition ADD for the active generator",
+      "upstreamReplacement": null,
       "canonicalRewriteRequired": true,
       "rationale": "Unique or meaningfully higher-level extension capability; retain only after typed-schema review and canonical MCreator schema/workspace rewrite where applicable."
     },
@@ -982,7 +982,7 @@
       "disposition": "bridge_builtin_extension",
       "targetEndpoint": "builtin-mcp",
       "migrationPhase": "phase-5-canonical-helper-rewrite",
-      "upstreamReplacement": "get_mod_element_schema + mod_element_definition ADD for the active generator",
+      "upstreamReplacement": null,
       "canonicalRewriteRequired": true,
       "rationale": "Unique or meaningfully higher-level extension capability; retain only after typed-schema review and canonical MCreator schema/workspace rewrite where applicable."
     },
@@ -1015,7 +1015,7 @@
       "disposition": "bridge_builtin_extension",
       "targetEndpoint": "builtin-mcp",
       "migrationPhase": "phase-5-canonical-helper-rewrite",
-      "upstreamReplacement": "get_mod_element_schema + mod_element_definition ADD for the active generator",
+      "upstreamReplacement": null,
       "canonicalRewriteRequired": true,
       "rationale": "Unique or meaningfully higher-level extension capability; retain only after typed-schema review and canonical MCreator schema/workspace rewrite where applicable."
     },
