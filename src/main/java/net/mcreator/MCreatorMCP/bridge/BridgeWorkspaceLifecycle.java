@@ -8,7 +8,7 @@ import net.mcreator.generator.GeneratorFlavor;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.MCreatorApplication;
 import net.mcreator.util.MCreatorVersionNumber;
-import net.mcreator.util.io.FileIO;
+import net.mcreator.io.FileIO;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.WorkspaceFileManager;
 import net.mcreator.workspace.WorkspaceUtils;
