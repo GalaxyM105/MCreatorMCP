@@ -145,16 +145,16 @@ No parameters.
 
 ### `mcpext_compare_element_versions`
 
-**Description:** Compare one mod element between the current workspace file and MCreator workspace-file backups, or between two workspace-file backups
+**Description:** Compare one mod element, including both workspace metadata and its stored `elements/*.mod.json` definition, between current state and local-history checkpoints
 
 **Parameters:**
 - `elementName` (`string`, required) — exact mod element name
-- `version1` (`string`, optional) — `current`, `latest`, exact backup filename, or filename fragment; default `current`
-- `version2` (`string`, optional) — same values; default `latest`
+- `version1` (`string`, optional) — `current`, `latest`, exact checkpoint hash, exact checkpoint name, or partial checkpoint name; default `current`
+- `version2` (`string`, optional) — same values; default `latest` local-history checkpoint
 
-**Result fields:** `elementName`, `differenceCount`, `differences`
+**Result fields:** `elementName`, resolved `version1`/`version2`, checkpoint hashes when applicable, `differenceCount`, `differences`; difference paths are prefixed with `/workspaceMetadata` or `/definition`
 
-**Verification:** **Test:** compare `CompatStone` between `current` and `latest`, then compare a deliberately missing element — **Result:** the real element returned a structured comparison (`differenceCount=0` for identical versions); the missing element returned a validation error. This compares MCreator `.mcreator/workspaceBackups` workspace-file backups, not arbitrary Git local-history commits.
+**Verification:** **Test:** checkpoint a probe block, edit only its `hardness` definition property, then compare the checkpoint with `current` — **Result:** the tool returned `differenceCount=1` with `/definition/hardness changed: 1.0 -> 9.0`; a missing element returned a validation error. This verifies definition-only edits, not merely workspace metadata.
 
 ---
 

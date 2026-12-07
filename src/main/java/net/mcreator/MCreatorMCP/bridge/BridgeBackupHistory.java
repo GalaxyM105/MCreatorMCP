@@ -209,14 +209,18 @@ final class BridgeBackupHistory {
         if (target.current()) {
             JsonNode workspaceJson = MAPPER.readTree(workspace.getFileManager().getWorkspaceFile());
             File definitionFile = new File(workspace.getWorkspaceFolder(), "elements/" + elementName + ".mod.json");
-            JsonNode definition = definitionFile.isFile() ? MAPPER.readTree(definitionFile) : null;
+            JsonNode definition = definitionFile.isFile() ? definitionRoot(MAPPER.readTree(definitionFile)) : null;
             return new ElementSnapshot(findElement(workspaceJson, elementName), definition);
         }
 
         String workspaceFileName = workspace.getFileManager().getWorkspaceFile().getName();
         JsonNode workspaceJson = readGitJson(workspace, target.hash(), workspaceFileName);
-        JsonNode definition = readGitJson(workspace, target.hash(), "elements/" + elementName + ".mod.json");
+        JsonNode definition = definitionRoot(readGitJson(workspace, target.hash(), "elements/" + elementName + ".mod.json"));
         return new ElementSnapshot(findElement(workspaceJson, elementName), definition);
+    }
+
+    private static JsonNode definitionRoot(JsonNode elementFile) {
+        return elementFile != null && elementFile.has("definition") ? elementFile.get("definition") : elementFile;
     }
 
     private static JsonNode readGitJson(Workspace workspace, String commitHash, String path) throws IOException {
