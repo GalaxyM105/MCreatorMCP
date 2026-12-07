@@ -196,7 +196,7 @@ No parameters.
 
 ### `mcpext_update_workspace_settings`
 
-**Description:** Update typed workspace metadata/settings in the workspace selected for built-in MCP use using MCreator's canonical settings-change/refactoring flow. Mod ID and generator changes are intentionally not exposed. Package moves that enter or leave one of their own nested packages are rejected because upstream directory copy/delete refactoring cannot perform them safely; Java package names are validated with `SourceVersion`.
+**Description:** Update typed workspace metadata/settings in the workspace selected for built-in MCP use using MCreator's canonical settings-change/refactoring flow. Mod ID and generator changes are intentionally not exposed. Package moves that enter or leave one of their own nested packages are rejected because upstream directory copy/delete refactoring cannot perform them safely; Java package names are validated with `SourceVersion` plus control-character rejection.
 
 **Parameters:** optional typed fields include `modName`, `version`, `description`, `author`, `websiteURL`, `license`, `credits`, `modPicture`, `modIcon`, `updateURL`, `modElementsPackage`, `serverSideOnly`, `requiredMods`, `dependencies`, `dependants`, and `mcreatorDependencies`. Empty strings clear optional text fields; arrays replace their corresponding sets.
 
@@ -214,7 +214,7 @@ No parameters.
 
 ### `mcpext_enable_mod_api` / `mcpext_disable_mod_api`
 
-**Description:** Enable or disable an available MCreator API dependency in the selected workspace using canonical settings refactoring. Raw saved dependency IDs for APIs unavailable to the current generator are preserved unless the requested disable ID matches them. Because canonical refactoring regenerates code and may require human acknowledgement for locked code, workspaces containing code-locked elements fail closed before mutation.
+**Description:** Enable or disable an available MCreator API dependency in the selected workspace using canonical settings refactoring. Raw saved dependency IDs for APIs unavailable to the current generator are preserved unless the requested disable ID matches them; unrelated existing ID casing is also preserved so no-op operations cannot accidentally activate case-sensitive dependencies. Because canonical refactoring regenerates code and may require human acknowledgement for locked code, workspaces containing code-locked elements fail closed before mutation.
 
 **Parameters:**
 - `apiId` (`string`, required) — API ID available for the current generator; lookup is case-insensitive and canonicalized
