@@ -176,6 +176,7 @@ final class BridgeElementLifecycle {
             mcreator.getGenerator().generateElement(duplicateElement, true);
             mcreator.getModElementManager().storeModElementPicture(duplicateElement);
             mcreator.getModElementManager().storeModElement(duplicateElement);
+            copyElementLocalization(mcreator, sourceElement, duplicateElement);
             mcreator.getWorkspace().getHistoryManager()
                     .checkpoint("mod_element_added", source.getType().getReadableName(), targetName);
 
@@ -221,8 +222,12 @@ final class BridgeElementLifecycle {
             throw new IllegalArgumentException(
                     "Element cannot be renamed automatically because it is referenced by: " + String.join(", ", references));
 
+        GeneratableElement sourceElement = source.getGeneratableElement();
+        List<String> sourceLocalizationKeys = sourceElement == null ? List.of() :
+                elementSpecificLocalizationKeys(mcreator, sourceElement);
         Map<String, Object> cloneResult = cloneElement(mcreator, source.getName(), targetName);
         mcreator.getWorkspace().removeModElement(source);
+        sourceLocalizationKeys.forEach(mcreator.getWorkspace()::removeLocalizationEntryByKey);
         mcreator.getWorkspace().getHistoryManager().checkpoint("mod_element_edited", targetName);
         ThreadUtil.runOnSwingThreadAndWait(mcreator::reloadWorkspaceTabContents);
 
@@ -276,6 +281,53 @@ final class BridgeElementLifecycle {
             return mcreator.getWorkspace().getFoldersRoot();
         return Objects.requireNonNullElse(FolderElement.findFolderByPath(mcreator.getWorkspace(), folderPath),
                 mcreator.getWorkspace().getFoldersRoot());
+    }
+
+    private static void copyElementLocalization(MCreator mcreator, GeneratableElement original,
+            GeneratableElement duplicate) {
+        List<String> originalKeys = elementSpecificLocalizationKeys(mcreator, original);
+        List<String> duplicateKeys = elementSpecificLocalizationKeys(mcreator, duplicate);
+        if (originalKeys.isEmpty() || duplicateKeys.isEmpty())
+            return;
+
+        String originalRegistryName = original.getModElement().getRegistryName();
+        String duplicateRegistryName = duplicate.getModElement().getRegistryName();
+        String originalName = original.getModElement().getName();
+        String duplicateName = duplicate.getModElement().getName();
+        Map<String, String> keyMap = new LinkedHashMap<>();
+        for (String duplicateKey : duplicateKeys) {
+            String originalKey = duplicateKey.replace(duplicateRegistryName, originalRegistryName)
+                    .replace(duplicateName, originalName)
+                    .replace(lowercaseFirst(duplicateName), lowercaseFirst(originalName));
+            if (originalKeys.contains(originalKey))
+                keyMap.put(originalKey, duplicateKey);
+        }
+
+        boolean copied = false;
+        for (LinkedHashMap<String, String> languageEntries : mcreator.getWorkspace().getLanguageMap().values()) {
+            for (Map.Entry<String, String> entry : keyMap.entrySet()) {
+                String value = languageEntries.get(entry.getKey());
+                if (value != null) {
+                    languageEntries.put(entry.getValue(), value);
+                    copied = true;
+                }
+            }
+        }
+        if (copied)
+            mcreator.getWorkspace().markDirty();
+    }
+
+    private static List<String> elementSpecificLocalizationKeys(MCreator mcreator, GeneratableElement element) {
+        String registryName = element.getModElement().getRegistryName();
+        Pattern registryToken = Pattern.compile("(?<![a-z0-9_])" + Pattern.quote(registryName) + "(?![a-z0-9_])");
+        return mcreator.getGenerator().getElementLocalizationKeys(element).stream()
+                .filter(key -> registryToken.matcher(key).find()).toList();
+    }
+
+    private static String lowercaseFirst(String value) {
+        if (value == null || value.isEmpty())
+            return value;
+        return Character.toLowerCase(value.charAt(0)) + value.substring(1);
     }
 
     private static void copyLockedElementCode(MCreator mcreator, GeneratableElement original,
