@@ -63,4 +63,16 @@ class WorkspaceSettingsToolsTest {
         assertEquals(Boolean.FALSE, create.getAnnotations().destructiveHint());
         assertEquals(Boolean.FALSE, open.getAnnotations().destructiveHint());
     }
+
+    @Test
+    void workspaceArchiveToolsExposeMutatingNonDestructiveMetadata() {
+        ExportWorkspaceTool export = new ExportWorkspaceTool(() -> null);
+        ImportWorkspaceTool importTool = new ImportWorkspaceTool(() -> null, () -> null);
+        assertEquals("mcpext_export_workspace", export.getName());
+        assertEquals("mcpext_import_workspace", importTool.getName());
+        assertEquals(Boolean.FALSE, export.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, importTool.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, export.getAnnotations().destructiveHint());
+        assertEquals(Boolean.FALSE, importTool.getAnnotations().destructiveHint());
+    }
 }
