@@ -383,6 +383,18 @@ final class BridgeElementLifecycle {
     }
 
 
+    static List<String> inferQualifiedRegistryInitializerSuffixes(String duplicateGeneratedContent, String javaModName,
+            List<String> allowedSuffixes, String duplicateRegistryName) {
+        List<String> inferred = new ArrayList<>();
+        for (String suffix : allowedSuffixes) {
+            Pattern constant = Pattern.compile("\\b" + Pattern.quote(javaModName + suffix) + "\\."
+                    + Pattern.quote(duplicateRegistryName) + "\\b");
+            if (constant.matcher(duplicateGeneratedContent).find())
+                inferred.add(suffix);
+        }
+        return inferred;
+    }
+
     static String replaceQualifiedRegistryConstants(String content, String javaModName, List<String> initClassSuffixes,
             String originalRegistryName, String duplicateRegistryName) {
         if (initClassSuffixes.isEmpty())
@@ -540,7 +552,7 @@ final class BridgeElementLifecycle {
 
     private static List<String> initClassSuffixes(ModElementType<?> type) {
         if (type == ModElementType.BLOCK || type == ModElementType.PLANT)
-            return List.of("Blocks", "Items");
+            return List.of("Blocks", "Items", "BlockEntities");
         if (type == ModElementType.ITEM || type == ModElementType.TOOL || type == ModElementType.ARMOR
                 || type == ModElementType.PROJECTILE || type == ModElementType.ITEMEXTENSION)
             return List.of("Items");
@@ -609,8 +621,9 @@ final class BridgeElementLifecycle {
                 if (originalFile.getName().endsWith(".java") && duplicateFile.getName().endsWith(".java")) {
                     content = replaceJavaResourceLocations(content, modid, originalRegistryName, duplicateRegistryName);
                     content = replaceQualifiedRegistryConstants(content, javaModName,
-                            initClassSuffixes(original.getModElement().getType()), originalRegistryNameUpper,
-                            duplicateRegistryNameUpper);
+                            inferQualifiedRegistryInitializerSuffixes(generatedContent, javaModName,
+                                    initClassSuffixes(original.getModElement().getType()), duplicateRegistryNameUpper),
+                            originalRegistryNameUpper, duplicateRegistryNameUpper);
                     for (Map.Entry<String, String> replacement : replacements) {
                         content = content.replaceAll("\\b" + Pattern.quote(replacement.getKey()) + "\\b",
                                 Matcher.quoteReplacement(replacement.getValue()));

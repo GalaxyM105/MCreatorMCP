@@ -2,6 +2,8 @@ package net.mcreator.MCreatorMCP.bridge;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class BridgeElementLifecycleTest {
@@ -75,5 +77,21 @@ class BridgeElementLifecycleTest {
         String input = "straight=compat20263:block/marble_inner inner=compat20263:block/marble_inner_inner";
         assertEquals("straight=compat20263:block/marble inner=compat20263:block/marble_inner",
                 BridgeElementLifecycle.replaceResourceLocationLiterals(input, replacements));
+    }
+
+
+    @Test
+    void qualifiedInitializerInferenceUsesTargetGeneratedOutput() {
+        String generated = "register(event, Compat20263ModItems.DIRT); entity(Compat20263ModBlockEntities.DIRT);";
+        assertEquals(List.of("Items", "BlockEntities"),
+                BridgeElementLifecycle.inferQualifiedRegistryInitializerSuffixes(
+                        generated, "Compat20263Mod", List.of("Blocks", "Items", "BlockEntities"), "DIRT"));
+        String input = "item=Compat20263ModItems.STONE blockEntity=Compat20263ModBlockEntities.STONE "
+                + "sound=Compat20263ModSounds.STONE";
+        assertEquals("item=Compat20263ModItems.DIRT blockEntity=Compat20263ModBlockEntities.DIRT "
+                        + "sound=Compat20263ModSounds.STONE",
+                BridgeElementLifecycle.replaceQualifiedRegistryConstants(input, "Compat20263Mod",
+                        BridgeElementLifecycle.inferQualifiedRegistryInitializerSuffixes(generated, "Compat20263Mod",
+                                List.of("Items", "BlockEntities"), "DIRT"), "STONE", "DIRT"));
     }
 }
