@@ -85,7 +85,7 @@ final class BridgeBackupHistory {
         if (checkpoints.isEmpty()) throw new IllegalArgumentException("No backups found");
         HistoryCheckpoint target = findCheckpoint(checkpoints, backupName);
         if (target == null) throw new IllegalArgumentException("Backup not found: " + backupName);
-        history.importantCheckpoint("pre_revert");
+        ensurePreRevertCheckpoint(workspace, history);
         history.revertToCheckpoint(target);
         runOnEdt(mcreator::reloadWorkspaceFromFileSystem);
         history.importantCheckpoint("revert", target.getTimestampString());
@@ -116,6 +116,21 @@ final class BridgeBackupHistory {
         result.put("differenceCount", differences.size());
         result.put("differences", differences);
         return result;
+    }
+
+    private static void ensurePreRevertCheckpoint(Workspace workspace, HistoryManager history) throws InterruptedException {
+        if (!hasUncommittedChanges(workspace)) {
+            return;
+        }
+        waitForIdle(history);
+        List<HistoryCheckpoint> before = checkpoints(history);
+        history.importantCheckpoint("pre_revert");
+        List<HistoryCheckpoint> after = checkpoints(history);
+        String beforeHead = before.isEmpty() ? "" : before.getFirst().hash();
+        String afterHead = after.isEmpty() ? "" : after.getFirst().hash();
+        if (afterHead.isEmpty() || afterHead.equals(beforeHead)) {
+            throw new IllegalStateException("Pre-revert safety checkpoint did not complete; restore was not started");
+        }
     }
 
     private static HistoryManager availableHistory(Workspace workspace) {
