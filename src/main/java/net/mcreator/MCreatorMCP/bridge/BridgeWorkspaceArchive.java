@@ -36,7 +36,8 @@ final class BridgeWorkspaceArchive {
         if (!output.getName().endsWith(".zip"))
             throw new IllegalArgumentException("outputPath must end with .zip");
         File workspaceFolder = workspace.getFolderManager().getWorkspaceFolder().getCanonicalFile();
-        if (output.getCanonicalPath().startsWith(workspaceFolder.getCanonicalPath() + File.separator))
+        if (output.getCanonicalFile().equals(workspaceFolder)
+                || output.getCanonicalPath().startsWith(workspaceFolder.getCanonicalPath() + File.separator))
             throw new IllegalArgumentException("outputPath must be outside the workspace folder");
         if (output.exists() && !overwrite)
             throw new IllegalArgumentException("outputPath already exists; pass overwrite=true to replace it");
