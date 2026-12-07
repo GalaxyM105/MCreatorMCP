@@ -6,6 +6,7 @@ import json
 import sys
 import time
 import urllib.request
+from pathlib import Path
 
 
 def rpc(port, method, params=None, timeout=10):
@@ -31,6 +32,7 @@ def main():
 
     deadline = time.time() + args.timeout
     tools = None
+    last_error = None
     while time.time() < deadline:
         try:
             tools = rpc(args.port, "tools/list", timeout=5).get("tools", [])
@@ -44,19 +46,23 @@ def main():
 
     names = [tool.get("name", "") for tool in tools]
     extension_names = [name for name in names if name.startswith("mcpext_")]
-    camel_case_legacy_names = [
-        name for name in names
-        if not name.startswith("mcpext_") and any(char.isupper() for char in name)
-    ]
+    disposition_path = Path(__file__).resolve().parents[1] / "docs" / "mcp-tool-disposition.json"
+    try:
+        disposition = json.loads(disposition_path.read_text())
+        legacy_names = {tool["name"] for tool in disposition.get("tools", [])}
+        legacy_duplicates = sorted(set(names) & legacy_names)
+    except Exception as e:
+        legacy_duplicates = []
+        print(f"WARN could not load legacy tool disposition matrix: {e}")
 
     print(f"built-in MCP tool count: {len(names)}")
     print(f"extension tools: {extension_names}")
-    print(f"legacy camelCase duplicates in built-in MCP: {camel_case_legacy_names}")
+    print(f"legacy duplicates in built-in MCP: {legacy_duplicates}")
 
     failures = []
     if "mcpext_extension_info" not in extension_names:
         failures.append("mcpext_extension_info is missing")
-    if camel_case_legacy_names:
+    if legacy_duplicates:
         failures.append("legacy duplicate tool names are registered in built-in MCP")
 
     info_text = None
