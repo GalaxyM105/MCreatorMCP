@@ -187,8 +187,8 @@ final class BridgeWorkspaceSettings {
         String canonicalId = implementation.parent().id();
         Patch patch = new Patch();
         Set<String> dependencies = new LinkedHashSet<>(workspace.getWorkspaceSettings().getMCreatorDependenciesRaw());
+        dependencies.removeIf(id -> id.equalsIgnoreCase(canonicalId));
         if (enabled) dependencies.add(canonicalId);
-        else dependencies.removeIf(id -> id.equalsIgnoreCase(canonicalId));
         patch.mcreatorDependencies = new ArrayList<>(dependencies);
         Map<String, Object> result = updateSettings(mcreator, patch);
         result.put("apiId", canonicalId);
