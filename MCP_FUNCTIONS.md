@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 13 (`mcpext_extension_info`, validation/diagnostics, element-folder organization, backup/history, and localization tools)
+- **Built-in MCP extension tools:** 19 (`mcpext_extension_info`, validation/diagnostics, element-folder organization, backup/history, localization, workspace settings, and application metadata tools)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -45,7 +45,7 @@ These tools are registered into MCreator's built-in MCP server (default `http://
 **Parameters:**
 No parameters.
 
-**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 38 total tools, thirteen extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
+**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 44 total tools, nineteen extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
 
 ### `mcpext_validate_workspace`
 
@@ -192,6 +192,50 @@ No parameters.
 **Result fields:** `key`, `value`, `language`, `canonicalDefault`, `languageCount`
 
 **Verification:** **Test:** set `mcpext.test.localized_key` to `Hello MCP` by default and `Bonjour MCP` in `fr_fr` — **Result:** `en_us` read back `Hello MCP`, `fr_fr` read back `Bonjour MCP`, and workspace cleanup restored the original one-language state. A normalized `pt-br` write also updated a legacy stored `pt_BR` map in place.
+
+
+### `mcpext_update_workspace_settings`
+
+**Description:** Update typed workspace metadata/settings in the workspace selected for built-in MCP use using MCreator's canonical settings-change/refactoring flow. Mod ID and generator changes are intentionally not exposed.
+
+**Parameters:** optional typed fields include `modName`, `version`, `description`, `author`, `websiteURL`, `license`, `credits`, `modPicture`, `modIcon`, `updateURL`, `modElementsPackage`, `serverSideOnly`, `requiredMods`, `dependencies`, `dependants`, and `mcreatorDependencies`. Empty strings clear optional text fields; arrays replace their corresponding sets.
+
+**Result fields:** `updatedFields`, `changed`, `refactorNeeded`, `packageChanged`, `mcreatorDependenciesChanged`, `gradleCachesRebuildNeeded`, `settings`
+
+**Verification:** **Test:** update description/version/author, repeat the same patch, and submit an empty version — **Result:** first patch changed the settings and upstream `query_workspace` read back the values; the repeat returned `changed=false`; the empty version returned validation error.
+
+### `mcpext_list_mod_apis`
+
+**Description:** List MCreator API plugins/addons available for the selected workspace generator, including enabled state
+
+**Parameters:** none
+
+**Verification:** **Test:** query the NeoForge 2026.3 compatibility workspace — **Result:** returned `mcreator_link` with typed metadata and `enabled=false` before the positive enable/disable probe. Marked read-only.
+
+### `mcpext_enable_mod_api` / `mcpext_disable_mod_api`
+
+**Description:** Enable or disable an available MCreator API dependency in the selected workspace using canonical settings refactoring
+
+**Parameters:**
+- `apiId` (`string`, required) — API ID available for the current generator; lookup is case-insensitive and canonicalized
+
+**Verification:** **Test:** enable uppercase `MCREATOR_LINK`, list APIs, disable `mcreator_link`, then list again — **Result:** enable canonicalized to `mcreator_link`, reported dependency refactoring/cache rebuild, and changed enabled state to true; disable removed it and restored `enabled=false`. Unknown `not_an_api` returned validation error.
+
+### `mcpext_list_installed_plugins`
+
+**Description:** List installed MCreator plugins and metadata without requiring a selected workspace
+
+**Parameters:** none
+
+**Verification:** **Test:** query application metadata — **Result:** returned eight plugins including MCreatorMCP and MCreator Link metadata. Marked read-only.
+
+### `mcpext_list_recent_workspaces`
+
+**Description:** List recently opened MCreator workspaces without requiring a selected workspace
+
+**Parameters:** none
+
+**Verification:** **Test:** query application metadata — **Result:** returned a nonzero structured workspace list containing the compatibility workspace path. Marked read-only.
 
 ---
 
