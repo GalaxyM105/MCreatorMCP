@@ -127,17 +127,6 @@ class BridgeElementLifecycleTest {
     }
 
 
-    @Test
-    void suffixedQualifiedConstantsAreInferredFromTargetOutput() {
-        String generated = "armor(Compat20263ModItems.DIRT_HELMET); fluid(Compat20263ModFluidTypes.DIRT_TYPE); "
-                + "other(Compat20263ModItems.DIRT);";
-        var replacements = BridgeElementLifecycle.inferQualifiedRegistryConstantReplacements(
-                generated, "Compat20263Mod", java.util.List.of("Items", "FluidTypes"), "STONE", "DIRT");
-        String input = "armor(Compat20263ModItems.STONE_HELMET); fluid(Compat20263ModFluidTypes.STONE_TYPE);";
-        assertEquals("armor(Compat20263ModItems.DIRT_HELMET); fluid(Compat20263ModFluidTypes.DIRT_TYPE);",
-                BridgeElementLifecycle.replaceQualifiedRegistryConstantReferences(input, replacements));
-    }
-
 
     @Test
     void typeAwareSuffixedConstantsIncludeSpawnEggs() {
@@ -148,5 +137,14 @@ class BridgeElementLifecycleTest {
                 BridgeElementLifecycle.replaceSuffixedQualifiedRegistryConstants(input, "Compat20263Mod",
                         java.util.Map.of("Entities", java.util.List.of("_PROJECTILE"), "Items",
                                 java.util.List.of("_SPAWN_EGG")), "STONE", "DIRT"));
+    }
+
+
+    @Test
+    void flowingFluidConstantsAreRetargeted() {
+        assertEquals("still=Compat20263ModFluids.DIRT flowing=Compat20263ModFluids.FLOWING_DIRT",
+                BridgeElementLifecycle.replacePrefixedQualifiedRegistryConstant(
+                        "still=Compat20263ModFluids.DIRT flowing=Compat20263ModFluids.FLOWING_STONE",
+                        "Compat20263Mod", "Fluids", "FLOWING_", "STONE", "DIRT"));
     }
 }

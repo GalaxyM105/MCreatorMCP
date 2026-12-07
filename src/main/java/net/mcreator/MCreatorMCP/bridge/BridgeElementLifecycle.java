@@ -383,6 +383,14 @@ final class BridgeElementLifecycle {
     }
 
 
+    static String replacePrefixedQualifiedRegistryConstant(String content, String javaModName, String initClassSuffix,
+            String constantPrefix, String originalRegistryName, String duplicateRegistryName) {
+        Pattern constant = Pattern.compile("\\b" + Pattern.quote(javaModName + initClassSuffix) + "\\."
+                + Pattern.quote(constantPrefix + originalRegistryName) + "\\b");
+        return constant.matcher(content).replaceAll(Matcher.quoteReplacement(
+                javaModName + initClassSuffix + "." + constantPrefix + duplicateRegistryName));
+    }
+
     static String replaceSuffixedQualifiedRegistryConstants(String content, String javaModName,
             Map<String, List<String>> initClassConstantSuffixes, String originalRegistryName,
             String duplicateRegistryName) {
@@ -394,33 +402,6 @@ final class BridgeElementLifecycle {
                 replaced = constant.matcher(replaced).replaceAll(Matcher.quoteReplacement(
                         javaModName + initClass.getKey() + "." + duplicateRegistryName + constantSuffix));
             }
-        }
-        return replaced;
-    }
-
-    static Map<String, String> inferQualifiedRegistryConstantReplacements(String duplicateGeneratedContent,
-            String javaModName, List<String> initClassSuffixes, String originalRegistryName,
-            String duplicateRegistryName) {
-        Map<String, String> replacements = new LinkedHashMap<>();
-        for (String suffix : initClassSuffixes) {
-            String className = javaModName + suffix;
-            Pattern constant = Pattern.compile("\\b" + Pattern.quote(className) + "\\."
-                    + Pattern.quote(duplicateRegistryName) + "(_[A-Z0-9]+)\\b");
-            Matcher matcher = constant.matcher(duplicateGeneratedContent);
-            while (matcher.find()) {
-                replacements.put(className + "." + originalRegistryName + matcher.group(1),
-                        className + "." + duplicateRegistryName + matcher.group(1));
-            }
-        }
-        return replacements;
-    }
-
-    static String replaceQualifiedRegistryConstantReferences(String content, Map<String, String> replacements) {
-        String replaced = content;
-        for (Map.Entry<String, String> replacement : replacements.entrySet()) {
-            Pattern constant = Pattern.compile("\\b" + Pattern.quote(replacement.getKey()) + "\\b");
-            replaced = constant.matcher(replaced)
-                    .replaceAll(Matcher.quoteReplacement(replacement.getValue()));
         }
         return replaced;
     }
@@ -625,10 +606,24 @@ final class BridgeElementLifecycle {
         if (type == ModElementType.ITEM || type == ModElementType.TOOL || type == ModElementType.ARMOR
                 || type == ModElementType.PROJECTILE || type == ModElementType.ITEMEXTENSION)
             return List.of("Items");
-        if (type == ModElementType.LIVINGENTITY || type == ModElementType.SPECIALENTITY)
+        if (type == ModElementType.LIVINGENTITY)
             return List.of("Entities");
+        if (type == ModElementType.SPECIALENTITY)
+            return List.of("Entities", "Items");
+        if (type == ModElementType.ATTRIBUTE)
+            return List.of("Attributes");
         if (type == ModElementType.FEATURE)
-            return List.of("Features");
+            return List.of("FeatureTypes");
+        if (type == ModElementType.GAMERULE)
+            return List.of("GameRules");
+        if (type == ModElementType.KEYBIND)
+            return List.of("KeyMappings");
+        if (type == ModElementType.PARTICLE)
+            return List.of("ParticleTypes");
+        if (type == ModElementType.TAB)
+            return List.of("Tabs");
+        if (type == ModElementType.VILLAGERPROFESSION)
+            return List.of("VillagerProfessions");
         if (type == ModElementType.DIMENSION)
             return List.of("Blocks", "Items");
         if (type == ModElementType.FLUID)
@@ -642,19 +637,42 @@ final class BridgeElementLifecycle {
         return List.of();
     }
 
-    private static Map<String, List<String>> initClassConstantSuffixes(ModElementType<?> type) {
-        if (type == ModElementType.BLOCK)
+    private static Map<String, List<String>> initClassConstantSuffixes(GeneratableElement element) {
+        ModElementType<?> type = element.getModElement().getType();
+        if (type == ModElementType.BLOCK && element instanceof net.mcreator.element.types.Block block
+                && ("Sign".equals(block.blockBase) || "HangingSign".equals(block.blockBase)))
             return Map.of("WoodTypes", List.of("_WOOD_TYPE"));
-        if (type == ModElementType.ARMOR)
-            return Map.of("Items", List.of("_HELMET", "_CHESTPLATE", "_LEGGINGS", "_BOOTS"));
-        if (type == ModElementType.LIVINGENTITY)
-            return Map.of("Entities", List.of("_PROJECTILE"), "Items", List.of("_SPAWN_EGG"));
+        if (type == ModElementType.ARMOR && element instanceof net.mcreator.element.types.Armor armor) {
+            List<String> pieces = new ArrayList<>();
+            if (armor.enableHelmet)
+                pieces.add("_HELMET");
+            if (armor.enableBody)
+                pieces.add("_CHESTPLATE");
+            if (armor.enableLeggings)
+                pieces.add("_LEGGINGS");
+            if (armor.enableBoots)
+                pieces.add("_BOOTS");
+            return pieces.isEmpty() ? Map.of() : Map.of("Items", pieces);
+        }
+        if (type == ModElementType.LIVINGENTITY && element instanceof net.mcreator.element.types.LivingEntity entity) {
+            Map<String, List<String>> suffixes = new LinkedHashMap<>();
+            suffixes.put("Items", List.of("_SPAWN_EGG"));
+            if (entity.hasCustomProjectile())
+                suffixes.put("Entities", List.of("_PROJECTILE"));
+            return suffixes;
+        }
         if (type == ModElementType.DIMENSION)
             return Map.of("Blocks", List.of("_PORTAL"));
-        if (type == ModElementType.FLUID)
-            return Map.of("FluidTypes", List.of("_TYPE"), "Items", List.of("_BUCKET"));
+        if (type == ModElementType.FLUID && element instanceof net.mcreator.element.types.Fluid fluid) {
+            Map<String, List<String>> suffixes = new LinkedHashMap<>();
+            suffixes.put("FluidTypes", List.of("_TYPE"));
+            if (fluid.generateBucket)
+                suffixes.put("Items", List.of("_BUCKET"));
+            return suffixes;
+        }
         return Map.of();
     }
+
 
     private static void copyLockedElementCode(MCreator mcreator, GeneratableElement original,
             GeneratableElement duplicate) throws Exception {
@@ -715,11 +733,11 @@ final class BridgeElementLifecycle {
                     content = replaceQualifiedRegistryConstants(content, javaModName, initializerSuffixes,
                             originalRegistryNameUpper, duplicateRegistryNameUpper);
                     content = replaceSuffixedQualifiedRegistryConstants(content, javaModName,
-                            initClassConstantSuffixes(original.getModElement().getType()), originalRegistryNameUpper,
+                            initClassConstantSuffixes(original), originalRegistryNameUpper,
                             duplicateRegistryNameUpper);
-                    content = replaceQualifiedRegistryConstantReferences(content,
-                            inferQualifiedRegistryConstantReplacements(generatedContent, javaModName,
-                                    initializerSuffixes, originalRegistryNameUpper, duplicateRegistryNameUpper));
+                    if (original.getModElement().getType() == ModElementType.FLUID)
+                        content = replacePrefixedQualifiedRegistryConstant(content, javaModName, "Fluids", "FLOWING_",
+                                originalRegistryNameUpper, duplicateRegistryNameUpper);
                     for (Map.Entry<String, String> replacement : replacements) {
                         content = content.replaceAll("\\b" + Pattern.quote(replacement.getKey()) + "\\b",
                                 Matcher.quoteReplacement(replacement.getValue()));
