@@ -105,6 +105,8 @@ final class BridgeWorkspaceSettings {
             List<String> changedFields = changedFields(oldSettings, newSettings);
             boolean changed = !changedFields.isEmpty();
             WorkspaceSettingsChange change = new WorkspaceSettingsChange(newSettings, oldSettings);
+            change.mcreatorDepsChanged = !Objects.equals(
+                    newSettings.getMCreatorDependenciesRaw(), oldSettings.getMCreatorDependenciesRaw());
             if (changed && change.refactorNeeded() && workspace.getModElements().stream().anyMatch(ModElement::isCodeLocked)) {
                 throw new IllegalStateException(
                         "Workspace contains code-locked elements; unlock them before changing packages or MCreator API dependencies");
@@ -184,7 +186,7 @@ final class BridgeWorkspaceSettings {
         }
         String canonicalId = implementation.parent().id();
         Patch patch = new Patch();
-        Set<String> dependencies = new LinkedHashSet<>(workspace.getWorkspaceSettings().getMCreatorDependencies());
+        Set<String> dependencies = new LinkedHashSet<>(workspace.getWorkspaceSettings().getMCreatorDependenciesRaw());
         if (enabled) dependencies.add(canonicalId);
         else dependencies.removeIf(id -> id.equalsIgnoreCase(canonicalId));
         patch.mcreatorDependencies = new ArrayList<>(dependencies);
@@ -208,14 +210,26 @@ final class BridgeWorkspaceSettings {
 
     private static Set<String> validatedApiSet(Workspace workspace, List<String> values) {
         Set<String> result = new LinkedHashSet<>();
+        Set<String> existing = workspace.getWorkspaceSettings().getMCreatorDependenciesRaw();
         for (String value : values) {
             if (value == null || value.isBlank()) throw new IllegalArgumentException("mcreatorDependencies entries must not be empty");
             ModAPIImplementation implementation = findApi(workspace, value);
-            if (implementation == null) {
+            if (implementation != null) {
+                result.add(implementation.parent().id());
+                continue;
+            }
+            String existingMatch = null;
+            for (String existingId : existing) {
+                if (existingId.equalsIgnoreCase(value)) {
+                    existingMatch = existingId;
+                    break;
+                }
+            }
+            if (existingMatch == null) {
                 throw new IllegalArgumentException("API is not available for generator "
                         + workspace.getGenerator().getGeneratorName() + ": " + value);
             }
-            result.add(implementation.parent().id());
+            result.add(existingMatch);
         }
         return result;
     }

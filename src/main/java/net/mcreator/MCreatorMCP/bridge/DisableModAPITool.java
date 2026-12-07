@@ -45,7 +45,7 @@ public class DisableModAPITool extends MCreatorMcpTool<DisableModAPITool.Args> {
             } else {
                 BridgeWorkspaceSettings.Patch patch = new BridgeWorkspaceSettings.Patch();
                 java.util.List<String> dependencies = new java.util.ArrayList<>(
-                        mcreator.getWorkspace().getWorkspaceSettings().getMCreatorDependencies());
+                        mcreator.getWorkspace().getWorkspaceSettings().getMCreatorDependenciesRaw());
                 dependencies.removeIf(id -> id.equalsIgnoreCase(input.apiId));
                 patch.mcreatorDependencies = dependencies;
                 result = BridgeWorkspaceSettings.updateSettings(mcreator, patch);
