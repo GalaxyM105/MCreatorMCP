@@ -556,7 +556,7 @@ final class BridgeElementLifecycle {
             }
             if (textBlock) {
                 stripped.append(current);
-                if (current == '"' && next == '"' && nextNext == '"') {
+                if (current == '"' && next == '"' && nextNext == '"' && !isEscaped(content, i)) {
                     stripped.append(next).append(nextNext);
                     i += 2;
                     textBlock = false;

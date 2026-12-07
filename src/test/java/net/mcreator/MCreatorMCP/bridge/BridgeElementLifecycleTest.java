@@ -320,4 +320,16 @@ class BridgeElementLifecycleTest {
         assertEquals("Blocks", method.invoke(null, content, constantStart));
     }
 
+
+    @Test
+    void escapedTripleQuoteDoesNotEndTextBlock() {
+        String input = "String template = \"\"\"\nescaped \\\"\\\"\\\" still text\n\"\"\";\n// hidden comment\nvar id = Compat20263ModBlocks.STONE;\n";
+        String stripped = BridgeElementLifecycle.stripJavaComments(input);
+
+        assertTrue(stripped.contains("escaped"));
+        assertTrue(stripped.contains("still text"));
+        assertTrue(stripped.contains("Compat20263ModBlocks.STONE"));
+        assertFalse(stripped.contains("// hidden comment"));
+    }
+
 }
