@@ -989,7 +989,7 @@ Note: matrix workspace restoration again timed out after all 184 results had bee
 
 ## Phase 30 — Built-in MCP Element Folder Organization Bridge (2026-12-07 UTC)
 
-Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; feature branch `devin/1796622804-builtin-folder-tools`; verification workspace `/tmp/mcp_folder_probe_workspace`; regression restoration workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`; isolated matrix workspace `/tmp/mcp_matrix_probe_5zl1ok4u/matrix_workspace_17ac1909`. No Minecraft mod/runtime visual behavior changed.
+Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; feature branch `devin/1796622804-builtin-folder-tools` / PR #27; verification workspace `/tmp/mcp_folder_probe_workspace`; regression restoration workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`; isolated matrix workspace `/tmp/mcp_matrix_probe_5zl1ok4u/matrix_workspace_17ac1909`. No Minecraft mod/runtime visual behavior changed.
 
 | Check | Method | Result |
 |-------|--------|--------|
