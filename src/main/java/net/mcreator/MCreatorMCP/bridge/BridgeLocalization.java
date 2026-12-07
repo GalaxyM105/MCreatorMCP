@@ -32,9 +32,10 @@ final class BridgeLocalization {
                 item.put("localizations", snapshot);
             } else {
                 String normalized = normalizeLanguage(language);
-                LinkedHashMap<String, String> entries = snapshot.get(normalized);
-                if (entries == null) throw new IllegalArgumentException("Language not found: " + normalized);
-                item.put("language", normalized);
+                String resolved = resolveExistingLanguage(snapshot, normalized);
+                if (resolved == null) throw new IllegalArgumentException("Language not found: " + normalized);
+                LinkedHashMap<String, String> entries = snapshot.get(resolved);
+                item.put("language", resolved);
                 item.put("entryCount", entries.size());
                 item.put("localizations", entries);
             }
@@ -53,16 +54,21 @@ final class BridgeLocalization {
         AtomicReference<Map<String, Object>> result = new AtomicReference<>();
         runOnEdt(() -> {
             Map<String, LinkedHashMap<String, String>> all = workspace.getLanguageMap();
-            LinkedHashMap<String, String> base = all.get(baseLanguage);
-            if (base == null) throw new IllegalArgumentException("Copy-from language not found: " + baseLanguage);
-            boolean existed = all.containsKey(language);
+            String resolvedBaseLanguage = resolveExistingLanguage(all, baseLanguage);
+            if (resolvedBaseLanguage == null) {
+                throw new IllegalArgumentException("Copy-from language not found: " + baseLanguage);
+            }
+            LinkedHashMap<String, String> base = all.get(resolvedBaseLanguage);
+            String existingLanguage = resolveExistingLanguage(all, language);
+            boolean existed = existingLanguage != null;
             if (!existed) workspace.addLanguage(language, base);
+            String resultLanguage = existed ? existingLanguage : language;
             Map<String, Object> item = new LinkedHashMap<>();
-            item.put("language", language);
+            item.put("language", resultLanguage);
             item.put("created", !existed);
             item.put("alreadyExisted", existed);
-            if (!existed) item.put("copiedFrom", baseLanguage);
-            item.put("entryCount", workspace.getLanguageMap().get(language).size());
+            if (!existed) item.put("copiedFrom", resolvedBaseLanguage);
+            item.put("entryCount", workspace.getLanguageMap().get(resultLanguage).size());
             result.set(item);
         });
         return result.get();
@@ -80,17 +86,23 @@ final class BridgeLocalization {
             if (canonicalDefault) {
                 if (!all.containsKey("en_us")) throw new IllegalStateException("Default en_us localization is missing");
                 workspace.setLocalization(key, value);
-            } else {
-                LinkedHashMap<String, String> existing = all.get(normalizedLanguage);
-                if (existing == null) throw new IllegalArgumentException("Language not found: " + normalizedLanguage);
+            }
+            String resultLanguage = canonicalDefault ? "en_us" : normalizedLanguage;
+            if (!canonicalDefault) {
+                String resolvedLanguage = resolveExistingLanguage(all, normalizedLanguage);
+                if (resolvedLanguage == null) {
+                    throw new IllegalArgumentException("Language not found: " + normalizedLanguage);
+                }
+                LinkedHashMap<String, String> existing = all.get(resolvedLanguage);
                 LinkedHashMap<String, String> updated = new LinkedHashMap<>(existing);
                 updated.put(key, value);
-                workspace.updateLanguage(normalizedLanguage, updated);
+                workspace.updateLanguage(resolvedLanguage, updated);
+                resultLanguage = resolvedLanguage;
             }
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("key", key);
             item.put("value", value);
-            item.put("language", canonicalDefault ? "en_us" : normalizedLanguage);
+            item.put("language", resultLanguage);
             item.put("canonicalDefault", canonicalDefault);
             item.put("languageCount", workspace.getLanguageMap().size());
             result.set(item);
@@ -101,6 +113,22 @@ final class BridgeLocalization {
     private static String normalizeLanguage(String language) {
         if (language == null || language.isBlank()) throw new IllegalArgumentException("language must not be empty");
         return language.trim().replace('-', '_').toLowerCase(Locale.ROOT);
+    }
+
+    static String resolveExistingLanguage(Map<String, ?> languages, String normalizedLanguage) {
+        if (languages.containsKey(normalizedLanguage)) {
+            return normalizedLanguage;
+        }
+        String match = null;
+        for (String key : languages.keySet()) {
+            if (key != null && !key.isBlank() && normalizeLanguage(key).equals(normalizedLanguage)) {
+                if (match != null && !match.equals(key)) {
+                    throw new IllegalStateException("Ambiguous legacy locale variants for: " + normalizedLanguage);
+                }
+                match = key;
+            }
+        }
+        return match;
     }
 
     private static boolean isSupportedLocale(String language) {
