@@ -267,15 +267,14 @@ No parameters.
 
 ### `mcpext_open_workspace`
 
-**Description:** Open or focus a workspace window using MCreator's application-level workspace opener. It reports whether that workspace is the one explicitly selected for built-in MCP use; it does not override the user's MCP workspace selection.
+**Description:** Open and focus a workspace window using MCreator's application-level workspace opener. It reports whether that workspace is the one explicitly selected for built-in MCP use; it does not override the user's MCP workspace selection.
 
 **Parameters:**
 - `workspacePath` (`string`, required) — workspace folder or `.mcreator` file
-- `focus` (`boolean`, optional) — focus the window; default true
 
 **Result fields:** `opened`, `alreadyOpen`, `workspaceFile`, `workspaceFolder`, `workspaceSelectedForMcp`
 
-**Verification:** **Test:** open the already-open compatibility workspace with `focus=false` — **Result:** returned `opened=true`, `alreadyOpen=true`, and `workspaceSelectedForMcp=true`
+**Verification:** **Test:** open the already-open compatibility workspace by folder where folder/file names differ — **Result:** returned `opened=true`, `alreadyOpen=true`, and `workspaceSelectedForMcp=true` while ignoring the hidden `.mcreator` metadata directory
 
 ---
 
