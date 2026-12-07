@@ -407,7 +407,7 @@ final class BridgeElementLifecycle {
             if (!file.isFile() || file.length() > 2 * 1024 * 1024)
                 continue;
             try {
-                String content = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+                String content = stripJavaComments(Files.readString(file.toPath(), StandardCharsets.UTF_8));
                 if (sourceCodePatterns.stream().anyMatch(pattern -> pattern.matcher(content).find())
                         || constantPatterns.stream().anyMatch(pattern -> constantReferenceMatches(content, pattern))
                         || content.contains(sourceResourceLocation))
@@ -466,6 +466,95 @@ final class BridgeElementLifecycle {
         int lastDot = qualifier.lastIndexOf('.');
         String simpleName = lastDot >= 0 ? qualifier.substring(lastDot + 1) : qualifier;
         return EXTERNAL_CONSTANT_HOLDER_CLASSES.contains(simpleName);
+    }
+
+    static String stripJavaComments(String content) {
+        StringBuilder stripped = new StringBuilder(content.length());
+        boolean lineComment = false;
+        boolean blockComment = false;
+        boolean stringLiteral = false;
+        boolean charLiteral = false;
+        boolean textBlock = false;
+        boolean escaped = false;
+        for (int i = 0; i < content.length(); i++) {
+            char current = content.charAt(i);
+            char next = i + 1 < content.length() ? content.charAt(i + 1) : '\0';
+            char nextNext = i + 2 < content.length() ? content.charAt(i + 2) : '\0';
+
+            if (lineComment) {
+                if (current == '\n') {
+                    lineComment = false;
+                    stripped.append(current);
+                } else {
+                    stripped.append(' ');
+                }
+                continue;
+            }
+            if (blockComment) {
+                if (current == '*' && next == '/') {
+                    stripped.append(' ').append(' ');
+                    i++;
+                    blockComment = false;
+                } else {
+                    stripped.append(current == '\n' ? current : ' ');
+                }
+                continue;
+            }
+            if (textBlock) {
+                stripped.append(current);
+                if (current == '"' && next == '"' && nextNext == '"') {
+                    stripped.append(next).append(nextNext);
+                    i += 2;
+                    textBlock = false;
+                }
+                continue;
+            }
+            if (stringLiteral) {
+                stripped.append(current);
+                if (escaped) {
+                    escaped = false;
+                } else if (current == '\\') {
+                    escaped = true;
+                } else if (current == '"') {
+                    stringLiteral = false;
+                }
+                continue;
+            }
+            if (charLiteral) {
+                stripped.append(current);
+                if (escaped) {
+                    escaped = false;
+                } else if (current == '\\') {
+                    escaped = true;
+                } else if (current == '\'') {
+                    charLiteral = false;
+                }
+                continue;
+            }
+
+            if (current == '/' && next == '/') {
+                stripped.append(' ').append(' ');
+                i++;
+                lineComment = true;
+            } else if (current == '/' && next == '*') {
+                stripped.append(' ').append(' ');
+                i++;
+                blockComment = true;
+            } else if (current == '"' && next == '"' && nextNext == '"') {
+                stripped.append(current).append(next).append(nextNext);
+                i += 2;
+                textBlock = true;
+            } else if (current == '"') {
+                stripped.append(current);
+                stringLiteral = true;
+            } else if (current == '\'') {
+                stripped.append(current);
+                charLiteral = true;
+            } else {
+                stripped.append(current);
+            }
+        }
+        return stripped.toString();
     }
 
     private static boolean hasExternalConstantStaticImport(String content, String identifier) {
