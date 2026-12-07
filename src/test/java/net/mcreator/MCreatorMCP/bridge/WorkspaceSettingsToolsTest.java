@@ -1,0 +1,47 @@
+package net.mcreator.MCreatorMCP.bridge;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class WorkspaceSettingsToolsTest {
+
+    @Test
+    void updateWorkspaceSettingsExposesMutatingNonDestructiveMetadata() {
+        UpdateWorkspaceSettingsTool tool = new UpdateWorkspaceSettingsTool(() -> null);
+        assertEquals("mcpext_update_workspace_settings", tool.getName());
+        assertEquals(Boolean.FALSE, tool.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, tool.getAnnotations().destructiveHint());
+    }
+
+    @Test
+    void listModApisExposesReadOnlyMetadata() {
+        ListModAPIsTool tool = new ListModAPIsTool(() -> null);
+        assertEquals("mcpext_list_mod_apis", tool.getName());
+        assertEquals(Boolean.TRUE, tool.getAnnotations().readOnlyHint());
+    }
+
+    @Test
+    void modApiMutationsExposeMutatingNonDestructiveMetadata() {
+        EnableModAPITool enable = new EnableModAPITool(() -> null);
+        DisableModAPITool disable = new DisableModAPITool(() -> null);
+        assertEquals("mcpext_enable_mod_api", enable.getName());
+        assertEquals("mcpext_disable_mod_api", disable.getName());
+        assertEquals(Boolean.FALSE, enable.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, disable.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, enable.getAnnotations().destructiveHint());
+        assertEquals(Boolean.FALSE, disable.getAnnotations().destructiveHint());
+    }
+
+    @Test
+    void applicationMetadataToolsExposeReadOnlyMetadata() {
+        ListInstalledPluginsTool plugins = new ListInstalledPluginsTool();
+        ListRecentWorkspacesTool workspaces = new ListRecentWorkspacesTool();
+        assertEquals("mcpext_list_installed_plugins", plugins.getName());
+        assertEquals("mcpext_list_recent_workspaces", workspaces.getName());
+        assertEquals(Boolean.TRUE, plugins.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.TRUE, workspaces.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, plugins.getAnnotations().destructiveHint());
+        assertEquals(Boolean.FALSE, workspaces.getAnnotations().destructiveHint());
+    }
+}

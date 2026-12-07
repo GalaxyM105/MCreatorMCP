@@ -1,6 +1,8 @@
 package net.mcreator.MCreatorMCP;
 
 import net.mcreator.MCreatorMCP.bridge.AddLanguageTool;
+import net.mcreator.MCreatorMCP.bridge.DisableModAPITool;
+import net.mcreator.MCreatorMCP.bridge.EnableModAPITool;
 import net.mcreator.MCreatorMCP.bridge.CompareElementVersionsTool;
 import net.mcreator.MCreatorMCP.bridge.GetLocalizationsTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBackupTool;
@@ -8,10 +10,14 @@ import net.mcreator.MCreatorMCP.bridge.CreateElementFolderTool;
 import net.mcreator.MCreatorMCP.bridge.DiagnoseBuildErrorsTool;
 import net.mcreator.MCreatorMCP.bridge.ExtensionInfoTool;
 import net.mcreator.MCreatorMCP.bridge.ListBackupsTool;
+import net.mcreator.MCreatorMCP.bridge.ListInstalledPluginsTool;
+import net.mcreator.MCreatorMCP.bridge.ListModAPIsTool;
+import net.mcreator.MCreatorMCP.bridge.ListRecentWorkspacesTool;
 import net.mcreator.MCreatorMCP.bridge.ListElementFoldersTool;
 import net.mcreator.MCreatorMCP.bridge.MoveElementsToFolderTool;
 import net.mcreator.MCreatorMCP.bridge.RestoreBackupTool;
 import net.mcreator.MCreatorMCP.bridge.SetLocalizationTool;
+import net.mcreator.MCreatorMCP.bridge.UpdateWorkspaceSettingsTool;
 import net.mcreator.MCreatorMCP.bridge.ValidateWorkspaceTool;
 import net.mcreator.MCreatorMCP.mcp.McpServer;
 import net.mcreator.MCreatorMCP.mcp.McpHttpTransport;
@@ -79,6 +85,12 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new GetLocalizationsTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new AddLanguageTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new SetLocalizationTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new UpdateWorkspaceSettingsTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new ListModAPIsTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new EnableModAPITool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new DisableModAPITool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new ListInstalledPluginsTool());
+            event.registerTool(new ListRecentWorkspacesTool());
             LOG.info("Registered MCreatorMCP Extension tools with built-in MCP");
         });
 

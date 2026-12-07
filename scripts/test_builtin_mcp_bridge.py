@@ -74,6 +74,12 @@ def main():
         "mcpext_get_localizations",
         "mcpext_add_language",
         "mcpext_set_localization",
+        "mcpext_update_workspace_settings",
+        "mcpext_list_mod_apis",
+        "mcpext_enable_mod_api",
+        "mcpext_disable_mod_api",
+        "mcpext_list_installed_plugins",
+        "mcpext_list_recent_workspaces",
     }
     for required in sorted(required_extension_tools):
         if required not in extension_names:
@@ -106,6 +112,22 @@ def main():
     language_schema = next((tool for tool in tools if tool.get("name") == "mcpext_add_language"), {})
     if "languageCode" not in language_schema.get("inputSchema", {}).get("required", []):
         failures.append("mcpext_add_language does not expose required languageCode")
+
+    update_schema = next((tool for tool in tools if tool.get("name") == "mcpext_update_workspace_settings"), {})
+    update_input = update_schema.get("inputSchema", {})
+    properties = update_input.get("properties", {})
+    if "modName" not in properties or "serverSideOnly" not in properties or "mcreatorDependencies" not in properties:
+        failures.append("mcpext_update_workspace_settings does not expose typed workspace settings fields")
+    if "modid" in properties or "currentGenerator" in properties:
+        failures.append("mcpext_update_workspace_settings must not expose unsupported modid/currentGenerator mutation")
+
+    enable_schema = next((tool for tool in tools if tool.get("name") == "mcpext_enable_mod_api"), {})
+    if "apiId" not in enable_schema.get("inputSchema", {}).get("required", []):
+        failures.append("mcpext_enable_mod_api does not expose required apiId")
+
+    plugins_schema = next((tool for tool in tools if tool.get("name") == "mcpext_list_installed_plugins"), {})
+    if plugins_schema.get("annotations", {}).get("readOnlyHint") is not True:
+        failures.append("mcpext_list_installed_plugins is not marked read-only")
 
     restore_schema = next((tool for tool in tools if tool.get("name") == "mcpext_restore_backup"), {})
     if restore_schema.get("annotations", {}).get("destructiveHint") is not True:
