@@ -60,10 +60,22 @@ def main():
     print(f"legacy duplicates in built-in MCP: {legacy_duplicates}")
 
     failures = []
-    if "mcpext_extension_info" not in extension_names:
-        failures.append("mcpext_extension_info is missing")
+    required_extension_tools = {
+        "mcpext_extension_info",
+        "mcpext_validate_workspace",
+        "mcpext_diagnose_build_errors",
+    }
+    for required in sorted(required_extension_tools):
+        if required not in extension_names:
+            failures.append(f"{required} is missing")
     if legacy_duplicates:
         failures.append("legacy duplicate tool names are registered in built-in MCP")
+
+    diagnose_schema = next((tool for tool in tools if tool.get("name") == "mcpext_diagnose_build_errors"), {})
+    log_name_schema = diagnose_schema.get("inputSchema", {}).get("properties", {}).get("logName", {})
+    enum_values = next((option.get("enum") for option in log_name_schema.get("anyOf", []) if "enum" in option), [])
+    if sorted(enum_values) != ["CLIENT", "DEBUG", "GRADLE", "LATEST"]:
+        failures.append("mcpext_diagnose_build_errors does not expose the expected typed logName enum")
 
     info_text = None
     if not failures:
