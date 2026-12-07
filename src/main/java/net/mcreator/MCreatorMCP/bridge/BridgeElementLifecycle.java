@@ -383,6 +383,22 @@ final class BridgeElementLifecycle {
     }
 
 
+    static String replaceQualifiedRegistryConstantMap(String content, Map<String, String> replacements) {
+        List<Map.Entry<String, String>> longestFirst = replacements.entrySet().stream()
+                .sorted((a, b) -> Integer.compare(b.getKey().length(), a.getKey().length())).toList();
+        if (longestFirst.isEmpty())
+            return content;
+        String alternation = longestFirst.stream().map(entry -> Pattern.quote(entry.getKey()))
+                .reduce((a, b) -> a + "|" + b).orElse("");
+        Pattern combined = Pattern.compile("(?<![A-Za-z0-9_])(" + alternation + ")(?![A-Za-z0-9_])");
+        Matcher matcher = combined.matcher(content);
+        StringBuffer replaced = new StringBuffer();
+        while (matcher.find())
+            matcher.appendReplacement(replaced, Matcher.quoteReplacement(replacements.get(matcher.group(1))));
+        matcher.appendTail(replaced);
+        return replaced.toString();
+    }
+
     static String replacePrefixedQualifiedRegistryConstant(String content, String javaModName, String initClassSuffix,
             String constantPrefix, String originalRegistryName, String duplicateRegistryName) {
         Pattern constant = Pattern.compile("\\b" + Pattern.quote(javaModName + initClassSuffix) + "\\."
@@ -769,14 +785,18 @@ final class BridgeElementLifecycle {
                 if (originalFile.getName().endsWith(".java") && duplicateFile.getName().endsWith(".java")) {
                     content = replaceJavaResourceLocations(content, modid, originalRegistryName, duplicateRegistryName,
                             rewriteAssociatedBlockLoot);
-                    List<String> initializerSuffixes = exactInitClassSuffixes(original);
-                    content = replaceQualifiedRegistryConstants(content, javaModName, initializerSuffixes,
-                            originalRegistryNameUpper, duplicateRegistryNameUpper);
-                    if (original instanceof net.mcreator.element.types.Block originalBlock && originalBlock.isSign()) {
-                        content = replaceQualifiedRegistryConstant(content, javaModName, "Blocks",
-                                originalBlock.getWallRegistryNameUpper(),
-                                wallRegistryName(duplicateRegistryName).toUpperCase(Locale.ENGLISH));
+                    Map<String, String> exactConstantReplacements = new LinkedHashMap<>();
+                    for (String initializerSuffix : exactInitClassSuffixes(original)) {
+                        exactConstantReplacements.put(javaModName + initializerSuffix + "." + originalRegistryNameUpper,
+                                javaModName + initializerSuffix + "." + duplicateRegistryNameUpper);
                     }
+                    if (original instanceof net.mcreator.element.types.Block originalBlock && originalBlock.isSign()) {
+                        exactConstantReplacements.put(
+                                javaModName + "Blocks." + originalBlock.getWallRegistryNameUpper(),
+                                javaModName + "Blocks."
+                                        + wallRegistryName(duplicateRegistryName).toUpperCase(Locale.ENGLISH));
+                    }
+                    content = replaceQualifiedRegistryConstantMap(content, exactConstantReplacements);
                     content = replaceSuffixedQualifiedRegistryConstants(content, javaModName,
                             initClassConstantSuffixes(original), originalRegistryNameUpper,
                             duplicateRegistryNameUpper);
