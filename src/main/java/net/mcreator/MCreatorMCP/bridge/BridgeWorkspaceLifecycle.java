@@ -7,6 +7,8 @@ import net.mcreator.ui.MCreator;
 import net.mcreator.ui.MCreatorApplication;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.settings.WorkspaceSettings;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import javax.lang.model.SourceVersion;
 import javax.swing.SwingUtilities;
@@ -21,6 +23,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 final class BridgeWorkspaceLifecycle {
+
+    private static final Logger LOG = LogManager.getLogger("MCreatorMCP Workspace Lifecycle");
 
     private BridgeWorkspaceLifecycle() {
     }
@@ -112,6 +116,7 @@ final class BridgeWorkspaceLifecycle {
 
         Map<String, Object> item = result.get();
         if (openWorkspace) {
+            normalizeGradlewExecutableAsync(workspaceFolder);
             Map<String, Object> open = openWorkspace(application, currentMCreator, workspaceFile.getAbsolutePath(), true);
             item.put("opened", open.get("opened"));
             item.put("alreadyOpen", open.get("alreadyOpen"));
@@ -200,6 +205,30 @@ final class BridgeWorkspaceLifecycle {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    private static void normalizeGradlewExecutableAsync(File workspaceFolder) {
+        Thread normalizer = new Thread(() -> {
+            File setupInfo = new File(new File(workspaceFolder, ".mcreator"), "setupInfo");
+            long deadline = System.currentTimeMillis() + 300_000;
+            while (!setupInfo.exists() && System.currentTimeMillis() < deadline) {
+                try {
+                    Thread.sleep(2000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+            File gradlew = new File(workspaceFolder, "gradlew");
+            if (gradlew.isFile() && !gradlew.canExecute()) {
+                if (gradlew.setExecutable(true, false))
+                    LOG.info("Restored executable permission on {}", gradlew.getAbsolutePath());
+                else
+                    LOG.warn("Could not restore executable permission on {}", gradlew.getAbsolutePath());
+            }
+        }, "mcpext-gradlew-permissions");
+        normalizer.setDaemon(true);
+        normalizer.start();
     }
 
     private static void validatePackageName(String value) {

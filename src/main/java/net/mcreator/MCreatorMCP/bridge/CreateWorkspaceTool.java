@@ -19,7 +19,7 @@ public class CreateWorkspaceTool extends McpTool<CreateWorkspaceTool.Args> {
     public static class Args {
         @SchemaDescription("Empty or new folder where the workspace should be created")
         public String workspaceFolder;
-        @SchemaDescription("Mod ID: starts with a letter and uses lowercase letters, numbers, and underscores")
+        @SchemaDescription("Mod ID: 2-32 characters, starts with a letter, and uses lowercase letters, numbers, and underscores")
         public String modid;
         @SchemaDescription("Display name of the mod (defaults to modid when omitted)")
         @Nullable public String modName;
