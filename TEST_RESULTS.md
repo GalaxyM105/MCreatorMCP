@@ -971,7 +971,7 @@ Note: two cold-start matrix attempts failed before tool execution because MCreat
 
 ## Phase 29 — Built-in MCP Validation and Diagnostics Bridge (2026-12-07 UTC)
 
-Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; feature branch `devin/1796621386-builtin-diagnostics-bridge` / PR #26; verification workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`; isolated matrix workspace `/tmp/mcp_matrix_probe_hdqk74o6/matrix_workspace_39535b29`. No Minecraft mod/runtime visual behavior changed.
+Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; feature branch `devin/1796621386-builtin-diagnostics-bridge` merged in PR #26 as squash commit `5255382`; verification workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`; isolated matrix workspace `/tmp/mcp_matrix_probe_hdqk74o6/matrix_workspace_39535b29`. No Minecraft mod/runtime visual behavior changed.
 
 | Check | Method | Result |
 |-------|--------|--------|
