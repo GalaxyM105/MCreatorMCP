@@ -45,7 +45,7 @@ These tools are registered into MCreator's built-in MCP server (default `http://
 **Parameters:**
 No parameters.
 
-**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 31 total tools, six extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
+**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 35 total tools, ten extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
 
 ### `mcpext_validate_workspace`
 
@@ -109,6 +109,52 @@ No parameters.
 **Result fields:** `movedCount`, `moved`, `folderPath`
 
 **Verification:** **Test:** move `FolderProbeItem` into `~/MCPFolderProbe/NestedProbe`, attempt a missing element, then move it back to root — **Result:** valid moves returned `movedCount=1`; missing-element input failed before mutation with `Elements not found`
+
+
+### `mcpext_create_backup`
+
+**Description:** Create a synchronous local-history checkpoint for the workspace selected for built-in MCP use
+
+**Parameters:**
+- `backupName` (`string`, optional) — human-readable label; omit for a timestamped MCP label
+
+**Result fields:** `created`, `noChanges`, `backupName`, and when a new checkpoint exists `checkpointName` and `hash`
+
+**Verification:** **Test:** create a probe item, invoke this tool with `BackupBeforeRestore`, then invoke it again without further file changes — **Result:** first call returned `created=true` with a checkpoint hash; second call honestly returned `created=false` and `noChanges=true`. Because upstream `HistoryManager` expects localization keys, custom labels currently appear in MCreator local history with a `local_history.checkpoint.` prefix.
+
+### `mcpext_list_backups`
+
+**Description:** List local-history checkpoints for the workspace selected for built-in MCP use
+
+**Parameters:** No parameters.
+
+**Result fields:** `backupCount` and `backups` entries with `name`, `hash`, `timestamp`, and `timestampText`
+
+**Verification:** **Test:** invoke before and after checkpoint creation — **Result:** the created checkpoint was listed first with its hash and timestamp; marked read-only
+
+### `mcpext_restore_backup`
+
+**Description:** Restore the selected workspace to a local-history checkpoint. This rewrites workspace files to the checkpoint state and is marked destructive.
+
+**Parameters:**
+- `backupName` (`string`, optional) — exact checkpoint name, exact hash, partial checkpoint name, or `latest`; default `latest`
+
+**Result fields:** `restored`, `backupName`, `hash`
+
+**Verification:** **Test:** create `BackupRestoreProbeItem` after the checkpoint, restore `BackupBeforeRestore`, then list mod elements — **Result:** restore returned `restored=true`; the post-checkpoint probe item disappeared while the checkpointed baseline item remained
+
+### `mcpext_compare_element_versions`
+
+**Description:** Compare one mod element between the current workspace file and MCreator workspace-file backups, or between two workspace-file backups
+
+**Parameters:**
+- `elementName` (`string`, required) — exact mod element name
+- `version1` (`string`, optional) — `current`, `latest`, exact backup filename, or filename fragment; default `current`
+- `version2` (`string`, optional) — same values; default `latest`
+
+**Result fields:** `elementName`, `differenceCount`, `differences`
+
+**Verification:** **Test:** compare `CompatStone` between `current` and `latest`, then compare a deliberately missing element — **Result:** the real element returned a structured comparison (`differenceCount=0` for identical versions); the missing element returned a validation error. This compares MCreator `.mcreator/workspaceBackups` workspace-file backups, not arbitrary Git local-history commits.
 
 ---
 

@@ -6,6 +6,9 @@ import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.localhistory.HistoryCheckpoint;
 import net.mcreator.workspace.localhistory.HistoryManager;
 import net.mcreator.workspace.localhistory.LocalHistoryException;
+import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.lib.Repository;
+import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
 
 import javax.swing.SwingUtilities;
 import java.io.File;
@@ -34,11 +37,15 @@ final class BridgeBackupHistory {
         String cleanName = backupName == null || backupName.isBlank()
                 ? "mcp-backup-" + System.currentTimeMillis() : backupName.trim();
         List<HistoryCheckpoint> before = checkpoints(history);
+        boolean hadUncommittedChanges = hasUncommittedChanges(workspace);
         history.importantCheckpoint("MCP backup: " + cleanName);
         List<HistoryCheckpoint> after = checkpoints(history);
         String beforeHead = before.isEmpty() ? "" : before.getFirst().hash();
         String afterHead = after.isEmpty() ? "" : after.getFirst().hash();
         boolean created = !afterHead.isEmpty() && !afterHead.equals(beforeHead);
+        if (!created && hadUncommittedChanges) {
+            throw new IllegalStateException("Local history checkpoint did not complete");
+        }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("created", created);
         result.put("noChanges", !created);
@@ -110,6 +117,18 @@ final class BridgeBackupHistory {
         HistoryManager history = workspace.getHistoryManager();
         if (history == null || !history.isAvailable()) throw new IllegalStateException("Local history is not available");
         return history;
+    }
+
+    private static boolean hasUncommittedChanges(Workspace workspace) {
+        File historyRoot = HistoryManager.getLocalHistoryRoot(workspace.getWorkspaceFolder());
+        try (Repository repository = new FileRepositoryBuilder().setGitDir(historyRoot)
+                .setWorkTree(workspace.getWorkspaceFolder()).build(); Git git = new Git(repository)) {
+            return !git.status().call().isClean();
+        } catch (Exception e) {
+            // If the status cannot be read, keep the checkpoint attempt authoritative rather than
+            // preventing a backup because of an auxiliary probe failure.
+            return false;
+        }
     }
 
     private static void waitForIdle(HistoryManager history) throws InterruptedException {

@@ -16,7 +16,7 @@ AI/editor client
 
 The launcher is optional. Use it when MCreator is not already running; once the plugin is healthy it forwards ordinary MCP calls to `:5175`. Both launcher and plugin HTTP endpoints are local automation interfaces: they bind to loopback by default, omit wildcard CORS permission headers, and reject non-local browser `Origin` values so a hostile website cannot drive the unauthenticated local API through a browser.
 
-The long-term migration direction is to register only non-duplicate extension capabilities into MCreator's built-in MCP server. The built-in bridge is active: `MCreatorMCP` listens for upstream `MCreatorMcpLoadedEvent` and registers `mcpext_extension_info`, validation/diagnostics tools, and element-folder organization tools into the built-in server. Extension tools use the `mcpext_` prefix, while legacy camelCase duplicates are not registered into built-in MCP. The per-tool baseline is generated in `docs/mcp-tool-disposition.json` and summarized in `docs/MCP_TOOL_DISPOSITION.md`.
+The long-term migration direction is to register only non-duplicate extension capabilities into MCreator's built-in MCP server. The built-in bridge is active: `MCreatorMCP` listens for upstream `MCreatorMcpLoadedEvent` and registers `mcpext_extension_info`, validation/diagnostics tools, element-folder organization tools, and backup/history tools into the built-in server. Extension tools use the `mcpext_` prefix, while legacy camelCase duplicates are not registered into built-in MCP. The per-tool baseline is generated in `docs/mcp-tool-disposition.json` and summarized in `docs/MCP_TOOL_DISPOSITION.md`.
 
 ## Core Java components
 
@@ -28,6 +28,7 @@ The long-term migration direction is to register only non-duplicate extension ca
 | `bridge/DiagnoseBuildErrorsTool` | Typed read-only log diagnostics tool exposed as `mcpext_diagnose_build_errors`; it returns categorized log errors and suggestions for the selected workspace. |
 | `bridge/ListElementFoldersTool` | Typed read-only folder-tree query exposed as `mcpext_list_element_folders`. |
 | `bridge/CreateElementFolderTool` / `bridge/MoveElementsToFolderTool` | Typed folder organization tools exposed as `mcpext_create_element_folder` and `mcpext_move_elements_to_folder`; moves prevalidate all element names before mutation, and mutations run on the Swing event thread. |
+| `bridge/CreateBackupTool` / `bridge/ListBackupsTool` / `bridge/RestoreBackupTool` / `bridge/CompareElementVersionsTool` | Typed backup/history tools exposed as `mcpext_create_backup`, `mcpext_list_backups`, `mcpext_restore_backup`, and `mcpext_compare_element_versions`; restore is marked destructive, no-change backup attempts are reported honestly, and comparison covers MCreator workspace-file backups. |
 | `mcp/McpServer` | Minimal MCP protocol implementation: initialize handshake, `tools/list`, `tools/call`, resources, errors, and tool registry. |
 | `mcp/McpHttpTransport` / `McpStdioTransport` | Network/stdio transport adapters. They deliver JSON-RPC messages but do not implement workspace behavior. |
 | `MCPToolsService` | Central workspace, element, texture/model import, build, and regeneration tools. Creates the specialized service instances. |

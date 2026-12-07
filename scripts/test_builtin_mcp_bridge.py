@@ -90,6 +90,15 @@ def main():
     if element_names_schema.get("type") != "array" or "elementNames" not in input_schema.get("required", []):
         failures.append("mcpext_move_elements_to_folder does not expose required typed elementNames array")
 
+    compare_schema = next((tool for tool in tools if tool.get("name") == "mcpext_compare_element_versions"), {})
+    compare_input = compare_schema.get("inputSchema", {})
+    if "elementName" not in compare_input.get("required", []):
+        failures.append("mcpext_compare_element_versions does not expose required elementName")
+
+    restore_schema = next((tool for tool in tools if tool.get("name") == "mcpext_restore_backup"), {})
+    if restore_schema.get("annotations", {}).get("destructiveHint") is not True:
+        failures.append("mcpext_restore_backup is not marked destructive")
+
     info_text = None
     if not failures:
         try:
