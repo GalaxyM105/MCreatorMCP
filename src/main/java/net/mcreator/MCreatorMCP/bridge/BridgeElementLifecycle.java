@@ -475,10 +475,6 @@ final class BridgeElementLifecycle {
         if (lastDot >= 0)
             return qualifier.startsWith("net.minecraft.");
 
-        File customHolder = new File(sourceFile.getParentFile(), simpleName + ".java");
-        if (customHolder.isFile())
-            return false;
-
         boolean vanillaImport = false;
         boolean customImport = false;
         java.util.regex.Matcher typeImports = Pattern.compile(
@@ -494,6 +490,10 @@ final class BridgeElementLifecycle {
             return false;
         if (vanillaImport)
             return true;
+
+        File customHolder = new File(sourceFile.getParentFile(), simpleName + ".java");
+        if (customHolder.isFile())
+            return false;
 
         String vanillaPackage = vanillaPackageForHolder(simpleName);
         if (vanillaPackage == null)

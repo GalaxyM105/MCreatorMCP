@@ -291,8 +291,10 @@ class BridgeElementLifecycleTest {
                 "com.example.Blocks", "", source.toFile()));
 
         Files.writeString(tempDir.resolve("Blocks.java"), "class Blocks {}");
-        assertFalse(BridgeElementLifecycle.isExternalConstantHolderQualifier(
+        assertTrue(BridgeElementLifecycle.isExternalConstantHolderQualifier(
                 "Blocks", "import net.minecraft.world.level.block.Blocks;", source.toFile()));
+        assertFalse(BridgeElementLifecycle.isExternalConstantHolderQualifier(
+                "Blocks", "import net.minecraft.world.level.block.*;", source.toFile()));
     }
 
 
