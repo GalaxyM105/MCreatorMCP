@@ -1020,7 +1020,7 @@ Post-fix verification:
 
 ## Phase 31 — Built-in MCP Backup and History Bridge (2026-12-07 UTC)
 
-Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; feature branch `devin/1796625327-builtin-backup-history`; verification workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`; isolated matrix workspace `/tmp/mcp_matrix_probe_k6lxfxlc/matrix_workspace_6f5a84b8`. No Minecraft mod/runtime visual behavior changed.
+Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; feature branch `devin/1796625327-builtin-backup-history` / PR #28; verification workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`; isolated matrix workspace `/tmp/mcp_matrix_probe_k6lxfxlc/matrix_workspace_6f5a84b8`. No Minecraft mod/runtime visual behavior changed.
 
 | Check | Method | Result |
 |-------|--------|--------|
