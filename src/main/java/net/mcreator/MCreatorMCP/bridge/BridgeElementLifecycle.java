@@ -256,6 +256,12 @@ final class BridgeElementLifecycle {
                 "CUSTOM:" + Pattern.quote(sourceName) + "(?:[.:][A-Za-z0-9_]+)?(?![A-Za-z0-9_.:])");
         Set<String> sourceCodeIdentifiers = new TreeSet<>();
         sourceCodeIdentifiers.add(sourceName);
+        if (source.getType() == ModElementType.FLUID) {
+            String fluidRegistryUpper = source.getRegistryNameUpper();
+            sourceCodeIdentifiers.add(fluidRegistryUpper + "_BUCKET");
+            sourceCodeIdentifiers.add("FLOWING_" + fluidRegistryUpper);
+            sourceCodeIdentifiers.add(fluidRegistryUpper + "_TYPE");
+        }
         for (File file : source.getAssociatedFiles()) {
             if (file.getName().endsWith(".java"))
                 sourceCodeIdentifiers.add(file.getName().substring(0, file.getName().length() - 5));
