@@ -18,12 +18,17 @@ class BridgeElementLifecycleTest {
 
 
     @Test
-    void resourceLocationReplacementRetargetsExactAndGeneratedPathReferences() {
+    void resourceLocationMappingsComeFromTargetGeneratedOutput() {
+        String duplicateGenerated = "name=compat20263:dirt sequence=compat20263:blocks/dirt "
+                + "model=compat20263:item/dirt portal=compat20263:dirt_portal texture=compat20263:block/stone";
+        var replacements = BridgeElementLifecycle.inferResourceLocationReplacements(
+                duplicateGenerated, "compat20263", "stone", "dirt");
+
         String input = "name=compat20263:stone sequence=compat20263:blocks/stone model=compat20263:item/stone "
-                + "vanilla=minecraft:stone longer=compat20263:stone_bricks nested=compat20263:block/stone_slab";
+                + "portal=compat20263:stone_portal texture=compat20263:block/stone longer=compat20263:stone_bricks";
         String expected = "name=compat20263:dirt sequence=compat20263:blocks/dirt model=compat20263:item/dirt "
-                + "vanilla=minecraft:stone longer=compat20263:stone_bricks nested=compat20263:block/stone_slab";
-        assertEquals(expected,
-                BridgeElementLifecycle.replaceResourceLocations(input, "compat20263", "stone", "dirt"));
+                + "portal=compat20263:dirt_portal texture=compat20263:block/stone longer=compat20263:stone_bricks";
+        assertEquals(expected, BridgeElementLifecycle.replaceResourceLocationLiterals(input, replacements));
     }
+
 }

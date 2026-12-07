@@ -338,18 +338,44 @@ final class BridgeElementLifecycle {
                 mcreator.getWorkspace().getFoldersRoot());
     }
 
-    static String replaceResourceLocations(String content, String namespace, String originalRegistryName,
-            String duplicateRegistryName) {
-        Pattern resourceLocation = Pattern.compile("(?<![a-z0-9_])" + Pattern.quote(namespace)
-                + ":((?:[a-z0-9_.-]+/)*)" + Pattern.quote(originalRegistryName) + "(?![a-z0-9_./-])");
-        Matcher matcher = resourceLocation.matcher(content);
-        StringBuffer replaced = new StringBuffer();
+    static Map<String, String> inferResourceLocationReplacements(String duplicateGeneratedContent, String namespace,
+            String originalRegistryName, String duplicateRegistryName) {
+        Map<String, String> replacements = new LinkedHashMap<>();
+        replacements.put(namespace + ":" + originalRegistryName, namespace + ":" + duplicateRegistryName);
+
+        Pattern resourceLocation = Pattern.compile(
+                "(?<![a-z0-9_])" + Pattern.quote(namespace) + ":[a-z0-9_./-]+");
+        Matcher matcher = resourceLocation.matcher(duplicateGeneratedContent);
         while (matcher.find()) {
-            matcher.appendReplacement(replaced,
-                    Matcher.quoteReplacement(namespace + ":" + matcher.group(1) + duplicateRegistryName));
+            String duplicateLocation = matcher.group();
+            String path = duplicateLocation.substring(namespace.length() + 1);
+            int lastSlash = path.lastIndexOf('/');
+            String parentPath = lastSlash >= 0 ? path.substring(0, lastSlash + 1) : "";
+            String duplicateSegment = lastSlash >= 0 ? path.substring(lastSlash + 1) : path;
+            String originalSegment = null;
+            if (duplicateSegment.equals(duplicateRegistryName)) {
+                originalSegment = originalRegistryName;
+            } else if (duplicateSegment.startsWith(duplicateRegistryName + "_")) {
+                originalSegment = originalRegistryName + duplicateSegment.substring(duplicateRegistryName.length());
+            }
+            if (originalSegment != null) {
+                replacements.put(namespace + ":" + parentPath + originalSegment, duplicateLocation);
+            }
         }
-        matcher.appendTail(replaced);
-        return replaced.toString();
+        return replacements;
+    }
+
+    static String replaceResourceLocationLiterals(String content, Map<String, String> replacements) {
+        List<Map.Entry<String, String>> longestFirst = replacements.entrySet().stream()
+                .sorted((a, b) -> Integer.compare(b.getKey().length(), a.getKey().length())).toList();
+        String replaced = content;
+        for (Map.Entry<String, String> replacement : longestFirst) {
+            Pattern literal = Pattern.compile("(?<![a-z0-9_])" + Pattern.quote(replacement.getKey())
+                    + "(?![a-z0-9_./-])");
+            replaced = literal.matcher(replaced)
+                    .replaceAll(Matcher.quoteReplacement(replacement.getValue()));
+        }
+        return replaced;
     }
 
     private static String readTextFileOrNull(File file) {
@@ -456,7 +482,10 @@ final class BridgeElementLifecycle {
             File duplicateFile = pair.getValue();
             String content = readTextFileOrNull(originalFile);
             if (content != null) {
-                content = replaceResourceLocations(content, modid, originalRegistryName, duplicateRegistryName);
+                String duplicateGeneratedContent = readTextFileOrNull(duplicateFile);
+                content = replaceResourceLocationLiterals(content, inferResourceLocationReplacements(
+                        duplicateGeneratedContent == null ? "" : duplicateGeneratedContent, modid, originalRegistryName,
+                        duplicateRegistryName));
                 if (originalFile.getName().endsWith(".java") && duplicateFile.getName().endsWith(".java")) {
                     for (Map.Entry<String, String> replacement : replacements) {
                         content = content.replaceAll("\\b" + Pattern.quote(replacement.getKey()) + "\\b",
