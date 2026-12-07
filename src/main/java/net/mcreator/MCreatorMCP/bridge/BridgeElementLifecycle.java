@@ -361,9 +361,9 @@ final class BridgeElementLifecycle {
         String duplicateName = duplicate.getModElement().getName();
         Map<String, String> keyMap = new LinkedHashMap<>();
         for (String duplicateKey : duplicateKeys) {
-            String originalKey = duplicateKey.replace(duplicateRegistryName, originalRegistryName)
-                    .replace(duplicateName, originalName)
-                    .replace(lowercaseFirst(duplicateName), lowercaseFirst(originalName));
+            String originalKey = replaceLastOccurrence(duplicateKey, duplicateRegistryName, originalRegistryName);
+            originalKey = replaceLastOccurrence(originalKey, duplicateName, originalName);
+            originalKey = replaceLastOccurrence(originalKey, lowercaseFirst(duplicateName), lowercaseFirst(originalName));
             if (originalKeys.contains(originalKey))
                 keyMap.put(originalKey, duplicateKey);
         }
@@ -387,6 +387,15 @@ final class BridgeElementLifecycle {
         Pattern registryToken = Pattern.compile("(?<![a-z0-9_])" + Pattern.quote(registryName) + "(?![a-z0-9_])");
         return mcreator.getGenerator().getElementLocalizationKeys(element).stream()
                 .filter(key -> registryToken.matcher(key).find()).toList();
+    }
+
+    private static String replaceLastOccurrence(String value, String target, String replacement) {
+        if (target == null || target.isEmpty())
+            return value;
+        int index = value.lastIndexOf(target);
+        if (index < 0)
+            return value;
+        return value.substring(0, index) + replacement + value.substring(index + target.length());
     }
 
     private static String lowercaseFirst(String value) {
