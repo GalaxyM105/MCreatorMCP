@@ -209,8 +209,7 @@ final class BridgeBackupHistory {
             return new ElementSnapshot(findElement(workspaceJson, elementName), definition);
         }
 
-        String workspaceFileName = workspace.getFileManager().getWorkspaceFile().getName();
-        JsonNode workspaceJson = readGitJson(workspace, target.hash(), workspaceFileName);
+        JsonNode workspaceJson = readGitWorkspaceJson(workspace, target.hash());
         JsonNode definition = definitionRoot(readGitJson(workspace, target.hash(), "elements/" + elementName + ".mod.json"));
         return new ElementSnapshot(findElement(workspaceJson, elementName), definition);
     }
@@ -236,6 +235,26 @@ final class BridgeBackupHistory {
 
     private static JsonNode definitionRoot(JsonNode elementFile) {
         return elementFile != null && elementFile.has("definition") ? elementFile.get("definition") : elementFile;
+    }
+
+    private static JsonNode readGitWorkspaceJson(Workspace workspace, String commitHash) throws IOException {
+        File historyRoot = HistoryManager.getLocalHistoryRoot(workspace.getWorkspaceFolder());
+        try (Repository repository = new FileRepositoryBuilder().setGitDir(historyRoot)
+                .setWorkTree(workspace.getWorkspaceFolder()).build();
+                RevWalk walk = new RevWalk(repository)) {
+            ObjectId commitId = repository.resolve(commitHash);
+            if (commitId == null) return null;
+            RevCommit commit = walk.parseCommit(commitId);
+            try (TreeWalk treeWalk = new TreeWalk(repository)) {
+                treeWalk.addTree(commit.getTree());
+                while (treeWalk.next()) {
+                    if (!treeWalk.isSubtree() && treeWalk.getNameString().endsWith(".mcreator")) {
+                        return MAPPER.readTree(repository.open(treeWalk.getObjectId(0)).getBytes());
+                    }
+                }
+                return null;
+            }
+        }
     }
 
     private static JsonNode readGitJson(Workspace workspace, String commitHash, String path) throws IOException {
