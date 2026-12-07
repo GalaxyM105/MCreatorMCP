@@ -121,7 +121,7 @@ final class BridgeWorkspaceMaintenance {
         result.put("regenerationErrors", regenerationErrors);
         result.put("baseGenerationError", baseGenerationError);
         result.put("managedTagEntriesRemoved", managedTagEntriesRemoved);
-        result.put("filesReformattedCount", filesToReformat.size());
+        result.put("filesReformattedCount", filesToReformat.stream().filter(file -> file.getName().endsWith(".java")).count());
         result.put("buildStarted", false);
         return result;
     }
