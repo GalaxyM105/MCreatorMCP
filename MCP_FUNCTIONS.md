@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 22 (`mcpext_extension_info`, validation/diagnostics, element-folder organization, backup/history, localization, workspace settings, application metadata, generator metadata, and workspace lifecycle tools)
+- **Built-in MCP extension tools:** 28 (`mcpext_extension_info`, validation/diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, application metadata, generator/workspace lifecycle, workspace archive, and element lifecycle tools)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -304,7 +304,7 @@ No parameters.
 
 ### `mcpext_clone_element`
 
-**Description:** Clone a generated mod element using MCreator's canonical duplicate-element behavior, including namespaced registry renaming and locked-code copying.
+**Description:** Clone a generated mod element using MCreator's canonical duplicate-element behavior, including namespaced registry renaming, registry-collision validation, localization copying, and locked-code copying with generated Java identifier and generated resource-location retargeting while preserving unrelated/vanilla identifiers.
 
 **Parameters:**
 - `sourceElementName` (`string`, required) — existing element name
@@ -312,11 +312,11 @@ No parameters.
 
 **Result fields:** `cloned`, `sourceElementName`, `elementName`, `elementType`, `folderPath`, `codeLocked`
 
-**Verification:** **Test:** clone `CompatStone` to `CloneStone` — **Result:** generated `CloneStoneBlock.java`, upstream `mod_element_definition` readback used `clone_stone`, and a locked-source clone copied a manual-code marker while returning `codeLocked=true`
+**Verification:** **Test:** clone `CompatStone` to `CloneStone` — **Result:** generated `CloneStoneBlock.java`, upstream `mod_element_definition` readback used `clone_stone`, and a locked-source clone copied a manual-code marker, retargeted its Java class/constructor identifiers and generated resource locations, preserved an unrelated vanilla `Blocks.STONE` reference, copied manual JSON edits, compiled successfully, cloned distinct regular/splash potion labels correctly, and returned `codeLocked=true`
 
 ### `mcpext_rename_element`
 
-**Description:** Safely rename an unreferenced generated mod element by canonical clone-then-remove orchestration. Referenced elements are rejected instead of being silently broken.
+**Description:** Safely rename an unreferenced generated mod element by canonical clone-then-remove orchestration. Annotated references, unannotated custom serialized references, resource-location references, and locked-code references are rejected instead of being silently broken; element translations migrate to the new registry keys.
 
 **Parameters:**
 - `elementName` (`string`, required) — existing element name
@@ -324,7 +324,7 @@ No parameters.
 
 **Result fields:** `renamed`, `oldElementName`, `elementName`, `elementType`, `folderPath`, `codeLocked`, `referencesChecked`
 
-**Verification:** **Test:** rename `CloneStone` to `RenamedStone` — **Result:** the old source file was removed, `RenamedStoneBlock.java` was generated, upstream readback found only the new name, and the compatibility workspace was restored afterward
+**Verification:** **Test:** rename `CloneStone` to `RenamedStone` — **Result:** the old source file was removed, `RenamedStoneBlock.java` was generated, upstream readback found only the new name, custom translations moved to the renamed registry key, hidden drop/locked-code references were rejected, and the compatibility workspace was restored afterward
 
 ### `mcpext_export_element`
 
