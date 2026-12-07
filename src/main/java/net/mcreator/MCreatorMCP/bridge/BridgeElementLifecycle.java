@@ -556,7 +556,7 @@ final class BridgeElementLifecycle {
     private static String resourceStatementPrefix(String content, int stringLiteralStart) {
         int contextStart = Math.max(0, stringLiteralStart - 240);
         String prefix = content.substring(contextStart, stringLiteralStart);
-        int lastStatementBoundary = Math.max(prefix.lastIndexOf(';'), prefix.lastIndexOf('\n'));
+        int lastStatementBoundary = prefix.lastIndexOf(';');
         if (lastStatementBoundary >= 0)
             prefix = prefix.substring(lastStatementBoundary + 1);
         return prefix;

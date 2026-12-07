@@ -185,4 +185,15 @@ class BridgeElementLifecycleTest {
                         "StoneBlock", "StoneWallSignBlock",
                         "StoneWallSignBlock", "StoneWallSignWallSignBlock")));
     }
+
+
+    @Test
+    void multilineIdentifierCallsAreRecognizedAsResourceContexts() {
+        String content = "var id = Identifier.fromNamespaceAndPath(\n"
+                + "        Compat20263Mod.MODID, \"stone\");";
+        assertEquals("var id = Identifier.fromNamespaceAndPath(\n"
+                        + "        Compat20263Mod.MODID, \"dirt\");",
+                BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
+                        java.util.Map.of("\"stone\"", "\"dirt\"")));
+    }
 }
