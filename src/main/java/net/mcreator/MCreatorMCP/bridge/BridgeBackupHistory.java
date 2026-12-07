@@ -8,7 +8,11 @@ import net.mcreator.workspace.localhistory.HistoryCheckpoint;
 import net.mcreator.workspace.localhistory.HistoryManager;
 import net.mcreator.workspace.localhistory.LocalHistoryException;
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Repository;
+import org.eclipse.jgit.revwalk.RevCommit;
+import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.treewalk.TreeWalk;
 import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
 
 import javax.swing.SwingUtilities;
@@ -97,22 +101,29 @@ final class BridgeBackupHistory {
     }
 
     static Map<String, Object> compareElementVersions(Workspace workspace, String elementName,
-            String version1, String version2) throws IOException {
-        if (elementName == null || elementName.isBlank()) throw new IllegalArgumentException("elementName must not be empty");
-        File workspaceFile = workspace.getFileManager().getWorkspaceFile();
-        File backupsDir = new File(workspace.getWorkspaceFolder(), ".mcreator/workspaceBackups");
-        JsonNode first = readVersion(workspaceFile, backupsDir, version1 == null || version1.isBlank() ? "current" : version1);
-        JsonNode second = readVersion(workspaceFile, backupsDir, version2 == null || version2.isBlank() ? "latest" : version2);
-        if (first == null) throw new IllegalArgumentException("Could not find version1: " + version1);
-        if (second == null) throw new IllegalArgumentException("Could not find version2: " + version2);
-        JsonNode element1 = findElement(first, elementName);
-        JsonNode element2 = findElement(second, elementName);
-        if (element1 == null) throw new IllegalArgumentException("Element not found in version1: " + elementName);
-        if (element2 == null) throw new IllegalArgumentException("Element not found in version2: " + elementName);
+            String version1, String version2) throws IOException, InterruptedException {
+        if (elementName == null || elementName.isBlank()) {
+            throw new IllegalArgumentException("elementName must not be empty");
+        }
+        HistoryManager history = availableHistory(workspace);
+        List<HistoryCheckpoint> checkpoints = checkpoints(history);
+        VersionTarget firstTarget = resolveVersion(checkpoints, version1, true);
+        VersionTarget secondTarget = resolveVersion(checkpoints, version2, false);
+        ElementSnapshot first = readElementSnapshot(workspace, firstTarget, elementName);
+        ElementSnapshot second = readElementSnapshot(workspace, secondTarget, elementName);
+        if (first.isEmpty()) throw new IllegalArgumentException("Element not found in version1: " + elementName);
+        if (second.isEmpty()) throw new IllegalArgumentException("Element not found in version2: " + elementName);
+
         List<String> differences = new ArrayList<>();
-        diff(element1, element2, "", differences);
+        diff(first.metadata(), second.metadata(), "/workspaceMetadata", differences);
+        diff(first.definition(), second.definition(), "/definition", differences);
+
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("elementName", elementName);
+        result.put("version1", firstTarget.label());
+        result.put("version2", secondTarget.label());
+        if (firstTarget.hash() != null) result.put("version1Hash", firstTarget.hash());
+        if (secondTarget.hash() != null) result.put("version2Hash", secondTarget.hash());
         result.put("differenceCount", differences.size());
         result.put("differences", differences);
         return result;
@@ -172,14 +183,55 @@ final class BridgeBackupHistory {
         return null;
     }
 
-    private static JsonNode readVersion(File currentFile, File backupsDir, String version) throws IOException {
-        if ("current".equalsIgnoreCase(version)) return MAPPER.readTree(currentFile);
-        File[] files = backupsDir.listFiles((dir, name) -> name.contains(".mcreator-backup"));
-        if (files == null || files.length == 0) return null;
-        Arrays.sort(files, Comparator.comparingLong(File::lastModified).reversed());
-        if ("latest".equalsIgnoreCase(version)) return MAPPER.readTree(files[0]);
-        for (File file : files) if (file.getName().equals(version) || file.getName().contains(version)) return MAPPER.readTree(file);
-        return null;
+    private static VersionTarget resolveVersion(List<HistoryCheckpoint> checkpoints, String requested,
+            boolean firstVersion) {
+        if (requested == null || requested.isBlank()) {
+            if (firstVersion) {
+                return new VersionTarget("current", null, true);
+            }
+            requested = "latest";
+        }
+        if ("current".equalsIgnoreCase(requested)) {
+            return new VersionTarget("current", null, true);
+        }
+        if (checkpoints.isEmpty()) {
+            throw new IllegalArgumentException("No local-history checkpoints found");
+        }
+        HistoryCheckpoint checkpoint = findCheckpoint(checkpoints, requested);
+        if (checkpoint == null) {
+            throw new IllegalArgumentException("Could not find " + (firstVersion ? "version1" : "version2") + ": " + requested);
+        }
+        return new VersionTarget(checkpoint.name(), checkpoint.hash(), false);
+    }
+
+    private static ElementSnapshot readElementSnapshot(Workspace workspace, VersionTarget target, String elementName)
+            throws IOException {
+        if (target.current()) {
+            JsonNode workspaceJson = MAPPER.readTree(workspace.getFileManager().getWorkspaceFile());
+            File definitionFile = new File(workspace.getWorkspaceFolder(), "elements/" + elementName + ".mod.json");
+            JsonNode definition = definitionFile.isFile() ? MAPPER.readTree(definitionFile) : null;
+            return new ElementSnapshot(findElement(workspaceJson, elementName), definition);
+        }
+
+        String workspaceFileName = workspace.getFileManager().getWorkspaceFile().getName();
+        JsonNode workspaceJson = readGitJson(workspace, target.hash(), workspaceFileName);
+        JsonNode definition = readGitJson(workspace, target.hash(), "elements/" + elementName + ".mod.json");
+        return new ElementSnapshot(findElement(workspaceJson, elementName), definition);
+    }
+
+    private static JsonNode readGitJson(Workspace workspace, String commitHash, String path) throws IOException {
+        File historyRoot = HistoryManager.getLocalHistoryRoot(workspace.getWorkspaceFolder());
+        try (Repository repository = new FileRepositoryBuilder().setGitDir(historyRoot)
+                .setWorkTree(workspace.getWorkspaceFolder()).build();
+                RevWalk walk = new RevWalk(repository)) {
+            ObjectId commitId = repository.resolve(commitHash);
+            if (commitId == null) return null;
+            RevCommit commit = walk.parseCommit(commitId);
+            try (TreeWalk treeWalk = TreeWalk.forPath(repository, path, commit.getTree())) {
+                if (treeWalk == null) return null;
+                return MAPPER.readTree(repository.open(treeWalk.getObjectId(0)).getBytes());
+            }
+        }
     }
 
     private static JsonNode findElement(JsonNode root, String elementName) {
@@ -193,6 +245,7 @@ final class BridgeBackupHistory {
     }
 
     private static void diff(JsonNode a, JsonNode b, String path, List<String> differences) {
+        if (a == null && b == null) return;
         if (a == null || b == null) { differences.add(path + (a == null ? " added in version2" : " removed in version2")); return; }
         if (a.isObject() && b.isObject()) {
             Iterator<String> fields = a.fieldNames();
@@ -202,6 +255,15 @@ final class BridgeBackupHistory {
         } else if (a.isArray() && b.isArray()) {
             for (int i = 0; i < Math.max(a.size(), b.size()); i++) diff(i < a.size() ? a.get(i) : null, i < b.size() ? b.get(i) : null, path + "[" + i + "]", differences);
         } else if (!a.equals(b)) differences.add(path + " changed: " + a + " -> " + b);
+    }
+
+    private record VersionTarget(String label, String hash, boolean current) {
+    }
+
+    private record ElementSnapshot(JsonNode metadata, JsonNode definition) {
+        boolean isEmpty() {
+            return metadata == null && definition == null;
+        }
     }
 
     private static void runOnEdt(Runnable runnable) throws InvocationTargetException, InterruptedException {

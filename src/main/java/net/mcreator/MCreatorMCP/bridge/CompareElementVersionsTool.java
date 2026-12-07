@@ -16,10 +16,10 @@ public class CompareElementVersionsTool extends MCreatorMcpTool<CompareElementVe
         @SchemaDescription("Exact mod element name to compare.")
         public String elementName;
 
-        @SchemaDescription("First workspace-file version: current, latest, exact backup filename, or filename fragment. Defaults to current.")
+        @SchemaDescription("First version: current, latest, exact checkpoint hash, exact checkpoint name, or partial checkpoint name. Defaults to current.")
         @Nullable public String version1;
 
-        @SchemaDescription("Second workspace-file version: current, latest, exact backup filename, or filename fragment. Defaults to latest.")
+        @SchemaDescription("Second version: current, latest, exact checkpoint hash, exact checkpoint name, or partial checkpoint name. Defaults to latest local-history checkpoint.")
         @Nullable public String version2;
     }
 
@@ -32,7 +32,7 @@ public class CompareElementVersionsTool extends MCreatorMcpTool<CompareElementVe
     }
 
     @Override public String getDescription() {
-        return "Compares one mod element between the current workspace file and workspace-file backups, or between two workspace-file backups.";
+        return "Compares one mod element, including workspace metadata and its stored element definition, between current state and local-history checkpoints.";
     }
 
     @Override protected Boolean getReadOnlyHint() {
