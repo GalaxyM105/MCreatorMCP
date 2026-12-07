@@ -418,6 +418,9 @@ final class BridgeBatchLifecycle {
                 String target = ModElementNameValidation.normalizeAndValidateName(mcreator.getWorkspace(),
                         mapping.newElementName);
                 BridgeElementLifecycle.validateRegistryNameAvailable(mcreator.getWorkspace(), source.getType(), target);
+                if (sourceElement instanceof net.mcreator.element.NamespacedGeneratableElement namespaced)
+                    BridgeElementLifecycle.validateNamespacedTargetAvailable(mcreator.getWorkspace(), source.getType(),
+                            target, namespaced.getNamespace());
                 if (!targetNames.add(target))
                     throw new IllegalArgumentException("Duplicate clone target name in batch: " + target);
                 String registryName = RegistryNameFixer.fromCamelCase(target);
@@ -460,6 +463,10 @@ final class BridgeBatchLifecycle {
                     throw new IllegalArgumentException("Duplicate rename target name in batch: " + target);
                 if (!alreadyNamed) {
                     BridgeElementLifecycle.validateRegistryNameAvailable(mcreator.getWorkspace(), source.getType(), target);
+                    GeneratableElement sourceElement = source.getGeneratableElement();
+                    if (sourceElement instanceof net.mcreator.element.NamespacedGeneratableElement namespaced)
+                        BridgeElementLifecycle.validateNamespacedTargetAvailable(mcreator.getWorkspace(),
+                                source.getType(), target, namespaced.getNamespace());
                     String registryName = RegistryNameFixer.fromCamelCase(target);
                     String registryKey = source.getType().getRegistryName() + ":" + registryName.toLowerCase(Locale.ROOT);
                     String priorTarget = targetRegistryNames.putIfAbsent(registryKey, target);

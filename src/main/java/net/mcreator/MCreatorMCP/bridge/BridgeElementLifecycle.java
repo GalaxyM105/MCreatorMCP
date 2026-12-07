@@ -126,6 +126,12 @@ final class BridgeElementLifecycle {
         }
         String elementName = ModElementNameValidation.normalizeAndValidateName(mcreator.getWorkspace(), suggestedName);
         validateRegistryNameAvailable(mcreator.getWorkspace(), type, elementName);
+        String importedNamespace = "mod";
+        if (root.get("definition").isJsonObject()
+                && root.getAsJsonObject("definition").get("namespace") != null
+                && root.getAsJsonObject("definition").get("namespace").isJsonPrimitive())
+            importedNamespace = root.getAsJsonObject("definition").get("namespace").getAsString();
+        validateNamespacedTargetAvailable(mcreator.getWorkspace(), type, elementName, importedNamespace);
 
         ModElement modElement = new ModElement(mcreator.getWorkspace(), elementName, type);
         mcreator.getWorkspace().addModElement(modElement);
@@ -161,6 +167,9 @@ final class BridgeElementLifecycle {
             throw new IllegalArgumentException("Could not load generatable element for " + sourceElementName);
         if (sourceElement instanceof CustomElement || source.getType() == ModElementType.CODE)
             throw new IllegalArgumentException("Code/custom elements cannot be cloned as generated element JSON");
+        if (sourceElement instanceof NamespacedGeneratableElement namespaced)
+            validateNamespacedTargetAvailable(mcreator.getWorkspace(), source.getType(), targetName,
+                    namespaced.getNamespace());
 
         ModElement duplicate = new ModElement(mcreator.getWorkspace(), source, targetName);
         GeneratableElement duplicateElement = mcreator.getModElementManager().fromJSONtoGeneratableElementOrNull(
@@ -316,6 +325,26 @@ final class BridgeElementLifecycle {
             if (existing.getType() == type && existing.getRegistryName().equalsIgnoreCase(registryName)) {
                 throw new IllegalArgumentException("Registry name '" + registryName + "' is already used by element "
                         + existing.getName() + "; choose a less ambiguous element name");
+            }
+        }
+    }
+
+    static void validateNamespacedTargetAvailable(Workspace workspace, ModElementType<?> type, String elementName,
+            String namespace) {
+        String targetName = RegistryNameFixer.fromCamelCase(elementName).toLowerCase(Locale.ENGLISH);
+        String targetNamespace = namespace == null || "mod".equals(namespace) ?
+                workspace.getWorkspaceSettings().getModID() : namespace.toLowerCase(Locale.ENGLISH);
+        for (ModElement existing : workspace.getModElements()) {
+            if (existing.getType() != type)
+                continue;
+            GeneratableElement existingElement = existing.getGeneratableElement();
+            if (!(existingElement instanceof NamespacedGeneratableElement namespaced) || namespaced.name == null)
+                continue;
+            if (namespaced.getName().equalsIgnoreCase(targetName)
+                    && namespaced.getNamespace().equalsIgnoreCase(targetNamespace)) {
+                throw new IllegalArgumentException("Resource location '" + targetNamespace + ":" + targetName
+                        + "' is already used by element " + existing.getName()
+                        + "; choose a less ambiguous element name");
             }
         }
     }
