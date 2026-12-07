@@ -113,4 +113,16 @@ class BridgeElementLifecycleTest {
         org.junit.jupiter.api.Assertions.assertTrue(replaced.contains("Identifier.DEFAULT_NAMESPACE, \"stone\""));
         org.junit.jupiter.api.Assertions.assertTrue(replaced.contains("\"minecraft\", \"stone\""));
     }
+
+
+    @Test
+    void generatedVanillaTagIdentifiersAreRetargeted() {
+        String generated = "return TagKey.create(Registries.GAME_EVENT, Identifier.withDefaultNamespace(\"dirt_can_listen\"));";
+        var replacements = BridgeElementLifecycle.inferQuotedIdentifierReplacements(generated, "stone", "dirt");
+        var vanillaKeys = BridgeElementLifecycle.inferVanillaQuotedIdentifierKeys(generated, "stone", "dirt");
+        String input = "return TagKey.create(Registries.GAME_EVENT, Identifier.withDefaultNamespace(\"stone_can_listen\"));";
+        org.junit.jupiter.api.Assertions.assertTrue(
+                BridgeElementLifecycle.replaceQuotedIdentifierLiterals(input, replacements, vanillaKeys)
+                        .contains("\"dirt_can_listen\""));
+    }
 }

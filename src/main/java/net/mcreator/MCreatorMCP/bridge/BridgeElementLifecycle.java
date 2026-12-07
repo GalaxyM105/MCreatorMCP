@@ -442,7 +442,31 @@ final class BridgeElementLifecycle {
         return replacements;
     }
 
+    static Set<String> inferVanillaQuotedIdentifierKeys(String duplicateGeneratedContent,
+            String originalRegistryName, String duplicateRegistryName) {
+        Set<String> vanillaKeys = new HashSet<>();
+        Pattern quotedIdentifier = Pattern.compile("\"([a-z0-9_]+)\"");
+        Matcher matcher = quotedIdentifier.matcher(duplicateGeneratedContent);
+        while (matcher.find()) {
+            String duplicateIdentifier = matcher.group(1);
+            String originalIdentifier = null;
+            if (duplicateIdentifier.equals(duplicateRegistryName)) {
+                originalIdentifier = originalRegistryName;
+            } else if (duplicateIdentifier.startsWith(duplicateRegistryName + "_")) {
+                originalIdentifier = originalRegistryName + duplicateIdentifier.substring(duplicateRegistryName.length());
+            }
+            if (originalIdentifier != null && isVanillaNamespaceContext(duplicateGeneratedContent, matcher.start()))
+                vanillaKeys.add("\"" + originalIdentifier + "\"");
+        }
+        return vanillaKeys;
+    }
+
     static String replaceQuotedIdentifierLiterals(String content, Map<String, String> replacements) {
+        return replaceQuotedIdentifierLiterals(content, replacements, Set.of());
+    }
+
+    static String replaceQuotedIdentifierLiterals(String content, Map<String, String> replacements,
+            Set<String> generatedVanillaKeys) {
         String replaced = content;
         for (Map.Entry<String, String> replacement : replacements.entrySet()) {
             StringBuilder withContext = new StringBuilder();
@@ -454,7 +478,8 @@ final class BridgeElementLifecycle {
                     break;
                 }
                 withContext.append(replaced, searchFrom, index);
-                if (isResourceLocationContext(replaced, index)) {
+                if (isResourceLocationContext(replaced, index)
+                        && (!isVanillaNamespaceContext(replaced, index) || generatedVanillaKeys.contains(replacement.getKey()))) {
                     withContext.append(replacement.getValue());
                 } else {
                     withContext.append(replacement.getKey());
@@ -467,15 +492,23 @@ final class BridgeElementLifecycle {
     }
 
     private static boolean isResourceLocationContext(String content, int stringLiteralStart) {
+        String prefix = resourceStatementPrefix(content, stringLiteralStart);
+        return prefix.contains("ResourceLocation") || prefix.contains("Identifier");
+    }
+
+    private static boolean isVanillaNamespaceContext(String content, int stringLiteralStart) {
+        String prefix = resourceStatementPrefix(content, stringLiteralStart);
+        return prefix.contains("DEFAULT_NAMESPACE") || prefix.contains("withDefaultNamespace")
+                || prefix.contains("\"minecraft\"");
+    }
+
+    private static String resourceStatementPrefix(String content, int stringLiteralStart) {
         int contextStart = Math.max(0, stringLiteralStart - 240);
         String prefix = content.substring(contextStart, stringLiteralStart);
         int lastStatementBoundary = Math.max(prefix.lastIndexOf(';'), prefix.lastIndexOf('\n'));
         if (lastStatementBoundary >= 0)
             prefix = prefix.substring(lastStatementBoundary + 1);
-        boolean resourceConstructor = prefix.contains("ResourceLocation") || prefix.contains("Identifier");
-        boolean vanillaNamespace = prefix.contains("DEFAULT_NAMESPACE") || prefix.contains("withDefaultNamespace")
-                || prefix.contains("\"minecraft\"");
-        return resourceConstructor && !vanillaNamespace;
+        return prefix;
     }
 
     private static String readTextFileOrNull(File file) {
@@ -615,7 +648,8 @@ final class BridgeElementLifecycle {
                 content = replaceResourceLocationLiterals(content, inferResourceLocationReplacements(
                         generatedContent, modid, originalRegistryName, duplicateRegistryName));
                 content = replaceQuotedIdentifierLiterals(content, inferQuotedIdentifierReplacements(
-                        generatedContent, originalRegistryName, duplicateRegistryName));
+                        generatedContent, originalRegistryName, duplicateRegistryName),
+                        inferVanillaQuotedIdentifierKeys(generatedContent, originalRegistryName, duplicateRegistryName));
                 if (originalFile.getName().endsWith(".java") && duplicateFile.getName().endsWith(".java")) {
                     content = replaceJavaResourceLocations(content, modid, originalRegistryName, duplicateRegistryName,
                             rewriteAssociatedBlockLoot);
