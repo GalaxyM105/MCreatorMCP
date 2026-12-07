@@ -104,4 +104,17 @@ class BridgeElementLifecycleTest {
                         + "custom=\"compat20263:gameplay/stone\"",
                 BridgeElementLifecycle.replaceJavaResourceLocations(input, "compat20263", "stone", "dirt", false));
     }
+
+
+    @Test
+    void quotedIdentifierMappingsPreserveVanillaNamespaces() {
+        var replacements = java.util.Map.of("\"stone\"", "\"dirt\"");
+        String input = "mod(Identifier.fromNamespaceAndPath(Compat20263Mod.MODID, \"stone\"));\n"
+                + "vanilla(Identifier.fromNamespaceAndPath(Identifier.DEFAULT_NAMESPACE, \"stone\"));\n"
+                + "vanillaString(Identifier.fromNamespaceAndPath(\"minecraft\", \"stone\"));";
+        String replaced = BridgeElementLifecycle.replaceQuotedIdentifierLiterals(input, replacements);
+        org.junit.jupiter.api.Assertions.assertTrue(replaced.contains("Compat20263Mod.MODID, \"dirt\""));
+        org.junit.jupiter.api.Assertions.assertTrue(replaced.contains("Identifier.DEFAULT_NAMESPACE, \"stone\""));
+        org.junit.jupiter.api.Assertions.assertTrue(replaced.contains("\"minecraft\", \"stone\""));
+    }
 }

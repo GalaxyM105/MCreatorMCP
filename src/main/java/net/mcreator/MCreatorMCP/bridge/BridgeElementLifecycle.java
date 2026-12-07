@@ -484,7 +484,10 @@ final class BridgeElementLifecycle {
         int lastStatementBoundary = Math.max(prefix.lastIndexOf(';'), prefix.lastIndexOf('\n'));
         if (lastStatementBoundary >= 0)
             prefix = prefix.substring(lastStatementBoundary + 1);
-        return prefix.contains("ResourceLocation") || prefix.contains("Identifier");
+        boolean resourceConstructor = prefix.contains("ResourceLocation") || prefix.contains("Identifier");
+        boolean vanillaNamespace = prefix.contains("DEFAULT_NAMESPACE") || prefix.contains("withDefaultNamespace")
+                || prefix.contains("\"minecraft\"");
+        return resourceConstructor && !vanillaNamespace;
     }
 
     private static String readTextFileOrNull(File file) {
