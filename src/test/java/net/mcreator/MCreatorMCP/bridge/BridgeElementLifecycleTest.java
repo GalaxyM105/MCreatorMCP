@@ -204,4 +204,15 @@ class BridgeElementLifecycleTest {
         assertEquals(content, BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
                 java.util.Map.of("\"stone\"", "\"dirt\"")));
     }
+
+
+    @Test
+    void earlierParseCallsDoNotMarkLaterModIdentifiersVanilla() {
+        String content = "both(Identifier.parse(\"minecraft:example\"), "
+                + "Identifier.fromNamespaceAndPath(modid, \"stone\"));";
+        assertEquals("both(Identifier.parse(\"minecraft:example\"), "
+                        + "Identifier.fromNamespaceAndPath(modid, \"dirt\"));",
+                BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
+                        java.util.Map.of("\"stone\"", "\"dirt\"")));
+    }
 }

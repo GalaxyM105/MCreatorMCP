@@ -543,23 +543,53 @@ final class BridgeElementLifecycle {
     }
 
     private static boolean isResourceLocationContext(String content, int stringLiteralStart) {
-        String prefix = resourceStatementPrefix(content, stringLiteralStart);
-        return prefix.contains("ResourceLocation") || prefix.contains("Identifier");
+        String methodToken = enclosingMethodToken(content, stringLiteralStart);
+        return methodToken.contains("ResourceLocation") || methodToken.contains("Identifier");
     }
 
     private static boolean isVanillaNamespaceContext(String content, int stringLiteralStart) {
-        String prefix = resourceStatementPrefix(content, stringLiteralStart);
-        return prefix.contains("DEFAULT_NAMESPACE") || prefix.contains("withDefaultNamespace")
-                || prefix.contains("\"minecraft\"") || prefix.contains(".parse(");
+        String methodToken = enclosingMethodToken(content, stringLiteralStart);
+        String argumentsPrefix = enclosingArgumentsPrefix(content, stringLiteralStart);
+        return methodToken.endsWith("parse") || methodToken.contains("withDefaultNamespace")
+                || argumentsPrefix.contains("DEFAULT_NAMESPACE") || argumentsPrefix.contains("\"minecraft\"");
     }
 
-    private static String resourceStatementPrefix(String content, int stringLiteralStart) {
+    private static String enclosingMethodToken(String content, int stringLiteralStart) {
+        int invocationStart = enclosingInvocationStart(content, stringLiteralStart);
+        if (invocationStart < 0)
+            return "";
+        int tokenEnd = invocationStart - 1;
+        while (tokenEnd >= 0 && Character.isWhitespace(content.charAt(tokenEnd)))
+            tokenEnd--;
+        int tokenStart = tokenEnd;
+        while (tokenStart >= 0) {
+            char c = content.charAt(tokenStart);
+            if (!Character.isJavaIdentifierPart(c) && c != '.')
+                break;
+            tokenStart--;
+        }
+        return tokenEnd >= 0 ? content.substring(tokenStart + 1, tokenEnd + 1) : "";
+    }
+
+    private static String enclosingArgumentsPrefix(String content, int stringLiteralStart) {
+        int invocationStart = enclosingInvocationStart(content, stringLiteralStart);
+        return invocationStart < 0 ? "" : content.substring(invocationStart, stringLiteralStart);
+    }
+
+    private static int enclosingInvocationStart(String content, int stringLiteralStart) {
         int contextStart = Math.max(0, stringLiteralStart - 240);
-        String prefix = content.substring(contextStart, stringLiteralStart);
-        int lastStatementBoundary = prefix.lastIndexOf(';');
-        if (lastStatementBoundary >= 0)
-            prefix = prefix.substring(lastStatementBoundary + 1);
-        return prefix;
+        int depth = 0;
+        for (int index = stringLiteralStart - 1; index >= contextStart; index--) {
+            char c = content.charAt(index);
+            if (c == ')') {
+                depth++;
+            } else if (c == '(') {
+                if (depth == 0)
+                    return index;
+                depth--;
+            }
+        }
+        return -1;
     }
 
     private static String readTextFileOrNull(File file) {
