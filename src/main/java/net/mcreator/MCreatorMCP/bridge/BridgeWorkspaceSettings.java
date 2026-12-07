@@ -215,7 +215,7 @@ final class BridgeWorkspaceSettings {
             if (value == null || value.isBlank()) throw new IllegalArgumentException("mcreatorDependencies entries must not be empty");
             ModAPIImplementation implementation = findApi(workspace, value);
             if (implementation != null) {
-                result.add(implementation.parent().id());
+                result.add(existing.contains(value) ? value : implementation.parent().id());
                 continue;
             }
             String existingMatch = null;
