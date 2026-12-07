@@ -125,4 +125,16 @@ class BridgeElementLifecycleTest {
                 BridgeElementLifecycle.replaceQuotedIdentifierLiterals(input, replacements, vanillaKeys)
                         .contains("\"dirt_can_listen\""));
     }
+
+
+    @Test
+    void suffixedQualifiedConstantsAreInferredFromTargetOutput() {
+        String generated = "armor(Compat20263ModItems.DIRT_HELMET); fluid(Compat20263ModFluidTypes.DIRT_TYPE); "
+                + "other(Compat20263ModItems.DIRT);";
+        var replacements = BridgeElementLifecycle.inferQualifiedRegistryConstantReplacements(
+                generated, "Compat20263Mod", java.util.List.of("Items", "FluidTypes"), "STONE", "DIRT");
+        String input = "armor(Compat20263ModItems.STONE_HELMET); fluid(Compat20263ModFluidTypes.STONE_TYPE);";
+        assertEquals("armor(Compat20263ModItems.DIRT_HELMET); fluid(Compat20263ModFluidTypes.DIRT_TYPE);",
+                BridgeElementLifecycle.replaceQualifiedRegistryConstantReferences(input, replacements));
+    }
 }

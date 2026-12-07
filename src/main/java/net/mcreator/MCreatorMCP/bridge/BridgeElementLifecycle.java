@@ -383,6 +383,33 @@ final class BridgeElementLifecycle {
     }
 
 
+    static Map<String, String> inferQualifiedRegistryConstantReplacements(String duplicateGeneratedContent,
+            String javaModName, List<String> initClassSuffixes, String originalRegistryName,
+            String duplicateRegistryName) {
+        Map<String, String> replacements = new LinkedHashMap<>();
+        for (String suffix : initClassSuffixes) {
+            String className = javaModName + suffix;
+            Pattern constant = Pattern.compile("\\b" + Pattern.quote(className) + "\\."
+                    + Pattern.quote(duplicateRegistryName) + "(_[A-Z0-9]+)\\b");
+            Matcher matcher = constant.matcher(duplicateGeneratedContent);
+            while (matcher.find()) {
+                replacements.put(className + "." + originalRegistryName + matcher.group(1),
+                        className + "." + duplicateRegistryName + matcher.group(1));
+            }
+        }
+        return replacements;
+    }
+
+    static String replaceQualifiedRegistryConstantReferences(String content, Map<String, String> replacements) {
+        String replaced = content;
+        for (Map.Entry<String, String> replacement : replacements.entrySet()) {
+            Pattern constant = Pattern.compile("\\b" + Pattern.quote(replacement.getKey()) + "\\b");
+            replaced = constant.matcher(replaced)
+                    .replaceAll(Matcher.quoteReplacement(replacement.getValue()));
+        }
+        return replaced;
+    }
+
     static String replaceQualifiedRegistryConstants(String content, String javaModName, List<String> initClassSuffixes,
             String originalRegistryName, String duplicateRegistryName) {
         if (initClassSuffixes.isEmpty())
@@ -579,7 +606,7 @@ final class BridgeElementLifecycle {
 
     private static List<String> initClassSuffixes(ModElementType<?> type) {
         if (type == ModElementType.BLOCK || type == ModElementType.PLANT)
-            return List.of("Blocks", "Items", "BlockEntities");
+            return List.of("Blocks", "Items", "BlockEntities", "WoodTypes");
         if (type == ModElementType.ITEM || type == ModElementType.TOOL || type == ModElementType.ARMOR
                 || type == ModElementType.PROJECTILE || type == ModElementType.ITEMEXTENSION)
             return List.of("Items");
@@ -587,6 +614,8 @@ final class BridgeElementLifecycle {
             return List.of("Entities");
         if (type == ModElementType.FEATURE)
             return List.of("Features");
+        if (type == ModElementType.DIMENSION)
+            return List.of("Blocks", "Items");
         if (type == ModElementType.FLUID)
             return List.of("Fluids", "FluidTypes", "Blocks", "Items");
         if (type == ModElementType.GUI)
@@ -653,9 +682,12 @@ final class BridgeElementLifecycle {
                 if (originalFile.getName().endsWith(".java") && duplicateFile.getName().endsWith(".java")) {
                     content = replaceJavaResourceLocations(content, modid, originalRegistryName, duplicateRegistryName,
                             rewriteAssociatedBlockLoot);
-                    content = replaceQualifiedRegistryConstants(content, javaModName,
-                            initClassSuffixes(original.getModElement().getType()), originalRegistryNameUpper,
-                            duplicateRegistryNameUpper);
+                    List<String> initializerSuffixes = initClassSuffixes(original.getModElement().getType());
+                    content = replaceQualifiedRegistryConstants(content, javaModName, initializerSuffixes,
+                            originalRegistryNameUpper, duplicateRegistryNameUpper);
+                    content = replaceQualifiedRegistryConstantReferences(content,
+                            inferQualifiedRegistryConstantReplacements(generatedContent, javaModName,
+                                    initializerSuffixes, originalRegistryNameUpper, duplicateRegistryNameUpper));
                     for (Map.Entry<String, String> replacement : replacements) {
                         content = content.replaceAll("\\b" + Pattern.quote(replacement.getKey()) + "\\b",
                                 Matcher.quoteReplacement(replacement.getValue()));
