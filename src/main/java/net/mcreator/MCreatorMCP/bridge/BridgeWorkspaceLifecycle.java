@@ -106,6 +106,8 @@ final class BridgeWorkspaceLifecycle {
             settings.setCurrentGenerator(finalGenerator);
             Workspace workspace = Workspace.createWorkspace(workspaceFile, settings);
             workspace.close();
+            if (!workspaceFile.isFile() || workspaceFile.length() == 0)
+                throw new IllegalStateException("MCreator did not write the workspace file: " + workspaceFile.getAbsolutePath());
 
             Map<String, Object> item = workspaceResult(workspaceFile);
             item.put("created", true);
