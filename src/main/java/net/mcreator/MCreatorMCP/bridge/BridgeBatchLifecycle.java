@@ -55,7 +55,8 @@ final class BridgeBatchLifecycle {
             }
         } catch (Exception e) {
             List<String> rollbackErrors = rollbackCreatedElements(mcreator, created);
-            restoreLocalizations(mcreator, localizationSnapshot);
+            if (rollbackErrors.isEmpty())
+                restoreLocalizations(mcreator, localizationSnapshot);
             String message = "Failed to clone elements atomically at " + prepared.get(operations.size()).sourceElementName()
                     + " -> " + prepared.get(operations.size()).targetElementName() + ": " + e.getMessage()
                     + ". Rolled back " + (created.size() - rollbackErrors.size()) + " of " + created.size()
@@ -89,7 +90,8 @@ final class BridgeBatchLifecycle {
             }
         } catch (Exception e) {
             List<String> rollbackErrors = rollbackRenamedElements(mcreator, completed);
-            restoreLocalizations(mcreator, localizationSnapshot);
+            if (rollbackErrors.isEmpty())
+                restoreLocalizations(mcreator, localizationSnapshot);
             String message = "Failed to rename elements atomically at " + prepared.get(operations.size()).sourceElementName()
                     + " -> " + prepared.get(operations.size()).targetElementName() + ": " + e.getMessage()
                     + ". Rolled back " + (completed.size() - rollbackErrors.size()) + " of " + completed.size()
