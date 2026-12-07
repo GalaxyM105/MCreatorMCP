@@ -131,7 +131,7 @@ final class BridgeElementLifecycle {
         mcreator.getWorkspace().addModElement(modElement);
         try {
             List<String> jsonValidationNotes = new ArrayList<>();
-            GEResult result = deserializeValidateAndStore(mcreator, modElement, json, jsonValidationNotes::add);
+            GEResult result = deserializeValidateAndStore(mcreator, modElement, json, jsonValidationNotes::add, true);
             mcreator.getWorkspace().getHistoryManager()
                     .checkpoint("mod_element_added", type.getReadableName(), modElement.getName());
 
@@ -974,9 +974,14 @@ final class BridgeElementLifecycle {
 
     static GEResult deserializeValidateAndStore(MCreator mcreator, ModElement modElement, String json,
             @Nullable Consumer<String> validationLog) throws Exception {
+        return deserializeValidateAndStore(mcreator, modElement, json, validationLog, false);
+    }
+
+    static GEResult deserializeValidateAndStore(MCreator mcreator, ModElement modElement, String json,
+            @Nullable Consumer<String> validationLog, boolean resetNamespacedName) throws Exception {
         GeneratableElement element = mcreator.getModElementManager()
                 .fromJSONtoGeneratableElement(json, modElement, validationLog);
-        if (element instanceof NamespacedGeneratableElement namespaced)
+        if (resetNamespacedName && element instanceof NamespacedGeneratableElement namespaced)
             namespaced.name = RegistryNameFixer.fromCamelCase(modElement.getName());
         mcreator.getModElementManager().storeModElement(element);
 
