@@ -607,7 +607,7 @@ final class BridgeElementLifecycle {
         return stripped.toString();
     }
 
-    private static boolean hasExternalConstantStaticImport(String content, String identifier) {
+    static boolean hasExternalConstantStaticImport(String content, String identifier) {
         java.util.regex.Matcher imports = VANILLA_STATIC_IMPORT.matcher(content);
         while (imports.find()) {
             if (!identifier.equals(imports.group(2)))
@@ -618,7 +618,21 @@ final class BridgeElementLifecycle {
             if (EXTERNAL_CONSTANT_HOLDER_CLASSES.contains(simpleName))
                 return true;
         }
-        return false;
+
+        boolean vanillaWildcardImport = false;
+        boolean nonVanillaWildcardImport = false;
+        java.util.regex.Matcher wildcardImports = Pattern.compile(
+                "(?m)^\\s*import\\s+static\\s+([\\w.]+)\\.\\*\\s*;").matcher(content);
+        while (wildcardImports.find()) {
+            String holder = wildcardImports.group(1);
+            int lastDot = holder.lastIndexOf('.');
+            String simpleName = lastDot >= 0 ? holder.substring(lastDot + 1) : holder;
+            if (holder.startsWith("net.minecraft.") && EXTERNAL_CONSTANT_HOLDER_CLASSES.contains(simpleName))
+                vanillaWildcardImport = true;
+            else
+                nonVanillaWildcardImport = true;
+        }
+        return vanillaWildcardImport && !nonVanillaWildcardImport;
     }
 
     private record ConstantReferencePattern(String identifier, Pattern pattern) {

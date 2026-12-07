@@ -295,4 +295,18 @@ class BridgeElementLifecycleTest {
                 "Blocks", "import net.minecraft.world.level.block.Blocks;", source.toFile()));
     }
 
+
+    @Test
+    void vanillaStaticImportsIncludeUnambiguousWildcards() {
+        assertTrue(BridgeElementLifecycle.hasExternalConstantStaticImport(
+                "import static net.minecraft.world.item.Items.PIG_SPAWN_EGG;", "PIG_SPAWN_EGG"));
+        assertTrue(BridgeElementLifecycle.hasExternalConstantStaticImport(
+                "import static net.minecraft.world.item.Items.*;", "PIG_SPAWN_EGG"));
+        assertFalse(BridgeElementLifecycle.hasExternalConstantStaticImport(
+                "import static net.minecraft.world.item.Items.*;\nimport static net.mcreator.compat20263.init.Compat20263ModItems.*;",
+                "PIG_SPAWN_EGG"));
+        assertFalse(BridgeElementLifecycle.hasExternalConstantStaticImport(
+                "import static net.mcreator.compat20263.init.Compat20263ModItems.*;", "PIG_SPAWN_EGG"));
+    }
+
 }
