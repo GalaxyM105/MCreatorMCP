@@ -713,31 +713,39 @@ final class BridgeElementLifecycle {
                 keyMap.put(originalKey, duplicateKey);
         }
 
-        boolean copied = false;
-        for (LinkedHashMap<String, String> languageEntries : mcreator.getWorkspace().getLanguageMap().values()) {
-            for (Map.Entry<String, String> entry : keyMap.entrySet()) {
-                String value = languageEntries.get(entry.getKey());
-                if (value != null) {
-                    languageEntries.put(entry.getValue(), value);
-                    copied = true;
+        AtomicReference<Boolean> copied = new AtomicReference<>(false);
+        ThreadUtil.runOnSwingThreadAndWait(() -> {
+            for (LinkedHashMap<String, String> languageEntries : mcreator.getWorkspace().getLanguageMap().values()) {
+                for (Map.Entry<String, String> entry : keyMap.entrySet()) {
+                    String value = languageEntries.get(entry.getKey());
+                    if (value != null) {
+                        languageEntries.put(entry.getValue(), value);
+                        copied.set(true);
+                    }
                 }
             }
-        }
-        if (copied)
-            mcreator.getWorkspace().markDirty();
+            if (copied.get())
+                mcreator.getWorkspace().markDirty();
+        });
     }
 
     private static Map<String, LinkedHashMap<String, String>> snapshotLocalizations(Workspace workspace) {
-        Map<String, LinkedHashMap<String, String>> snapshot = new LinkedHashMap<>();
-        workspace.getLanguageMap().forEach((language, entries) -> snapshot.put(language, new LinkedHashMap<>(entries)));
-        return snapshot;
+        AtomicReference<Map<String, LinkedHashMap<String, String>>> snapshot = new AtomicReference<>();
+        ThreadUtil.runOnSwingThreadAndWait(() -> {
+            Map<String, LinkedHashMap<String, String>> copy = new LinkedHashMap<>();
+            workspace.getLanguageMap().forEach((language, entries) -> copy.put(language, new LinkedHashMap<>(entries)));
+            snapshot.set(copy);
+        });
+        return snapshot.get();
     }
 
     private static void restoreLocalizations(Workspace workspace,
             Map<String, LinkedHashMap<String, String>> snapshot) {
-        workspace.getLanguageMap().clear();
-        snapshot.forEach((language, entries) -> workspace.getLanguageMap().put(language, new LinkedHashMap<>(entries)));
-        workspace.markDirty();
+        ThreadUtil.runOnSwingThreadAndWait(() -> {
+            workspace.getLanguageMap().clear();
+            snapshot.forEach((language, entries) -> workspace.getLanguageMap().put(language, new LinkedHashMap<>(entries)));
+            workspace.markDirty();
+        });
     }
 
     private static List<String> elementSpecificLocalizationKeys(MCreator mcreator, GeneratableElement element) {

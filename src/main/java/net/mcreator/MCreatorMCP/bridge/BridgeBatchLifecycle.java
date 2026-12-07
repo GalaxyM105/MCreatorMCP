@@ -496,18 +496,24 @@ final class BridgeBatchLifecycle {
     }
 
     private static Map<String, LinkedHashMap<String, String>> snapshotLocalizations(MCreator mcreator) {
-        Map<String, LinkedHashMap<String, String>> snapshot = new LinkedHashMap<>();
-        mcreator.getWorkspace().getLanguageMap()
-                .forEach((language, entries) -> snapshot.put(language, new LinkedHashMap<>(entries)));
-        return snapshot;
+        AtomicReference<Map<String, LinkedHashMap<String, String>>> snapshot = new AtomicReference<>();
+        ThreadUtil.runOnSwingThreadAndWait(() -> {
+            Map<String, LinkedHashMap<String, String>> copy = new LinkedHashMap<>();
+            mcreator.getWorkspace().getLanguageMap()
+                    .forEach((language, entries) -> copy.put(language, new LinkedHashMap<>(entries)));
+            snapshot.set(copy);
+        });
+        return snapshot.get();
     }
 
     private static void restoreLocalizations(MCreator mcreator,
             Map<String, LinkedHashMap<String, String>> snapshot) {
-        mcreator.getWorkspace().getLanguageMap().clear();
-        snapshot.forEach((language, entries) -> mcreator.getWorkspace().getLanguageMap()
-                .put(language, new LinkedHashMap<>(entries)));
-        mcreator.getWorkspace().markDirty();
+        ThreadUtil.runOnSwingThreadAndWait(() -> {
+            mcreator.getWorkspace().getLanguageMap().clear();
+            snapshot.forEach((language, entries) -> mcreator.getWorkspace().getLanguageMap()
+                    .put(language, new LinkedHashMap<>(entries)));
+            mcreator.getWorkspace().markDirty();
+        });
     }
 
     private static Map<String, Object> successOperation(String status, String source, String target,
