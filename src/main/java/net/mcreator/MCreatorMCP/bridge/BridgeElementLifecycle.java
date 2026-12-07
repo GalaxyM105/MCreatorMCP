@@ -39,6 +39,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -216,8 +217,7 @@ final class BridgeElementLifecycle {
             return result;
         }
 
-        List<String> references = ReferencesFinder.searchModElementUsages(mcreator.getWorkspace(), source).stream()
-                .filter(reference -> !reference.equals(source)).map(ModElement::getName).sorted().toList();
+        List<String> references = findReferencesBlockingRename(mcreator, source);
         if (!references.isEmpty())
             throw new IllegalArgumentException(
                     "Element cannot be renamed automatically because it is referenced by: " + String.join(", ", references));
@@ -240,6 +240,55 @@ final class BridgeElementLifecycle {
         result.put("codeLocked", cloneResult.get("codeLocked"));
         result.put("referencesChecked", true);
         return result;
+    }
+
+    private static List<String> findReferencesBlockingRename(MCreator mcreator, ModElement source) throws Exception {
+        Set<String> references = new TreeSet<>();
+        ReferencesFinder.searchModElementUsages(mcreator.getWorkspace(), source).stream()
+                .filter(reference -> !reference.equals(source)).map(ModElement::getName).forEach(references::add);
+
+        String sourceName = source.getName();
+        Pattern customElementReference = Pattern.compile(
+                "CUSTOM:" + Pattern.quote(sourceName) + "(?:[.:][A-Za-z0-9_]+)?(?![A-Za-z0-9_.:])");
+        Pattern sourceNameWord = Pattern.compile("\\b" + Pattern.quote(sourceName) + "\\b");
+        Pattern sourceRegistryUpperWord = Pattern.compile(
+                "\\b" + Pattern.quote(source.getRegistryNameUpper()) + "\\b");
+        String sourceResourceLocation = mcreator.getWorkspaceSettings().getModID() + ":" + source.getRegistryName();
+
+        for (ModElement candidate : mcreator.getWorkspace().getModElements()) {
+            if (candidate.getName().equals(sourceName) || references.contains(candidate.getName()))
+                continue;
+
+            if (candidate.isCodeLocked()) {
+                if (lockedElementMayReference(candidate, sourceNameWord, sourceRegistryUpperWord, sourceResourceLocation))
+                    references.add(candidate.getName());
+            } else {
+                GeneratableElement candidateElement = candidate.getGeneratableElement();
+                if (candidateElement == null)
+                    continue;
+                String json = mcreator.getModElementManager().generatableElementToJSON(candidateElement);
+                if (customElementReference.matcher(json).find() || json.contains(sourceResourceLocation))
+                    references.add(candidate.getName());
+            }
+        }
+        return List.copyOf(references);
+    }
+
+    private static boolean lockedElementMayReference(ModElement candidate, Pattern sourceNameWord,
+            Pattern sourceRegistryUpperWord, String sourceResourceLocation) {
+        for (File file : candidate.getAssociatedFiles()) {
+            if (!file.isFile() || file.length() > 2 * 1024 * 1024)
+                continue;
+            try {
+                String content = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+                if (sourceNameWord.matcher(content).find() || sourceRegistryUpperWord.matcher(content).find()
+                        || content.contains(sourceResourceLocation))
+                    return true;
+            } catch (Exception ignored) {
+                // Binary or unreadable generated assets cannot establish a source-code reference.
+            }
+        }
+        return false;
     }
 
     private static void validateRegistryNameAvailable(Workspace workspace, ModElementType<?> type, String elementName) {
