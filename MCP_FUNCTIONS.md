@@ -196,13 +196,13 @@ No parameters.
 
 ### `mcpext_update_workspace_settings`
 
-**Description:** Update typed workspace metadata/settings in the workspace selected for built-in MCP use using MCreator's canonical settings-change/refactoring flow. Mod ID and generator changes are intentionally not exposed.
+**Description:** Update typed workspace metadata/settings in the workspace selected for built-in MCP use using MCreator's canonical settings-change/refactoring flow. Mod ID and generator changes are intentionally not exposed. Package moves that enter or leave one of their own nested packages are rejected because upstream directory copy/delete refactoring cannot perform them safely; Java package names are validated with `SourceVersion`.
 
 **Parameters:** optional typed fields include `modName`, `version`, `description`, `author`, `websiteURL`, `license`, `credits`, `modPicture`, `modIcon`, `updateURL`, `modElementsPackage`, `serverSideOnly`, `requiredMods`, `dependencies`, `dependants`, and `mcreatorDependencies`. Empty strings clear optional text fields; arrays replace their corresponding sets.
 
 **Result fields:** `updatedFields`, `changed`, `refactorNeeded`, `packageChanged`, `mcreatorDependenciesChanged`, `gradleCachesRebuildNeeded`, `settings`
 
-**Verification:** **Test:** update description/version/author, repeat the same patch, and submit an empty version — **Result:** first patch changed the settings and upstream `query_workspace` read back the values; the repeat returned `changed=false`; the empty version returned validation error.
+**Verification:** **Test:** update description/version/author, repeat the same patch, and submit invalid values — **Result:** first patch changed the settings and upstream `query_workspace` read back the values; the repeat returned `changed=false`; empty version, a nested package move, and Java keyword package segment `class` returned validation errors without mutation.
 
 ### `mcpext_list_mod_apis`
 
@@ -214,12 +214,12 @@ No parameters.
 
 ### `mcpext_enable_mod_api` / `mcpext_disable_mod_api`
 
-**Description:** Enable or disable an available MCreator API dependency in the selected workspace using canonical settings refactoring
+**Description:** Enable or disable an available MCreator API dependency in the selected workspace using canonical settings refactoring. Raw saved dependency IDs for APIs unavailable to the current generator are preserved unless the requested disable ID matches them. Because canonical refactoring regenerates code and may require human acknowledgement for locked code, workspaces containing code-locked elements fail closed before mutation.
 
 **Parameters:**
 - `apiId` (`string`, required) — API ID available for the current generator; lookup is case-insensitive and canonicalized
 
-**Verification:** **Test:** enable uppercase `MCREATOR_LINK`, list APIs, disable `mcreator_link`, then list again — **Result:** enable canonicalized to `mcreator_link`, reported dependency refactoring/cache rebuild, and changed enabled state to true; disable removed it and restored `enabled=false`. Unknown `not_an_api` returned validation error.
+**Verification:** **Test:** enable uppercase `MCREATOR_LINK`, list APIs, disable `mcreator_link`, then list again — **Result:** enable canonicalized to `mcreator_link`, reported dependency refactoring/cache rebuild, and changed enabled state to true; disable removed it and restored `enabled=false`. Unknown `not_an_api` returned validation error. A review regression probe injected unavailable raw ID `unavailable_review_api` through the legacy endpoint; enabling and disabling `mcreator_link` preserved it, and disabling `unavailable_review_api` removed only that ID. In a code-locked workspace, enable failed before mutation in 0.09 seconds and the built-in bridge remained responsive.
 
 ### `mcpext_list_installed_plugins`
 
