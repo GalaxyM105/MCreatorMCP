@@ -347,7 +347,15 @@ final class BridgeElementLifecycle {
 
     private static boolean lockedElementMayReference(ModElement candidate, List<Pattern> sourceCodePatterns,
             Pattern sourceRegistryUpperWord, String sourceResourceLocation) {
-        for (File file : candidate.getAssociatedFiles()) {
+        java.util.LinkedHashSet<File> filesToScan = new java.util.LinkedHashSet<>(candidate.getAssociatedFiles());
+        if (candidate.getType() == ModElementType.CODE) {
+            File workspaceFolder = candidate.getWorkspace().getFolderManager().getWorkspaceFolder();
+            String packagePath = candidate.getWorkspace().getWorkspaceSettings().getModElementsPackage()
+                    .replace('.', File.separatorChar);
+            filesToScan.add(new File(new File(workspaceFolder, "src/main/java"),
+                    packagePath + File.separator + candidate.getName() + ".java"));
+        }
+        for (File file : filesToScan) {
             if (!file.isFile() || file.length() > 2 * 1024 * 1024)
                 continue;
             try {
