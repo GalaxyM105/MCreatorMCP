@@ -99,6 +99,7 @@ final class BridgeWorkspaceSettings {
                 updatedFields.add("mcreatorDependencies");
             }
 
+            validatePackageMove(oldSettings, newSettings);
             List<String> changedFields = changedFields(oldSettings, newSettings);
             boolean changed = !changedFields.isEmpty();
             WorkspaceSettingsChange change = new WorkspaceSettingsChange(newSettings, oldSettings);
@@ -222,6 +223,15 @@ final class BridgeWorkspaceSettings {
             result.add(value);
         }
         return result;
+    }
+
+    private static void validatePackageMove(WorkspaceSettings oldSettings, WorkspaceSettings newSettings) {
+        String oldPath = oldSettings.getModElementsPackage().replace('.', '/') + "/";
+        String newPath = newSettings.getModElementsPackage().replace('.', '/') + "/";
+        if (!oldPath.equals(newPath) && (newPath.startsWith(oldPath) || oldPath.startsWith(newPath))) {
+            throw new IllegalArgumentException(
+                    "modElementsPackage must not move into or out of one of its own nested packages");
+        }
     }
 
     private static void validatePackageName(String value) {
