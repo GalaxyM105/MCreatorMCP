@@ -926,7 +926,7 @@ Note: the first matrix attempt timed out in `verifyClientLoads` because MCreator
 
 ## Phase 26 — Provenance Positioning Documentation (2026-12-06)
 
-Environment: documentation-only branch `devin/1796615958-provenance-positioning`; no runtime Java, plugin behavior, or generated mod code changed.
+Environment: documentation-only branch `devin/1796615958-provenance-positioning` (merged in PR #23 as squash commit `4298b91`); no runtime Java, plugin behavior, or generated mod code changed.
 
 | Check | Method | Result |
 |-------|--------|--------|
