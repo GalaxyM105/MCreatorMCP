@@ -451,17 +451,32 @@ final class BridgeElementLifecycle {
         if (index < 0 || content.charAt(index) != '.')
             return null;
         index--;
-        while (index >= 0 && Character.isWhitespace(content.charAt(index)))
-            index--;
-        int end = index + 1;
+
+        StringBuilder qualifier = new StringBuilder();
+        boolean expectIdentifier = true;
         while (index >= 0) {
-            char character = content.charAt(index);
-            if (!Character.isJavaIdentifierPart(character) && character != '.')
+            while (index >= 0 && Character.isWhitespace(content.charAt(index)))
+                index--;
+            if (index < 0)
                 break;
-            index--;
+
+            if (expectIdentifier) {
+                int end = index + 1;
+                while (index >= 0 && Character.isJavaIdentifierPart(content.charAt(index)))
+                    index--;
+                if (end - index <= 1)
+                    return null;
+                qualifier.insert(0, content.substring(index + 1, end));
+                expectIdentifier = false;
+            } else {
+                if (content.charAt(index) != '.')
+                    break;
+                qualifier.insert(0, '.');
+                index--;
+                expectIdentifier = true;
+            }
         }
-        String qualifier = content.substring(index + 1, end);
-        return qualifier.isEmpty() ? null : qualifier;
+        return qualifier.isEmpty() || expectIdentifier ? null : qualifier.toString();
     }
 
     static boolean isExternalConstantHolderQualifier(@Nullable String qualifier, String content,

@@ -320,6 +320,9 @@ class BridgeElementLifecycleTest {
         String content = "return Blocks\n    .\tSTONE;";
         int constantStart = content.indexOf("STONE");
         assertEquals("Blocks", method.invoke(null, content, constantStart));
+        String spacedPackage = "return net.minecraft.world.level.block\n    .\tBlocks\n    .\tSTONE;";
+        assertEquals("net.minecraft.world.level.block.Blocks",
+                method.invoke(null, spacedPackage, spacedPackage.indexOf("STONE")));
     }
 
 
