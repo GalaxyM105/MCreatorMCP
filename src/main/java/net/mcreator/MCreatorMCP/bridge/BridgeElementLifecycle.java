@@ -588,6 +588,13 @@ final class BridgeElementLifecycle {
         return tokenEnd >= 0 ? content.substring(tokenStart + 1, tokenEnd + 1) : "";
     }
 
+    private static boolean isEscaped(String content, int index) {
+        int backslashes = 0;
+        for (int cursor = index - 1; cursor >= 0 && content.charAt(cursor) == '\\'; cursor--)
+            backslashes++;
+        return backslashes % 2 != 0;
+    }
+
     private static List<Integer> enclosingInvocationStarts(String content, int stringLiteralStart) {
         List<Integer> invocations = new ArrayList<>();
         boolean inString = false;
@@ -613,7 +620,7 @@ final class BridgeElementLifecycle {
                 continue;
             }
             if (inTextBlock) {
-                if (c == '"' && next == '"' && nextNext == '"') {
+                if (c == '"' && next == '"' && nextNext == '"' && !isEscaped(content, index)) {
                     inTextBlock = false;
                     index += 2;
                 }

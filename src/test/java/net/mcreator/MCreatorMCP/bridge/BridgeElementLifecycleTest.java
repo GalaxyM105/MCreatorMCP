@@ -243,4 +243,15 @@ class BridgeElementLifecycleTest {
                 BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
                         java.util.Map.of("\"stone\"", "\"dirt\"")));
     }
+
+
+    @Test
+    void escapedTripleQuotesDoNotCloseTextBlocks() {
+        String content = "String text = \"\"\"\nvalue \\" + "\"\"\"" + " nested\n\"\"\";\n"
+                + "var id = Identifier.fromNamespaceAndPath(modid, \"stone\");";
+        String expected = "String text = \"\"\"\nvalue \\" + "\"\"\"" + " nested\n\"\"\";\n"
+                + "var id = Identifier.fromNamespaceAndPath(modid, \"dirt\");";
+        assertEquals(expected, BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
+                java.util.Map.of("\"stone\"", "\"dirt\"")));
+    }
 }
