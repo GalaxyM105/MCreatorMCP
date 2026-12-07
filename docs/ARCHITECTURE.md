@@ -14,7 +14,9 @@ AI/editor client
   -> generator output, Gradle build, Minecraft server/client verification
 ```
 
-The launcher is optional. Use it when MCreator is not already running; once the plugin is healthy it forwards ordinary MCP calls to `:5175`.
+The launcher is optional. Use it when MCreator is not already running; once the plugin is healthy it forwards ordinary MCP calls to `:5175`. Both launcher and plugin HTTP endpoints are local automation interfaces: they bind to loopback by default, omit wildcard CORS permission headers, and reject non-local browser `Origin` values so a hostile website cannot drive the unauthenticated local API through a browser.
+
+The long-term migration direction is to register only non-duplicate extension capabilities into MCreator's built-in MCP server. The per-tool baseline is generated in `docs/mcp-tool-disposition.json` and summarized in `docs/MCP_TOOL_DISPOSITION.md`.
 
 ## Core Java components
 

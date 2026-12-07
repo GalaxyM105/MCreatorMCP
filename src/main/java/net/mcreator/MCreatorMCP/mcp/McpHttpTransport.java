@@ -10,6 +10,8 @@ import org.apache.logging.log4j.Logger;
 
 import java.io.*;
 import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Executors;
 
@@ -68,15 +70,42 @@ public class McpHttpTransport {
     }
 
     /**
+     * The Origin header is only sent by browsers, so requests without it (regular MCP clients) are allowed.
+     * Browser origins other than local ones are rejected to prevent DNS rebinding and drive-by requests,
+     * because this server is otherwise unauthenticated.
+     */
+    static boolean isOriginAllowed(String origin) {
+        if (origin == null || origin.isBlank()) {
+            return true;
+        }
+        try {
+            String host = new URI(origin).getHost();
+            return host != null && (host.equalsIgnoreCase("localhost") || host.equals("127.0.0.1")
+                    || host.equals("[::1]") || host.equals("::1"));
+        } catch (URISyntaxException e) {
+            return false;
+        }
+    }
+
+    private static boolean rejectDisallowedOrigin(HttpExchange exchange) throws IOException {
+        String origin = exchange.getRequestHeaders().getFirst("Origin");
+        if (isOriginAllowed(origin)) {
+            return false;
+        }
+        LOG.warn("Rejected MCP request with disallowed origin: {}", origin);
+        exchange.sendResponseHeaders(403, -1);
+        return true;
+    }
+
+    /**
      * HTTP handler for standard MCP requests
      */
     private class McpHttpHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
-            // Add CORS headers
-            exchange.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
-            exchange.getResponseHeaders().add("Access-Control-Allow-Methods", "POST, OPTIONS");
-            exchange.getResponseHeaders().add("Access-Control-Allow-Headers", "Content-Type");
+            if (rejectDisallowedOrigin(exchange)) {
+                return;
+            }
 
             if ("OPTIONS".equals(exchange.getRequestMethod())) {
                 exchange.sendResponseHeaders(200, -1);
@@ -125,11 +154,14 @@ public class McpHttpTransport {
     private class McpSseHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
+            if (rejectDisallowedOrigin(exchange)) {
+                return;
+            }
+
             // Add SSE headers
             exchange.getResponseHeaders().add("Content-Type", "text/event-stream");
             exchange.getResponseHeaders().add("Cache-Control", "no-cache");
             exchange.getResponseHeaders().add("Connection", "keep-alive");
-            exchange.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
 
             if ("OPTIONS".equals(exchange.getRequestMethod())) {
                 exchange.sendResponseHeaders(200, -1);
@@ -192,8 +224,10 @@ public class McpHttpTransport {
     private class HealthHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
-            exchange.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
-            
+            if (rejectDisallowedOrigin(exchange)) {
+                return;
+            }
+
             if ("OPTIONS".equals(exchange.getRequestMethod())) {
                 exchange.sendResponseHeaders(200, -1);
                 return;

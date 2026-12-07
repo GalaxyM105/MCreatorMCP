@@ -69,7 +69,7 @@ The MCP server exposes endpoints at (default port 5175 unless dynamically select
 - **Stdio**: Connect directly via stdin/stdout for traditional MCP clients
 - **Health Check**: `http://localhost:<port>/health`
 
-Configure your MCP-compatible client to connect to one of these endpoints.
+Configure your MCP-compatible client to connect to one of these endpoints. The HTTP server is intended for local clients: it binds to loopback, does not use wildcard CORS, and rejects browser requests whose `Origin` is not localhost/loopback. Non-browser MCP clients that do not send an `Origin` header can still connect locally.
 
 ### Cold-Start MCreator from the IDE (optional)
 
@@ -89,7 +89,7 @@ The launcher exposes `launchMCreator`, `openMCreator`, `listMCreatorInstallation
 
 Client-facing verification (`verifyInWorld` with client evidence and `verifyClientInGame`) is designed for a real Xorg display backed by the NVIDIA GPU. Set `MCP_DISPLAY` (normally `:0`) when the default `DISPLAY` is not correct. Do not use Xvfb, llvmpipe, or Wayland for final visual proof: black, frozen, or wrong-content video is a failure, not a pass. Long review evidence should use `captureSeconds` of at least 300 so the resulting 1920x1080/60 fps MP4 is at least five minutes long.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for a beginner-oriented map of the plugin, central request flows, and MCreator-specific terminology.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for a beginner-oriented map of the plugin, central request flows, and MCreator-specific terminology. The built-in-MCP extension migration baseline is tracked in [docs/MCP_TOOL_DISPOSITION.md](docs/MCP_TOOL_DISPOSITION.md).
 
 ## Architecture
 
@@ -538,7 +538,7 @@ curl -X POST http://localhost:<port>/mcp \
 
 **Client connection issues**:
 - Try different transport methods (HTTP vs SSE vs Stdio)
-- Check CORS settings for web clients
+- Browser clients must use a localhost/loopback `Origin`; non-local browser origins are intentionally rejected for DNS-rebinding protection
 - Verify MCP client protocol version compatibility
 
 ### Monitoring

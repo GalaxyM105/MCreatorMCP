@@ -40,3 +40,6 @@ run/logs/evidence/
 # Python/cache-warmer local artifacts
 __pycache__/
 test-workspace/
+
+# Log4j test-output directory created when log_directory is unresolved
+${sys:log_directory}/

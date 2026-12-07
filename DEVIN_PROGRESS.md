@@ -1,7 +1,7 @@
 # Devin Progress
 
 ## Current phase / goal
-Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. Generator-default JAR detection is merged. The custom Void dimension showcase is merged. The beginner-friendly documentation/comment-quality pass is merged. The HUD overlay showcase is merged. Beginner-friendly interactive GUI screens are merged. The latest-stable MCreator 2026.3 startup compatibility workflow is merged. At the user's direction, the release/installer/distrobox task is skipped. The GPL-3.0-or-later license/provenance/notice cleanup is merged. Built-in MCP research is complete; the user-reviewed direction is now extension-plugin productization rather than an MCreator product fork. Provenance-positioning documentation is merged; the revised extension-plugin plan now awaits user approval before implementation.
+Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline. Regression-harness isolation, boss animation/resource enhancements, arena-structure verification, keyed Java-model custom boss geometry support, and the five-minute video-proof skill are merged. Custom boss projectile/ability effects are merged. Generator-default JAR detection is merged. The custom Void dimension showcase is merged. The beginner-friendly documentation/comment-quality pass is merged. The HUD overlay showcase is merged. Beginner-friendly interactive GUI screens are merged. The latest-stable MCreator 2026.3 startup compatibility workflow is merged. At the user's direction, the release/installer/distrobox task is skipped. The GPL-3.0-or-later license/provenance/notice cleanup is merged. Built-in MCP research is complete; the user-approved direction is extension-plugin productization rather than an MCreator product fork. Provenance-positioning documentation is merged. Extension migration implementation has started with a machine-readable duplicate/extension tool-disposition baseline and endpoint security hardening.
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
@@ -50,6 +50,8 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Provenance positioning documentation is merged in PR #23; the remote feature branch was deleted. The docs state that the repo began as a fork of `modpotato/MCreatorMCP` but is now maintained as an independent project while preserving upstream authorship, attribution, and license obligations.
 - Latest license-cleanup verification: build passed; final plugin ZIP contains canonical GPL-3 text, `NOTICE`, and `licenses/Apache-2.0.txt`; live plugin metadata identifies GalaxyM105/MCreatorMCP contributors and the unofficial non-affiliation notice; full matrix `/tmp/mcp_matrix_results_license_cleanup_final.json` passed 123 ok / 59 expected errors / 2 skips / 0 exceptions with exact per-tool parity to `/tmp/mcp_matrix_results_mcreator20263_final4.json`; compatibility-workspace diagnostics `/tmp/license-cleanup-diagnostics.json` report `errorCount=0`.
 - Latest provenance-docs verification: build passed; plugin load passed; full matrix `/tmp/mcp_matrix_results_provenance_docs.json` passed 123 ok / 59 expected errors / 2 skips / 0 exceptions across all 184 tools, matching the documented license-cleanup matrix counts; `git diff --check` passed.
+- Extension migration implementation is on branch `devin/1796617991-extension-security-foundation`: generated `docs/mcp-tool-disposition.json` and `docs/MCP_TOOL_DISPOSITION.md` classify all 184 unique tools as 82 duplicate-removal candidates, 87 built-in extension candidates, and 15 companion/automation tools; endpoint hardening removes wildcard CORS, rejects non-local browser `Origin` values on plugin/launcher endpoints, and binds the launcher to loopback.
+- Repository settings implementation note: the approved rename to `mcreator-mcp-extension` and `devin-main` default-branch change is blocked because the GitHub integration cannot PATCH repository settings (`Resource not accessible by integration`, HTTP 403). No rename/default-branch change has been applied yet.
 - PR #12 is merged and its branch was deleted on GitHub. Custom-geometry squash commit: `96a086e`; implementation/review commits included `8948a93`, `91d8722`, `5ac5ceb`, `741b7a6`, `68cfc76`, `177060b`, `5a00d78`.
 - PR #13 is merged and its branch was deleted on GitHub. Skill squash commit: `0bfc361`; feature/review commits included `ec66c12`, `e622d31`, `a531532`, `2f569d1`.
 - PR #14 is merged and its branch was deleted on GitHub. Five-minute video-proof squash commit: `ec352ff`; feature/review commits included `93c4b64`, `f7652be`, `fc03fc7`, `e2943ec`, `ed77723`, `6d2d164`.
@@ -308,8 +310,11 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Feature commits: `fce06b9`, `c996246`, `2713371`, `00e7879`, `c3a6631`, `7f8c737`; review-fix commits: `029219a`, `c044791`, `fbc56d5`. Probes confirmed explicit slot ID 0 is reserved, adding slots to a type-0 GUI enables inventory mode, and empty slot edits leave type 0 unchanged.
 
 ## Prioritized backlog
-1. Research and test MCreator's built-in MCP support, compare its tool coverage/integration with MCreatorMCP, and produce a user-reviewed plan before any fork/migration implementation.
-2. Add broader visible-mod showcases: custom blocks/items with recipes and additional gameplay-visible features.
-3. Expand matrix fixtures further so more generic prerequisite-error probes can become positive end-to-end checks.
+1. Finish and merge the extension security foundation/tool-disposition baseline PR.
+2. Implement the minimal built-in MCP bridge through `MCreatorMcpLoadedEvent` and verify typed extension tools through `localhost:3025/mcp`.
+3. Bridge lifecycle/diagnostics extension tools using canonical typed schemas.
+4. Rewrite high-level HUD/GUI/procedure/AI/asset helpers on canonical upstream behavior and deprecate duplicate legacy tools.
+5. Resolve the blocked GitHub repository rename/default-branch settings change after repository admin permission is available.
+6. Add broader visible-mod showcases and expand matrix fixtures after the migration foundation is stable.
 
 Skipped by user direction: GitHub releases, all-in-one installers, and distrobox OS compatibility implementation/planning.
