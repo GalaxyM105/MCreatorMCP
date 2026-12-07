@@ -932,4 +932,7 @@ Environment: documentation-only branch `devin/1796615958-provenance-positioning`
 |-------|--------|--------|
 | Wording | inspect `README.md` and `NOTICE` | PASS; docs state the repo began as a fork of `modpotato/MCreatorMCP`, is now maintained as an independent project/repository, and still preserves upstream authorship/attribution/license obligations |
 | Whitespace | `git diff --check` | PASS |
-| Build/regression/visual proof | N/A | Documentation-only wording change; no executable/runtime behavior changed |
+| Plugin build | `./gradlew jar` on `devin/1796615958-provenance-positioning` | PASS; `BUILD SUCCESSFUL`; packaged plugin ZIP contains updated root `NOTICE` and `LICENSE` |
+| Plugin load | install rebuilt ZIP into `/home/ubuntu/repos/mcreator-current/plugins` and launch MCreator 2026.3 through launcher | PASS; launcher reported `MCreator started` and plugin healthy |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_provenance_docs.json python3 -u scripts/mcp_test.py matrix` | PASS; 123 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 184 tools, matching the documented license-cleanup matrix counts; no unexpected exception/connection cascade |
+| Diagnostics/visual proof | N/A | Documentation-only wording change; no executable/runtime behavior or visual mod behavior changed. Matrix workspace diagnostics include the expected intentionally invalid-probe errors documented in prior phases |
