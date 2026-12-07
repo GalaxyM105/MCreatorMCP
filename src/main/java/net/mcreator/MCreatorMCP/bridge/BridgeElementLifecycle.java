@@ -1,0 +1,365 @@
+package net.mcreator.MCreatorMCP.bridge;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.mcreator.element.GeneratableElement;
+import net.mcreator.element.ModElementType;
+import net.mcreator.element.ModElementTypeLoader;
+import net.mcreator.element.NamespacedGeneratableElement;
+import net.mcreator.element.types.CustomElement;
+import net.mcreator.generator.GeneratorTemplate;
+import net.mcreator.io.FileIO;
+import net.mcreator.ui.MCreator;
+import net.mcreator.ui.MCreatorTabs;
+import net.mcreator.ui.blockly.BlocklyPanel;
+import net.mcreator.ui.component.util.ThreadUtil;
+import net.mcreator.ui.mcp.tools.utils.ModElementNameValidation;
+import net.mcreator.ui.modgui.IBlocklyPanelHolder;
+import net.mcreator.ui.modgui.ModElementGUI;
+import net.mcreator.ui.validation.AggregatedValidationResult;
+import net.mcreator.ui.validation.ValidationResult;
+import net.mcreator.minecraft.RegistryNameFixer;
+import net.mcreator.workspace.elements.FolderElement;
+import net.mcreator.workspace.elements.ModElement;
+import net.mcreator.workspace.references.ReferencesFinder;
+
+import javax.annotation.Nullable;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
+
+/**
+ * Canonical element lifecycle operations shared by built-in MCP extension tools.
+ */
+final class BridgeElementLifecycle {
+
+    private BridgeElementLifecycle() {
+    }
+
+    static Map<String, Object> exportElement(MCreator mcreator, String elementName, String outputPathValue,
+            boolean overwrite) throws Exception {
+        ModElement element = requireElement(mcreator, elementName);
+        GeneratableElement generatableElement = element.getGeneratableElement();
+        if (generatableElement == null)
+            throw new IllegalArgumentException("Element has no generatable data: " + elementName);
+
+        if (outputPathValue == null || outputPathValue.isBlank())
+            throw new IllegalArgumentException("outputPath must not be empty");
+        File output = new File(outputPathValue).getAbsoluteFile();
+        if (!output.getName().endsWith(".json"))
+            throw new IllegalArgumentException("outputPath must end with .json");
+        if (output.exists() && !overwrite)
+            throw new IllegalArgumentException("outputPath already exists; pass overwrite=true to replace it");
+        File parent = output.getParentFile();
+        if (parent != null)
+            parent.mkdirs();
+
+        String json = mcreator.getModElementManager().generatableElementToJSON(generatableElement);
+        Files.writeString(output.toPath(), json, StandardCharsets.UTF_8);
+        if (!output.isFile() || output.length() == 0)
+            throw new IllegalStateException("Element export did not create a non-empty JSON file");
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("exported", true);
+        result.put("elementName", element.getName());
+        result.put("elementType", element.getType().getRegistryName());
+        result.put("outputPath", output.getAbsolutePath());
+        result.put("sizeBytes", output.length());
+        result.put("format", "mcreator-generatable-element-json");
+        result.put("codeLocked", element.isCodeLocked());
+        return result;
+    }
+
+    static Map<String, Object> importElement(MCreator mcreator, String inputPathValue, @Nullable String newName)
+            throws Exception {
+        if (inputPathValue == null || inputPathValue.isBlank())
+            throw new IllegalArgumentException("inputPath must not be empty");
+        File input = new File(inputPathValue).getAbsoluteFile();
+        if (!input.isFile())
+            throw new IllegalArgumentException("Input file not found: " + input);
+
+        String json = Files.readString(input.toPath(), StandardCharsets.UTF_8);
+        JsonObject root;
+        try {
+            root = JsonParser.parseString(json).getAsJsonObject();
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Input file is not valid element JSON: " + e.getMessage(), e);
+        }
+        if (!root.has("_type") || !root.has("definition") || !root.has("_fv"))
+            throw new IllegalArgumentException(
+                    "Input file is not a canonical MCreator element export; expected _fv, _type, and definition");
+
+        String typeName = root.get("_type").getAsString().toLowerCase(Locale.ROOT);
+        ModElementType<?> type = ModElementTypeLoader.getModElementType(typeName);
+        if (type == null)
+            throw new IllegalArgumentException("Unknown element type: " + typeName);
+        if (type == ModElementType.CODE)
+            throw new IllegalArgumentException("Code/custom elements cannot be imported as generated element JSON");
+
+        String suggestedName = newName;
+        if ((suggestedName == null || suggestedName.isBlank()) && root.get("definition").isJsonObject()
+                && root.getAsJsonObject("definition").has("name")) {
+            suggestedName = root.getAsJsonObject("definition").get("name").getAsString();
+        }
+        if (suggestedName == null || suggestedName.isBlank()) {
+            suggestedName = input.getName().replaceAll("\\.mcelement\\.json$", "").replaceAll("\\.json$", "");
+        }
+        String elementName = ModElementNameValidation.normalizeAndValidateName(mcreator.getWorkspace(), suggestedName);
+
+        ModElement modElement = new ModElement(mcreator.getWorkspace(), elementName, type);
+        mcreator.getWorkspace().addModElement(modElement);
+        try {
+            List<String> jsonValidationNotes = new ArrayList<>();
+            GEResult result = deserializeValidateAndStore(mcreator, modElement, json, jsonValidationNotes::add);
+            mcreator.getWorkspace().getHistoryManager()
+                    .checkpoint("mod_element_added", type.getReadableName(), modElement.getName());
+
+            Map<String, Object> response = new LinkedHashMap<>();
+            response.put("imported", true);
+            response.put("elementName", modElement.getName());
+            response.put("elementType", type.getRegistryName());
+            response.put("inputPath", input.getAbsolutePath());
+            response.put("validationResults", validationSummary(result.validationResults()));
+            if (!jsonValidationNotes.isEmpty())
+                response.put("jsonValidationNotes", jsonValidationNotes);
+            return response;
+        } catch (Exception e) {
+            mcreator.getWorkspace().removeModElement(modElement);
+            ThreadUtil.runOnSwingThreadAndWait(mcreator::reloadWorkspaceTabContents);
+            throw e;
+        }
+    }
+
+    static Map<String, Object> cloneElement(MCreator mcreator, String sourceElementName, String newElementName)
+            throws Exception {
+        ModElement source = requireElement(mcreator, sourceElementName);
+        String targetName = ModElementNameValidation.normalizeAndValidateName(mcreator.getWorkspace(), newElementName);
+        GeneratableElement sourceElement = source.getGeneratableElement();
+        if (sourceElement == null)
+            throw new IllegalArgumentException("Could not load generatable element for " + sourceElementName);
+        if (sourceElement instanceof CustomElement || source.getType() == ModElementType.CODE)
+            throw new IllegalArgumentException("Code/custom elements cannot be cloned as generated element JSON");
+
+        ModElement duplicate = new ModElement(mcreator.getWorkspace(), source, targetName);
+        GeneratableElement duplicateElement = mcreator.getModElementManager().fromJSONtoGeneratableElementOrNull(
+                mcreator.getModElementManager().generatableElementToJSON(sourceElement), duplicate);
+        if (duplicateElement == null)
+            throw new IllegalStateException("Could not deserialize cloned element");
+        if (duplicateElement instanceof NamespacedGeneratableElement namespaced)
+            namespaced.name = RegistryNameFixer.fromCamelCase(targetName);
+
+        duplicate.setParentFolder(folderForPath(mcreator, source.getFolderPath()));
+        mcreator.getModElementManager().storeModElementPicture(duplicateElement);
+        mcreator.getWorkspace().addModElement(duplicate);
+        try {
+            mcreator.getGenerator().generateElement(duplicateElement, true);
+            mcreator.getModElementManager().storeModElementPicture(duplicateElement);
+            mcreator.getModElementManager().storeModElement(duplicateElement);
+            mcreator.getWorkspace().getHistoryManager()
+                    .checkpoint("mod_element_added", source.getType().getReadableName(), targetName);
+
+            if (source.isCodeLocked()) {
+                copyLockedElementCode(mcreator, sourceElement, duplicateElement);
+                duplicate.setCodeLock(true);
+            }
+
+            mcreator.getWorkspace().markDirty();
+            ThreadUtil.runOnSwingThreadAndWait(mcreator::reloadWorkspaceTabContents);
+
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("cloned", true);
+            result.put("sourceElementName", source.getName());
+            result.put("elementName", duplicate.getName());
+            result.put("elementType", duplicate.getType().getRegistryName());
+            result.put("folderPath", duplicate.getFolderPath());
+            result.put("codeLocked", duplicate.isCodeLocked());
+            return result;
+        } catch (Exception e) {
+            mcreator.getWorkspace().removeModElement(duplicate);
+            ThreadUtil.runOnSwingThreadAndWait(mcreator::reloadWorkspaceTabContents);
+            throw e;
+        }
+    }
+
+    static Map<String, Object> renameElement(MCreator mcreator, String elementName, String newElementName)
+            throws Exception {
+        ModElement source = requireElement(mcreator, elementName);
+        String targetName = ModElementNameValidation.normalizeAndValidateName(mcreator.getWorkspace(), newElementName);
+        if (source.getName().equals(targetName)) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("renamed", false);
+            result.put("alreadyNamed", true);
+            result.put("elementName", source.getName());
+            result.put("elementType", source.getType().getRegistryName());
+            return result;
+        }
+
+        List<String> references = ReferencesFinder.searchModElementUsages(mcreator.getWorkspace(), source).stream()
+                .filter(reference -> !reference.equals(source)).map(ModElement::getName).sorted().toList();
+        if (!references.isEmpty())
+            throw new IllegalArgumentException(
+                    "Element cannot be renamed automatically because it is referenced by: " + String.join(", ", references));
+
+        Map<String, Object> cloneResult = cloneElement(mcreator, source.getName(), targetName);
+        mcreator.getWorkspace().removeModElement(source);
+        mcreator.getWorkspace().getHistoryManager().checkpoint("mod_element_edited", targetName);
+        ThreadUtil.runOnSwingThreadAndWait(mcreator::reloadWorkspaceTabContents);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("renamed", true);
+        result.put("oldElementName", elementName);
+        result.put("elementName", targetName);
+        result.put("elementType", cloneResult.get("elementType"));
+        result.put("folderPath", cloneResult.get("folderPath"));
+        result.put("codeLocked", cloneResult.get("codeLocked"));
+        result.put("referencesChecked", true);
+        return result;
+    }
+
+    private static ModElement requireElement(MCreator mcreator, String elementName) {
+        if (elementName == null || elementName.isBlank())
+            throw new IllegalArgumentException("elementName must not be empty");
+        ModElement element = mcreator.getWorkspace().getModElementByName(elementName);
+        if (element == null)
+            throw new IllegalArgumentException("Element not found. Names usually CamelCase: " + elementName);
+        return element;
+    }
+
+    private static FolderElement folderForPath(MCreator mcreator, @Nullable String folderPath) {
+        if (folderPath == null || folderPath.isBlank())
+            return mcreator.getWorkspace().getFoldersRoot();
+        return Objects.requireNonNullElse(FolderElement.findFolderByPath(mcreator.getWorkspace(), folderPath),
+                mcreator.getWorkspace().getFoldersRoot());
+    }
+
+    private static void copyLockedElementCode(MCreator mcreator, GeneratableElement original,
+            GeneratableElement duplicate) throws Exception {
+        List<GeneratorTemplate> originalFiles = mcreator.getGenerator().getModElementGeneratorTemplatesList(original);
+        List<GeneratorTemplate> duplicateFiles = mcreator.getGenerator().getModElementGeneratorTemplatesList(duplicate);
+        for (GeneratorTemplate originalTemplate : originalFiles) {
+            File originalFile = originalTemplate.getFile();
+            File duplicateFile = null;
+            for (GeneratorTemplate candidate : duplicateFiles) {
+                if (candidate.getTemplateIdentifier().equals(originalTemplate.getTemplateIdentifier())) {
+                    duplicateFile = candidate.getFile();
+                    break;
+                }
+            }
+            if (duplicateFile != null && originalFile.isFile()) {
+                FileIO.copyFile(originalFile, duplicateFile);
+            }
+        }
+    }
+
+    private static GEResult deserializeValidateAndStore(MCreator mcreator, ModElement modElement, String json,
+            @Nullable Consumer<String> validationLog) throws Exception {
+        GeneratableElement element = mcreator.getModElementManager()
+                .fromJSONtoGeneratableElement(json, modElement, validationLog);
+        if (element instanceof NamespacedGeneratableElement namespaced)
+            namespaced.name = RegistryNameFixer.fromCamelCase(modElement.getName());
+        mcreator.getModElementManager().storeModElement(element);
+
+        GEResult result = validateThroughUI(mcreator, element);
+        element = result.generatableElement();
+        mcreator.getModElementManager().storeModElement(element);
+
+        mcreator.getGenerator().generateBase(true);
+        mcreator.getGenerator().generateElement(element, true);
+        mcreator.getModElementManager().storeModElementPicture(element);
+        modElement.reinit(mcreator.getWorkspace());
+        mcreator.getWorkspace().markDirty();
+        reloadUI(mcreator, modElement);
+        return result;
+    }
+
+    private static GEResult validateThroughUI(MCreator mcreator, GeneratableElement generatableElement) throws Exception {
+        AtomicReference<ModElementGUI<?>> modElementGUIRef = new AtomicReference<>();
+        ThreadUtil.runOnSwingThreadAndWait(() -> {
+            ModElementGUI<?> modElementGUI = generatableElement.getModElement().getType()
+                    .getModElementGUI(mcreator, generatableElement.getModElement(), true);
+            modElementGUI.reloadDataLists();
+            modElementGUIRef.set(modElementGUI);
+        });
+
+        ModElementGUI<?> modElementGUI = modElementGUIRef.get();
+        try {
+            if (modElementGUI instanceof IBlocklyPanelHolder panelHolder) {
+                CountDownLatch latch = new CountDownLatch(1);
+                Set<BlocklyPanel> blocklyPanels = new HashSet<>();
+                panelHolder.addBlocklyChangedListener((blocklyPanel, jsEventTriggeredChange) -> {
+                    if (jsEventTriggeredChange) {
+                        blocklyPanels.add(blocklyPanel);
+                        if (blocklyPanels.equals(panelHolder.getBlocklyPanels()))
+                            latch.countDown();
+                    }
+                });
+                panelHolder.forceLoadPanels();
+                if (!latch.await(10, TimeUnit.SECONDS))
+                    throw new Exception("BlocklyPanel(s) did not respond within 10 seconds");
+            }
+
+            AtomicReference<AggregatedValidationResult> validationResultRef = new AtomicReference<>();
+            ThreadUtil.runOnSwingThreadAndWait(() -> validationResultRef.set(modElementGUI.validateAllPages()));
+            AggregatedValidationResult validationResult = validationResultRef.get();
+
+            List<String> errors = new ArrayList<>();
+            List<ValidationResult> validationResults = validationResult.getGroupedValidationResults();
+            for (ValidationResult result : validationResults) {
+                if (result.type() == ValidationResult.Type.ERROR)
+                    errors.add(result.message());
+            }
+            if (!errors.isEmpty())
+                throw new Exception("Validation failed: " + String.join(", ", errors));
+
+            AtomicReference<GeneratableElement> elementFromGUIRef = new AtomicReference<>();
+            ThreadUtil.runOnSwingThreadAndWait(() -> {
+                modElementGUI.afterGeneratableElementGenerated(true);
+                elementFromGUIRef.set(modElementGUI.getElementFromGUI());
+            });
+            return new GEResult(elementFromGUIRef.get(), validationResults);
+        } finally {
+            ThreadUtil.runOnSwingThreadAndWait(modElementGUI::onViewClosed);
+        }
+    }
+
+    private static void reloadUI(MCreator mcreator, ModElement element) {
+        ThreadUtil.runOnSwingThreadAndWait(() -> {
+            mcreator.reloadWorkspaceTabContents();
+            MCreatorTabs.Tab currentTab = mcreator.getTabs().getCurrentTab();
+            if (currentTab != null && currentTab.getContent() instanceof ModElementGUI<?> modElementGUI) {
+                if (modElementGUI.getModElement().equals(element)) {
+                    mcreator.getTabs().closeTab(currentTab);
+                    modElementGUI = element.getType().getModElementGUI(mcreator, element, true);
+                    if (modElementGUI != null)
+                        modElementGUI.showView();
+                }
+            }
+        });
+    }
+
+    private static List<Map<String, Object>> validationSummary(List<ValidationResult> validationResults) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (ValidationResult validationResult : validationResults) {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("type", validationResult.type().toString());
+            entry.put("message", validationResult.message());
+            result.add(entry);
+        }
+        return result;
+    }
+
+    private record GEResult(GeneratableElement generatableElement, List<ValidationResult> validationResults) {
+    }
+}
