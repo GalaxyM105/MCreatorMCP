@@ -201,7 +201,7 @@ final class BridgeWorkspaceLifecycle {
         if (selected.isDirectory()) {
             File expected = new File(selected, selected.getName() + ".mcreator");
             if (expected.isFile()) return expected;
-            File[] candidates = selected.listFiles((dir, name) -> name.endsWith(".mcreator"));
+            File[] candidates = selected.listFiles((dir, name) -> name.endsWith(".mcreator") && new File(dir, name).isFile());
             if (candidates != null && candidates.length == 1) return candidates[0];
             if (candidates != null && candidates.length > 1)
                 throw new IllegalArgumentException("Workspace folder contains multiple .mcreator files: " + selected);
