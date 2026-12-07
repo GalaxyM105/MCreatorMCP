@@ -71,6 +71,9 @@ def main():
         "mcpext_list_backups",
         "mcpext_restore_backup",
         "mcpext_compare_element_versions",
+        "mcpext_get_localizations",
+        "mcpext_add_language",
+        "mcpext_set_localization",
     }
     for required in sorted(required_extension_tools):
         if required not in extension_names:
@@ -94,6 +97,15 @@ def main():
     compare_input = compare_schema.get("inputSchema", {})
     if "elementName" not in compare_input.get("required", []):
         failures.append("mcpext_compare_element_versions does not expose required elementName")
+
+    localization_schema = next((tool for tool in tools if tool.get("name") == "mcpext_set_localization"), {})
+    localization_input = localization_schema.get("inputSchema", {})
+    if "key" not in localization_input.get("required", []) or "value" not in localization_input.get("required", []):
+        failures.append("mcpext_set_localization does not expose required typed key/value fields")
+
+    language_schema = next((tool for tool in tools if tool.get("name") == "mcpext_add_language"), {})
+    if "languageCode" not in language_schema.get("inputSchema", {}).get("required", []):
+        failures.append("mcpext_add_language does not expose required languageCode")
 
     restore_schema = next((tool for tool in tools if tool.get("name") == "mcpext_restore_backup"), {})
     if restore_schema.get("annotations", {}).get("destructiveHint") is not True:
