@@ -369,6 +369,18 @@ Review-fix commits: `853c5c1`, `cb27613`, `7294728` (noninteractive workspace-op
 
 Note: the VM restart wiped the prior `/tmp` baseline JSON, so exact file-based per-tool comparison could not be rerun. The merged production diff does not modify legacy endpoint service implementations; it only adds built-in bridge registration/classes plus the matrix deadline fix. The final matrix matches the documented baseline aggregate exactly and has zero exceptions.
 
+
+## Built-in MCP element lifecycle bridge gate results
+| Gate | Result | Evidence |
+|------|--------|----------|
+| BUILD | PASS | `./gradlew test jar --console=plain` succeeds; metadata unit tests pass (`/tmp/element-lifecycle-build2.log`) |
+| PLUGIN LOAD | PASS | Rebuilt plugin SHA-256 `22df50b34d6124aa7baf7f767243a8ab58882ddd534ac6995001aaf70a9b368d` installed and MCreator 2026.3 restarted on GPU `:0`; built-in MCP exposes 53 total tools and exactly 28 `mcpext_` tools with no legacy duplicates (`/tmp/element-lifecycle-final-bridge-proof.txt`) |
+| REGRESSION | PASS | `/tmp/mcp_matrix_results_element_lifecycle.json`: 123 ok / 59 expected validation or prerequisite errors / 2 intentional skips / 0 exceptions across all 184 legacy tools; exact per-tool parity with `/tmp/mcp_matrix_results_workspace_archive_final.json` (`/tmp/element-lifecycle-matrix-compare.txt`) |
+| FEATURE VERIFICATION | PASS | `/tmp/element-lifecycle-runtime-proof.txt`: clone, rename, export, import, duplicate rejection, malformed JSON rejection, upstream readback, and cleanup passed. `/tmp/element-lifecycle-locked-proof.txt`: locked-code cloning copied a manual-code marker and preserved `codeLocked=true`. `/tmp/element-lifecycle-edge-proof.txt`: locked portable export fails closed because JSON cannot represent manual code edits, locked cloning still works, and same-name rename returns `alreadyNamed=true` instead of failing validation |
+| VISUAL PROOF | N/A | MCP element lifecycle infrastructure only; no Minecraft rendering, generated mod content, or visual behavior changed. Prior five-minute GPU evidence remains applicable. |
+| DIAGNOSTICS CLEAN | PASS | `/tmp/element-lifecycle-final-diagnostics.txt`: compatibility workspace `errorCount=0`/`errors=[]`, `generateTestReport` succeeded, zero `MCreatorMCP` plugin error log lines, only `CompatStone` remains, and `workspaceSelected=true` |
+| DOCS | PASS | `README.md`, `MCP_FUNCTIONS.md`, `docs/ARCHITECTURE.md`, `DEVIN_PROGRESS.md`, and `TEST_RESULTS.md` updated on the feature branch |
+
 ## Prioritized backlog
 1. Bridge remaining lifecycle/workspace-management extension tools using canonical typed schemas.
 2. Rewrite high-level HUD/GUI/procedure/AI/asset helpers on canonical upstream behavior and deprecate duplicate legacy tools.
