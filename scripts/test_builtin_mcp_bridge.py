@@ -64,6 +64,9 @@ def main():
         "mcpext_extension_info",
         "mcpext_validate_workspace",
         "mcpext_diagnose_build_errors",
+        "mcpext_list_element_folders",
+        "mcpext_create_element_folder",
+        "mcpext_move_elements_to_folder",
     }
     for required in sorted(required_extension_tools):
         if required not in extension_names:
@@ -76,6 +79,12 @@ def main():
     enum_values = next((option.get("enum") for option in log_name_schema.get("anyOf", []) if "enum" in option), [])
     if sorted(enum_values) != ["CLIENT", "DEBUG", "GRADLE", "LATEST"]:
         failures.append("mcpext_diagnose_build_errors does not expose the expected typed logName enum")
+
+    move_schema = next((tool for tool in tools if tool.get("name") == "mcpext_move_elements_to_folder"), {})
+    input_schema = move_schema.get("inputSchema", {})
+    element_names_schema = input_schema.get("properties", {}).get("elementNames", {})
+    if element_names_schema.get("type") != "array" or "elementNames" not in input_schema.get("required", []):
+        failures.append("mcpext_move_elements_to_folder does not expose required typed elementNames array")
 
     info_text = None
     if not failures:
