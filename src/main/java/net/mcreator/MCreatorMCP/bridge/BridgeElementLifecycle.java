@@ -250,7 +250,14 @@ final class BridgeElementLifecycle {
         String sourceName = source.getName();
         Pattern customElementReference = Pattern.compile(
                 "CUSTOM:" + Pattern.quote(sourceName) + "(?:[.:][A-Za-z0-9_]+)?(?![A-Za-z0-9_.:])");
-        Pattern sourceNameWord = Pattern.compile("\\b" + Pattern.quote(sourceName) + "\\b");
+        Set<String> sourceCodeIdentifiers = new TreeSet<>();
+        sourceCodeIdentifiers.add(sourceName);
+        for (File file : source.getAssociatedFiles()) {
+            if (file.getName().endsWith(".java"))
+                sourceCodeIdentifiers.add(file.getName().substring(0, file.getName().length() - 5));
+        }
+        List<Pattern> sourceCodePatterns = sourceCodeIdentifiers.stream()
+                .map(identifier -> Pattern.compile("\\b" + Pattern.quote(identifier) + "\\b")).toList();
         Pattern sourceRegistryUpperWord = Pattern.compile(
                 "\\b" + Pattern.quote(source.getRegistryNameUpper()) + "\\b");
         String sourceResourceLocation = mcreator.getWorkspaceSettings().getModID() + ":" + source.getRegistryName();
@@ -260,7 +267,7 @@ final class BridgeElementLifecycle {
                 continue;
 
             if (candidate.isCodeLocked()) {
-                if (lockedElementMayReference(candidate, sourceNameWord, sourceRegistryUpperWord, sourceResourceLocation))
+                if (lockedElementMayReference(candidate, sourceCodePatterns, sourceRegistryUpperWord, sourceResourceLocation))
                     references.add(candidate.getName());
             } else {
                 GeneratableElement candidateElement = candidate.getGeneratableElement();
@@ -274,15 +281,15 @@ final class BridgeElementLifecycle {
         return List.copyOf(references);
     }
 
-    private static boolean lockedElementMayReference(ModElement candidate, Pattern sourceNameWord,
+    private static boolean lockedElementMayReference(ModElement candidate, List<Pattern> sourceCodePatterns,
             Pattern sourceRegistryUpperWord, String sourceResourceLocation) {
         for (File file : candidate.getAssociatedFiles()) {
             if (!file.isFile() || file.length() > 2 * 1024 * 1024)
                 continue;
             try {
                 String content = Files.readString(file.toPath(), StandardCharsets.UTF_8);
-                if (sourceNameWord.matcher(content).find() || sourceRegistryUpperWord.matcher(content).find()
-                        || content.contains(sourceResourceLocation))
+                if (sourceCodePatterns.stream().anyMatch(pattern -> pattern.matcher(content).find())
+                        || sourceRegistryUpperWord.matcher(content).find() || content.contains(sourceResourceLocation))
                     return true;
             } catch (Exception ignored) {
                 // Binary or unreadable generated assets cannot establish a source-code reference.
