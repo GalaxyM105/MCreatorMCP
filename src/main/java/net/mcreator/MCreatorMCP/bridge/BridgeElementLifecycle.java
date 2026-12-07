@@ -271,21 +271,17 @@ final class BridgeElementLifecycle {
                 "CUSTOM:" + Pattern.quote(sourceName) + "(?:[.:][A-Za-z0-9_]+)?(?![A-Za-z0-9_.:])");
         Set<String> sourceCodeIdentifiers = new TreeSet<>();
         sourceCodeIdentifiers.add(sourceName);
-        if (source.getType() == ModElementType.FLUID) {
-            String fluidRegistryUpper = source.getRegistryNameUpper();
-            sourceCodeIdentifiers.add(fluidRegistryUpper + "_BUCKET");
-            sourceCodeIdentifiers.add("FLOWING_" + fluidRegistryUpper);
-            sourceCodeIdentifiers.add(fluidRegistryUpper + "_TYPE");
-        }
         for (File file : source.getAssociatedFiles()) {
             if (file.getName().endsWith(".java"))
                 sourceCodeIdentifiers.add(file.getName().substring(0, file.getName().length() - 5));
         }
-        List<Pattern> sourceCodePatterns = sourceCodeIdentifiers.stream()
-                .map(identifier -> Pattern.compile("\\b" + Pattern.quote(identifier) + "\\b")).toList();
         Pattern sourceRegistryUpperWord = Pattern.compile(
                 "\\b" + Pattern.quote(source.getRegistryNameUpper()) + "\\b");
         String sourceResourceLocation = mcreator.getWorkspaceSettings().getModID() + ":" + source.getRegistryName();
+        sourceCodeIdentifiers.addAll(generatedRegistryConstantIdentifiers(mcreator.getWorkspace(), source,
+                sourceCodeIdentifiers, sourceRegistryUpperWord, sourceResourceLocation));
+        List<Pattern> sourceCodePatterns = sourceCodeIdentifiers.stream()
+                .map(identifier -> Pattern.compile("\\b" + Pattern.quote(identifier) + "\\b")).toList();
 
         for (ModElement candidate : mcreator.getWorkspace().getModElements()) {
             if (candidate.getName().equals(sourceName) || ignoredElementNames.contains(candidate.getName())
@@ -305,6 +301,47 @@ final class BridgeElementLifecycle {
             }
         }
         return List.copyOf(references);
+    }
+
+    private static Set<String> generatedRegistryConstantIdentifiers(Workspace workspace, ModElement source,
+            Set<String> baseSourceIdentifiers, Pattern sourceRegistryUpperWord, String sourceResourceLocation) {
+        Set<String> constants = new TreeSet<>();
+        File workspaceFolder = workspace.getFolderManager().getWorkspaceFolder();
+        String packagePath = workspace.getWorkspaceSettings().getModElementsPackage().replace('.', File.separatorChar);
+        File initDirectory = new File(new File(new File(workspaceFolder, "src/main/java"), packagePath), "init");
+        File[] initFiles = initDirectory.listFiles(
+                file -> file.isFile() && file.getName().endsWith(".java") && file.length() <= 2 * 1024 * 1024);
+        if (initFiles == null)
+            return constants;
+
+        List<Pattern> baseSourcePatterns = baseSourceIdentifiers.stream()
+                .map(identifier -> Pattern.compile("\\b" + Pattern.quote(identifier) + "\\b")).toList();
+        Pattern uppercaseAssignment = Pattern.compile("\\b([A-Z][A-Z0-9_]*)\\s*=");
+        String sourceRegistryUpper = source.getRegistryNameUpper();
+        String quotedRegistryName = "\"" + source.getRegistryName() + "\"";
+
+        for (File initFile : initFiles) {
+            try {
+                String content = Files.readString(initFile.toPath(), StandardCharsets.UTF_8);
+                for (String statement : content.split(";")) {
+                    boolean referencesSource = baseSourcePatterns.stream().anyMatch(pattern -> pattern.matcher(statement).find())
+                            || sourceRegistryUpperWord.matcher(statement).find()
+                            || statement.contains(sourceResourceLocation) || statement.contains(quotedRegistryName);
+                    if (!referencesSource)
+                        continue;
+                    java.util.regex.Matcher assignments = uppercaseAssignment.matcher(statement);
+                    while (assignments.find()) {
+                        String constant = assignments.group(1);
+                        if (constant.equals(sourceRegistryUpper) || constant.startsWith(sourceRegistryUpper + "_")
+                                || constant.endsWith("_" + sourceRegistryUpper))
+                            constants.add(constant);
+                    }
+                }
+            } catch (Exception ignored) {
+                // Unreadable shared registry files should not prevent the direct source scan below.
+            }
+        }
+        return constants;
     }
 
     private static List<TagMembershipTransfer> collectTagMemberships(Workspace workspace, ModElement source) {
