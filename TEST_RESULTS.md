@@ -923,3 +923,13 @@ Environment: same Ubuntu/NVIDIA MCreator 2026.3.49611 environment; feature branc
 - Report/diagnostics: `/tmp/license-cleanup-generate-report.json`, `/tmp/license-cleanup-diagnostics.json`
 
 Note: the first matrix attempt timed out in `verifyClientLoads` because MCreator's known compilation-error modal blocked the intentionally invalid matrix workspace before it was dismissed. The final matrix rerun used the final packaged plugin and passed with exact per-tool parity; two modal dialogs were dismissed promptly during that run. This remains the previously documented harness/UI friction, not a license-cleanup regression.
+
+## Phase 26 — Provenance Positioning Documentation (2026-12-06)
+
+Environment: documentation-only branch `devin/1796615958-provenance-positioning`; no runtime Java, plugin behavior, or generated mod code changed.
+
+| Check | Method | Result |
+|-------|--------|--------|
+| Wording | inspect `README.md` and `NOTICE` | PASS; docs state the repo began as a fork of `modpotato/MCreatorMCP`, is now maintained as an independent project/repository, and still preserves upstream authorship/attribution/license obligations |
+| Whitespace | `git diff --check` | PASS |
+| Build/regression/visual proof | N/A | Documentation-only wording change; no executable/runtime behavior changed |

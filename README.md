@@ -2,6 +2,12 @@
 
 A lightweight Model Context Protocol (MCP) server implementation for MCreator that enables LLM applications to interact with MCreator workspaces, build projects, manage mod elements, and access workspace resources.
 
+## Project status and provenance
+
+This repository began as a fork of [`modpotato/MCreatorMCP`](https://github.com/modpotato/MCreatorMCP/). It has since been expanded and changed enough that it is maintained as its own independent project and repository rather than as a lightweight downstream copy. That independence is about project direction and maintenance: it does not erase upstream authorship or licensing. The upstream MIT copyright and permission notice remains preserved in [LICENSE](LICENSE), and upstream provenance is also documented in [NOTICE](NOTICE).
+
+MCreatorMCP is an unofficial, independent extension for MCreator. It is not affiliated with, endorsed by, or sponsored by Pylo.
+
 ## Features
 
 ### 🛠️ **Direct Integration**
