@@ -309,4 +309,15 @@ class BridgeElementLifecycleTest {
                 "import static net.mcreator.compat20263.init.Compat20263ModItems.*;", "PIG_SPAWN_EGG"));
     }
 
+
+    @Test
+    void whitespaceAroundQualifierDotDoesNotHideTheQualifier() throws Exception {
+        java.lang.reflect.Method method = BridgeElementLifecycle.class.getDeclaredMethod(
+                "javaQualifierBefore", String.class, int.class);
+        method.setAccessible(true);
+        String content = "return Blocks\n    .\tSTONE;";
+        int constantStart = content.indexOf("STONE");
+        assertEquals("Blocks", method.invoke(null, content, constantStart));
+    }
+
 }

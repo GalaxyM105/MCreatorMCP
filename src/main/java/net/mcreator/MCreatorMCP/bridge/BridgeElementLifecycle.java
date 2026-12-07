@@ -446,9 +446,13 @@ final class BridgeElementLifecycle {
 
     private static @Nullable String javaQualifierBefore(String content, int start) {
         int index = start - 1;
+        while (index >= 0 && Character.isWhitespace(content.charAt(index)))
+            index--;
         if (index < 0 || content.charAt(index) != '.')
             return null;
         index--;
+        while (index >= 0 && Character.isWhitespace(content.charAt(index)))
+            index--;
         int end = index + 1;
         while (index >= 0) {
             char character = content.charAt(index);
