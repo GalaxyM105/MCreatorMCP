@@ -614,7 +614,7 @@ final class BridgeElementLifecycle {
         if (type == ModElementType.FEATURE)
             return List.of("Features", "FeatureTypes");
         if (type == ModElementType.FLUID)
-            return List.of("Fluids");
+            return List.of("Blocks", "Fluids");
         if (type == ModElementType.GAMERULE)
             return List.of("GameRules");
         if (type == ModElementType.GUI)
@@ -686,7 +686,8 @@ final class BridgeElementLifecycle {
         }
         if (type == ModElementType.LIVINGENTITY && element instanceof net.mcreator.element.types.LivingEntity entity) {
             Map<String, List<String>> suffixes = new LinkedHashMap<>();
-            suffixes.put("Items", List.of("_SPAWN_EGG"));
+            if (entity.hasSpawnEgg)
+                suffixes.put("Items", List.of("_SPAWN_EGG"));
             if (entity.hasCustomProjectile())
                 suffixes.put("Entities", List.of("_PROJECTILE"));
             return suffixes;
