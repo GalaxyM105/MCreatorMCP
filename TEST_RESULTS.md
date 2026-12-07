@@ -1004,3 +1004,16 @@ Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; fea
 | Visual proof | N/A | MCP workspace-organization infrastructure only; no Minecraft rendering, generated mod content, or visual behavior changed. Prior GPU visual evidence remains applicable. |
 
 Note: matrix workspace restoration again timed out after all 184 results had been collected, but manual `openWorkspace` immediately rebound to the already-open compatibility workspace. This is the previously documented harness/UI friction, not a folder-tool regression. An initial attempt to reuse a prior matrix workspace for runtime proof hit MCreator's expected missing Bedrock generator/plugin-feature guard because that workspace contains Bedrock element types; the final proof used a fresh disposable NeoForge workspace instead.
+
+### Post-review EDT critical-section fix
+
+Devin Review correctly identified a narrow IDE race in the original implementation: a destination folder could theoretically be deleted after it was resolved but before move mutation ran on the Swing event thread, causing MCreator's `setParentFolder` fallback to assign elements to root while the MCP result still reported the deleted destination. Commit `6600536` fixes the root cause for both create and move operations by resolving folders, prevalidating elements, and mutating workspace state inside the same Swing event-thread critical section.
+
+Post-fix verification:
+
+- Build: PASS (`./gradlew test jar --console=plain`, `/tmp/folder-tools-reviewfix-build.log`)
+- Runtime folder proof: PASS (`/tmp/folder-tools-runtime-reviewfix-proof.txt`); move into nested folder, all-or-nothing missing-element validation, move back to root, and folder-tree query all returned the expected states
+- Matrix: PASS (`/tmp/mcp_matrix_results_folder_reviewfix_final.json`): 123 ok / 59 expected validation or prerequisite errors / 2 intentional skips / 0 exceptions across all 184 legacy tools
+- Matrix comparison: PASS (`/tmp/folder-tools-reviewfix-matrix-compare.txt`): `EXACT_PER_TOOL_PARITY` with `/tmp/mcp_matrix_results_diagnostics_bridge_final.json`
+- Diagnostics: PASS (`/tmp/folder-tools-reviewfix-final-diagnostics.txt`); compatibility workspace `errorCount=0`, zero `ERROR` and zero `Exception` matches in `run/logs/latest.log`
+- The first post-fix matrix run had two infrastructure timeouts in `verifyServerLoads` and `verifyClientLoads` caused by the intentionally invalid accumulated matrix datapack/server startup state, not by the folder bridge. The clean rerun completed with exact parity.
