@@ -34,6 +34,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
@@ -265,6 +267,9 @@ final class BridgeElementLifecycle {
             GeneratableElement duplicate) throws Exception {
         List<GeneratorTemplate> originalFiles = mcreator.getGenerator().getModElementGeneratorTemplatesList(original);
         List<GeneratorTemplate> duplicateFiles = mcreator.getGenerator().getModElementGeneratorTemplatesList(duplicate);
+        Map<File, File> filePairs = new LinkedHashMap<>();
+        Map<String, String> identifierReplacements = new LinkedHashMap<>();
+
         for (GeneratorTemplate originalTemplate : originalFiles) {
             File originalFile = originalTemplate.getFile();
             File duplicateFile = null;
@@ -275,6 +280,38 @@ final class BridgeElementLifecycle {
                 }
             }
             if (duplicateFile != null && originalFile.isFile()) {
+                filePairs.put(originalFile, duplicateFile);
+                if (originalFile.getName().endsWith(".java") && duplicateFile.getName().endsWith(".java")) {
+                    String originalClass = originalFile.getName().substring(0, originalFile.getName().length() - 5);
+                    String duplicateClass = duplicateFile.getName().substring(0, duplicateFile.getName().length() - 5);
+                    if (!originalClass.equals(duplicateClass))
+                        identifierReplacements.put(originalClass, duplicateClass);
+                }
+            }
+        }
+
+        identifierReplacements.putIfAbsent(original.getModElement().getName(), duplicate.getModElement().getName());
+        identifierReplacements.putIfAbsent(original.getModElement().getRegistryNameUpper(),
+                duplicate.getModElement().getRegistryNameUpper());
+        List<Map.Entry<String, String>> replacements = identifierReplacements.entrySet().stream()
+                .sorted((a, b) -> Integer.compare(b.getKey().length(), a.getKey().length())).toList();
+        String originalResourceLocation = original.getModElement().getWorkspaceSettings().getModID() + ":"
+                + original.getModElement().getRegistryName();
+        String duplicateResourceLocation = duplicate.getModElement().getWorkspaceSettings().getModID() + ":"
+                + duplicate.getModElement().getRegistryName();
+
+        for (Map.Entry<File, File> pair : filePairs.entrySet()) {
+            File originalFile = pair.getKey();
+            File duplicateFile = pair.getValue();
+            if (originalFile.getName().endsWith(".java") && duplicateFile.getName().endsWith(".java")) {
+                String content = Files.readString(originalFile.toPath(), StandardCharsets.UTF_8)
+                        .replace(originalResourceLocation, duplicateResourceLocation);
+                for (Map.Entry<String, String> replacement : replacements) {
+                    content = content.replaceAll("\\b" + Pattern.quote(replacement.getKey()) + "\\b",
+                            Matcher.quoteReplacement(replacement.getValue()));
+                }
+                Files.writeString(duplicateFile.toPath(), content, StandardCharsets.UTF_8);
+            } else {
                 FileIO.copyFile(originalFile, duplicateFile);
             }
         }
