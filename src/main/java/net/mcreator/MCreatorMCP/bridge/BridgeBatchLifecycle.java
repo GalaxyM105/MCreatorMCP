@@ -174,6 +174,7 @@ final class BridgeBatchLifecycle {
         List<String> skippedUnsupported = new ArrayList<>();
         int replacementCount = 0;
         int protectedFieldsSkipped = 0;
+        int changedElements = 0;
 
         for (ModElement element : targets) {
             GeneratableElement generatableElement = element.getGeneratableElement();
@@ -204,6 +205,7 @@ final class BridgeBatchLifecycle {
                     BridgeElementLifecycle.GEResult result = BridgeElementLifecycle.deserializeValidateAndStore(mcreator,
                             element, replacementResult.json(), jsonValidationNotes::add);
                     mcreator.getWorkspace().getHistoryManager().checkpoint("mod_element_edited", element.getName());
+                    changedElements++;
                     operation.put("changed", true);
                     operation.put("validationResults",
                             BridgeElementLifecycle.validationSummary(result.validationResults()));
@@ -222,8 +224,9 @@ final class BridgeBatchLifecycle {
                     error.put("reverted", revertFailure == null);
                     if (revertFailure != null)
                         error.put("revertError", revertFailure);
+                    operation.put("changed", false);
+                    operation.put("error", e.getMessage());
                     errors.add(error);
-                    continue;
                 }
             } else {
                 operation.put("changed", false);
@@ -239,7 +242,7 @@ final class BridgeBatchLifecycle {
         result.put("dryRun", dryRun);
         result.put("elementsScanned", targets.size());
         result.put("elementsMatched", operations.size());
-        result.put("elementsChanged", dryRun ? 0 : operations.size());
+        result.put("elementsChanged", changedElements);
         result.put("replacementCount", replacementCount + (int) localizationResult.get("replacementCount"));
         result.put("operations", operations);
         result.put("skippedLockedElements", skippedLocked);
@@ -401,8 +404,14 @@ final class BridgeBatchLifecycle {
                 if (mapping == null)
                     throw new IllegalArgumentException("mappings must not contain null values");
                 ModElement source = BridgeElementLifecycle.requireElement(mcreator, mapping.sourceElementName);
+                GeneratableElement sourceElement = source.getGeneratableElement();
+                if (sourceElement == null)
+                    throw new IllegalArgumentException("Could not load generatable element for " + source.getName());
+                if (sourceElement instanceof CustomElement || source.getType() == ModElementType.CODE)
+                    throw new IllegalArgumentException("Code/custom elements cannot be cloned as generated element JSON");
                 String target = ModElementNameValidation.normalizeAndValidateName(mcreator.getWorkspace(),
                         mapping.newElementName);
+                BridgeElementLifecycle.validateRegistryNameAvailable(mcreator.getWorkspace(), source.getType(), target);
                 if (!targetNames.add(target))
                     throw new IllegalArgumentException("Duplicate clone target name in batch: " + target);
                 String registryName = RegistryNameFixer.fromCamelCase(target);
@@ -444,6 +453,7 @@ final class BridgeBatchLifecycle {
                 if (!alreadyNamed && !targetNames.add(target))
                     throw new IllegalArgumentException("Duplicate rename target name in batch: " + target);
                 if (!alreadyNamed) {
+                    BridgeElementLifecycle.validateRegistryNameAvailable(mcreator.getWorkspace(), source.getType(), target);
                     String registryName = RegistryNameFixer.fromCamelCase(target);
                     String registryKey = source.getType().getRegistryName() + ":" + registryName.toLowerCase(Locale.ROOT);
                     String priorTarget = targetRegistryNames.putIfAbsent(registryKey, target);
