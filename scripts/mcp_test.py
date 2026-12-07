@@ -275,7 +275,14 @@ def cmd_matrix():
                 # intentionally varied matrix elements before reaching a validation
                 # failure. Give them enough time to return their real result instead
                 # of turning a slow expected error into an RPC timeout exception.
-                timeout = 420 if name == "runCIBuild" else 120
+                # verifyServerLoads/verifyClientLoads also use a 120-second internal
+                # polling budget, so their RPC deadline must include response overhead.
+                if name == "runCIBuild":
+                    timeout = 420
+                elif name in {"verifyServerLoads", "verifyClientLoads"}:
+                    timeout = 150
+                else:
+                    timeout = 120
                 r = call_tool(name, args, timeout=timeout)
             except Exception as e:
                 r = {"status": "exception", "detail": str(e)}

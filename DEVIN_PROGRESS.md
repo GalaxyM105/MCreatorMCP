@@ -355,6 +355,20 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 
 Review-fix commits: `853c5c1`, `cb27613`, `7294728` (noninteractive workspace-open preflight), `cdf3d67` and `6e08804` (ignore hidden `.mcreator` metadata directories in built-in/legacy folder resolution), `3e3f9b2` (creation write postcondition), `bdf0a13` and `8eedb12` (remove/assert absence of the unsupported focus option), plus `8fca4a7` import cleanup. The final matrix restored the compatibility workspace by folder without the earlier harness warning.
 
+
+## Built-in MCP workspace archive bridge gate results
+| Gate | Result | Evidence |
+|------|--------|----------|
+| BUILD | PASS | `./gradlew test jar --console=plain` succeeds; archive metadata unit tests pass (`/tmp/workspace-archive-build.log`) |
+| PLUGIN LOAD | PASS | Rebuilt plugin installed in MCreator 2026.3 and restarted on GPU `:0`; built-in MCP exposes 49 total tools and exactly 24 `mcpext_` tools with no legacy duplicates (`/tmp/workspace-archive-final-bridge-proof.txt`) |
+| REGRESSION | PASS | `/tmp/mcp_matrix_results_workspace_archive_final.json`: 123 ok / 59 expected validation or prerequisite errors / 2 intentional skips / 0 exceptions across all 184 legacy tools; aggregate parity with the documented baseline (`/tmp/workspace-archive-matrix-compare.txt`). The only first-run difference was a `verifyServerLoads` RPC deadline race fixed by giving that 120-second tool a 150-second harness deadline. |
+| FEATURE VERIFICATION | PASS | `/tmp/workspace-archive-runtime-proof.txt`: export/import passed, canonical exclusions were present, existing outputs/nonempty targets/multi-workspace ZIPs were rejected, and zip-slip entries did not escape the target. `/tmp/workspace-archive-include-run-proof.txt`: `includeRunDir=true` includes run files while still excluding `.mcreator/`; inside-workspace output is rejected. `/tmp/workspace-archive-open-proof.txt`: `openWorkspace=true` opened the imported copy and reported `workspaceSelectedForMcp=false` without changing the explicitly selected compatibility workspace. |
+| VISUAL PROOF | N/A | MCP workspace archive infrastructure only; no Minecraft rendering, generated mod content, or visual behavior changed. Prior five-minute GPU evidence remains applicable. |
+| DIAGNOSTICS CLEAN | PASS | `/tmp/workspace-archive-final-diagnostics.txt`: compatibility workspace `errorCount=0`/`errors=[]`, `generateTestReport` succeeded, zero `MCreatorMCP` plugin error log lines, only `CompatStone` remains, and `workspaceSelected=true` |
+| DOCS | PASS | `README.md`, `MCP_FUNCTIONS.md`, `docs/ARCHITECTURE.md`, `DEVIN_PROGRESS.md`, and `TEST_RESULTS.md` updated on the feature branch |
+
+Note: the VM restart wiped the prior `/tmp` baseline JSON, so exact file-based per-tool comparison could not be rerun. The merged production diff does not modify legacy endpoint service implementations; it only adds built-in bridge registration/classes plus the matrix deadline fix. The final matrix matches the documented baseline aggregate exactly and has zero exceptions.
+
 ## Prioritized backlog
 1. Bridge remaining lifecycle/workspace-management extension tools using canonical typed schemas.
 2. Rewrite high-level HUD/GUI/procedure/AI/asset helpers on canonical upstream behavior and deprecate duplicate legacy tools.

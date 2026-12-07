@@ -83,6 +83,8 @@ def main():
         "mcpext_list_generators",
         "mcpext_create_workspace",
         "mcpext_open_workspace",
+        "mcpext_export_workspace",
+        "mcpext_import_workspace",
     }
     for required in sorted(required_extension_tools):
         if required not in extension_names:
@@ -147,6 +149,15 @@ def main():
         failures.append("mcpext_open_workspace does not expose required workspacePath")
     if "focus" in open_workspace_input.get("properties", {}):
         failures.append("mcpext_open_workspace exposes unsupported focus option")
+
+    export_workspace_schema = next((tool for tool in tools if tool.get("name") == "mcpext_export_workspace"), {})
+    if "outputPath" not in export_workspace_schema.get("inputSchema", {}).get("required", []):
+        failures.append("mcpext_export_workspace does not expose required outputPath")
+
+    import_workspace_schema = next((tool for tool in tools if tool.get("name") == "mcpext_import_workspace"), {})
+    import_workspace_required = import_workspace_schema.get("inputSchema", {}).get("required", [])
+    if "zipPath" not in import_workspace_required or "targetFolder" not in import_workspace_required:
+        failures.append("mcpext_import_workspace does not expose required zipPath/targetFolder")
 
     restore_schema = next((tool for tool in tools if tool.get("name") == "mcpext_restore_backup"), {})
     if restore_schema.get("annotations", {}).get("destructiveHint") is not True:

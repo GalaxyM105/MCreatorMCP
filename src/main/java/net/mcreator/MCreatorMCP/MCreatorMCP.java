@@ -18,6 +18,8 @@ import net.mcreator.MCreatorMCP.bridge.ListElementFoldersTool;
 import net.mcreator.MCreatorMCP.bridge.ListGeneratorsTool;
 import net.mcreator.MCreatorMCP.bridge.MoveElementsToFolderTool;
 import net.mcreator.MCreatorMCP.bridge.OpenWorkspaceTool;
+import net.mcreator.MCreatorMCP.bridge.ExportWorkspaceTool;
+import net.mcreator.MCreatorMCP.bridge.ImportWorkspaceTool;
 import net.mcreator.MCreatorMCP.bridge.RestoreBackupTool;
 import net.mcreator.MCreatorMCP.bridge.SetLocalizationTool;
 import net.mcreator.MCreatorMCP.bridge.UpdateWorkspaceSettingsTool;
@@ -99,6 +101,8 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new ListGeneratorsTool());
             event.registerTool(new CreateWorkspaceTool(() -> application, event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new OpenWorkspaceTool(() -> application, event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new ExportWorkspaceTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new ImportWorkspaceTool(() -> application, event.getMCreatorMcp().currentMCreator()));
             LOG.info("Registered MCreatorMCP Extension tools with built-in MCP");
         });
 

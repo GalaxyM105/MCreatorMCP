@@ -45,7 +45,7 @@ These tools are registered into MCreator's built-in MCP server (default `http://
 **Parameters:**
 No parameters.
 
-**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 47 total tools, twenty-two extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
+**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 49 total tools, twenty-four extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
 
 ### `mcpext_validate_workspace`
 
@@ -275,6 +275,32 @@ No parameters.
 **Result fields:** `opened`, `alreadyOpen`, `workspaceFile`, `workspaceFolder`, `workspaceSelectedForMcp`
 
 **Verification:** **Test:** open the already-open compatibility workspace by folder where folder/file names differ — **Result:** returned `opened=true`, `alreadyOpen=true`, and `workspaceSelectedForMcp=true` while ignoring the hidden `.mcreator` metadata directory
+
+### `mcpext_export_workspace`
+
+**Description:** Export the workspace selected for built-in MCP use as a shareable ZIP using MCreator's canonical archive exclusions.
+
+**Parameters:**
+- `outputPath` (`string`, required) — output `.zip` path outside the workspace folder
+- `includeRunDir` (`boolean`, optional) — include `run`/`runs` directories; default false
+- `overwrite` (`boolean`, optional) — replace an existing output ZIP; default false
+
+**Result fields:** `exported`, `outputPath`, `sizeBytes`, `includeRunDir`, `workspaceFolder`
+
+**Verification:** **Test:** export compatibility workspace with run files excluded and included — **Result:** exported non-empty ZIPs; the default archive contained `compat20263.mcreator` but no `.mcreator/`, `build/`, `run/`, or `runs/` entries, while `includeRunDir=true` included run files and still excluded metadata
+
+### `mcpext_import_workspace`
+
+**Description:** Import a workspace ZIP into a new or empty folder using MCreator's safe ZIP extraction. It requires exactly one `.mcreator` file, invalidates generator setup artifacts, and can optionally open the imported workspace without overriding MCP workspace selection.
+
+**Parameters:**
+- `zipPath` (`string`, required) — workspace ZIP path
+- `targetFolder` (`string`, required) — new or empty extraction folder
+- `openWorkspace` (`boolean`, optional) — open and focus after extraction; default false
+
+**Result fields:** `imported`, `workspaceFile`, `workspaceFolder`, `targetFolder`, `opened`, and when opened `alreadyOpen`/`workspaceSelectedForMcp`
+
+**Verification:** **Test:** import the exported compatibility archive and negative fixtures — **Result:** normal import recreated the workspace file/content; `openWorkspace=true` opened the imported copy in a separate window without changing the MCP-selected compatibility workspace; nonempty targets and multi-workspace ZIPs were rejected before extraction; a zip-slip entry was skipped and did not write outside the target
 
 ---
 
