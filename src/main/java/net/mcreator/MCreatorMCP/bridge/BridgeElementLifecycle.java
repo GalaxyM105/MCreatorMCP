@@ -9,6 +9,7 @@ import net.mcreator.element.NamespacedGeneratableElement;
 import net.mcreator.element.types.CustomElement;
 import net.mcreator.generator.GeneratorTemplate;
 import net.mcreator.io.FileIO;
+import net.mcreator.java.JavaConventions;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.MCreatorTabs;
 import net.mcreator.ui.blockly.BlocklyPanel;
@@ -51,6 +52,9 @@ final class BridgeElementLifecycle {
     static Map<String, Object> exportElement(MCreator mcreator, String elementName, String outputPathValue,
             boolean overwrite) throws Exception {
         ModElement element = requireElement(mcreator, elementName);
+        if (element.isCodeLocked())
+            throw new IllegalArgumentException(
+                    "Element code is locked; portable JSON cannot represent manual code edits. Unlock the code or clone the element inside the workspace instead.");
         GeneratableElement generatableElement = element.getGeneratableElement();
         if (generatableElement == null)
             throw new IllegalArgumentException("Element has no generatable data: " + elementName);
@@ -196,7 +200,7 @@ final class BridgeElementLifecycle {
     static Map<String, Object> renameElement(MCreator mcreator, String elementName, String newElementName)
             throws Exception {
         ModElement source = requireElement(mcreator, elementName);
-        String targetName = ModElementNameValidation.normalizeAndValidateName(mcreator.getWorkspace(), newElementName);
+        String targetName = normalizeRenameTarget(mcreator, source, newElementName);
         if (source.getName().equals(targetName)) {
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("renamed", false);
@@ -226,6 +230,19 @@ final class BridgeElementLifecycle {
         result.put("codeLocked", cloneResult.get("codeLocked"));
         result.put("referencesChecked", true);
         return result;
+    }
+
+    private static String normalizeRenameTarget(MCreator mcreator, ModElement source, String newElementName) {
+        try {
+            return ModElementNameValidation.normalizeAndValidateName(mcreator.getWorkspace(), newElementName);
+        } catch (IllegalArgumentException e) {
+            if (newElementName != null) {
+                String canonical = JavaConventions.convertToValidClassName(newElementName.trim());
+                if (source.getName().equals(canonical))
+                    return source.getName();
+            }
+            throw e;
+        }
     }
 
     private static ModElement requireElement(MCreator mcreator, String elementName) {

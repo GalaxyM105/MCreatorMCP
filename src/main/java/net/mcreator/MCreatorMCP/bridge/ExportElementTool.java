@@ -30,7 +30,7 @@ public class ExportElementTool extends MCreatorMcpTool<ExportElementTool.Args> {
     }
 
     @Override public String getDescription() {
-        return "Exports one mod element from the workspace selected for MCP use as canonical MCreator generatable-element JSON.";
+        return "Exports one unlocked generated mod element from the workspace selected for MCP use as canonical MCreator generatable-element JSON; code-locked elements are rejected because portable JSON cannot represent manual code edits.";
     }
 
     @Override protected Boolean getReadOnlyHint() {
