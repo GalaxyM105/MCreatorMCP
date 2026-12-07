@@ -389,7 +389,7 @@ final class BridgeElementLifecycle {
                 .filter(key -> registryToken.matcher(key).find()).toList();
     }
 
-    private static String replaceLastOccurrence(String value, String target, String replacement) {
+    static String replaceLastOccurrence(String value, String target, String replacement) {
         if (target == null || target.isEmpty())
             return value;
         int index = value.lastIndexOf(target);
