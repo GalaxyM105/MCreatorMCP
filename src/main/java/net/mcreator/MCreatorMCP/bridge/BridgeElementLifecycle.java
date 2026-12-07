@@ -8,6 +8,7 @@ import net.mcreator.element.ModElementTypeLoader;
 import net.mcreator.element.NamespacedGeneratableElement;
 import net.mcreator.element.types.CustomElement;
 import net.mcreator.generator.GeneratorTemplate;
+import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.io.FileIO;
 import net.mcreator.java.JavaConventions;
 import net.mcreator.ui.MCreator;
@@ -23,6 +24,7 @@ import net.mcreator.minecraft.RegistryNameFixer;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.FolderElement;
 import net.mcreator.workspace.elements.ModElement;
+import net.mcreator.workspace.elements.TagElement;
 import net.mcreator.workspace.references.ReferencesFinder;
 
 import javax.annotation.Nullable;
@@ -49,6 +51,12 @@ import java.util.function.Consumer;
  * Canonical element lifecycle operations shared by built-in MCP extension tools.
  */
 final class BridgeElementLifecycle {
+
+    private static final Set<String> EXTERNAL_CONSTANT_HOLDER_CLASSES = Set.of("Items", "Blocks", "EntityType",
+            "Fluids", "MobEffects", "ParticleTypes", "SoundEvents", "GameRules", "Attributes", "CreativeModeTabs",
+            "MenuType", "Potions", "BlockEntityType", "VillagerProfession", "Enchantments");
+    private static final Pattern VANILLA_STATIC_IMPORT = Pattern.compile(
+            "(?m)^\\s*import\\s+static\\s+net\\.minecraft\\.([\\w.]+)\\.([A-Z][A-Z0-9_]*)\\s*;");
 
     private BridgeElementLifecycle() {
     }
@@ -126,12 +134,18 @@ final class BridgeElementLifecycle {
         }
         String elementName = ModElementNameValidation.normalizeAndValidateName(mcreator.getWorkspace(), suggestedName);
         validateRegistryNameAvailable(mcreator.getWorkspace(), type, elementName);
+        String importedNamespace = "mod";
+        if (root.get("definition").isJsonObject()
+                && root.getAsJsonObject("definition").get("namespace") != null
+                && root.getAsJsonObject("definition").get("namespace").isJsonPrimitive())
+            importedNamespace = root.getAsJsonObject("definition").get("namespace").getAsString();
+        validateNamespacedTargetAvailable(mcreator.getWorkspace(), type, elementName, importedNamespace);
 
         ModElement modElement = new ModElement(mcreator.getWorkspace(), elementName, type);
         mcreator.getWorkspace().addModElement(modElement);
         try {
             List<String> jsonValidationNotes = new ArrayList<>();
-            GEResult result = deserializeValidateAndStore(mcreator, modElement, json, jsonValidationNotes::add);
+            GEResult result = deserializeValidateAndStore(mcreator, modElement, json, jsonValidationNotes::add, true);
             mcreator.getWorkspace().getHistoryManager()
                     .checkpoint("mod_element_added", type.getReadableName(), modElement.getName());
 
@@ -161,6 +175,9 @@ final class BridgeElementLifecycle {
             throw new IllegalArgumentException("Could not load generatable element for " + sourceElementName);
         if (sourceElement instanceof CustomElement || source.getType() == ModElementType.CODE)
             throw new IllegalArgumentException("Code/custom elements cannot be cloned as generated element JSON");
+        if (sourceElement instanceof NamespacedGeneratableElement namespaced)
+            validateNamespacedTargetAvailable(mcreator.getWorkspace(), source.getType(), targetName,
+                    namespaced.getNamespace());
 
         ModElement duplicate = new ModElement(mcreator.getWorkspace(), source, targetName);
         GeneratableElement duplicateElement = mcreator.getModElementManager().fromJSONtoGeneratableElementOrNull(
@@ -173,6 +190,7 @@ final class BridgeElementLifecycle {
         duplicate.setParentFolder(folderForPath(mcreator, source.getFolderPath()));
         mcreator.getModElementManager().storeModElementPicture(duplicateElement);
         mcreator.getWorkspace().addModElement(duplicate);
+        Map<String, LinkedHashMap<String, String>> localizationSnapshot = snapshotLocalizations(mcreator.getWorkspace());
         try {
             mcreator.getGenerator().generateElement(duplicateElement, true);
             mcreator.getModElementManager().storeModElementPicture(duplicateElement);
@@ -199,6 +217,7 @@ final class BridgeElementLifecycle {
             return result;
         } catch (Exception e) {
             mcreator.getWorkspace().removeModElement(duplicate);
+            restoreLocalizations(mcreator.getWorkspace(), localizationSnapshot);
             ThreadUtil.runOnSwingThreadAndWait(mcreator::reloadWorkspaceTabContents);
             throw e;
         }
@@ -217,7 +236,7 @@ final class BridgeElementLifecycle {
             return result;
         }
 
-        List<String> references = findReferencesBlockingRename(mcreator, source);
+        List<String> references = findBlockingReferences(mcreator, source, Set.of());
         if (!references.isEmpty())
             throw new IllegalArgumentException(
                     "Element cannot be renamed automatically because it is referenced by: " + String.join(", ", references));
@@ -225,9 +244,13 @@ final class BridgeElementLifecycle {
         GeneratableElement sourceElement = source.getGeneratableElement();
         List<String> sourceLocalizationKeys = sourceElement == null ? List.of() :
                 elementSpecificLocalizationKeys(mcreator, sourceElement);
+        List<TagMembershipTransfer> tagMemberships = collectTagMemberships(mcreator.getWorkspace(), source);
         Map<String, Object> cloneResult = cloneElement(mcreator, source.getName(), targetName);
         mcreator.getWorkspace().removeModElement(source);
+        restoreTagMemberships(mcreator.getWorkspace(), tagMemberships, source.getName(), targetName);
         sourceLocalizationKeys.forEach(mcreator.getWorkspace()::removeLocalizationEntryByKey);
+        if (!tagMemberships.isEmpty())
+            mcreator.getGenerator().generateBase(true);
         mcreator.getWorkspace().getHistoryManager().checkpoint("mod_element_edited", targetName);
         ThreadUtil.runOnSwingThreadAndWait(mcreator::reloadWorkspaceTabContents);
 
@@ -242,10 +265,12 @@ final class BridgeElementLifecycle {
         return result;
     }
 
-    private static List<String> findReferencesBlockingRename(MCreator mcreator, ModElement source) throws Exception {
+    static List<String> findBlockingReferences(MCreator mcreator, ModElement source, Set<String> ignoredElementNames)
+            throws Exception {
         Set<String> references = new TreeSet<>();
         ReferencesFinder.searchModElementUsages(mcreator.getWorkspace(), source).stream()
-                .filter(reference -> !reference.equals(source)).map(ModElement::getName).forEach(references::add);
+                .filter(reference -> !reference.equals(source)).map(ModElement::getName)
+                .filter(name -> !ignoredElementNames.contains(name)).forEach(references::add);
 
         String sourceName = source.getName();
         Pattern customElementReference = Pattern.compile(
@@ -256,18 +281,27 @@ final class BridgeElementLifecycle {
             if (file.getName().endsWith(".java"))
                 sourceCodeIdentifiers.add(file.getName().substring(0, file.getName().length() - 5));
         }
-        List<Pattern> sourceCodePatterns = sourceCodeIdentifiers.stream()
-                .map(identifier -> Pattern.compile("\\b" + Pattern.quote(identifier) + "\\b")).toList();
         Pattern sourceRegistryUpperWord = Pattern.compile(
                 "\\b" + Pattern.quote(source.getRegistryNameUpper()) + "\\b");
         String sourceResourceLocation = mcreator.getWorkspaceSettings().getModID() + ":" + source.getRegistryName();
+        Set<String> generatedConstantIdentifiers = generatedRegistryConstantIdentifiers(mcreator.getWorkspace(), source,
+                sourceCodeIdentifiers, sourceRegistryUpperWord, sourceResourceLocation);
+        List<Pattern> sourceCodePatterns = sourceCodeIdentifiers.stream()
+                .map(identifier -> Pattern.compile("\\b" + Pattern.quote(identifier) + "\\b")).toList();
+        Set<String> constantIdentifiers = new java.util.TreeSet<>(generatedConstantIdentifiers);
+        constantIdentifiers.add(source.getRegistryNameUpper());
+        List<ConstantReferencePattern> constantPatterns = constantIdentifiers.stream()
+                .map(identifier -> new ConstantReferencePattern(identifier,
+                        Pattern.compile("\\b" + Pattern.quote(identifier) + "\\b")))
+                .toList();
 
         for (ModElement candidate : mcreator.getWorkspace().getModElements()) {
-            if (candidate.getName().equals(sourceName) || references.contains(candidate.getName()))
+            if (candidate.getName().equals(sourceName) || ignoredElementNames.contains(candidate.getName())
+                    || references.contains(candidate.getName()))
                 continue;
 
-            if (candidate.isCodeLocked() && lockedElementMayReference(candidate, sourceCodePatterns,
-                    sourceRegistryUpperWord, sourceResourceLocation))
+            if ((candidate.isCodeLocked() || candidate.getType() == ModElementType.CODE)
+                    && lockedElementMayReference(candidate, sourceCodePatterns, constantPatterns, sourceResourceLocation))
                 references.add(candidate.getName());
 
             GeneratableElement candidateElement = candidate.getGeneratableElement();
@@ -280,15 +314,103 @@ final class BridgeElementLifecycle {
         return List.copyOf(references);
     }
 
+    private static Set<String> generatedRegistryConstantIdentifiers(Workspace workspace, ModElement source,
+            Set<String> baseSourceIdentifiers, Pattern sourceRegistryUpperWord, String sourceResourceLocation) {
+        Set<String> constants = new TreeSet<>();
+        File workspaceFolder = workspace.getFolderManager().getWorkspaceFolder();
+        String packagePath = workspace.getWorkspaceSettings().getModElementsPackage().replace('.', File.separatorChar);
+        File initDirectory = new File(new File(new File(workspaceFolder, "src/main/java"), packagePath), "init");
+        File[] initFiles = initDirectory.listFiles(
+                file -> file.isFile() && file.getName().endsWith(".java") && file.length() <= 2 * 1024 * 1024);
+        if (initFiles == null)
+            return constants;
+
+        List<Pattern> baseSourcePatterns = baseSourceIdentifiers.stream()
+                .map(identifier -> Pattern.compile("\\b" + Pattern.quote(identifier) + "\\b")).toList();
+        Pattern uppercaseAssignment = Pattern.compile("\\b([A-Z][A-Z0-9_]*)\\s*=");
+        String sourceRegistryUpper = source.getRegistryNameUpper();
+        String quotedRegistryName = "\"" + source.getRegistryName() + "\"";
+
+        for (File initFile : initFiles) {
+            try {
+                String content = Files.readString(initFile.toPath(), StandardCharsets.UTF_8);
+                for (String statement : content.split(";")) {
+                    boolean referencesSource = baseSourcePatterns.stream().anyMatch(pattern -> pattern.matcher(statement).find())
+                            || sourceRegistryUpperWord.matcher(statement).find()
+                            || statement.contains(sourceResourceLocation) || statement.contains(quotedRegistryName);
+                    if (!referencesSource)
+                        continue;
+                    java.util.regex.Matcher assignments = uppercaseAssignment.matcher(statement);
+                    while (assignments.find()) {
+                        String constant = assignments.group(1);
+                        if (constant.equals(sourceRegistryUpper) || constant.startsWith(sourceRegistryUpper + "_")
+                                || constant.endsWith("_" + sourceRegistryUpper))
+                            constants.add(constant);
+                    }
+                }
+            } catch (Exception ignored) {
+                // Unreadable shared registry files should not prevent the direct source scan below.
+            }
+        }
+        return constants;
+    }
+
+    private static List<TagMembershipTransfer> collectTagMemberships(Workspace workspace, ModElement source) {
+        String sourceEntryName = NameMapper.MCREATOR_PREFIX + source.getName();
+        List<TagMembershipTransfer> transfers = new ArrayList<>();
+        workspace.getTagElements().forEach((tag, entries) -> {
+            for (int index = 0; index < entries.size(); index++) {
+                TagElement.Entry entry = entries.get(index);
+                if (sourceEntryName.equals(entry.name()))
+                    transfers.add(new TagMembershipTransfer(tag, index, entry));
+            }
+        });
+        return transfers;
+    }
+
+    private static void restoreTagMemberships(Workspace workspace, List<TagMembershipTransfer> transfers,
+            String sourceElementName, String targetElementName) {
+        String targetEntryName = NameMapper.MCREATOR_PREFIX + targetElementName;
+        for (TagMembershipTransfer transfer : transfers) {
+            ArrayList<TagElement.Entry> entries = workspace.getTagElements().get(transfer.tag());
+            if (entries == null) {
+                workspace.addTagElement(transfer.tag());
+                entries = workspace.getTagElements().get(transfer.tag());
+            }
+            boolean alreadyPresent = entries.stream().anyMatch(entry -> targetEntryName.equals(entry.name()));
+            if (alreadyPresent)
+                continue;
+            String owner = transfer.entry().owner();
+            if (sourceElementName.equals(owner))
+                owner = targetElementName;
+            entries.add(Math.min(transfer.index(), entries.size()),
+                    new TagElement.Entry(targetEntryName, transfer.entry().isManaged(), owner));
+        }
+        if (!transfers.isEmpty())
+            workspace.markDirty();
+    }
+
+    private record TagMembershipTransfer(TagElement tag, int index, TagElement.Entry entry) {
+    }
+
     private static boolean lockedElementMayReference(ModElement candidate, List<Pattern> sourceCodePatterns,
-            Pattern sourceRegistryUpperWord, String sourceResourceLocation) {
-        for (File file : candidate.getAssociatedFiles()) {
+            List<ConstantReferencePattern> constantPatterns, String sourceResourceLocation) {
+        java.util.LinkedHashSet<File> filesToScan = new java.util.LinkedHashSet<>(candidate.getAssociatedFiles());
+        if (candidate.getType() == ModElementType.CODE) {
+            File workspaceFolder = candidate.getWorkspace().getFolderManager().getWorkspaceFolder();
+            String packagePath = candidate.getWorkspace().getWorkspaceSettings().getModElementsPackage()
+                    .replace('.', File.separatorChar);
+            filesToScan.add(new File(new File(workspaceFolder, "src/main/java"),
+                    packagePath + File.separator + candidate.getName() + ".java"));
+        }
+        for (File file : filesToScan) {
             if (!file.isFile() || file.length() > 2 * 1024 * 1024)
                 continue;
             try {
-                String content = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+                String content = stripJavaComments(Files.readString(file.toPath(), StandardCharsets.UTF_8));
                 if (sourceCodePatterns.stream().anyMatch(pattern -> pattern.matcher(content).find())
-                        || sourceRegistryUpperWord.matcher(content).find() || content.contains(sourceResourceLocation))
+                        || constantPatterns.stream().anyMatch(pattern -> constantReferenceMatches(content, pattern, file))
+                        || content.contains(sourceResourceLocation))
                     return true;
             } catch (Exception ignored) {
                 // Binary or unreadable generated assets cannot establish a source-code reference.
@@ -297,7 +419,7 @@ final class BridgeElementLifecycle {
         return false;
     }
 
-    private static void validateRegistryNameAvailable(Workspace workspace, ModElementType<?> type, String elementName) {
+    static void validateRegistryNameAvailable(Workspace workspace, ModElementType<?> type, String elementName) {
         String registryName = RegistryNameFixer.fromCamelCase(elementName);
         if (registryName.isBlank())
             throw new IllegalArgumentException("Invalid mod element name: it does not produce a valid registry name");
@@ -309,7 +431,299 @@ final class BridgeElementLifecycle {
         }
     }
 
-    private static String normalizeRenameTarget(MCreator mcreator, ModElement source, String newElementName) {
+    private static boolean constantReferenceMatches(String content, ConstantReferencePattern constant, File sourceFile) {
+        java.util.regex.Matcher matcher = constant.pattern().matcher(content);
+        while (matcher.find()) {
+            String qualifier = javaQualifierBefore(content, matcher.start());
+            if (isExternalConstantHolderQualifier(qualifier, content, sourceFile))
+                continue;
+            if (qualifier == null && hasExternalConstantStaticImport(content, constant.identifier()))
+                continue;
+            return true;
+        }
+        return false;
+    }
+
+    private static @Nullable String javaQualifierBefore(String content, int start) {
+        int index = start - 1;
+        while (index >= 0 && Character.isWhitespace(content.charAt(index)))
+            index--;
+        if (index < 0 || content.charAt(index) != '.')
+            return null;
+        index--;
+
+        StringBuilder qualifier = new StringBuilder();
+        boolean expectIdentifier = true;
+        while (index >= 0) {
+            while (index >= 0 && Character.isWhitespace(content.charAt(index)))
+                index--;
+            if (index < 0)
+                break;
+
+            if (expectIdentifier) {
+                int end = index + 1;
+                while (index >= 0 && Character.isJavaIdentifierPart(content.charAt(index)))
+                    index--;
+                if (end - index <= 1)
+                    return null;
+                qualifier.insert(0, content.substring(index + 1, end));
+                expectIdentifier = false;
+            } else {
+                if (content.charAt(index) != '.')
+                    break;
+                qualifier.insert(0, '.');
+                index--;
+                expectIdentifier = true;
+            }
+        }
+        return qualifier.isEmpty() || expectIdentifier ? null : qualifier.toString();
+    }
+
+    static boolean isExternalConstantHolderQualifier(@Nullable String qualifier, String content,
+            File sourceFile) {
+        if (qualifier == null)
+            return false;
+        int lastDot = qualifier.lastIndexOf('.');
+        String simpleName = lastDot >= 0 ? qualifier.substring(lastDot + 1) : qualifier;
+        if (!EXTERNAL_CONSTANT_HOLDER_CLASSES.contains(simpleName))
+            return false;
+        if (lastDot >= 0)
+            return qualifier.startsWith("net.minecraft.");
+
+        boolean vanillaImport = false;
+        boolean customImport = false;
+        java.util.regex.Matcher typeImports = Pattern.compile(
+                "(?m)^\\s*import\\s+(?!static\\s)([\\w.]+\\." + Pattern.quote(simpleName) + ")\\s*;")
+                .matcher(content);
+        while (typeImports.find()) {
+            if (typeImports.group(1).startsWith("net.minecraft."))
+                vanillaImport = true;
+            else
+                customImport = true;
+        }
+        if (customImport)
+            return false;
+        if (vanillaImport)
+            return true;
+
+        File customHolder = new File(sourceFile.getParentFile(), simpleName + ".java");
+        if (customHolder.isFile())
+            return false;
+
+        String vanillaPackage = vanillaPackageForHolder(simpleName);
+        if (vanillaPackage == null)
+            return false;
+
+        boolean vanillaWildcardImport = false;
+        boolean customWildcardImport = false;
+        java.util.regex.Matcher wildcardImports = Pattern.compile(
+                "(?m)^\\s*import\\s+(?!static\\s)([\\w.]+)\\.\\*\\s*;").matcher(content);
+        while (wildcardImports.find()) {
+            String packageName = wildcardImports.group(1);
+            if (packageName.equals(vanillaPackage))
+                vanillaWildcardImport = true;
+            else if (wildcardImportProvidesHolder(sourceFile, packageName, simpleName))
+                customWildcardImport = true;
+        }
+        return vanillaWildcardImport && !customWildcardImport;
+    }
+
+    private static boolean wildcardImportProvidesHolder(File sourceFile, String packageName, String simpleName) {
+        try {
+            String sourcePath = sourceFile.getCanonicalPath();
+            String marker = File.separator + "src" + File.separator + "main" + File.separator + "java"
+                    + File.separator;
+            int sourceRootEnd = sourcePath.indexOf(marker);
+            if (sourceRootEnd < 0)
+                return false;
+            String sourceRoot = sourcePath.substring(0, sourceRootEnd + marker.length());
+            String packagePath = packageName.replace('.', File.separatorChar);
+            return new File(sourceRoot, packagePath + File.separator + simpleName + ".java").isFile();
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private static @Nullable String vanillaPackageForHolder(String simpleName) {
+        return switch (simpleName) {
+        case "Items", "CreativeModeTabs" -> "net.minecraft.world.item";
+        case "Blocks" -> "net.minecraft.world.level.block";
+        case "EntityType" -> "net.minecraft.world.entity";
+        case "Fluids" -> "net.minecraft.world.level.material";
+        case "MobEffects" -> "net.minecraft.world.effect";
+        case "ParticleTypes" -> "net.minecraft.core.particles";
+        case "SoundEvents" -> "net.minecraft.sounds";
+        case "GameRules" -> "net.minecraft.world.level";
+        case "Attributes" -> "net.minecraft.world.entity.ai.attributes";
+        case "MenuType" -> "net.minecraft.world.inventory";
+        case "Potions" -> "net.minecraft.world.item.alchemy";
+        case "BlockEntityType" -> "net.minecraft.world.level.block.entity";
+        case "VillagerProfession" -> "net.minecraft.world.entity.npc";
+        case "Enchantments" -> "net.minecraft.world.item.enchantment";
+        default -> null;
+        };
+    }
+
+    static String stripJavaComments(String content) {
+        StringBuilder stripped = new StringBuilder(content.length());
+        boolean lineComment = false;
+        boolean blockComment = false;
+        boolean stringLiteral = false;
+        boolean charLiteral = false;
+        boolean textBlock = false;
+        boolean escaped = false;
+        for (int i = 0; i < content.length(); i++) {
+            char current = content.charAt(i);
+            char next = i + 1 < content.length() ? content.charAt(i + 1) : '\0';
+            char nextNext = i + 2 < content.length() ? content.charAt(i + 2) : '\0';
+
+            if (lineComment) {
+                if (current == '\n' || current == '\r') {
+                    lineComment = false;
+                    stripped.append(current);
+                } else {
+                    stripped.append(' ');
+                }
+                continue;
+            }
+            if (blockComment) {
+                if (current == '*' && next == '/') {
+                    stripped.append(' ').append(' ');
+                    i++;
+                    blockComment = false;
+                } else {
+                    stripped.append(current == '\n' ? current : ' ');
+                }
+                continue;
+            }
+            if (textBlock) {
+                stripped.append(current);
+                if (current == '"' && next == '"' && nextNext == '"' && !isEscaped(content, i)) {
+                    stripped.append(next).append(nextNext);
+                    i += 2;
+                    textBlock = false;
+                }
+                continue;
+            }
+            if (stringLiteral) {
+                stripped.append(current);
+                if (escaped) {
+                    escaped = false;
+                } else if (current == '\\') {
+                    escaped = true;
+                } else if (current == '"') {
+                    stringLiteral = false;
+                }
+                continue;
+            }
+            if (charLiteral) {
+                stripped.append(current);
+                if (escaped) {
+                    escaped = false;
+                } else if (current == '\\') {
+                    escaped = true;
+                } else if (current == '\'') {
+                    charLiteral = false;
+                }
+                continue;
+            }
+
+            if (current == '/' && next == '/') {
+                stripped.append(' ').append(' ');
+                i++;
+                lineComment = true;
+            } else if (current == '/' && next == '*') {
+                stripped.append(' ').append(' ');
+                i++;
+                blockComment = true;
+            } else if (current == '"' && next == '"' && nextNext == '"') {
+                stripped.append(current).append(next).append(nextNext);
+                i += 2;
+                textBlock = true;
+            } else if (current == '"') {
+                stripped.append(current);
+                stringLiteral = true;
+            } else if (current == '\'') {
+                stripped.append(current);
+                charLiteral = true;
+            } else {
+                stripped.append(current);
+            }
+        }
+        return stripped.toString();
+    }
+
+    static boolean hasExternalConstantStaticImport(String content, String identifier) {
+        java.util.regex.Matcher imports = VANILLA_STATIC_IMPORT.matcher(content);
+        while (imports.find()) {
+            if (!identifier.equals(imports.group(2)))
+                continue;
+            String holder = imports.group(1);
+            int lastDot = holder.lastIndexOf('.');
+            String simpleName = lastDot >= 0 ? holder.substring(lastDot + 1) : holder;
+            if (EXTERNAL_CONSTANT_HOLDER_CLASSES.contains(simpleName))
+                return true;
+        }
+
+        boolean vanillaWildcardImport = false;
+        boolean nonVanillaWildcardImport = false;
+        java.util.regex.Matcher wildcardImports = Pattern.compile(
+                "(?m)^\\s*import\\s+static\\s+([\\w.]+)\\.\\*\\s*;").matcher(content);
+        while (wildcardImports.find()) {
+            String holder = wildcardImports.group(1);
+            int lastDot = holder.lastIndexOf('.');
+            String simpleName = lastDot >= 0 ? holder.substring(lastDot + 1) : holder;
+            if (holder.startsWith("net.minecraft.") && EXTERNAL_CONSTANT_HOLDER_CLASSES.contains(simpleName))
+                vanillaWildcardImport = true;
+            else
+                nonVanillaWildcardImport = true;
+        }
+        return vanillaWildcardImport && !nonVanillaWildcardImport;
+    }
+
+    private record ConstantReferencePattern(String identifier, Pattern pattern) {
+    }
+
+    private static void validateNamespacedElementAvailable(Workspace workspace, ModElement modElement,
+            NamespacedGeneratableElement candidate) {
+        String candidateName = candidate.getName();
+        String candidateNamespace = candidate.getNamespace();
+        for (ModElement existing : workspace.getModElements()) {
+            if (existing.equals(modElement) || existing.getType() != modElement.getType())
+                continue;
+            GeneratableElement existingElement = existing.getGeneratableElement();
+            if (!(existingElement instanceof NamespacedGeneratableElement existingNamespaced)
+                    || existingNamespaced.name == null)
+                continue;
+            if (existingNamespaced.getName().equalsIgnoreCase(candidateName)
+                    && existingNamespaced.getNamespace().equalsIgnoreCase(candidateNamespace)) {
+                throw new IllegalArgumentException("Resource location '" + candidateNamespace + ":" + candidateName
+                        + "' is already used by element " + existing.getName());
+            }
+        }
+    }
+
+    static void validateNamespacedTargetAvailable(Workspace workspace, ModElementType<?> type, String elementName,
+            String namespace) {
+        String targetName = RegistryNameFixer.fromCamelCase(elementName).toLowerCase(Locale.ENGLISH);
+        String targetNamespace = namespace == null || "mod".equals(namespace) ?
+                workspace.getWorkspaceSettings().getModID() : namespace.toLowerCase(Locale.ENGLISH);
+        for (ModElement existing : workspace.getModElements()) {
+            if (existing.getType() != type)
+                continue;
+            GeneratableElement existingElement = existing.getGeneratableElement();
+            if (!(existingElement instanceof NamespacedGeneratableElement namespaced) || namespaced.name == null)
+                continue;
+            if (namespaced.getName().equalsIgnoreCase(targetName)
+                    && namespaced.getNamespace().equalsIgnoreCase(targetNamespace)) {
+                throw new IllegalArgumentException("Resource location '" + targetNamespace + ":" + targetName
+                        + "' is already used by element " + existing.getName()
+                        + "; choose a less ambiguous element name");
+            }
+        }
+    }
+
+    static String normalizeRenameTarget(MCreator mcreator, ModElement source, String newElementName) {
         try {
             return ModElementNameValidation.normalizeAndValidateName(mcreator.getWorkspace(), newElementName);
         } catch (IllegalArgumentException e) {
@@ -322,7 +736,7 @@ final class BridgeElementLifecycle {
         }
     }
 
-    private static ModElement requireElement(MCreator mcreator, String elementName) {
+    static ModElement requireElement(MCreator mcreator, String elementName) {
         if (elementName == null || elementName.isBlank())
             throw new IllegalArgumentException("elementName must not be empty");
         ModElement element = mcreator.getWorkspace().getModElementByName(elementName);
@@ -708,18 +1122,39 @@ final class BridgeElementLifecycle {
                 keyMap.put(originalKey, duplicateKey);
         }
 
-        boolean copied = false;
-        for (LinkedHashMap<String, String> languageEntries : mcreator.getWorkspace().getLanguageMap().values()) {
-            for (Map.Entry<String, String> entry : keyMap.entrySet()) {
-                String value = languageEntries.get(entry.getKey());
-                if (value != null) {
-                    languageEntries.put(entry.getValue(), value);
-                    copied = true;
+        AtomicReference<Boolean> copied = new AtomicReference<>(false);
+        ThreadUtil.runOnSwingThreadAndWait(() -> {
+            for (LinkedHashMap<String, String> languageEntries : mcreator.getWorkspace().getLanguageMap().values()) {
+                for (Map.Entry<String, String> entry : keyMap.entrySet()) {
+                    String value = languageEntries.get(entry.getKey());
+                    if (value != null) {
+                        languageEntries.put(entry.getValue(), value);
+                        copied.set(true);
+                    }
                 }
             }
-        }
-        if (copied)
-            mcreator.getWorkspace().markDirty();
+            if (copied.get())
+                mcreator.getWorkspace().markDirty();
+        });
+    }
+
+    private static Map<String, LinkedHashMap<String, String>> snapshotLocalizations(Workspace workspace) {
+        AtomicReference<Map<String, LinkedHashMap<String, String>>> snapshot = new AtomicReference<>();
+        ThreadUtil.runOnSwingThreadAndWait(() -> {
+            Map<String, LinkedHashMap<String, String>> copy = new LinkedHashMap<>();
+            workspace.getLanguageMap().forEach((language, entries) -> copy.put(language, new LinkedHashMap<>(entries)));
+            snapshot.set(copy);
+        });
+        return snapshot.get();
+    }
+
+    private static void restoreLocalizations(Workspace workspace,
+            Map<String, LinkedHashMap<String, String>> snapshot) {
+        ThreadUtil.runOnSwingThreadAndWait(() -> {
+            workspace.getLanguageMap().clear();
+            snapshot.forEach((language, entries) -> workspace.getLanguageMap().put(language, new LinkedHashMap<>(entries)));
+            workspace.markDirty();
+        });
     }
 
     private static List<String> elementSpecificLocalizationKeys(MCreator mcreator, GeneratableElement element) {
@@ -946,16 +1381,23 @@ final class BridgeElementLifecycle {
         }
     }
 
-    private static GEResult deserializeValidateAndStore(MCreator mcreator, ModElement modElement, String json,
+    static GEResult deserializeValidateAndStore(MCreator mcreator, ModElement modElement, String json,
             @Nullable Consumer<String> validationLog) throws Exception {
+        return deserializeValidateAndStore(mcreator, modElement, json, validationLog, false);
+    }
+
+    static GEResult deserializeValidateAndStore(MCreator mcreator, ModElement modElement, String json,
+            @Nullable Consumer<String> validationLog, boolean resetNamespacedName) throws Exception {
         GeneratableElement element = mcreator.getModElementManager()
                 .fromJSONtoGeneratableElement(json, modElement, validationLog);
-        if (element instanceof NamespacedGeneratableElement namespaced)
+        if (resetNamespacedName && element instanceof NamespacedGeneratableElement namespaced)
             namespaced.name = RegistryNameFixer.fromCamelCase(modElement.getName());
         mcreator.getModElementManager().storeModElement(element);
 
         GEResult result = validateThroughUI(mcreator, element);
         element = result.generatableElement();
+        if (element instanceof NamespacedGeneratableElement namespaced)
+            validateNamespacedElementAvailable(mcreator.getWorkspace(), modElement, namespaced);
         mcreator.getModElementManager().storeModElement(element);
 
         mcreator.getGenerator().generateBase(true);
@@ -1032,7 +1474,7 @@ final class BridgeElementLifecycle {
         });
     }
 
-    private static List<Map<String, Object>> validationSummary(List<ValidationResult> validationResults) {
+    static List<Map<String, Object>> validationSummary(List<ValidationResult> validationResults) {
         List<Map<String, Object>> result = new ArrayList<>();
         for (ValidationResult validationResult : validationResults) {
             Map<String, Object> entry = new LinkedHashMap<>();
@@ -1043,6 +1485,6 @@ final class BridgeElementLifecycle {
         return result;
     }
 
-    private record GEResult(GeneratableElement generatableElement, List<ValidationResult> validationResults) {
+    record GEResult(GeneratableElement generatableElement, List<ValidationResult> validationResults) {
     }
 }

@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 28 (`mcpext_extension_info`, validation/diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, application metadata, generator/workspace lifecycle, workspace archive, and element lifecycle tools)
+- **Built-in MCP extension tools:** 32 (`mcpext_extension_info`, validation/diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, application metadata, generator/workspace lifecycle, workspace archive, element lifecycle, and batch element lifecycle/search-and-replace tools)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -45,7 +45,7 @@ These tools are registered into MCreator's built-in MCP server (default `http://
 **Parameters:**
 No parameters.
 
-**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 53 total tools, twenty-eight extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
+**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 57 total tools, thirty-two extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
 
 ### `mcpext_validate_workspace`
 
@@ -350,6 +350,55 @@ No parameters.
 **Result fields:** `imported`, `elementName`, `elementType`, `inputPath`, `validationResults`, optional `jsonValidationNotes`
 
 **Verification:** **Test:** import the exported `CompatStone` definition as `ImportStone` — **Result:** validation passed, `ImportStoneBlock.java` was generated, upstream readback used `import_stone`, duplicate imports and malformed JSON were rejected, and cleanup restored one compatibility element
+
+### `mcpext_clone_elements`
+
+**Description:** Atomically clone multiple generated mod elements using the same canonical duplicate-element behavior as `mcpext_clone_element`. Batch target names and same-type registry names are prevalidated; if execution fails, completed clones are rolled back where possible and the error reports rollback failures honestly.
+
+**Parameters:**
+- `mappings` (`array[object]`, required) — each item requires `sourceElementName` and `newElementName`
+
+**Result fields:** `cloned`, `atomic`, `cloneCount`, and per-mapping `operations` with single-clone details
+
+**Verification:** **Test:** clone `CompatStone` to `BatchOne` and `BatchTwo` through built-in MCP, then submit two mappings with the same `BatchInvalid` target — **Result:** positive batch returned `cloneCount=2` and both clones were readable through upstream `mod_element_definition`; duplicate-target input failed before mutation and `BatchInvalid` remained absent
+
+### `mcpext_rename_elements`
+
+**Description:** Atomically rename multiple unreferenced generated mod elements using canonical clone-localize-remove behavior. References are prevalidated across the batch, duplicate targets/registry collisions are rejected, and completed renames are rolled back where possible if execution fails. Chained renames into names still occupied by other batch sources are intentionally rejected. This tool is marked destructive.
+
+**Parameters:**
+- `mappings` (`array[object]`, required) — each item requires `elementName` and `newName`
+
+**Result fields:** `renamed`, `atomic`, `renameCount`, `alreadyNamedCount`, and per-mapping `operations`
+
+**Verification:** **Test:** rename `BatchOne`/`BatchTwo` to `BatchOneRenamed`/`BatchTwoRenamed`, then attempt to rename a `DeleteTarget` referenced by `DeleteConsumer` through an unannotated `customDrop` field — **Result:** positive batch returned `renameCount=2` with correct upstream readback; referenced rename failed before mutation and named the consumer
+
+### `mcpext_delete_elements`
+
+**Description:** Delete multiple mod elements after validating that no remaining workspace element references them. The checker includes upstream annotated references plus conservative serialized custom references, resource-location strings, and locked-code scans. References contained entirely inside the delete batch do not block deletion because those referencing elements are removed too. This tool is marked destructive.
+
+**Parameters:**
+- `elementNames` (`array[string]`, required) — exact element names; duplicates and missing elements are rejected before mutation
+
+**Result fields:** `deleted`, `deleteCount`, `elementNames`, `referencesChecked`
+
+**Verification:** **Test:** patch `DeleteConsumer` with `customDrop=CUSTOM:DeleteTarget`, attempt to delete only `DeleteTarget`, then delete both together — **Result:** single deletion failed before mutation and named `DeleteConsumer`; batch deletion returned `deleteCount=2` and both upstream readbacks reported not found
+
+### `mcpext_search_and_replace`
+
+**Description:** Safely search and replace text in generatable element definition string values, optionally including localization values. Unlike the legacy raw-JSON replacement, this tool uses canonical MCreator deserialization, element-UI normalization, validation, generation, and per-element rollback. It protects identity fields (`name`), XML-serialized Blockly fields, locked elements, and unsupported custom/code elements. This tool is marked destructive.
+
+**Parameters:**
+- `search` (`string`, required) — literal text or Java regex; must not be empty
+- `replacement` (`string`, required) — replacement text; may be empty; regex mode supports Java `Matcher` group references such as `$1`
+- `useRegex` (`boolean`, optional) — interpret `search` as a regex; default false
+- `localizations` (`boolean`, optional) — also replace matches in localization values without changing localization keys; default false
+- `elementNames` (`array[string]`, optional) — exact elements to scan; omit for all generatable elements
+- `dryRun` (`boolean`, optional) — count/report matches without mutation; default false
+
+**Result fields:** `success`, `dryRun`, `elementsScanned`, `elementsMatched`, `elementsChanged`, `replacementCount`, `operations`, `skippedLockedElements`, `skippedUnsupportedElements`, `protectedStringFieldsSkipped`, `localizationsEnabled`, `localizationEntriesChanged`, `localizationLanguagesChanged`, and per-element `errors`
+
+**Verification:** **Test:** dry-run and apply `pickaxe` → `axe` on a cloned block, restore it, replace a localization value, and run regex `pick(axe)` → `$1` — **Result:** dry run matched one replacement without mutation; canonical readback changed `destroyTool` to `axe` and restored `pickaxe`; localization value changed without changing its key; regex group replacement produced valid canonical output; invalid regex replacement syntax fails closed in unit tests
 
 ---
 

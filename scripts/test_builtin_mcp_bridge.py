@@ -89,6 +89,10 @@ def main():
         "mcpext_rename_element",
         "mcpext_export_element",
         "mcpext_import_element",
+        "mcpext_clone_elements",
+        "mcpext_rename_elements",
+        "mcpext_delete_elements",
+        "mcpext_search_and_replace",
     }
     for required in sorted(required_extension_tools):
         if required not in extension_names:
@@ -183,6 +187,35 @@ def main():
     import_element_schema = next((tool for tool in tools if tool.get("name") == "mcpext_import_element"), {})
     if "inputPath" not in import_element_schema.get("inputSchema", {}).get("required", []):
         failures.append("mcpext_import_element does not expose required inputPath")
+
+    clone_elements_schema = next((tool for tool in tools if tool.get("name") == "mcpext_clone_elements"), {})
+    clone_items = clone_elements_schema.get("inputSchema", {}).get("properties", {}).get("mappings", {}).get("items", {})
+    if "sourceElementName" not in clone_items.get("required", []) or "newElementName" not in clone_items.get("required", []):
+        failures.append("mcpext_clone_elements does not expose required typed mapping fields")
+
+    rename_elements_schema = next((tool for tool in tools if tool.get("name") == "mcpext_rename_elements"), {})
+    rename_items = rename_elements_schema.get("inputSchema", {}).get("properties", {}).get("mappings", {}).get("items", {})
+    if "elementName" not in rename_items.get("required", []) or "newName" not in rename_items.get("required", []):
+        failures.append("mcpext_rename_elements does not expose required typed mapping fields")
+    if rename_elements_schema.get("annotations", {}).get("destructiveHint") is not True:
+        failures.append("mcpext_rename_elements is not marked destructive")
+
+    delete_elements_schema = next((tool for tool in tools if tool.get("name") == "mcpext_delete_elements"), {})
+    delete_input = delete_elements_schema.get("inputSchema", {})
+    if "elementNames" not in delete_input.get("required", []):
+        failures.append("mcpext_delete_elements does not expose required elementNames")
+    if delete_elements_schema.get("annotations", {}).get("destructiveHint") is not True:
+        failures.append("mcpext_delete_elements is not marked destructive")
+
+    search_schema = next((tool for tool in tools if tool.get("name") == "mcpext_search_and_replace"), {})
+    search_input = search_schema.get("inputSchema", {})
+    search_required = search_input.get("required", [])
+    if "search" not in search_required or "replacement" not in search_required:
+        failures.append("mcpext_search_and_replace does not expose required search/replacement fields")
+    if "dryRun" not in search_input.get("properties", {}) or "localizations" not in search_input.get("properties", {}):
+        failures.append("mcpext_search_and_replace does not expose dryRun/localizations fields")
+    if search_schema.get("annotations", {}).get("destructiveHint") is not True:
+        failures.append("mcpext_search_and_replace is not marked destructive")
 
     restore_schema = next((tool for tool in tools if tool.get("name") == "mcpext_restore_backup"), {})
     if restore_schema.get("annotations", {}).get("destructiveHint") is not True:
