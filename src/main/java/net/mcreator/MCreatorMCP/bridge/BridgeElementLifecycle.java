@@ -506,28 +506,40 @@ final class BridgeElementLifecycle {
 
     static String replaceQuotedIdentifierLiterals(String content, Map<String, String> replacements,
             Set<String> generatedVanillaKeys) {
-        String replaced = content;
-        for (Map.Entry<String, String> replacement : replacements.entrySet()) {
-            StringBuilder withContext = new StringBuilder();
-            int searchFrom = 0;
-            while (true) {
-                int index = replaced.indexOf(replacement.getKey(), searchFrom);
-                if (index < 0) {
-                    withContext.append(replaced, searchFrom, replaced.length());
-                    break;
-                }
-                withContext.append(replaced, searchFrom, index);
-                if (isResourceLocationContext(replaced, index)
-                        && (!isVanillaNamespaceContext(replaced, index) || generatedVanillaKeys.contains(replacement.getKey()))) {
-                    withContext.append(replacement.getValue());
-                } else {
-                    withContext.append(replacement.getKey());
-                }
-                searchFrom = index + replacement.getKey().length();
+        List<Map.Entry<String, String>> longestFirst = replacements.entrySet().stream()
+                .sorted((a, b) -> Integer.compare(b.getKey().length(), a.getKey().length())).toList();
+        if (longestFirst.isEmpty())
+            return content;
+        String alternation = longestFirst.stream().map(entry -> Pattern.quote(entry.getKey()))
+                .reduce((a, b) -> a + "|" + b).orElse("");
+        Matcher matcher = Pattern.compile(alternation).matcher(content);
+        StringBuffer replaced = new StringBuffer();
+        while (matcher.find()) {
+            String key = matcher.group();
+            if (isResourceLocationContext(content, matcher.start())
+                    && (!isVanillaNamespaceContext(content, matcher.start()) || generatedVanillaKeys.contains(key))) {
+                matcher.appendReplacement(replaced, Matcher.quoteReplacement(replacements.get(key)));
+            } else {
+                matcher.appendReplacement(replaced, Matcher.quoteReplacement(key));
             }
-            replaced = withContext.toString();
         }
-        return replaced;
+        matcher.appendTail(replaced);
+        return replaced.toString();
+    }
+
+    static String replaceJavaIdentifierMap(String content, Map<String, String> replacements) {
+        List<Map.Entry<String, String>> longestFirst = replacements.entrySet().stream()
+                .sorted((a, b) -> Integer.compare(b.getKey().length(), a.getKey().length())).toList();
+        if (longestFirst.isEmpty())
+            return content;
+        String alternation = longestFirst.stream().map(entry -> Pattern.quote(entry.getKey()))
+                .reduce((a, b) -> a + "|" + b).orElse("");
+        Matcher matcher = Pattern.compile("\\b(" + alternation + ")\\b").matcher(content);
+        StringBuffer replaced = new StringBuffer();
+        while (matcher.find())
+            matcher.appendReplacement(replaced, Matcher.quoteReplacement(replacements.get(matcher.group(1))));
+        matcher.appendTail(replaced);
+        return replaced.toString();
     }
 
     private static boolean isResourceLocationContext(String content, int stringLiteralStart) {
@@ -809,10 +821,7 @@ final class BridgeElementLifecycle {
                                 javaModName + "Fluids.FLOWING_" + duplicateRegistryNameUpper);
                     }
                     content = replaceQualifiedRegistryConstantMap(content, exactConstantReplacements);
-                    for (Map.Entry<String, String> replacement : replacements) {
-                        content = content.replaceAll("\\b" + Pattern.quote(replacement.getKey()) + "\\b",
-                                Matcher.quoteReplacement(replacement.getValue()));
-                    }
+                    content = replaceJavaIdentifierMap(content, identifierReplacements);
                 }
                 Files.writeString(duplicateFile.toPath(), content, StandardCharsets.UTF_8);
             } else {

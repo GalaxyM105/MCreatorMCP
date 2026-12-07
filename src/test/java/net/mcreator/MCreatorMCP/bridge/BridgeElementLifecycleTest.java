@@ -176,4 +176,13 @@ class BridgeElementLifecycleTest {
                         "Compat20263ModFluids.STONE", "Compat20263ModFluids.FLOWING_STONE",
                         "Compat20263ModFluids.FLOWING_STONE", "Compat20263ModFluids.FLOWING_FLOWING_STONE")));
     }
+
+
+    @Test
+    void overlappingGeneratedClassNamesAreRetargetedAtomically() {
+        assertEquals("new StoneWallSignBlock(new StoneWallSignWallSignBlock());",
+                BridgeElementLifecycle.replaceJavaIdentifierMap("new StoneBlock(new StoneWallSignBlock());", java.util.Map.of(
+                        "StoneBlock", "StoneWallSignBlock",
+                        "StoneWallSignBlock", "StoneWallSignWallSignBlock")));
+    }
 }
