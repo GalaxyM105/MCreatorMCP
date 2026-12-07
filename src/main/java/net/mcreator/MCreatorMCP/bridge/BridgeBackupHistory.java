@@ -156,9 +156,7 @@ final class BridgeBackupHistory {
                 .setWorkTree(workspace.getWorkspaceFolder()).build(); Git git = new Git(repository)) {
             return !git.status().call().isClean();
         } catch (Exception e) {
-            // If the status cannot be read, keep the checkpoint attempt authoritative rather than
-            // preventing a backup because of an auxiliary probe failure.
-            return false;
+            throw new IllegalStateException("Could not inspect local-history working tree status", e);
         }
     }
 
