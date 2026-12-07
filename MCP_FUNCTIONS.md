@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 19 (`mcpext_extension_info`, validation/diagnostics, element-folder organization, backup/history, localization, workspace settings, and application metadata tools)
+- **Built-in MCP extension tools:** 22 (`mcpext_extension_info`, validation/diagnostics, element-folder organization, backup/history, localization, workspace settings, application metadata, generator metadata, and workspace lifecycle tools)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -45,7 +45,7 @@ These tools are registered into MCreator's built-in MCP server (default `http://
 **Parameters:**
 No parameters.
 
-**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 44 total tools, nineteen extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
+**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 47 total tools, twenty-two extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
 
 ### `mcpext_validate_workspace`
 
@@ -236,6 +236,46 @@ No parameters.
 **Parameters:** none
 
 **Verification:** **Test:** query application metadata — **Result:** returned a nonzero structured workspace list containing the compatibility workspace path. Marked read-only.
+
+### `mcpext_list_generators`
+
+**Description:** List generator configurations installed in the MCreator application without requiring a selected workspace
+
+**Parameters:** none
+
+**Result fields:** `generatorCount` and `generators` entries with `id`, display `name`, `minecraftVersion`, `buildFileVersion`, `flavor`, `baseLanguage`, and `status`
+
+**Verification:** **Test:** invoke through `http://localhost:3025/mcp` — **Result:** returned seven generators including `neoforge-26.3`; marked read-only
+
+### `mcpext_create_workspace`
+
+**Description:** Create a new empty MCreator workspace on disk using typed validation and MCreator's canonical workspace model. This application-level tool does not require a selected workspace. Opening the new workspace does not override the user's explicit built-in MCP workspace selection.
+
+**Parameters:**
+- `workspaceFolder` (`string`, required) — empty or new folder where the workspace should be created
+- `modid` (`string`, required) — 2–32 characters, starts with a letter, lowercase letters/numbers/underscores only
+- `modName` (`string`, optional) — display name; default `modid`
+- `generator` (`string`, optional) — generator ID from `mcpext_list_generators`; default recommended NeoForge generator
+- `packageName` (`string`, optional) — Java package; default `net.mcreator.<modid>`
+- `version` (`string`, optional) — Java module version; default `1.0.0`
+- `author` / `description` (`string`, optional)
+- `openWorkspace` (`boolean`, optional) — open after creation; default true
+
+**Result fields:** `created`, `workspaceFile`, `workspaceFolder`, `modid`, `generator`, `modName`, `modElementsPackage`, `opened`, and when opened `alreadyOpen`/`workspaceSelectedForMcp`
+
+**Verification:** **Test:** create explicit-generator and default-generator probe workspaces with `openWorkspace=false` — **Result:** both selected `neoforge-26.3`, wrote the expected `.mcreator` files, rejected one-character/uppercase mod IDs, and rejected reuse of a non-empty folder
+
+### `mcpext_open_workspace`
+
+**Description:** Open or focus a workspace window using MCreator's application-level workspace opener. It reports whether that workspace is the one explicitly selected for built-in MCP use; it does not override the user's MCP workspace selection.
+
+**Parameters:**
+- `workspacePath` (`string`, required) — workspace folder or `.mcreator` file
+- `focus` (`boolean`, optional) — focus the window; default true
+
+**Result fields:** `opened`, `alreadyOpen`, `workspaceFile`, `workspaceFolder`, `workspaceSelectedForMcp`
+
+**Verification:** **Test:** open the already-open compatibility workspace with `focus=false` — **Result:** returned `opened=true`, `alreadyOpen=true`, and `workspaceSelectedForMcp=true`
 
 ---
 
