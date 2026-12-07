@@ -313,8 +313,20 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 - Initial automated world-setup commands reported `That position is not loaded`; corrective RCON force-load/setup commands were applied live, after which block placement, client join, GUI interaction, and item insertion succeeded. This harness limitation is recorded in `/tmp/interactive-gui-verify.json` and does not affect the final RCON/visual proof.
 - Feature commits: `fce06b9`, `c996246`, `2713371`, `00e7879`, `c3a6631`, `7f8c737`; review-fix commits: `029219a`, `c044791`, `fbc56d5`. Probes confirmed explicit slot ID 0 is reserved, adding slots to a type-0 GUI enables inventory mode, and empty slot edits leave type 0 unchanged.
 
+
+## Built-in MCP localization bridge gate results
+| Gate | Result | Evidence |
+|------|--------|----------|
+| BUILD | PASS | `./gradlew test jar --console=plain` succeeds; localization metadata unit tests pass (`/tmp/localization-build.log`) |
+| PLUGIN LOAD | PASS | Rebuilt plugin restarted with the compatibility workspace selected; legacy endpoint remained available; built-in MCP exposed thirteen extension tools |
+| REGRESSION | PASS | `/tmp/mcp_matrix_results_localization_final.json`: 123 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 184 legacy tools; exact per-tool parity with `/tmp/mcp_matrix_results_diagnostics_bridge_final.json` (`/tmp/localization-matrix-compare.txt`) |
+| FEATURE VERIFICATION | PASS | `/tmp/localization-runtime-proof.txt`: `fr-FR` created from `en_us`, repeated `fr_fr` was idempotent, unsupported `xx_zz` rejected, default/canonical writes propagated as designed, explicit `fr_fr` write read back `Bonjour MCP`, missing `es_es` rejected, cleanup restored only original `en_us` state |
+| VISUAL PROOF | N/A | MCP localization metadata infrastructure only; no Minecraft rendering, generated mod content, or visual behavior changed. Prior GPU visual evidence remains applicable |
+| DIAGNOSTICS CLEAN | PASS | `/tmp/localization-final-diagnostics.txt`: `errorCount=0`, `errors=[]`, zero `ERROR`/`Exception` matches in the clean compatibility workspace log, and only `CompatStone` remains |
+| DOCS | PASS | `README.md`, `MCP_FUNCTIONS.md`, `docs/ARCHITECTURE.md`, `DEVIN_PROGRESS.md`, and `TEST_RESULTS.md` updated on the feature branch |
+
 ## Prioritized backlog
-1. Bridge backup/history, settings/localization, and remaining lifecycle/workspace-management extension tools using canonical typed schemas.
+1. Bridge workspace settings/recent-workspace/mod-API metadata and remaining lifecycle/workspace-management extension tools using canonical typed schemas.
 2. Rewrite high-level HUD/GUI/procedure/AI/asset helpers on canonical upstream behavior and deprecate duplicate legacy tools.
 3. Resolve the blocked GitHub repository rename/default-branch settings change after repository admin permission is available.
 4. Add broader visible-mod showcases and expand matrix fixtures after the migration foundation is stable.

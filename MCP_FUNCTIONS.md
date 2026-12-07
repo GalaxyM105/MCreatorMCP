@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 6 (`mcpext_extension_info`, `mcpext_validate_workspace`, `mcpext_diagnose_build_errors`, `mcpext_list_element_folders`, `mcpext_create_element_folder`, `mcpext_move_elements_to_folder`)
+- **Built-in MCP extension tools:** 13 (`mcpext_extension_info`, validation/diagnostics, element-folder organization, backup/history, and localization tools)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -45,7 +45,7 @@ These tools are registered into MCreator's built-in MCP server (default `http://
 **Parameters:**
 No parameters.
 
-**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 35 total tools, ten extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
+**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 38 total tools, thirteen extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
 
 ### `mcpext_validate_workspace`
 
@@ -155,6 +155,43 @@ No parameters.
 **Result fields:** `elementName`, resolved `version1`/`version2`, checkpoint hashes when applicable, `differenceCount`, `differences`; difference paths are prefixed with `/workspaceMetadata` or `/definition`
 
 **Verification:** **Test:** checkpoint a probe block, edit only its `hardness` definition property, then compare the checkpoint with `current` — **Result:** the tool returned `differenceCount=1` with `/definition/hardness changed: 1.0 -> 9.0`; a missing element returned a validation error. This verifies definition-only edits, not merely workspace metadata.
+
+
+### `mcpext_get_localizations`
+
+**Description:** Read workspace localization strings for one locale or all locales in the workspace selected for built-in MCP use
+
+**Parameters:**
+- `language` (`string`, optional) — locale such as `en_us` or `fr_fr`; omit for all languages
+
+**Result fields:** `languageCount`/`keyCount`/`localizations` for all languages, or `language`/`entryCount`/`localizations` for one language
+
+**Verification:** **Test:** read all languages and `en_us`/`fr_fr` probes — **Result:** the all-language response returned a snapshot with `languageCount=1` before probes; single-language reads returned exact localization maps; a missing language returned validation error. Marked read-only.
+
+### `mcpext_add_language`
+
+**Description:** Add a supported localization locale to the workspace selected for built-in MCP use, copying initial keys from an existing locale
+
+**Parameters:**
+- `languageCode` (`string`, required) — locale such as `en_us`, `pt_br`, or `zh_cn`; hyphenated forms such as `fr-FR` are normalized
+- `copyFrom` (`string`, optional) — existing locale to copy initial entries from; default `en_us`
+
+**Result fields:** `language`, `created`, `alreadyExisted`, optional `copiedFrom`, `entryCount`
+
+**Verification:** **Test:** add `fr-FR`, repeat `fr_fr`, then try unsupported `xx_zz` — **Result:** the first call copied `en_us` and returned `created=true`; the repeat returned `created=false`/`alreadyExisted=true` without adding a misleading checkpoint; the unsupported locale returned validation error.
+
+### `mcpext_set_localization`
+
+**Description:** Set a localization string in the workspace selected for built-in MCP use, using MCreator canonical default-locale propagation unless a specific existing locale is supplied
+
+**Parameters:**
+- `key` (`string`, required) — localization key
+- `value` (`string`, required) — localized text; empty string is allowed
+- `language` (`string`, optional) — existing locale to update; omit or use `en_us` for canonical default behavior
+
+**Result fields:** `key`, `value`, `language`, `canonicalDefault`, `languageCount`
+
+**Verification:** **Test:** set `mcpext.test.localized_key` to `Hello MCP` by default and `Bonjour MCP` in `fr_fr` — **Result:** `en_us` read back `Hello MCP`, `fr_fr` read back `Bonjour MCP`, and workspace cleanup restored the original one-language state.
 
 ---
 
