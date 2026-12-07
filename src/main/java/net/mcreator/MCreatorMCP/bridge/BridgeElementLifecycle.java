@@ -577,19 +577,72 @@ final class BridgeElementLifecycle {
     }
 
     private static int enclosingInvocationStart(String content, int stringLiteralStart) {
-        int contextStart = Math.max(0, stringLiteralStart - 240);
-        int depth = 0;
-        for (int index = stringLiteralStart - 1; index >= contextStart; index--) {
+        List<Integer> invocations = new ArrayList<>();
+        boolean inString = false;
+        boolean inChar = false;
+        boolean inLineComment = false;
+        boolean inBlockComment = false;
+        boolean escaped = false;
+        for (int index = 0; index < stringLiteralStart; index++) {
             char c = content.charAt(index);
-            if (c == ')') {
-                depth++;
-            } else if (c == '(') {
-                if (depth == 0)
-                    return index;
-                depth--;
+            char next = index + 1 < stringLiteralStart ? content.charAt(index + 1) : '\0';
+            if (inLineComment) {
+                if (c == '\n')
+                    inLineComment = false;
+                continue;
+            }
+            if (inBlockComment) {
+                if (c == '*' && next == '/') {
+                    inBlockComment = false;
+                    index++;
+                }
+                continue;
+            }
+            if (inString) {
+                if (escaped) {
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '"') {
+                    inString = false;
+                }
+                continue;
+            }
+            if (inChar) {
+                if (escaped) {
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '\'') {
+                    inChar = false;
+                }
+                continue;
+            }
+            if (c == '/' && next == '/') {
+                inLineComment = true;
+                index++;
+                continue;
+            }
+            if (c == '/' && next == '*') {
+                inBlockComment = true;
+                index++;
+                continue;
+            }
+            if (c == '"') {
+                inString = true;
+                continue;
+            }
+            if (c == '\'') {
+                inChar = true;
+                continue;
+            }
+            if (c == '(') {
+                invocations.add(index);
+            } else if (c == ')' && !invocations.isEmpty()) {
+                invocations.remove(invocations.size() - 1);
             }
         }
-        return -1;
+        return invocations.isEmpty() ? -1 : invocations.get(invocations.size() - 1);
     }
 
     private static String readTextFileOrNull(File file) {

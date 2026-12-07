@@ -215,4 +215,13 @@ class BridgeElementLifecycleTest {
                 BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
                         java.util.Map.of("\"stone\"", "\"dirt\"")));
     }
+
+
+    @Test
+    void parenthesesInsideEarlierStringsDoNotHideIdentifierContexts() {
+        String content = "both(\"(\", Identifier.fromNamespaceAndPath(modid, \"stone\"));";
+        assertEquals("both(\"(\", Identifier.fromNamespaceAndPath(modid, \"dirt\"));",
+                BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
+                        java.util.Map.of("\"stone\"", "\"dirt\"")));
+    }
 }
