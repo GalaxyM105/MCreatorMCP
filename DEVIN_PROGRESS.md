@@ -334,10 +334,10 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 |------|--------|----------|
 | BUILD | PASS | `./gradlew test jar --console=plain` succeeds; metadata unit tests pass (`/tmp/settings-build.log`) |
 | PLUGIN LOAD | PASS | Rebuilt plugin exposes 44 built-in tools total, exactly 19 `mcpext_` tools, no legacy duplicates |
-| REGRESSION | PASS | `/tmp/mcp_matrix_results_settings_final.json`: 123 ok / 59 expected errors / 2 skips / 0 exceptions across all 184 legacy tools; exact parity (`/tmp/settings-matrix-compare.txt`) |
-| FEATURE VERIFICATION | PASS | `/tmp/settings-runtime-proof.txt`: typed settings update/readback, no-op detection, validation errors, application metadata queries, and canonical `mcreator_link` enable/disable all passed |
+| REGRESSION | PASS | ``/tmp/mcp_matrix_results_settings_reviewfix_final.json`: 123 ok / 59 expected errors / 2 skips / 0 exceptions across all 184 legacy tools; exact parity (`/tmp/settings-reviewfix-matrix-compare.txt`) |
+| FEATURE VERIFICATION | PASS | `/tmp/settings-runtime-proof.txt` plus review-fix probes `/tmp/settings-reviewfix-lock-validation-proof.txt` and `/tmp/settings-reviewfix-api-preservation-proof.txt`: typed settings update/readback, no-op detection, validation errors, locked-code fail-closed behavior, nested/keyword package rejection, raw API preservation, and canonical `mcreator_link` enable/disable all passed |
 | VISUAL PROOF | N/A | MCP workspace settings/metadata infrastructure only; no rendering or generated mod behavior changed |
-| DIAGNOSTICS CLEAN | PASS | `/tmp/settings-final-diagnostics.txt`: compatibility workspace `errorCount=0`/`errors=[]`, `generateTestReport` succeeded, zero `MCreatorMCP` plugin error log lines, only `CompatStone` remains; matrix-triggered legacy validation/prerequisite errors are expected regression probes |
+| DIAGNOSTICS CLEAN | PASS | `/tmp/settings-reviewfix-final-diagnostics.txt`: compatibility workspace `errorCount=0`/`errors=[]`, `generateTestReport` succeeded, zero `MCreatorMCP` plugin error log lines, only `CompatStone` remains; matrix-triggered legacy validation/prerequisite errors are expected regression probes |
 | DOCS | PASS | `README.md`, `MCP_FUNCTIONS.md`, `docs/ARCHITECTURE.md`, `DEVIN_PROGRESS.md`, and `TEST_RESULTS.md` updated on the feature branch |
 
 ## Prioritized backlog

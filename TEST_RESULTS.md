@@ -1068,7 +1068,7 @@ Post-fix verification:
 
 ## Phase 33 — Built-in MCP Workspace Settings and Mod API Bridge (2026-12-07 UTC)
 
-Environment: MCreator 2026.3.49611; feature branch `devin/1796630974-builtin-settings-mods`; verification workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`; isolated matrix workspace `/tmp/mcp_matrix_probe_3k635exw/matrix_workspace_86e11a2e`. No Minecraft mod/runtime visual behavior changed.
+Environment: MCreator 2026.3.49611; feature branch `devin/1796630974-builtin-settings-mods`; verification workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`; isolated matrix workspace `/tmp/mcp_matrix_probe_81zi3h_y/matrix_workspace_b2bdf19d`. No Minecraft mod/runtime visual behavior changed.
 
 | Check | Method | Result |
 |-------|--------|--------|
@@ -1076,8 +1076,20 @@ Environment: MCreator 2026.3.49611; feature branch `devin/1796630974-builtin-set
 | Plugin load/bridge | install rebuilt ZIP, restart MCreator, run `scripts/test_builtin_mcp_bridge.py --require-workspace` | PASS; 44 built-in tools total, exactly 19 `mcpext_` tools, no legacy duplicates, typed settings/API fields present, `workspaceSelected=true` |
 | Runtime proof | settings patch/no-op/negative validation plus `mcreator_link` enable/list/disable cycle | PASS; typed settings changed and upstream `query_workspace` read them back; repeated patch returned `changed=false`; empty version and unknown API returned validation errors; uppercase `MCREATOR_LINK` canonicalized, enabled, disabled, and restored disabled (`/tmp/settings-runtime-proof.txt`) |
 | Application metadata | `mcpext_list_installed_plugins`, `mcpext_list_recent_workspaces` | PASS; plugin list included MCreatorMCP/MCreator Link metadata and recent-workspace list contained the compatibility workspace |
-| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_settings_final.json python3 -u scripts/mcp_test.py matrix` | PASS; 123 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 184 legacy tools; exact per-tool parity (`/tmp/settings-matrix-compare.txt`) |
-| Diagnostics | legacy `diagnoseBuildErrors`, `generateTestReport`, plus direct plugin-error log scan on clean compatibility workspace | PASS; `errorCount=0`, `errors=[]`, `generateTestReport` succeeded, zero `MCreatorMCP` plugin error log lines, only `CompatStone` remains; matrix-triggered legacy validation/prerequisite errors are expected regression probes (`/tmp/settings-final-diagnostics.txt`) |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_settings_reviewfix_final.json python3 -u scripts/mcp_test.py matrix` | PASS; 123 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 184 legacy tools; exact per-tool parity (`/tmp/settings-reviewfix-matrix-compare.txt`) |
+| Diagnostics | legacy `diagnoseBuildErrors`, `generateTestReport`, plus direct plugin-error log scan on clean compatibility workspace | PASS; `errorCount=0`, `errors=[]`, `generateTestReport` succeeded, zero `MCreatorMCP` plugin error log lines, only `CompatStone` remains; matrix-triggered legacy validation/prerequisite errors are expected regression probes (`/tmp/settings-reviewfix-final-diagnostics.txt`) |
 | Visual proof | N/A | MCP workspace settings/metadata infrastructure only; no Minecraft rendering, generated mod content, or visual behavior changed. Prior GPU visual evidence remains applicable. |
 
 Note: matrix workspace restoration again warned after all results because the harness passes the workspace directory rather than the `.mcreator` file; manual open with the full file path rebounded successfully. This is documented harness friction, not a settings regression.
+
+
+### Post-review settings safety fixes
+
+Devin Review found four real edge cases. Fixes were verified before merge:
+
+- Nested package moves are rejected before mutation; `net.mcreator.compat20263` to `net.mcreator.compat20263.inner` returned an error and left settings unchanged.
+- Workspaces containing code-locked elements fail closed before package/API refactoring; the locked probe returned in 0.09 seconds, left dependencies unchanged, and `mcpext_extension_info` remained responsive (`/tmp/settings-reviewfix-lock-validation-proof.txt`).
+- Java package validation now uses `SourceVersion.isName`; `com.example.class` was rejected without mutation.
+- API toggles now preserve unrelated raw saved dependency IDs. The runtime probe injected `unavailable_review_api` through the legacy endpoint, confirmed it survived `mcreator_link` enable/disable, and confirmed disabling `unavailable_review_api` removed only that ID (`/tmp/settings-reviewfix-api-preservation-proof.txt`).
+
+Post-fix verification: `./gradlew test jar --console=plain` passed; the built-in bridge script passed with 44 total/19 extension tools and no legacy duplicates (`/tmp/settings-reviewfix-script-proof.txt`); the final full matrix had exact per-tool parity at 123 ok / 59 expected errors / 2 intentional skips / 0 exceptions across all 184 legacy tools (`/tmp/settings-reviewfix-matrix-compare.txt`); final diagnostics passed with zero `MCreatorMCP` plugin error lines and only unlocked `CompatStone` remaining (`/tmp/settings-reviewfix-final-diagnostics.txt`).
