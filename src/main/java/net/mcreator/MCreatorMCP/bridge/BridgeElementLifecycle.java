@@ -383,6 +383,21 @@ final class BridgeElementLifecycle {
     }
 
 
+    static String replaceSuffixedQualifiedRegistryConstants(String content, String javaModName,
+            Map<String, List<String>> initClassConstantSuffixes, String originalRegistryName,
+            String duplicateRegistryName) {
+        String replaced = content;
+        for (Map.Entry<String, List<String>> initClass : initClassConstantSuffixes.entrySet()) {
+            for (String constantSuffix : initClass.getValue()) {
+                Pattern constant = Pattern.compile("\\b" + Pattern.quote(javaModName + initClass.getKey()) + "\\."
+                        + Pattern.quote(originalRegistryName + constantSuffix) + "\\b");
+                replaced = constant.matcher(replaced).replaceAll(Matcher.quoteReplacement(
+                        javaModName + initClass.getKey() + "." + duplicateRegistryName + constantSuffix));
+            }
+        }
+        return replaced;
+    }
+
     static Map<String, String> inferQualifiedRegistryConstantReplacements(String duplicateGeneratedContent,
             String javaModName, List<String> initClassSuffixes, String originalRegistryName,
             String duplicateRegistryName) {
@@ -627,6 +642,20 @@ final class BridgeElementLifecycle {
         return List.of();
     }
 
+    private static Map<String, List<String>> initClassConstantSuffixes(ModElementType<?> type) {
+        if (type == ModElementType.BLOCK)
+            return Map.of("WoodTypes", List.of("_WOOD_TYPE"));
+        if (type == ModElementType.ARMOR)
+            return Map.of("Items", List.of("_HELMET", "_CHESTPLATE", "_LEGGINGS", "_BOOTS"));
+        if (type == ModElementType.LIVINGENTITY)
+            return Map.of("Entities", List.of("_PROJECTILE"), "Items", List.of("_SPAWN_EGG"));
+        if (type == ModElementType.DIMENSION)
+            return Map.of("Blocks", List.of("_PORTAL"));
+        if (type == ModElementType.FLUID)
+            return Map.of("FluidTypes", List.of("_TYPE"), "Items", List.of("_BUCKET"));
+        return Map.of();
+    }
+
     private static void copyLockedElementCode(MCreator mcreator, GeneratableElement original,
             GeneratableElement duplicate) throws Exception {
         List<GeneratorTemplate> originalFiles = mcreator.getGenerator().getModElementGeneratorTemplatesList(original);
@@ -685,6 +714,9 @@ final class BridgeElementLifecycle {
                     List<String> initializerSuffixes = initClassSuffixes(original.getModElement().getType());
                     content = replaceQualifiedRegistryConstants(content, javaModName, initializerSuffixes,
                             originalRegistryNameUpper, duplicateRegistryNameUpper);
+                    content = replaceSuffixedQualifiedRegistryConstants(content, javaModName,
+                            initClassConstantSuffixes(original.getModElement().getType()), originalRegistryNameUpper,
+                            duplicateRegistryNameUpper);
                     content = replaceQualifiedRegistryConstantReferences(content,
                             inferQualifiedRegistryConstantReplacements(generatedContent, javaModName,
                                     initializerSuffixes, originalRegistryNameUpper, duplicateRegistryNameUpper));

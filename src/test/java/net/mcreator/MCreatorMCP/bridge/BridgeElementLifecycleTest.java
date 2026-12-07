@@ -137,4 +137,16 @@ class BridgeElementLifecycleTest {
         assertEquals("armor(Compat20263ModItems.DIRT_HELMET); fluid(Compat20263ModFluidTypes.DIRT_TYPE);",
                 BridgeElementLifecycle.replaceQualifiedRegistryConstantReferences(input, replacements));
     }
+
+
+    @Test
+    void typeAwareSuffixedConstantsIncludeSpawnEggs() {
+        String input = "egg=Compat20263ModItems.STONE_SPAWN_EGG projectile=Compat20263ModEntities.STONE_PROJECTILE "
+                + "sound=Compat20263ModSounds.STONE_SPAWN_EGG";
+        assertEquals("egg=Compat20263ModItems.DIRT_SPAWN_EGG projectile=Compat20263ModEntities.DIRT_PROJECTILE "
+                        + "sound=Compat20263ModSounds.STONE_SPAWN_EGG",
+                BridgeElementLifecycle.replaceSuffixedQualifiedRegistryConstants(input, "Compat20263Mod",
+                        java.util.Map.of("Entities", java.util.List.of("_PROJECTILE"), "Items",
+                                java.util.List.of("_SPAWN_EGG")), "STONE", "DIRT"));
+    }
 }
