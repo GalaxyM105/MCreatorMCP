@@ -1,10 +1,12 @@
 package net.mcreator.MCreatorMCP.bridge;
 
+import net.mcreator.Launcher;
 import net.mcreator.generator.Generator;
 import net.mcreator.generator.GeneratorConfiguration;
 import net.mcreator.generator.GeneratorFlavor;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.MCreatorApplication;
+import net.mcreator.util.MCreatorVersionNumber;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.settings.WorkspaceSettings;
 import org.apache.logging.log4j.LogManager;
@@ -134,6 +136,7 @@ final class BridgeWorkspaceLifecycle {
         File workspaceFile = resolveWorkspaceFile(workspacePath);
         if (!workspaceFile.isFile())
             throw new IllegalArgumentException("Workspace file not found: " + workspaceFile.getAbsolutePath());
+        preflightWorkspaceOpen(workspaceFile);
 
         AtomicReference<Map<String, Object>> result = new AtomicReference<>();
         runOnEdt(() -> {
@@ -158,6 +161,30 @@ final class BridgeWorkspaceLifecycle {
             result.set(item);
         });
         return result.get();
+    }
+
+    private static void preflightWorkspaceOpen(File workspaceFile) {
+        Workspace workspace = null;
+        try {
+            workspace = Workspace.readFromFS(workspaceFile, null);
+            if (workspace.getMCreatorVersion() > Launcher.version.versionlong
+                    && !MCreatorVersionNumber.isBuildNumberDevelopment(workspace.getMCreatorVersion()))
+                throw new IllegalStateException("Workspace was created with a newer MCreator version and cannot be opened automatically");
+        } catch (IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("Workspace cannot be opened without user interaction: "
+                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()), e);
+        } finally {
+            if (workspace != null) {
+                try {
+                    workspace.getGenerator().close();
+                    workspace.getHistoryManager().close();
+                } catch (Exception e) {
+                    LOG.warn("Failed to close workspace preflight resources", e);
+                }
+            }
+        }
     }
 
     private static Map<String, Object> workspaceResult(File workspaceFile) {
