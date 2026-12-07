@@ -332,4 +332,16 @@ class BridgeElementLifecycleTest {
         assertFalse(stripped.contains("// hidden comment"));
     }
 
+
+    @Test
+    void carriageReturnEndsLineComments() {
+        String input = "// comment\rvar id = Compat20263ModBlocks.STONE;\r// next\r\nvar other = 1;";
+        String stripped = BridgeElementLifecycle.stripJavaComments(input);
+
+        assertEquals(input.length(), stripped.length());
+        assertTrue(stripped.contains("Compat20263ModBlocks.STONE"));
+        assertTrue(stripped.contains("var other"));
+        assertFalse(stripped.contains("// comment"));
+    }
+
 }

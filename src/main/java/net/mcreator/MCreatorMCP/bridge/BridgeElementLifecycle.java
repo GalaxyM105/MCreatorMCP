@@ -536,7 +536,7 @@ final class BridgeElementLifecycle {
             char nextNext = i + 2 < content.length() ? content.charAt(i + 2) : '\0';
 
             if (lineComment) {
-                if (current == '\n') {
+                if (current == '\n' || current == '\r') {
                     lineComment = false;
                     stripped.append(current);
                 } else {
