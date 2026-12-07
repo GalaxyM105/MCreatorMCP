@@ -2,6 +2,7 @@ package net.mcreator.MCreatorMCP.bridge;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import net.mcreator.ui.MCreator;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.localhistory.HistoryCheckpoint;
 import net.mcreator.workspace.localhistory.HistoryManager;
@@ -75,15 +76,19 @@ final class BridgeBackupHistory {
         return result;
     }
 
-    static Map<String, Object> restoreBackup(Workspace workspace, String backupName)
+    static Map<String, Object> restoreBackup(MCreator mcreator, String backupName)
             throws InterruptedException, InvocationTargetException, LocalHistoryException {
+        Workspace workspace = mcreator.getWorkspace();
         HistoryManager history = availableHistory(workspace);
+        waitForIdle(history);
         List<HistoryCheckpoint> checkpoints = checkpoints(history);
         if (checkpoints.isEmpty()) throw new IllegalArgumentException("No backups found");
         HistoryCheckpoint target = findCheckpoint(checkpoints, backupName);
         if (target == null) throw new IllegalArgumentException("Backup not found: " + backupName);
+        history.importantCheckpoint("pre_revert");
         history.revertToCheckpoint(target);
-        runOnEdt(workspace::reloadFromFileSystem);
+        runOnEdt(mcreator::reloadWorkspaceFromFileSystem);
+        history.importantCheckpoint("revert", target.getTimestampString());
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("restored", true);
         result.put("backupName", target.name());

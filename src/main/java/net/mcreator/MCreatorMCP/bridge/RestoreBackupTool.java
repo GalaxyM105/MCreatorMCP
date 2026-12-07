@@ -39,7 +39,7 @@ public class RestoreBackupTool extends MCreatorMcpTool<RestoreBackupTool.Args> {
 
     @Override protected CompletableFuture<ToolResult> call(MCreator mcreator, Args input) {
         try {
-            Map<String, Object> result = BridgeBackupHistory.restoreBackup(mcreator.getWorkspace(), input.backupName);
+            Map<String, Object> result = BridgeBackupHistory.restoreBackup(mcreator, input.backupName);
             return completedObject(result);
         } catch (IllegalArgumentException | IllegalStateException e) {
             return completedError(e.getMessage());
