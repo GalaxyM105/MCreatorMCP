@@ -2,12 +2,14 @@ package net.mcreator.MCreatorMCP;
 
 import net.mcreator.MCreatorMCP.bridge.AddLanguageTool;
 import net.mcreator.MCreatorMCP.bridge.CloneElementTool;
+import net.mcreator.MCreatorMCP.bridge.CloneElementsTool;
 import net.mcreator.MCreatorMCP.bridge.DisableModAPITool;
 import net.mcreator.MCreatorMCP.bridge.EnableModAPITool;
 import net.mcreator.MCreatorMCP.bridge.CompareElementVersionsTool;
 import net.mcreator.MCreatorMCP.bridge.GetLocalizationsTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBackupTool;
 import net.mcreator.MCreatorMCP.bridge.CreateWorkspaceTool;
+import net.mcreator.MCreatorMCP.bridge.DeleteElementsTool;
 import net.mcreator.MCreatorMCP.bridge.CreateElementFolderTool;
 import net.mcreator.MCreatorMCP.bridge.DiagnoseBuildErrorsTool;
 import net.mcreator.MCreatorMCP.bridge.ExtensionInfoTool;
@@ -24,7 +26,9 @@ import net.mcreator.MCreatorMCP.bridge.ExportWorkspaceTool;
 import net.mcreator.MCreatorMCP.bridge.ImportElementTool;
 import net.mcreator.MCreatorMCP.bridge.ImportWorkspaceTool;
 import net.mcreator.MCreatorMCP.bridge.RenameElementTool;
+import net.mcreator.MCreatorMCP.bridge.RenameElementsTool;
 import net.mcreator.MCreatorMCP.bridge.RestoreBackupTool;
+import net.mcreator.MCreatorMCP.bridge.SearchAndReplaceTool;
 import net.mcreator.MCreatorMCP.bridge.SetLocalizationTool;
 import net.mcreator.MCreatorMCP.bridge.UpdateWorkspaceSettingsTool;
 import net.mcreator.MCreatorMCP.bridge.ValidateWorkspaceTool;
@@ -111,6 +115,10 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new RenameElementTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ExportElementTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ImportElementTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CloneElementsTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new RenameElementsTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new DeleteElementsTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new SearchAndReplaceTool(event.getMCreatorMcp().currentMCreator()));
             LOG.info("Registered MCreatorMCP Extension tools with built-in MCP");
         });
 

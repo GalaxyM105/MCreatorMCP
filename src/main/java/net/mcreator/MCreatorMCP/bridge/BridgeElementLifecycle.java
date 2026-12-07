@@ -217,7 +217,7 @@ final class BridgeElementLifecycle {
             return result;
         }
 
-        List<String> references = findReferencesBlockingRename(mcreator, source);
+        List<String> references = findBlockingReferences(mcreator, source, Set.of());
         if (!references.isEmpty())
             throw new IllegalArgumentException(
                     "Element cannot be renamed automatically because it is referenced by: " + String.join(", ", references));
@@ -242,10 +242,12 @@ final class BridgeElementLifecycle {
         return result;
     }
 
-    private static List<String> findReferencesBlockingRename(MCreator mcreator, ModElement source) throws Exception {
+    static List<String> findBlockingReferences(MCreator mcreator, ModElement source, Set<String> ignoredElementNames)
+            throws Exception {
         Set<String> references = new TreeSet<>();
         ReferencesFinder.searchModElementUsages(mcreator.getWorkspace(), source).stream()
-                .filter(reference -> !reference.equals(source)).map(ModElement::getName).forEach(references::add);
+                .filter(reference -> !reference.equals(source)).map(ModElement::getName)
+                .filter(name -> !ignoredElementNames.contains(name)).forEach(references::add);
 
         String sourceName = source.getName();
         Pattern customElementReference = Pattern.compile(
@@ -263,7 +265,8 @@ final class BridgeElementLifecycle {
         String sourceResourceLocation = mcreator.getWorkspaceSettings().getModID() + ":" + source.getRegistryName();
 
         for (ModElement candidate : mcreator.getWorkspace().getModElements()) {
-            if (candidate.getName().equals(sourceName) || references.contains(candidate.getName()))
+            if (candidate.getName().equals(sourceName) || ignoredElementNames.contains(candidate.getName())
+                    || references.contains(candidate.getName()))
                 continue;
 
             if (candidate.isCodeLocked() && lockedElementMayReference(candidate, sourceCodePatterns,
@@ -297,7 +300,7 @@ final class BridgeElementLifecycle {
         return false;
     }
 
-    private static void validateRegistryNameAvailable(Workspace workspace, ModElementType<?> type, String elementName) {
+    static void validateRegistryNameAvailable(Workspace workspace, ModElementType<?> type, String elementName) {
         String registryName = RegistryNameFixer.fromCamelCase(elementName);
         if (registryName.isBlank())
             throw new IllegalArgumentException("Invalid mod element name: it does not produce a valid registry name");
@@ -309,7 +312,7 @@ final class BridgeElementLifecycle {
         }
     }
 
-    private static String normalizeRenameTarget(MCreator mcreator, ModElement source, String newElementName) {
+    static String normalizeRenameTarget(MCreator mcreator, ModElement source, String newElementName) {
         try {
             return ModElementNameValidation.normalizeAndValidateName(mcreator.getWorkspace(), newElementName);
         } catch (IllegalArgumentException e) {
@@ -322,7 +325,7 @@ final class BridgeElementLifecycle {
         }
     }
 
-    private static ModElement requireElement(MCreator mcreator, String elementName) {
+    static ModElement requireElement(MCreator mcreator, String elementName) {
         if (elementName == null || elementName.isBlank())
             throw new IllegalArgumentException("elementName must not be empty");
         ModElement element = mcreator.getWorkspace().getModElementByName(elementName);
@@ -946,7 +949,7 @@ final class BridgeElementLifecycle {
         }
     }
 
-    private static GEResult deserializeValidateAndStore(MCreator mcreator, ModElement modElement, String json,
+    static GEResult deserializeValidateAndStore(MCreator mcreator, ModElement modElement, String json,
             @Nullable Consumer<String> validationLog) throws Exception {
         GeneratableElement element = mcreator.getModElementManager()
                 .fromJSONtoGeneratableElement(json, modElement, validationLog);
@@ -1032,7 +1035,7 @@ final class BridgeElementLifecycle {
         });
     }
 
-    private static List<Map<String, Object>> validationSummary(List<ValidationResult> validationResults) {
+    static List<Map<String, Object>> validationSummary(List<ValidationResult> validationResults) {
         List<Map<String, Object>> result = new ArrayList<>();
         for (ValidationResult validationResult : validationResults) {
             Map<String, Object> entry = new LinkedHashMap<>();
@@ -1043,6 +1046,6 @@ final class BridgeElementLifecycle {
         return result;
     }
 
-    private record GEResult(GeneratableElement generatableElement, List<ValidationResult> validationResults) {
+    record GEResult(GeneratableElement generatableElement, List<ValidationResult> validationResults) {
     }
 }
