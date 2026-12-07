@@ -381,8 +381,22 @@ Note: the VM restart wiped the prior `/tmp` baseline JSON, so exact file-based p
 | DIAGNOSTICS CLEAN | PASS | `/tmp/element-lifecycle-final13-diagnostics.txt`: compatibility workspace `errorCount=0`/`errors=[]`, `generateTestReport` succeeded, zero `MCreatorMCP` plugin error log lines, only `CompatStone` remains, and `workspaceSelected=true` |
 | DOCS | PASS | `README.md`, `MCP_FUNCTIONS.md`, `docs/ARCHITECTURE.md`, `DEVIN_PROGRESS.md`, and `TEST_RESULTS.md` updated on the feature branch |
 
+## Built-in MCP batch element lifecycle bridge gate results
+| Gate | Result | Evidence |
+|------|--------|----------|
+| BUILD | PASS | `./gradlew test jar --console=plain` succeeds; batch replacement unit tests pass and final packaging produced plugin SHA-256 `36c153d17ea814ee03f512efd4e56cd961c48ab24bdfa005fd769eab9379d85c` (`/tmp/batch-lifecycle-final-build4.log`) |
+| PLUGIN LOAD | PASS | Rebuilt plugin installed and MCreator 2026.3 restarted on GPU `:0`; built-in MCP exposes 57 total tools and exactly 32 `mcpext_` tools with no legacy duplicates (`/tmp/batch-lifecycle-final4-bridge.txt`) |
+| REGRESSION | PASS | `/tmp/mcp_matrix_results_batch_lifecycle_final4.json`: 123 ok / 59 expected validation or prerequisite errors / 2 intentional skips / 0 exceptions across all 184 legacy tools; exact per-tool parity with `/tmp/mcp_matrix_results_element_lifecycle_final13.json` (`/tmp/batch-lifecycle-final4-matrix-compare.txt`) |
+| FEATURE VERIFICATION | PASS | `/tmp/batch-lifecycle-final4-runtime.log`: batch clone positive, duplicate-target prevalidation, batch rename positive, search dry-run no-mutation, canonical `pickaxe`→`axe` mutation/restoration, localization replacement, hidden `customDrop` reference blocking rename/delete, batch-internal reference deletion, and cleanup to one `CompatStone` all passed. `/tmp/batch-lifecycle-final4-regex.log`: regex capture replacement `$1` passed. |
+| VISUAL PROOF | N/A | MCP element lifecycle/text-maintenance infrastructure only; no Minecraft rendering, generated mod content, or visual behavior changed. Prior five-minute GPU evidence remains applicable. |
+| DIAGNOSTICS CLEAN | PASS | `/tmp/batch-lifecycle-final4-diagnostics.txt`: compatibility workspace `errorCount=0`/`errors=[]`, `generateTestReport` succeeded, zero `MCreatorMCP` plugin error log lines, only `CompatStone` remains, and `workspaceSelected=true` |
+| DOCS | PASS | `README.md`, `MCP_FUNCTIONS.md`, `docs/ARCHITECTURE.md`, `DEVIN_PROGRESS.md`, and `TEST_RESULTS.md` updated on the feature branch |
+
+Design note: clone/rename batches now prevalidate target-name collisions, same-type registry collisions, missing/custom sources, and rename references before mutation. If execution still fails, completed operations are rolled back where possible; successful rollback also restores the pre-batch localization snapshot, while incomplete rollback preserves live localization state and reports the inconsistency honestly. Search-and-replace edits only definition string values through canonical validation/generation and never mutates identity or Blockly XML fields.
+
+
 ## Prioritized backlog
-1. Bridge remaining lifecycle/workspace-management extension tools using canonical typed schemas.
+1. Bridge generator switching and any remaining lifecycle/workspace-management extension tools using canonical typed schemas.
 2. Rewrite high-level HUD/GUI/procedure/AI/asset helpers on canonical upstream behavior and deprecate duplicate legacy tools.
 3. Resolve the blocked GitHub repository rename/default-branch settings change after repository admin permission is available.
 4. Add broader visible-mod showcases and expand matrix fixtures after the migration foundation is stable.
