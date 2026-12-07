@@ -245,15 +245,27 @@ final class BridgeBackupHistory {
             ObjectId commitId = repository.resolve(commitHash);
             if (commitId == null) return null;
             RevCommit commit = walk.parseCommit(commitId);
+            String activeWorkspaceFileName = workspace.getFileManager().getWorkspaceFile().getName();
+            try (TreeWalk directMatch = TreeWalk.forPath(repository, activeWorkspaceFileName, commit.getTree())) {
+                if (directMatch != null) {
+                    return MAPPER.readTree(repository.open(directMatch.getObjectId(0)).getBytes());
+                }
+            }
+            ObjectId workspaceObjectId = null;
+            int matches = 0;
             try (TreeWalk treeWalk = new TreeWalk(repository)) {
                 treeWalk.addTree(commit.getTree());
                 while (treeWalk.next()) {
                     if (!treeWalk.isSubtree() && treeWalk.getNameString().endsWith(".mcreator")) {
-                        return MAPPER.readTree(repository.open(treeWalk.getObjectId(0)).getBytes());
+                        matches++;
+                        if (workspaceObjectId == null) workspaceObjectId = treeWalk.getObjectId(0).toObjectId();
                     }
                 }
-                return null;
             }
+            if (matches > 1) {
+                throw new IllegalStateException("Checkpoint contains multiple workspace metadata files");
+            }
+            return workspaceObjectId == null ? null : MAPPER.readTree(repository.open(workspaceObjectId).getBytes());
         }
     }
 
