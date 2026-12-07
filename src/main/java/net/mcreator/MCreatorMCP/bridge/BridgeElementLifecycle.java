@@ -52,6 +52,12 @@ import java.util.function.Consumer;
  */
 final class BridgeElementLifecycle {
 
+    private static final Set<String> EXTERNAL_CONSTANT_HOLDER_CLASSES = Set.of("Items", "Blocks", "EntityType",
+            "Fluids", "MobEffects", "ParticleTypes", "SoundEvents", "GameRules", "Attributes", "CreativeModeTabs",
+            "MenuType", "Potions", "BlockEntityType", "VillagerProfession", "Enchantments");
+    private static final Pattern VANILLA_STATIC_IMPORT = Pattern.compile(
+            "(?m)^\\s*import\\s+static\\s+net\\.minecraft\\.([\\w.]+)\\.([A-Z][A-Z0-9_]*)\\s*;");
+
     private BridgeElementLifecycle() {
     }
 
@@ -278,10 +284,16 @@ final class BridgeElementLifecycle {
         Pattern sourceRegistryUpperWord = Pattern.compile(
                 "\\b" + Pattern.quote(source.getRegistryNameUpper()) + "\\b");
         String sourceResourceLocation = mcreator.getWorkspaceSettings().getModID() + ":" + source.getRegistryName();
-        sourceCodeIdentifiers.addAll(generatedRegistryConstantIdentifiers(mcreator.getWorkspace(), source,
-                sourceCodeIdentifiers, sourceRegistryUpperWord, sourceResourceLocation));
+        Set<String> generatedConstantIdentifiers = generatedRegistryConstantIdentifiers(mcreator.getWorkspace(), source,
+                sourceCodeIdentifiers, sourceRegistryUpperWord, sourceResourceLocation);
         List<Pattern> sourceCodePatterns = sourceCodeIdentifiers.stream()
                 .map(identifier -> Pattern.compile("\\b" + Pattern.quote(identifier) + "\\b")).toList();
+        Set<String> constantIdentifiers = new java.util.TreeSet<>(generatedConstantIdentifiers);
+        constantIdentifiers.add(source.getRegistryNameUpper());
+        List<ConstantReferencePattern> constantPatterns = constantIdentifiers.stream()
+                .map(identifier -> new ConstantReferencePattern(identifier,
+                        Pattern.compile("\\b" + Pattern.quote(identifier) + "\\b")))
+                .toList();
 
         for (ModElement candidate : mcreator.getWorkspace().getModElements()) {
             if (candidate.getName().equals(sourceName) || ignoredElementNames.contains(candidate.getName())
@@ -289,8 +301,7 @@ final class BridgeElementLifecycle {
                 continue;
 
             if ((candidate.isCodeLocked() || candidate.getType() == ModElementType.CODE)
-                    && lockedElementMayReference(candidate, sourceCodePatterns, sourceRegistryUpperWord,
-                            sourceResourceLocation))
+                    && lockedElementMayReference(candidate, sourceCodePatterns, constantPatterns, sourceResourceLocation))
                 references.add(candidate.getName());
 
             GeneratableElement candidateElement = candidate.getGeneratableElement();
@@ -383,7 +394,7 @@ final class BridgeElementLifecycle {
     }
 
     private static boolean lockedElementMayReference(ModElement candidate, List<Pattern> sourceCodePatterns,
-            Pattern sourceRegistryUpperWord, String sourceResourceLocation) {
+            List<ConstantReferencePattern> constantPatterns, String sourceResourceLocation) {
         java.util.LinkedHashSet<File> filesToScan = new java.util.LinkedHashSet<>(candidate.getAssociatedFiles());
         if (candidate.getType() == ModElementType.CODE) {
             File workspaceFolder = candidate.getWorkspace().getFolderManager().getWorkspaceFolder();
@@ -398,7 +409,8 @@ final class BridgeElementLifecycle {
             try {
                 String content = Files.readString(file.toPath(), StandardCharsets.UTF_8);
                 if (sourceCodePatterns.stream().anyMatch(pattern -> pattern.matcher(content).find())
-                        || sourceRegistryUpperWord.matcher(content).find() || content.contains(sourceResourceLocation))
+                        || constantPatterns.stream().anyMatch(pattern -> constantReferenceMatches(content, pattern))
+                        || content.contains(sourceResourceLocation))
                     return true;
             } catch (Exception ignored) {
                 // Binary or unreadable generated assets cannot establish a source-code reference.
@@ -417,6 +429,60 @@ final class BridgeElementLifecycle {
                         + existing.getName() + "; choose a less ambiguous element name");
             }
         }
+    }
+
+    private static boolean constantReferenceMatches(String content, ConstantReferencePattern constant) {
+        java.util.regex.Matcher matcher = constant.pattern().matcher(content);
+        while (matcher.find()) {
+            String qualifier = javaQualifierBefore(content, matcher.start());
+            if (isExternalConstantHolderQualifier(qualifier))
+                continue;
+            if (qualifier == null && hasExternalConstantStaticImport(content, constant.identifier()))
+                continue;
+            return true;
+        }
+        return false;
+    }
+
+    private static @Nullable String javaQualifierBefore(String content, int start) {
+        int index = start - 1;
+        if (index < 0 || content.charAt(index) != '.')
+            return null;
+        index--;
+        int end = index + 1;
+        while (index >= 0) {
+            char character = content.charAt(index);
+            if (!Character.isJavaIdentifierPart(character) && character != '.')
+                break;
+            index--;
+        }
+        String qualifier = content.substring(index + 1, end);
+        return qualifier.isEmpty() ? null : qualifier;
+    }
+
+    private static boolean isExternalConstantHolderQualifier(@Nullable String qualifier) {
+        if (qualifier == null)
+            return false;
+        int lastDot = qualifier.lastIndexOf('.');
+        String simpleName = lastDot >= 0 ? qualifier.substring(lastDot + 1) : qualifier;
+        return EXTERNAL_CONSTANT_HOLDER_CLASSES.contains(simpleName);
+    }
+
+    private static boolean hasExternalConstantStaticImport(String content, String identifier) {
+        java.util.regex.Matcher imports = VANILLA_STATIC_IMPORT.matcher(content);
+        while (imports.find()) {
+            if (!identifier.equals(imports.group(2)))
+                continue;
+            String holder = imports.group(1);
+            int lastDot = holder.lastIndexOf('.');
+            String simpleName = lastDot >= 0 ? holder.substring(lastDot + 1) : holder;
+            if (EXTERNAL_CONSTANT_HOLDER_CLASSES.contains(simpleName))
+                return true;
+        }
+        return false;
+    }
+
+    private record ConstantReferencePattern(String identifier, Pattern pattern) {
     }
 
     private static void validateNamespacedElementAvailable(Workspace workspace, ModElement modElement,
