@@ -83,8 +83,16 @@ final class BridgeWorkspaceMaintenance {
             }
         }
 
+        List<String> staleDefinitionSavesSkipped = new ArrayList<>();
         for (GeneratableElement generatableElement : generatableElementsToSave) {
-            mcreator.getModElementManager().storeModElement(generatableElement);
+            runOnEdt(() -> {
+                GeneratableElement currentElement = generatableElement.getModElement().getGeneratableElement();
+                if (currentElement == generatableElement) {
+                    mcreator.getModElementManager().storeModElement(generatableElement);
+                } else {
+                    staleDefinitionSavesSkipped.add(generatableElement.getModElement().getName());
+                }
+            });
         }
 
         workspace.getGenerator().runResourceSetupTasks();
@@ -118,6 +126,7 @@ final class BridgeWorkspaceMaintenance {
         result.put("elementCount", modElements.size());
         result.put("lockedElementCount", lockedElementCount);
         result.put("skippedMissingDefinitions", skippedMissingDefinitions);
+        result.put("staleDefinitionSavesSkipped", staleDefinitionSavesSkipped);
         result.put("regenerationErrors", regenerationErrors);
         result.put("baseGenerationError", baseGenerationError);
         result.put("managedTagEntriesRemoved", managedTagEntriesRemoved);
