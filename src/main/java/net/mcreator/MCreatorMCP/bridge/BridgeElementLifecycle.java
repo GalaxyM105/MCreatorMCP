@@ -419,6 +419,25 @@ final class BridgeElementLifecycle {
         }
     }
 
+    private static void validateNamespacedElementAvailable(Workspace workspace, ModElement modElement,
+            NamespacedGeneratableElement candidate) {
+        String candidateName = candidate.getName();
+        String candidateNamespace = candidate.getNamespace();
+        for (ModElement existing : workspace.getModElements()) {
+            if (existing.equals(modElement) || existing.getType() != modElement.getType())
+                continue;
+            GeneratableElement existingElement = existing.getGeneratableElement();
+            if (!(existingElement instanceof NamespacedGeneratableElement existingNamespaced)
+                    || existingNamespaced.name == null)
+                continue;
+            if (existingNamespaced.getName().equalsIgnoreCase(candidateName)
+                    && existingNamespaced.getNamespace().equalsIgnoreCase(candidateNamespace)) {
+                throw new IllegalArgumentException("Resource location '" + candidateNamespace + ":" + candidateName
+                        + "' is already used by element " + existing.getName());
+            }
+        }
+    }
+
     static void validateNamespacedTargetAvailable(Workspace workspace, ModElementType<?> type, String elementName,
             String namespace) {
         String targetName = RegistryNameFixer.fromCamelCase(elementName).toLowerCase(Locale.ENGLISH);
@@ -1112,6 +1131,8 @@ final class BridgeElementLifecycle {
 
         GEResult result = validateThroughUI(mcreator, element);
         element = result.generatableElement();
+        if (element instanceof NamespacedGeneratableElement namespaced)
+            validateNamespacedElementAvailable(mcreator.getWorkspace(), modElement, namespaced);
         mcreator.getModElementManager().storeModElement(element);
 
         mcreator.getGenerator().generateBase(true);
