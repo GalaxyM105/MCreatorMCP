@@ -73,11 +73,30 @@ final class BridgeDiagnostics {
         }
 
         for (String brokenReference : brokenReferences) {
-            boolean alreadyReported = warnings.stream().anyMatch(warning -> warning.contains(brokenReference));
-            if (!alreadyReported) {
+            if (!referenceAlreadyReported(warnings, brokenReference)) {
                 warnings.add(element.getName() + ": broken reference " + brokenReference);
             }
         }
+    }
+
+    private static boolean referenceAlreadyReported(List<String> warnings, String brokenReference) {
+        for (String warning : warnings) {
+            int referenceStart = warning.indexOf("invalid reference ");
+            if (referenceStart < 0) {
+                continue;
+            }
+            referenceStart += "invalid reference ".length();
+            int referenceEnd = warning.indexOf(" in ", referenceStart);
+            if (referenceEnd <= referenceStart) {
+                continue;
+            }
+            String reportedReference = warning.substring(referenceStart, referenceEnd);
+            if (brokenReference.equals(reportedReference) || ("CUSTOM:" + brokenReference).equals(reportedReference)
+                    || reportedReference.startsWith("CUSTOM:" + brokenReference + ".")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Map<String, Object> baseValidationResult(List<String> warnings,
