@@ -555,9 +555,26 @@ final class BridgeElementLifecycle {
     }
 
     private static String enclosingMethodToken(String content, int stringLiteralStart) {
-        int invocationStart = enclosingInvocationStart(content, stringLiteralStart);
-        if (invocationStart < 0)
-            return "";
+        List<Integer> invocationStarts = enclosingInvocationStarts(content, stringLiteralStart);
+        for (int index = invocationStarts.size() - 1; index >= 0; index--) {
+            String token = methodTokenAt(content, invocationStarts.get(index));
+            if (!token.isEmpty())
+                return token;
+        }
+        return "";
+    }
+
+    private static String enclosingArgumentsPrefix(String content, int stringLiteralStart) {
+        List<Integer> invocationStarts = enclosingInvocationStarts(content, stringLiteralStart);
+        for (int index = invocationStarts.size() - 1; index >= 0; index--) {
+            int invocationStart = invocationStarts.get(index);
+            if (!methodTokenAt(content, invocationStart).isEmpty())
+                return content.substring(invocationStart, stringLiteralStart);
+        }
+        return "";
+    }
+
+    private static String methodTokenAt(String content, int invocationStart) {
         int tokenEnd = invocationStart - 1;
         while (tokenEnd >= 0 && Character.isWhitespace(content.charAt(tokenEnd)))
             tokenEnd--;
@@ -571,14 +588,10 @@ final class BridgeElementLifecycle {
         return tokenEnd >= 0 ? content.substring(tokenStart + 1, tokenEnd + 1) : "";
     }
 
-    private static String enclosingArgumentsPrefix(String content, int stringLiteralStart) {
-        int invocationStart = enclosingInvocationStart(content, stringLiteralStart);
-        return invocationStart < 0 ? "" : content.substring(invocationStart, stringLiteralStart);
-    }
-
-    private static int enclosingInvocationStart(String content, int stringLiteralStart) {
+    private static List<Integer> enclosingInvocationStarts(String content, int stringLiteralStart) {
         List<Integer> invocations = new ArrayList<>();
         boolean inString = false;
+        boolean inTextBlock = false;
         boolean inChar = false;
         boolean inLineComment = false;
         boolean inBlockComment = false;
@@ -586,6 +599,7 @@ final class BridgeElementLifecycle {
         for (int index = 0; index < stringLiteralStart; index++) {
             char c = content.charAt(index);
             char next = index + 1 < stringLiteralStart ? content.charAt(index + 1) : '\0';
+            char nextNext = index + 2 < stringLiteralStart ? content.charAt(index + 2) : '\0';
             if (inLineComment) {
                 if (c == '\n')
                     inLineComment = false;
@@ -595,6 +609,13 @@ final class BridgeElementLifecycle {
                 if (c == '*' && next == '/') {
                     inBlockComment = false;
                     index++;
+                }
+                continue;
+            }
+            if (inTextBlock) {
+                if (c == '"' && next == '"' && nextNext == '"') {
+                    inTextBlock = false;
+                    index += 2;
                 }
                 continue;
             }
@@ -628,6 +649,11 @@ final class BridgeElementLifecycle {
                 index++;
                 continue;
             }
+            if (c == '"' && next == '"' && nextNext == '"') {
+                inTextBlock = true;
+                index += 2;
+                continue;
+            }
             if (c == '"') {
                 inString = true;
                 continue;
@@ -642,7 +668,7 @@ final class BridgeElementLifecycle {
                 invocations.remove(invocations.size() - 1);
             }
         }
-        return invocations.isEmpty() ? -1 : invocations.get(invocations.size() - 1);
+        return invocations;
     }
 
     private static String readTextFileOrNull(File file) {

@@ -224,4 +224,23 @@ class BridgeElementLifecycleTest {
                 BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
                         java.util.Map.of("\"stone\"", "\"dirt\"")));
     }
+
+
+    @Test
+    void parenthesizedRegistryPathsStillUseOuterIdentifierContexts() {
+        String content = "var id = Identifier.fromNamespaceAndPath(modid, (\"stone\"));";
+        assertEquals("var id = Identifier.fromNamespaceAndPath(modid, (\"dirt\"));",
+                BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
+                        java.util.Map.of("\"stone\"", "\"dirt\"")));
+    }
+
+    @Test
+    void quotesInsideTextBlocksDoNotHideLaterIdentifierContexts() {
+        String content = "String text = \"\"\"\nvalue \" nested\n\"\"\";\n"
+                + "var id = Identifier.fromNamespaceAndPath(modid, \"stone\");";
+        assertEquals("String text = \"\"\"\nvalue \" nested\n\"\"\";\n"
+                        + "var id = Identifier.fromNamespaceAndPath(modid, \"dirt\");",
+                BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
+                        java.util.Map.of("\"stone\"", "\"dirt\"")));
+    }
 }
