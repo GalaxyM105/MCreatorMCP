@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 1 (`mcpext_extension_info`)
+- **Built-in MCP extension tools:** 3 (`mcpext_extension_info`, `mcpext_validate_workspace`, `mcpext_diagnose_build_errors`)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -45,7 +45,36 @@ These tools are registered into MCreator's built-in MCP server (default `http://
 **Parameters:**
 No parameters.
 
-**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 26 total tools, exactly one extension tool, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
+**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 28 total tools, three extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
+
+### `mcpext_validate_workspace`
+
+**Description:** Validate the workspace selected for built-in MCP use, apply MCreator's safe automatic validation corrections where available, and return structured warnings for missing textures, invalid references, and generatable-element validation problems
+
+**Parameters:**
+No parameters.
+
+**Result fields:**
+- `valid` — true when no warnings remain
+- `warningCount` / `warnings` — structured validation warnings
+- `automaticCorrectionCount` / `automaticCorrections` — corrections applied by MCreator's validator; because these corrections can modify in-memory workspace data, this tool is intentionally not marked read-only
+
+**Verification:** **Test:** invoke through `http://localhost:3025/mcp` on the clean MCreator 2026.3 compatibility workspace — **Result:** returned `valid=true`, `warningCount=0`, and `automaticCorrectionCount=0`; after a probe item's referenced texture was externally removed, the same tool returned `valid=false` with `MissingTextureProbe: missing texture negativeprobe`, then returned clean after probe cleanup
+
+### `mcpext_diagnose_build_errors`
+
+**Description:** Scan a recent workspace run/build log selected for built-in MCP use and return categorized errors with suggested fixes
+
+**Parameters:**
+- `logName` (`string`, optional) — typed enum `LATEST`, `DEBUG`, `GRADLE`, or `CLIENT`; default `LATEST`
+- `lines` (`integer`, optional) — number of log lines to scan, clamped to 1–1000; default 200
+
+**Result fields:**
+- `logFile` — absolute log path scanned
+- `scannedLines` — number of tail lines read
+- `errorCount` / `errors` — categorized findings with suggestions
+
+**Verification:** **Test:** invoke with default arguments, `{"logName":"DEBUG","lines":50}`, and an over-limit line count through `http://localhost:3025/mcp` on the clean MCreator 2026.3 compatibility workspace — **Result:** all calls returned `errorCount=0`; the over-limit request was clamped and scanned the available 79 lines; the tool is marked read-only
 
 ---
 

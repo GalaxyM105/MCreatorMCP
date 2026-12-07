@@ -1,6 +1,8 @@
 package net.mcreator.MCreatorMCP;
 
+import net.mcreator.MCreatorMCP.bridge.DiagnoseBuildErrorsTool;
 import net.mcreator.MCreatorMCP.bridge.ExtensionInfoTool;
+import net.mcreator.MCreatorMCP.bridge.ValidateWorkspaceTool;
 import net.mcreator.MCreatorMCP.mcp.McpServer;
 import net.mcreator.MCreatorMCP.mcp.McpHttpTransport;
 import net.mcreator.MCreatorMCP.mcp.McpStdioTransport;
@@ -55,6 +57,8 @@ public class MCreatorMCP extends JavaPlugin {
         addListener(MCreatorMcpLoadedEvent.class, event -> {
             event.registerTool(new ExtensionInfoTool(event.getMCreatorMcp().currentMCreator(),
                     plugin.getInfo().getVersion(), () -> currentHttpPort));
+            event.registerTool(new ValidateWorkspaceTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new DiagnoseBuildErrorsTool(event.getMCreatorMcp().currentMCreator()));
             LOG.info("Registered MCreatorMCP Extension tools with built-in MCP");
         });
 
