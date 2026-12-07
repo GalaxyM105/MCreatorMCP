@@ -255,7 +255,7 @@ final class BridgeWorkspaceSettings {
     }
 
     private static void validatePackageName(String value) {
-        if (!SourceVersion.isName(value)) {
+        if (!SourceVersion.isName(value) || value.chars().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException("modElementsPackage must be a valid Java package name");
         }
     }
