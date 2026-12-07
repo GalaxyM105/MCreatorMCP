@@ -266,13 +266,12 @@ final class BridgeElementLifecycle {
             if (candidate.getName().equals(sourceName) || references.contains(candidate.getName()))
                 continue;
 
-            if (candidate.isCodeLocked()) {
-                if (lockedElementMayReference(candidate, sourceCodePatterns, sourceRegistryUpperWord, sourceResourceLocation))
-                    references.add(candidate.getName());
-            } else {
-                GeneratableElement candidateElement = candidate.getGeneratableElement();
-                if (candidateElement == null)
-                    continue;
+            if (candidate.isCodeLocked() && lockedElementMayReference(candidate, sourceCodePatterns,
+                    sourceRegistryUpperWord, sourceResourceLocation))
+                references.add(candidate.getName());
+
+            GeneratableElement candidateElement = candidate.getGeneratableElement();
+            if (candidateElement != null) {
                 String json = mcreator.getModElementManager().generatableElementToJSON(candidateElement);
                 if (customElementReference.matcher(json).find() || json.contains(sourceResourceLocation))
                     references.add(candidate.getName());
