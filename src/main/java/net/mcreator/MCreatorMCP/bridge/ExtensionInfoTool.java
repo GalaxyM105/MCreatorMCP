@@ -20,11 +20,14 @@ public class ExtensionInfoTool extends McpTool<ExtensionInfoTool.Args> {
 
     private final Supplier<MCreator> currentMCreator;
     private final String extensionVersion;
+    private final Supplier<Integer> legacyHttpPort;
 
-    public ExtensionInfoTool(Supplier<MCreator> currentMCreator, String extensionVersion) {
+    public ExtensionInfoTool(Supplier<MCreator> currentMCreator, String extensionVersion,
+            Supplier<Integer> legacyHttpPort) {
         super(Args.class);
         this.currentMCreator = currentMCreator;
         this.extensionVersion = extensionVersion;
+        this.legacyHttpPort = legacyHttpPort;
     }
 
     @Override public String getName() {
@@ -45,7 +48,7 @@ public class ExtensionInfoTool extends McpTool<ExtensionInfoTool.Args> {
         result.put("extension", "MCreatorMCP Extension");
         result.put("extensionVersion", extensionVersion);
         result.put("bridgeEndpoint", "builtin-mcp");
-        result.put("legacyHttpEndpoint", "http://localhost:5175/mcp");
+        result.put("legacyHttpEndpoint", "http://localhost:" + legacyHttpPort.get() + "/mcp");
         result.put("workspaceSelected", selected != null);
         if (selected != null) {
             result.put("workspaceName", selected.getWorkspace().getWorkspaceSettings().getModName());

@@ -54,7 +54,7 @@ public class MCreatorMCP extends JavaPlugin {
 
         addListener(MCreatorMcpLoadedEvent.class, event -> {
             event.registerTool(new ExtensionInfoTool(event.getMCreatorMcp().currentMCreator(),
-                    plugin.getInfo().getVersion()));
+                    plugin.getInfo().getVersion(), () -> currentHttpPort));
             LOG.info("Registered MCreatorMCP Extension tools with built-in MCP");
         });
 
