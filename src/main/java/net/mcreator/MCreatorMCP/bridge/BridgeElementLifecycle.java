@@ -378,6 +378,20 @@ final class BridgeElementLifecycle {
         return replaced;
     }
 
+    static String replaceQualifiedRegistryConstants(String content, String javaModName, String originalRegistryName,
+            String duplicateRegistryName) {
+        Pattern qualifiedConstant = Pattern.compile("\\b(" + Pattern.quote(javaModName) + "\\w*)\\."
+                + Pattern.quote(originalRegistryName) + "\\b");
+        Matcher matcher = qualifiedConstant.matcher(content);
+        StringBuffer replaced = new StringBuffer();
+        while (matcher.find()) {
+            matcher.appendReplacement(replaced,
+                    Matcher.quoteReplacement(matcher.group(1) + "." + duplicateRegistryName));
+        }
+        matcher.appendTail(replaced);
+        return replaced.toString();
+    }
+
     private static String readTextFileOrNull(File file) {
         if (!file.isFile() || file.length() > 10 * 1024 * 1024)
             return null;
@@ -474,8 +488,11 @@ final class BridgeElementLifecycle {
         List<Map.Entry<String, String>> replacements = identifierReplacements.entrySet().stream()
                 .sorted((a, b) -> Integer.compare(b.getKey().length(), a.getKey().length())).toList();
         String modid = original.getModElement().getWorkspaceSettings().getModID();
+        String javaModName = original.getModElement().getWorkspaceSettings().getJavaModName();
         String originalRegistryName = original.getModElement().getRegistryName();
         String duplicateRegistryName = duplicate.getModElement().getRegistryName();
+        String originalRegistryNameUpper = original.getModElement().getRegistryNameUpper();
+        String duplicateRegistryNameUpper = duplicate.getModElement().getRegistryNameUpper();
 
         for (Map.Entry<File, File> pair : filePairs.entrySet()) {
             File originalFile = pair.getKey();
@@ -487,6 +504,8 @@ final class BridgeElementLifecycle {
                         duplicateGeneratedContent == null ? "" : duplicateGeneratedContent, modid, originalRegistryName,
                         duplicateRegistryName));
                 if (originalFile.getName().endsWith(".java") && duplicateFile.getName().endsWith(".java")) {
+                    content = replaceQualifiedRegistryConstants(content, javaModName, originalRegistryNameUpper,
+                            duplicateRegistryNameUpper);
                     for (Map.Entry<String, String> replacement : replacements) {
                         content = content.replaceAll("\\b" + Pattern.quote(replacement.getKey()) + "\\b",
                                 Matcher.quoteReplacement(replacement.getValue()));

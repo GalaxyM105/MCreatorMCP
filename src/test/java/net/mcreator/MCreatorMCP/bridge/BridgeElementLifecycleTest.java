@@ -31,4 +31,15 @@ class BridgeElementLifecycleTest {
         assertEquals(expected, BridgeElementLifecycle.replaceResourceLocationLiterals(input, replacements));
     }
 
+
+    @Test
+    void qualifiedRegistryConstantsRetargetWithoutTouchingVanillaConstants() {
+        String input = "event.registerItem(extension, Compat20263ModItems.STONE.get()); "
+                + "boolean vanilla = state.is(Blocks.STONE); "
+                + "import static-compat20263:";
+        assertEquals("event.registerItem(extension, Compat20263ModItems.DIRT.get()); "
+                        + "boolean vanilla = state.is(Blocks.STONE); "
+                        + "import static-compat20263:",
+                BridgeElementLifecycle.replaceQualifiedRegistryConstants(input, "Compat20263Mod", "STONE", "DIRT"));
+    }
 }
