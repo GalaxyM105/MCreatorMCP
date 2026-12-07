@@ -20,6 +20,7 @@ import net.mcreator.ui.modgui.ModElementGUI;
 import net.mcreator.ui.validation.AggregatedValidationResult;
 import net.mcreator.ui.validation.ValidationResult;
 import net.mcreator.minecraft.RegistryNameFixer;
+import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.FolderElement;
 import net.mcreator.workspace.elements.ModElement;
 import net.mcreator.workspace.references.ReferencesFinder;
@@ -123,6 +124,7 @@ final class BridgeElementLifecycle {
             suggestedName = input.getName().replaceAll("\\.mcelement\\.json$", "").replaceAll("\\.json$", "");
         }
         String elementName = ModElementNameValidation.normalizeAndValidateName(mcreator.getWorkspace(), suggestedName);
+        validateRegistryNameAvailable(mcreator.getWorkspace(), type, elementName);
 
         ModElement modElement = new ModElement(mcreator.getWorkspace(), elementName, type);
         mcreator.getWorkspace().addModElement(modElement);
@@ -152,6 +154,7 @@ final class BridgeElementLifecycle {
             throws Exception {
         ModElement source = requireElement(mcreator, sourceElementName);
         String targetName = ModElementNameValidation.normalizeAndValidateName(mcreator.getWorkspace(), newElementName);
+        validateRegistryNameAvailable(mcreator.getWorkspace(), source.getType(), targetName);
         GeneratableElement sourceElement = source.getGeneratableElement();
         if (sourceElement == null)
             throw new IllegalArgumentException("Could not load generatable element for " + sourceElementName);
@@ -232,6 +235,18 @@ final class BridgeElementLifecycle {
         result.put("codeLocked", cloneResult.get("codeLocked"));
         result.put("referencesChecked", true);
         return result;
+    }
+
+    private static void validateRegistryNameAvailable(Workspace workspace, ModElementType<?> type, String elementName) {
+        String registryName = RegistryNameFixer.fromCamelCase(elementName);
+        if (registryName.isBlank())
+            throw new IllegalArgumentException("Invalid mod element name: it does not produce a valid registry name");
+        for (ModElement existing : workspace.getModElements()) {
+            if (existing.getType() == type && existing.getRegistryName().equalsIgnoreCase(registryName)) {
+                throw new IllegalArgumentException("Registry name '" + registryName + "' is already used by element "
+                        + existing.getName() + "; choose a less ambiguous element name");
+            }
+        }
     }
 
     private static String normalizeRenameTarget(MCreator mcreator, ModElement source, String newElementName) {
