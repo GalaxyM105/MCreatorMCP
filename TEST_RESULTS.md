@@ -936,3 +936,19 @@ Environment: documentation-only branch `devin/1796615958-provenance-positioning`
 | Plugin load | install rebuilt ZIP into `/home/ubuntu/repos/mcreator-current/plugins` and launch MCreator 2026.3 through launcher | PASS; launcher reported `MCreator started` and plugin healthy |
 | Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_provenance_docs.json python3 -u scripts/mcp_test.py matrix` | PASS; 123 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 184 tools, matching the documented license-cleanup matrix counts; no unexpected exception/connection cascade |
 | Diagnostics/visual proof | N/A | Documentation-only wording change; no executable/runtime behavior or visual mod behavior changed. Matrix workspace diagnostics include the expected intentionally invalid-probe errors documented in prior phases |
+
+## Phase 27 — Extension Security Foundation and Tool Disposition Baseline (2026-12-07 UTC)
+
+Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; feature branch `devin/1796617991-extension-security-foundation`; no Minecraft mod/runtime visual behavior changed.
+
+| Check | Method | Result |
+|-------|--------|--------|
+| Tool disposition baseline | `python3 scripts/generate_tool_disposition.py` | PASS; generated `docs/mcp-tool-disposition.json` and `docs/MCP_TOOL_DISPOSITION.md`; all 184 unique live-catalog tools classified as 82 `remove_duplicate`, 87 `bridge_builtin_extension`, and 15 `companion_automation` |
+| Unit tests/build | `./gradlew test jar --console=plain` then `./gradlew jar --console=plain` | PASS; `BUILD SUCCESSFUL`; browser-origin unit tests pass; final jar-only warning output is the pre-existing Gradle deprecation warning class with no new warning class (`/tmp/security-foundation-build.log`, `/tmp/security-foundation-jar-only.log`) |
+| Plugin load | install rebuilt ZIP into `/home/ubuntu/repos/mcreator-current/plugins` and launch through updated launcher | PASS; launcher reported MCreator started and plugin healthy; live catalog exposed 184 unique tools after workspace load |
+| Endpoint security probes | `python3 scripts/test_endpoint_security.py` | PASS; plugin and launcher health/MCP no-origin probes return 200 without CORS permission, validated loopback browser origins receive exact scoped CORS reflection, hostile `Origin: http://evil.example` probes return 403, preflights are handled, and no wildcard CORS header is emitted; 16/16 probes passed (`/tmp/security-reviewfix-endpoint-probes.txt`) |
+| Loopback binding | inspect listener for launcher port 5176 | PASS; launcher listener is `127.0.0.1:5176`, not `0.0.0.0` |
+| Review fix: disposition generation | `python3 scripts/generate_tool_disposition.py` after review fix | PASS; extension-only Bedrock pack/behavior rows no longer carry incorrect mod-element replacement text; no non-removal row has an `upstreamReplacement`; counts remain 82/87/15 |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_security_foundation_final.json python3 -u scripts/mcp_test.py matrix` | PASS; 123 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 184 tools; exact per-tool parity with `/tmp/mcp_matrix_results_provenance_docs.json` |
+| Diagnostics | `diagnoseBuildErrors` on clean compatibility workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat` | PASS; `errorCount=0`, `errors=[]` (`/tmp/security-foundation-diagnostics-report.json`) |
+| Visual proof | N/A | Network/security/documentation migration foundation only; no Minecraft rendering, generated mod content, or visual behavior changed |
