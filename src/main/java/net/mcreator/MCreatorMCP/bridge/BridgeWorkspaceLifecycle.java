@@ -3,11 +3,15 @@ package net.mcreator.MCreatorMCP.bridge;
 import net.mcreator.Launcher;
 import net.mcreator.generator.Generator;
 import net.mcreator.generator.GeneratorConfiguration;
+import net.mcreator.generator.GeneratorConfiguration;
 import net.mcreator.generator.GeneratorFlavor;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.MCreatorApplication;
 import net.mcreator.util.MCreatorVersionNumber;
+import net.mcreator.util.io.FileIO;
 import net.mcreator.workspace.Workspace;
+import net.mcreator.workspace.WorkspaceFileManager;
+import net.mcreator.workspace.WorkspaceUtils;
 import net.mcreator.workspace.settings.WorkspaceSettings;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -164,26 +168,28 @@ final class BridgeWorkspaceLifecycle {
     }
 
     private static void preflightWorkspaceOpen(File workspaceFile) {
-        Workspace workspace = null;
+        Workspace workspace;
         try {
-            workspace = Workspace.readFromFS(workspaceFile, null);
-            if (workspace.getMCreatorVersion() > Launcher.version.versionlong
-                    && !MCreatorVersionNumber.isBuildNumberDevelopment(workspace.getMCreatorVersion()))
-                throw new IllegalStateException("Workspace was created with a newer MCreator version and cannot be opened automatically");
-        } catch (IllegalStateException e) {
-            throw e;
+            workspace = WorkspaceFileManager.gson.fromJson(FileIO.readFileToString(workspaceFile), Workspace.class);
         } catch (Exception e) {
-            throw new IllegalStateException("Workspace cannot be opened without user interaction: "
-                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()), e);
-        } finally {
-            if (workspace != null) {
-                try {
-                    workspace.getGenerator().close();
-                    workspace.getHistoryManager().close();
-                } catch (Exception e) {
-                    LOG.warn("Failed to close workspace preflight resources", e);
-                }
-            }
+            throw new IllegalStateException("Workspace file is corrupted or unreadable; open it manually in MCreator to use recovery options", e);
+        }
+        if (workspace == null || workspace.getWorkspaceSettings() == null)
+            throw new IllegalStateException("Workspace file is corrupted or unreadable; open it manually in MCreator to use recovery options");
+
+        if (workspace.getMCreatorVersion() > Launcher.version.versionlong
+                && !MCreatorVersionNumber.isBuildNumberDevelopment(workspace.getMCreatorVersion()))
+            throw new IllegalStateException("Workspace was created with a newer MCreator version and cannot be opened automatically");
+
+        String generatorName = workspace.getWorkspaceSettings().getCurrentGenerator();
+        GeneratorConfiguration generatorConfiguration = Generator.GENERATOR_CACHE.get(generatorName);
+        if (generatorConfiguration == null)
+            throw new IllegalStateException("Workspace uses an unknown generator and cannot be opened automatically: " + generatorName);
+
+        try {
+            WorkspaceUtils.verifyPluginRequirements(workspace, generatorConfiguration);
+        } catch (Exception e) {
+            throw new IllegalStateException("Workspace requires missing generator features or plugins; install them before opening automatically", e);
         }
     }
 
