@@ -513,8 +513,35 @@ final class BridgeElementLifecycle {
         String vanillaPackage = vanillaPackageForHolder(simpleName);
         if (vanillaPackage == null)
             return false;
-        Pattern wildcardImport = Pattern.compile("(?m)^\\s*import\\s+" + Pattern.quote(vanillaPackage) + "\\.\\*\\s*;");
-        return wildcardImport.matcher(content).find();
+
+        boolean vanillaWildcardImport = false;
+        boolean customWildcardImport = false;
+        java.util.regex.Matcher wildcardImports = Pattern.compile(
+                "(?m)^\\s*import\\s+(?!static\\s)([\\w.]+)\\.\\*\\s*;").matcher(content);
+        while (wildcardImports.find()) {
+            String packageName = wildcardImports.group(1);
+            if (packageName.equals(vanillaPackage))
+                vanillaWildcardImport = true;
+            else if (wildcardImportProvidesHolder(sourceFile, packageName, simpleName))
+                customWildcardImport = true;
+        }
+        return vanillaWildcardImport && !customWildcardImport;
+    }
+
+    private static boolean wildcardImportProvidesHolder(File sourceFile, String packageName, String simpleName) {
+        try {
+            String sourcePath = sourceFile.getCanonicalPath();
+            String marker = File.separator + "src" + File.separator + "main" + File.separator + "java"
+                    + File.separator;
+            int sourceRootEnd = sourcePath.indexOf(marker);
+            if (sourceRootEnd < 0)
+                return false;
+            String sourceRoot = sourcePath.substring(0, sourceRootEnd + marker.length());
+            String packagePath = packageName.replace('.', File.separatorChar);
+            return new File(sourceRoot, packagePath + File.separator + simpleName + ".java").isFile();
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     private static @Nullable String vanillaPackageForHolder(String simpleName) {

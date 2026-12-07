@@ -349,4 +349,20 @@ class BridgeElementLifecycleTest {
         assertFalse(stripped.contains("// comment"));
     }
 
+
+    @Test
+    void customWildcardHolderOverridesVanillaWildcardHolder(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tempDir)
+            throws Exception {
+        java.nio.file.Path sourceRoot = tempDir.resolve("src/main/java");
+        java.nio.file.Path customPackage = sourceRoot.resolve("com/example");
+        Files.createDirectories(customPackage);
+        java.nio.file.Path source = customPackage.resolve("Use.java");
+        Files.writeString(source, "");
+        String imports = "import net.minecraft.world.level.block.*;\nimport com.example.*;";
+
+        assertTrue(BridgeElementLifecycle.isExternalConstantHolderQualifier("Blocks", imports, source.toFile()));
+        Files.writeString(customPackage.resolve("Blocks.java"), "package com.example; class Blocks {}");
+        assertFalse(BridgeElementLifecycle.isExternalConstantHolderQualifier("Blocks", imports, source.toFile()));
+    }
+
 }
