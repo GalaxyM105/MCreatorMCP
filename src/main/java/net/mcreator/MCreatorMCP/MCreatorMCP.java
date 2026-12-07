@@ -1,6 +1,8 @@
 package net.mcreator.MCreatorMCP;
 
+import net.mcreator.MCreatorMCP.bridge.AddLanguageTool;
 import net.mcreator.MCreatorMCP.bridge.CompareElementVersionsTool;
+import net.mcreator.MCreatorMCP.bridge.GetLocalizationsTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBackupTool;
 import net.mcreator.MCreatorMCP.bridge.CreateElementFolderTool;
 import net.mcreator.MCreatorMCP.bridge.DiagnoseBuildErrorsTool;
@@ -9,6 +11,7 @@ import net.mcreator.MCreatorMCP.bridge.ListBackupsTool;
 import net.mcreator.MCreatorMCP.bridge.ListElementFoldersTool;
 import net.mcreator.MCreatorMCP.bridge.MoveElementsToFolderTool;
 import net.mcreator.MCreatorMCP.bridge.RestoreBackupTool;
+import net.mcreator.MCreatorMCP.bridge.SetLocalizationTool;
 import net.mcreator.MCreatorMCP.bridge.ValidateWorkspaceTool;
 import net.mcreator.MCreatorMCP.mcp.McpServer;
 import net.mcreator.MCreatorMCP.mcp.McpHttpTransport;
@@ -69,10 +72,13 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new ListElementFoldersTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateElementFolderTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new MoveElementsToFolderTool(event.getMCreatorMcp().currentMCreator()));
-        event.registerTool(new CreateBackupTool(event.getMCreatorMcp().currentMCreator()));
-        event.registerTool(new ListBackupsTool(event.getMCreatorMcp().currentMCreator()));
-        event.registerTool(new RestoreBackupTool(event.getMCreatorMcp().currentMCreator()));
-        event.registerTool(new CompareElementVersionsTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateBackupTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new ListBackupsTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new RestoreBackupTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CompareElementVersionsTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new GetLocalizationsTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new AddLanguageTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new SetLocalizationTool(event.getMCreatorMcp().currentMCreator()));
             LOG.info("Registered MCreatorMCP Extension tools with built-in MCP");
         });
 

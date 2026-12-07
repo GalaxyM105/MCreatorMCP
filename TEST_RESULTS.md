@@ -1036,3 +1036,32 @@ Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; fea
 Review fixes: `7fdeb45` requires a verified pre-revert safety checkpoint before destructive restore; `e35e040` compares full element definitions from local-history commits; `d5b41aa` reports definition paths directly as `/definition/<field>`; `c91e99d` fails closed if local-history working-tree status cannot be inspected; `4cfe1b1` constrains comparisons to metadata-backed plain element names inside the workspace elements folder; `0747375` reads historical workspace metadata independent of workspace-file renames; `b16db95` prefers the active workspace filename and rejects ambiguous multi-workspace checkpoints. Runtime probes rejected `../CompatStone` traversal input and an orphan definition file, and a copied workspace renamed from `compat20263.mcreator` to `renamedprobe.mcreator` successfully compared `CompatStone` against a pre-rename checkpoint (`/tmp/backup-history-rename-probe.txt`).
 
 Note: matrix workspace restoration again timed out after all 184 results had been collected, but manual `openWorkspace` immediately rebound to the already-open compatibility workspace. This is the previously documented harness/UI friction, not a backup/history regression. Custom backup labels currently appear in MCreator local history with a `local_history.checkpoint.` prefix because upstream `HistoryManager` expects localization keys; this cosmetic upstream-API limitation is documented in `MCP_FUNCTIONS.md`.
+
+## Phase 32 — Built-in MCP Localization Metadata Bridge (2026-12-07 UTC)
+
+Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; feature branch `devin/1796628904-builtin-localization`; verification workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`; isolated matrix workspace `/tmp/mcp_matrix_probe_vuwpm9g1/matrix_workspace_62990313`. No Minecraft mod/runtime visual behavior changed.
+
+| Check | Method | Result |
+|-------|--------|--------|
+| Unit tests/build | `./gradlew test jar --console=plain` | PASS; `BUILD SUCCESSFUL`; localization metadata unit tests pass; only pre-existing Gradle deprecation output appeared (`/tmp/localization-build.log`) |
+| Plugin load | install rebuilt ZIP into `/home/ubuntu/repos/mcreator-current/plugins` and restart MCreator with the compatibility workspace selected | PASS; plugin healthy; legacy endpoint remained available; built-in MCP exposed thirteen extension tools |
+| Built-in bridge enabled | `python3 scripts/test_builtin_mcp_bridge.py --require-workspace` | PASS; 38 total tools, exactly thirteen `mcpext_` tools, no legacy duplicates, required typed localization fields present, and `mcpext_extension_info` returned `workspaceSelected=true` (`/tmp/localization-script-proof.txt`) |
+| Localization execution | add `fr-FR`, repeat `fr_fr`, try unsupported `xx_zz`, set/read canonical and locale-specific localization keys, then restore the workspace | PASS; first add copied `en_us` with `created=true`; repeat returned `created=false`/`alreadyExisted=true`; unsupported locale returned validation error; `en_us` read back `Hello MCP`; `fr_fr` read back `Bonjour MCP`; missing `es_es` returned validation error; cleanup restored one `en_us` key only (`/tmp/localization-runtime-proof.txt`) |
+| MCP schema/annotations | inspect built-in `tools/list` and unit tests | PASS; `mcpext_get_localizations` is read-only; `mcpext_add_language` and `mcpext_set_localization` are mutating non-destructive; `languageCode`, `key`, and `value` required fields are exposed correctly |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_localization_reviewfix_final.json python3 -u scripts/mcp_test.py matrix` | PASS; 123 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 184 legacy tools; exact per-tool parity with `/tmp/mcp_matrix_results_diagnostics_bridge_final.json` (`/tmp/localization-reviewfix-matrix-compare.txt`) |
+| Diagnostics | legacy `diagnoseBuildErrors` plus direct log scan on clean compatibility workspace | PASS; `errorCount=0`, `errors=[]`, zero `ERROR` and zero `Exception` matches in `run/logs/latest.log`; compatibility workspace contains only `CompatStone` (`/tmp/localization-reviewfix-final-diagnostics.txt`) |
+| Visual proof | N/A | MCP localization metadata infrastructure only; no Minecraft rendering, generated mod content, or visual behavior changed. Prior GPU visual evidence remains applicable. |
+
+Note: matrix workspace restoration again warned after all 184 results had been collected because the harness passed the workspace directory rather than the `.mcreator` file; manual `openWorkspace` with the full file path immediately rebounded to the already-open compatibility workspace. This is the previously documented harness/UI friction, not a localization regression.
+
+
+### Post-review legacy locale-resolution fix
+
+Devin Review correctly identified that a legacy/noncanonical workspace language key such as `pt_BR` was listed but could not be targeted through normalized input (`pt_br`/`pt-br`), causing reads/writes/copies to miss the stored translations and repeated adds to create a parallel canonical map. Commit `a38f044` resolves existing locale keys case/separator-insensitively while preferring exact canonical keys and rejecting ambiguous variants instead of guessing.
+
+Post-fix verification:
+
+- Build/unit tests: PASS (`./gradlew test jar --console=plain`, `/tmp/localization-reviewfix-build.log`); unit tests cover exact-canonical precedence, uppercase legacy lookup, and ambiguous-variant rejection
+- Runtime proof: PASS (`/tmp/localization-legacy-locale-proof.txt`); after creating legacy `pt_BR` through the legacy endpoint, `mcpext_get_localizations` with `pt_br` returned the stored `pt_BR` map, `mcpext_set_localization` with `pt-br` updated `pt_BR`, repeated `mcpext_add_language pt_br` returned `alreadyExisted=true` without creating lowercase `pt_br`, and `copyFrom=pt_BR` copied the legacy map into new canonical `de_de`; cleanup restored only original `en_us` state
+- Matrix: PASS (`/tmp/mcp_matrix_results_localization_reviewfix_final.json`); 123 ok / 59 expected validation or prerequisite errors / 2 intentional skips / 0 exceptions across all 184 legacy tools, with exact per-tool parity (`/tmp/localization-reviewfix-matrix-compare.txt`)
+- Diagnostics: PASS (`/tmp/localization-reviewfix-final-diagnostics.txt`); compatibility workspace `errorCount=0`, `errors=[]`, zero `ERROR`/`Exception` log matches, and only `CompatStone` remains
