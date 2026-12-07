@@ -1068,7 +1068,7 @@ Post-fix verification:
 
 ## Phase 33 — Built-in MCP Workspace Settings and Mod API Bridge (2026-12-07 UTC)
 
-Environment: MCreator 2026.3.49611; feature branch `devin/1796630974-builtin-settings-mods`; verification workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`; isolated matrix workspace `/tmp/mcp_matrix_probe_qzmu7b8z/matrix_workspace_ae44f90b`. No Minecraft mod/runtime visual behavior changed.
+Environment: MCreator 2026.3.49611; feature branch `devin/1796630974-builtin-settings-mods`; verification workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`; isolated matrix workspace `/tmp/mcp_matrix_probe_3k635exw/matrix_workspace_86e11a2e`. No Minecraft mod/runtime visual behavior changed.
 
 | Check | Method | Result |
 |-------|--------|--------|
@@ -1077,7 +1077,7 @@ Environment: MCreator 2026.3.49611; feature branch `devin/1796630974-builtin-set
 | Runtime proof | settings patch/no-op/negative validation plus `mcreator_link` enable/list/disable cycle | PASS; typed settings changed and upstream `query_workspace` read them back; repeated patch returned `changed=false`; empty version and unknown API returned validation errors; uppercase `MCREATOR_LINK` canonicalized, enabled, disabled, and restored disabled (`/tmp/settings-runtime-proof.txt`) |
 | Application metadata | `mcpext_list_installed_plugins`, `mcpext_list_recent_workspaces` | PASS; plugin list included MCreatorMCP/MCreator Link metadata and recent-workspace list contained the compatibility workspace |
 | Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_settings_final.json python3 -u scripts/mcp_test.py matrix` | PASS; 123 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 184 legacy tools; exact per-tool parity (`/tmp/settings-matrix-compare.txt`) |
-| Diagnostics | legacy `diagnoseBuildErrors` plus direct log scan on clean compatibility workspace | PASS; `errorCount=0`, `errors=[]`, zero `ERROR`/`Exception` log matches, only `CompatStone` remains (`/tmp/settings-final-diagnostics.txt`) |
+| Diagnostics | legacy `diagnoseBuildErrors`, `generateTestReport`, plus direct plugin-error log scan on clean compatibility workspace | PASS; `errorCount=0`, `errors=[]`, `generateTestReport` succeeded, zero `MCreatorMCP` plugin error log lines, only `CompatStone` remains; matrix-triggered legacy validation/prerequisite errors are expected regression probes (`/tmp/settings-final-diagnostics.txt`) |
 | Visual proof | N/A | MCP workspace settings/metadata infrastructure only; no Minecraft rendering, generated mod content, or visual behavior changed. Prior GPU visual evidence remains applicable. |
 
 Note: matrix workspace restoration again warned after all results because the harness passes the workspace directory rather than the `.mcreator` file; manual open with the full file path rebounded successfully. This is documented harness friction, not a settings regression.

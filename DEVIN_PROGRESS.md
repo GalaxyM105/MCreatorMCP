@@ -337,7 +337,7 @@ Autonomous MCreatorMCP development run. `devin-main` is the long-lived mainline.
 | REGRESSION | PASS | `/tmp/mcp_matrix_results_settings_final.json`: 123 ok / 59 expected errors / 2 skips / 0 exceptions across all 184 legacy tools; exact parity (`/tmp/settings-matrix-compare.txt`) |
 | FEATURE VERIFICATION | PASS | `/tmp/settings-runtime-proof.txt`: typed settings update/readback, no-op detection, validation errors, application metadata queries, and canonical `mcreator_link` enable/disable all passed |
 | VISUAL PROOF | N/A | MCP workspace settings/metadata infrastructure only; no rendering or generated mod behavior changed |
-| DIAGNOSTICS CLEAN | PASS | `/tmp/settings-final-diagnostics.txt`: `errorCount=0`, zero log errors/exceptions, only `CompatStone` remains |
+| DIAGNOSTICS CLEAN | PASS | `/tmp/settings-final-diagnostics.txt`: compatibility workspace `errorCount=0`/`errors=[]`, `generateTestReport` succeeded, zero `MCreatorMCP` plugin error log lines, only `CompatStone` remains; matrix-triggered legacy validation/prerequisite errors are expected regression probes |
 | DOCS | PASS | `README.md`, `MCP_FUNCTIONS.md`, `docs/ARCHITECTURE.md`, `DEVIN_PROGRESS.md`, and `TEST_RESULTS.md` updated on the feature branch |
 
 ## Prioritized backlog
