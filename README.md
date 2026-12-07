@@ -73,7 +73,7 @@ Configure your MCP-compatible client to connect to one of these endpoints. The H
 
 ### Built-in MCreator MCP bridge
 
-When MCreator's built-in MCP integration is enabled, the plugin also registers non-duplicate extension tools directly into MCreator's built-in server at `http://localhost:3025/mcp` (or the configured built-in MCP port). The current bridge tools are `mcpext_extension_info` (health/metadata), `mcpext_validate_workspace` (validation and safe automatic corrections), and `mcpext_diagnose_build_errors` (typed log diagnostics). Extension tools use the `mcpext_` prefix so they cannot be confused with upstream MCreator tools or legacy MCreatorMCP duplicate tools. If built-in MCP is disabled, the legacy localhost plugin endpoint continues to run independently.
+When MCreator's built-in MCP integration is enabled, the plugin also registers non-duplicate extension tools directly into MCreator's built-in server at `http://localhost:3025/mcp` (or the configured built-in MCP port). The current bridge tools are `mcpext_extension_info` (health/metadata), `mcpext_validate_workspace` (validation and safe automatic corrections), `mcpext_diagnose_build_errors` (typed log diagnostics), and typed element-folder organization tools (`mcpext_list_element_folders`, `mcpext_create_element_folder`, `mcpext_move_elements_to_folder`). Extension tools use the `mcpext_` prefix so they cannot be confused with upstream MCreator tools or legacy MCreatorMCP duplicate tools. If built-in MCP is disabled, the legacy localhost plugin endpoint continues to run independently.
 
 ### Cold-Start MCreator from the IDE (optional)
 

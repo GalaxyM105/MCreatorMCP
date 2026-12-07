@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 3 (`mcpext_extension_info`, `mcpext_validate_workspace`, `mcpext_diagnose_build_errors`)
+- **Built-in MCP extension tools:** 6 (`mcpext_extension_info`, `mcpext_validate_workspace`, `mcpext_diagnose_build_errors`, `mcpext_list_element_folders`, `mcpext_create_element_folder`, `mcpext_move_elements_to_folder`)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -45,7 +45,7 @@ These tools are registered into MCreator's built-in MCP server (default `http://
 **Parameters:**
 No parameters.
 
-**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 28 total tools, three extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
+**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 31 total tools, six extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
 
 ### `mcpext_validate_workspace`
 
@@ -75,6 +75,40 @@ No parameters.
 - `errorCount` / `errors` — categorized findings with suggestions
 
 **Verification:** **Test:** invoke with default arguments, `{"logName":"DEBUG","lines":50}`, and an over-limit line count through `http://localhost:3025/mcp` on the clean MCreator 2026.3 compatibility workspace — **Result:** all calls returned `errorCount=0`; the over-limit request was clamped and scanned the available 79 lines; the tool is marked read-only
+
+
+### `mcpext_list_element_folders`
+
+**Description:** List the workspace mod-element folder tree for the workspace selected for built-in MCP use
+
+**Parameters:**
+No parameters.
+
+**Verification:** **Test:** invoke through `http://localhost:3025/mcp` after creating nested probe folders — **Result:** returned root `~` with `MCPFolderProbe` and nested `NestedProbe`; marked read-only
+
+### `mcpext_create_element_folder`
+
+**Description:** Create a mod-element organization folder in the workspace selected for built-in MCP use
+
+**Parameters:**
+- `folderName` (`string`, required) — one folder name; must not be a path or contain `/`
+- `parentPath` (`string`, optional) — parent folder path; omit, empty, or `~` for root
+
+**Result fields:** `created`, `alreadyExisted`, `folderPath`, `parentPath`
+
+**Verification:** **Test:** create `MCPFolderProbe`, nested `NestedProbe`, then create `MCPFolderProbe` again — **Result:** first two calls created the expected paths; duplicate call returned `created=false` and `alreadyExisted=true`
+
+### `mcpext_move_elements_to_folder`
+
+**Description:** Move one or more existing mod elements into an organization folder in the workspace selected for built-in MCP use
+
+**Parameters:**
+- `elementNames` (`array[string]`, required) — exact element names; all must exist or no elements are moved
+- `folderPath` (`string`, optional) — destination folder path; omit, empty, or `~` for root
+
+**Result fields:** `movedCount`, `moved`, `folderPath`
+
+**Verification:** **Test:** move `FolderProbeItem` into `~/MCPFolderProbe/NestedProbe`, attempt a missing element, then move it back to root — **Result:** valid moves returned `movedCount=1`; missing-element input failed before mutation with `Elements not found`
 
 ---
 
