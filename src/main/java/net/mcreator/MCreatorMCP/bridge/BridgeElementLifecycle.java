@@ -338,6 +338,16 @@ final class BridgeElementLifecycle {
                 mcreator.getWorkspace().getFoldersRoot());
     }
 
+    private static String readTextFileOrNull(File file) {
+        if (!file.isFile() || file.length() > 10 * 1024 * 1024)
+            return null;
+        try {
+            return Files.readString(file.toPath(), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private static void copyElementLocalization(MCreator mcreator, GeneratableElement original,
             GeneratableElement duplicate) {
         List<String> originalKeys = elementSpecificLocalizationKeys(mcreator, original);
@@ -425,12 +435,14 @@ final class BridgeElementLifecycle {
         for (Map.Entry<File, File> pair : filePairs.entrySet()) {
             File originalFile = pair.getKey();
             File duplicateFile = pair.getValue();
-            if (originalFile.getName().endsWith(".java") && duplicateFile.getName().endsWith(".java")) {
-                String content = Files.readString(originalFile.toPath(), StandardCharsets.UTF_8)
-                        .replace(originalResourceLocation, duplicateResourceLocation);
-                for (Map.Entry<String, String> replacement : replacements) {
-                    content = content.replaceAll("\\b" + Pattern.quote(replacement.getKey()) + "\\b",
-                            Matcher.quoteReplacement(replacement.getValue()));
+            String content = readTextFileOrNull(originalFile);
+            if (content != null) {
+                content = content.replace(originalResourceLocation, duplicateResourceLocation);
+                if (originalFile.getName().endsWith(".java") && duplicateFile.getName().endsWith(".java")) {
+                    for (Map.Entry<String, String> replacement : replacements) {
+                        content = content.replaceAll("\\b" + Pattern.quote(replacement.getKey()) + "\\b",
+                                Matcher.quoteReplacement(replacement.getValue()));
+                    }
                 }
                 Files.writeString(duplicateFile.toPath(), content, StandardCharsets.UTF_8);
             } else {
