@@ -76,7 +76,9 @@ final class BridgeWorkspaceMaintenance {
                 generatableElement.getModElement().reinit(workspace);
                 generatableElement.getModElement().getMCItems();
                 generatableElementsToSave.add(generatableElement);
-                regeneratedCount++;
+                if (!modElement.isCodeLocked()) {
+                    regeneratedCount++;
+                }
             } catch (Exception e) {
                 regenerationErrors.add(modElement.getName() + ": " + e.getMessage());
             }
