@@ -341,7 +341,6 @@ final class BridgeElementLifecycle {
     static Map<String, String> inferResourceLocationReplacements(String duplicateGeneratedContent, String namespace,
             String originalRegistryName, String duplicateRegistryName) {
         Map<String, String> replacements = new LinkedHashMap<>();
-        replacements.put(namespace + ":" + originalRegistryName, namespace + ":" + duplicateRegistryName);
 
         Pattern resourceLocation = Pattern.compile(
                 "(?<![a-z0-9_])" + Pattern.quote(namespace) + ":[a-z0-9_./-]+");
@@ -368,19 +367,29 @@ final class BridgeElementLifecycle {
     static String replaceResourceLocationLiterals(String content, Map<String, String> replacements) {
         List<Map.Entry<String, String>> longestFirst = replacements.entrySet().stream()
                 .sorted((a, b) -> Integer.compare(b.getKey().length(), a.getKey().length())).toList();
-        String replaced = content;
-        for (Map.Entry<String, String> replacement : longestFirst) {
-            Pattern literal = Pattern.compile("(?<![a-z0-9_])" + Pattern.quote(replacement.getKey())
-                    + "(?![a-z0-9_./-])");
-            replaced = literal.matcher(replaced)
-                    .replaceAll(Matcher.quoteReplacement(replacement.getValue()));
+        if (longestFirst.isEmpty())
+            return content;
+        String alternation = longestFirst.stream().map(entry -> Pattern.quote(entry.getKey()))
+                .reduce((a, b) -> a + "|" + b).orElse("");
+        Pattern combined = Pattern.compile("(?<![a-z0-9_])(" + alternation + ")(?![a-z0-9_./-])");
+        Matcher matcher = combined.matcher(content);
+        StringBuffer replaced = new StringBuffer();
+        while (matcher.find()) {
+            matcher.appendReplacement(replaced,
+                    Matcher.quoteReplacement(replacements.get(matcher.group(1))));
         }
-        return replaced;
+        matcher.appendTail(replaced);
+        return replaced.toString();
     }
 
-    static String replaceQualifiedRegistryConstants(String content, String javaModName, String originalRegistryName,
-            String duplicateRegistryName) {
-        Pattern qualifiedConstant = Pattern.compile("\\b(" + Pattern.quote(javaModName) + "\\w*)\\."
+
+    static String replaceQualifiedRegistryConstants(String content, String javaModName, List<String> initClassSuffixes,
+            String originalRegistryName, String duplicateRegistryName) {
+        if (initClassSuffixes.isEmpty())
+            return content;
+        String suffixPattern = initClassSuffixes.stream().map(Pattern::quote)
+                .reduce((a, b) -> a + "|" + b).orElse("");
+        Pattern qualifiedConstant = Pattern.compile("\\b(" + Pattern.quote(javaModName) + "(?:" + suffixPattern + "))\\."
                 + Pattern.quote(originalRegistryName) + "\\b");
         Matcher matcher = qualifiedConstant.matcher(content);
         StringBuffer replaced = new StringBuffer();
@@ -390,6 +399,77 @@ final class BridgeElementLifecycle {
         }
         matcher.appendTail(replaced);
         return replaced.toString();
+    }
+
+    static String replaceJavaResourceLocations(String content, String namespace, String originalRegistryName,
+            String duplicateRegistryName) {
+        Pattern resourceLocation = Pattern.compile("(?<![a-z0-9_])" + Pattern.quote(namespace)
+                + ":((?:[a-z0-9_.-]+/)*)" + Pattern.quote(originalRegistryName) + "(?![a-z0-9_./-])");
+        Matcher matcher = resourceLocation.matcher(content);
+        StringBuffer replaced = new StringBuffer();
+        while (matcher.find()) {
+            if (matcher.group(1).startsWith("textures/")) {
+                matcher.appendReplacement(replaced, Matcher.quoteReplacement(matcher.group()));
+            } else {
+                matcher.appendReplacement(replaced, Matcher.quoteReplacement(
+                        namespace + ":" + matcher.group(1) + duplicateRegistryName));
+            }
+        }
+        matcher.appendTail(replaced);
+        return replaced.toString();
+    }
+
+    static Map<String, String> inferQuotedIdentifierReplacements(String duplicateGeneratedContent,
+            String originalRegistryName, String duplicateRegistryName) {
+        Map<String, String> replacements = new LinkedHashMap<>();
+        Pattern quotedIdentifier = Pattern.compile("\"([a-z0-9_]+)\"");
+        Matcher matcher = quotedIdentifier.matcher(duplicateGeneratedContent);
+        while (matcher.find()) {
+            String duplicateIdentifier = matcher.group(1);
+            String originalIdentifier = null;
+            if (duplicateIdentifier.equals(duplicateRegistryName)) {
+                originalIdentifier = originalRegistryName;
+            } else if (duplicateIdentifier.startsWith(duplicateRegistryName + "_")) {
+                originalIdentifier = originalRegistryName + duplicateIdentifier.substring(duplicateRegistryName.length());
+            }
+            if (originalIdentifier != null) {
+                replacements.put("\"" + originalIdentifier + "\"", "\"" + duplicateIdentifier + "\"");
+            }
+        }
+        return replacements;
+    }
+
+    static String replaceQuotedIdentifierLiterals(String content, Map<String, String> replacements) {
+        String replaced = content;
+        for (Map.Entry<String, String> replacement : replacements.entrySet()) {
+            StringBuilder withContext = new StringBuilder();
+            int searchFrom = 0;
+            while (true) {
+                int index = replaced.indexOf(replacement.getKey(), searchFrom);
+                if (index < 0) {
+                    withContext.append(replaced, searchFrom, replaced.length());
+                    break;
+                }
+                withContext.append(replaced, searchFrom, index);
+                if (isResourceLocationContext(replaced, index)) {
+                    withContext.append(replacement.getValue());
+                } else {
+                    withContext.append(replacement.getKey());
+                }
+                searchFrom = index + replacement.getKey().length();
+            }
+            replaced = withContext.toString();
+        }
+        return replaced;
+    }
+
+    private static boolean isResourceLocationContext(String content, int stringLiteralStart) {
+        int contextStart = Math.max(0, stringLiteralStart - 240);
+        String prefix = content.substring(contextStart, stringLiteralStart);
+        int lastStatementBoundary = Math.max(prefix.lastIndexOf(';'), prefix.lastIndexOf('\n'));
+        if (lastStatementBoundary >= 0)
+            prefix = prefix.substring(lastStatementBoundary + 1);
+        return prefix.contains("ResourceLocation") || prefix.contains("Identifier");
     }
 
     private static String readTextFileOrNull(File file) {
@@ -458,6 +538,27 @@ final class BridgeElementLifecycle {
         return Character.toLowerCase(value.charAt(0)) + value.substring(1);
     }
 
+    private static List<String> initClassSuffixes(ModElementType<?> type) {
+        if (type == ModElementType.BLOCK || type == ModElementType.PLANT)
+            return List.of("Blocks", "Items");
+        if (type == ModElementType.ITEM || type == ModElementType.TOOL || type == ModElementType.ARMOR
+                || type == ModElementType.PROJECTILE || type == ModElementType.ITEMEXTENSION)
+            return List.of("Items");
+        if (type == ModElementType.LIVINGENTITY || type == ModElementType.SPECIALENTITY)
+            return List.of("Entities");
+        if (type == ModElementType.FEATURE)
+            return List.of("Features");
+        if (type == ModElementType.FLUID)
+            return List.of("Fluids", "FluidTypes", "Blocks", "Items");
+        if (type == ModElementType.GUI)
+            return List.of("Menus");
+        if (type == ModElementType.POTION)
+            return List.of("Potions");
+        if (type == ModElementType.POTIONEFFECT)
+            return List.of("MobEffects");
+        return List.of();
+    }
+
     private static void copyLockedElementCode(MCreator mcreator, GeneratableElement original,
             GeneratableElement duplicate) throws Exception {
         List<GeneratorTemplate> originalFiles = mcreator.getGenerator().getModElementGeneratorTemplatesList(original);
@@ -500,11 +601,15 @@ final class BridgeElementLifecycle {
             String content = readTextFileOrNull(originalFile);
             if (content != null) {
                 String duplicateGeneratedContent = readTextFileOrNull(duplicateFile);
+                String generatedContent = duplicateGeneratedContent == null ? "" : duplicateGeneratedContent;
                 content = replaceResourceLocationLiterals(content, inferResourceLocationReplacements(
-                        duplicateGeneratedContent == null ? "" : duplicateGeneratedContent, modid, originalRegistryName,
-                        duplicateRegistryName));
+                        generatedContent, modid, originalRegistryName, duplicateRegistryName));
+                content = replaceQuotedIdentifierLiterals(content, inferQuotedIdentifierReplacements(
+                        generatedContent, originalRegistryName, duplicateRegistryName));
                 if (originalFile.getName().endsWith(".java") && duplicateFile.getName().endsWith(".java")) {
-                    content = replaceQualifiedRegistryConstants(content, javaModName, originalRegistryNameUpper,
+                    content = replaceJavaResourceLocations(content, modid, originalRegistryName, duplicateRegistryName);
+                    content = replaceQualifiedRegistryConstants(content, javaModName,
+                            initClassSuffixes(original.getModElement().getType()), originalRegistryNameUpper,
                             duplicateRegistryNameUpper);
                     for (Map.Entry<String, String> replacement : replacements) {
                         content = content.replaceAll("\\b" + Pattern.quote(replacement.getKey()) + "\\b",

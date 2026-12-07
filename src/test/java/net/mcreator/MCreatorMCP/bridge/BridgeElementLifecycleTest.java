@@ -36,10 +36,44 @@ class BridgeElementLifecycleTest {
     void qualifiedRegistryConstantsRetargetWithoutTouchingVanillaConstants() {
         String input = "event.registerItem(extension, Compat20263ModItems.STONE.get()); "
                 + "boolean vanilla = state.is(Blocks.STONE); "
-                + "import static-compat20263:";
+                + "sound(Compat20263ModSounds.STONE);";
         assertEquals("event.registerItem(extension, Compat20263ModItems.DIRT.get()); "
                         + "boolean vanilla = state.is(Blocks.STONE); "
-                        + "import static-compat20263:",
-                BridgeElementLifecycle.replaceQualifiedRegistryConstants(input, "Compat20263Mod", "STONE", "DIRT"));
+                        + "sound(Compat20263ModSounds.STONE);",
+                BridgeElementLifecycle.replaceQualifiedRegistryConstants(input, "Compat20263Mod", java.util.List.of("Blocks", "Items"), "STONE", "DIRT"));
+    }
+
+
+    @Test
+    void quotedIdentifierMappingsComeFromTargetGeneratedOutput() {
+        String duplicateGenerated = "ResourceLocation.fromNamespaceAndPath(Compat20263Mod.MODID, \"dirt\") "
+                + "Type<DirtSlotMessage> type = new Type<>(id, \"dirt_slots\"); "
+                + "String inheritedTexture = \"stone\";";
+        var replacements = BridgeElementLifecycle.inferQuotedIdentifierReplacements(
+                duplicateGenerated, "stone", "dirt");
+
+        String input = "ResourceLocation.fromNamespaceAndPath(modid, \"stone\") type(ResourceLocation.parse(\"stone_slots\"));\n message(\"stone\") word stone";
+        assertEquals("ResourceLocation.fromNamespaceAndPath(modid, \"dirt\") type(ResourceLocation.parse(\"dirt_slots\"));\n message(\"stone\") word stone",
+                BridgeElementLifecycle.replaceQuotedIdentifierLiterals(input, replacements));
+    }
+
+
+    @Test
+    void javaResourceLocationsRetargetManualSelfReferencesWithoutTexturePaths() {
+        String input = "loot=\"compat20263:blocks/stone\" texture=\"compat20263:textures/block/stone\" "
+                + "other=\"compat20263:blocks/stone_brick\" vanilla=\"minecraft:blocks/stone\"";
+        assertEquals("loot=\"compat20263:blocks/dirt\" texture=\"compat20263:textures/block/stone\" "
+                        + "other=\"compat20263:blocks/stone_brick\" vanilla=\"minecraft:blocks/stone\"",
+                BridgeElementLifecycle.replaceJavaResourceLocations(input, "compat20263", "stone", "dirt"));
+    }
+
+    @Test
+    void nestedGeneratedSuffixesDoNotCollapseIntoStraightModel() {
+        String duplicateGenerated = "straight=compat20263:block/marble inner=compat20263:block/marble_inner";
+        var replacements = BridgeElementLifecycle.inferResourceLocationReplacements(
+                duplicateGenerated, "compat20263", "marble_inner", "marble");
+        String input = "straight=compat20263:block/marble_inner inner=compat20263:block/marble_inner_inner";
+        assertEquals("straight=compat20263:block/marble inner=compat20263:block/marble_inner",
+                BridgeElementLifecycle.replaceResourceLocationLiterals(input, replacements));
     }
 }
