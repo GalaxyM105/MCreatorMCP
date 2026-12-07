@@ -292,8 +292,9 @@ final class BridgeElementLifecycle {
                     || references.contains(candidate.getName()))
                 continue;
 
-            if (candidate.isCodeLocked() && lockedElementMayReference(candidate, sourceCodePatterns,
-                    sourceRegistryUpperWord, sourceResourceLocation))
+            if ((candidate.isCodeLocked() || candidate.getType() == ModElementType.CODE)
+                    && lockedElementMayReference(candidate, sourceCodePatterns, sourceRegistryUpperWord,
+                            sourceResourceLocation))
                 references.add(candidate.getName());
 
             GeneratableElement candidateElement = candidate.getGeneratableElement();
