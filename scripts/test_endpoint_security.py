@@ -19,27 +19,31 @@ def request(url, method="GET", origin=None, payload=None):
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=5) as response:
-            return response.status, dict(response.headers), response.read().decode("utf-8", "replace")
+            return response.status, {k.lower(): v for k, v in response.headers.items()}, response.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
-        return e.code, dict(e.headers), e.read().decode("utf-8", "replace")
+        return e.code, {k.lower(): v for k, v in e.headers.items()}, e.read().decode("utf-8", "replace")
 
 
 def check_endpoint(name, base):
     failures = []
     rpc = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
     checks = [
-        ("health no-origin", f"{base}/health", "GET", None, None, 200),
-        ("health localhost-origin", f"{base}/health", "GET", "http://localhost:5175", None, 200),
-        ("health evil-origin", f"{base}/health", "GET", "http://evil.example", None, 403),
-        ("mcp no-origin", f"{base}/mcp", "POST", None, rpc, 200),
-        ("mcp localhost-origin", f"{base}/mcp", "POST", "http://localhost:5175", rpc, 200),
-        ("mcp evil-origin", f"{base}/mcp", "POST", "http://evil.example", rpc, 403),
+        ("health no-origin", f"{base}/health", "GET", None, None, 200, None),
+        ("health localhost-origin", f"{base}/health", "GET", "http://localhost:5175", None, 200, "http://localhost:5175"),
+        ("health evil-origin", f"{base}/health", "GET", "http://evil.example", None, 403, None),
+        ("mcp no-origin", f"{base}/mcp", "POST", None, rpc, 200, None),
+        ("mcp localhost-origin", f"{base}/mcp", "POST", "http://localhost:5175", rpc, 200, "http://localhost:5175"),
+        ("mcp evil-origin", f"{base}/mcp", "POST", "http://evil.example", rpc, 403, None),
+        ("mcp localhost-preflight", f"{base}/mcp", "OPTIONS", "http://localhost:5175", None, None, "http://localhost:5175"),
+        ("mcp evil-preflight", f"{base}/mcp", "OPTIONS", "http://evil.example", None, 403, None),
     ]
-    for label, url, method, origin, payload, expected in checks:
+    for label, url, method, origin, payload, expected, expected_cors in checks:
         status, headers, _body = request(url, method, origin, payload)
-        cors = headers.get("Access-Control-Allow-Origin") or headers.get("access-control-allow-origin")
-        ok = status == expected and cors != "*"
-        print(f"{'PASS' if ok else 'FAIL'} {name} {label}: status={status} expected={expected} cors={cors!r}")
+        cors = headers.get("access-control-allow-origin")
+        status_ok = status == expected if expected is not None else status in {200, 204}
+        cors_ok = cors == expected_cors
+        ok = status_ok and cors_ok and cors != "*"
+        print(f"{'PASS' if ok else 'FAIL'} {name} {label}: status={status} expected={expected or '200/204'} cors={cors!r}")
         if not ok:
             failures.append((name, label, status, expected, cors))
     return failures

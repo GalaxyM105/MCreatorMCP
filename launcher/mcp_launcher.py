@@ -398,11 +398,22 @@ class MCPHandler(BaseHTTPRequestHandler):
         self.end_headers()
         return True
 
+    def _send_local_cors_headers(self, preflight=False):
+        origin = self.headers.get("Origin")
+        if origin is None or not origin.strip() or not _origin_allowed(origin):
+            return
+        self.send_header("Access-Control-Allow-Origin", origin)
+        self.send_header("Vary", "Origin")
+        if preflight:
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+
     def _send_json(self, status, data):
         body = json.dumps(data).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
+        self._send_local_cors_headers()
         self.end_headers()
         self.wfile.write(body)
 
@@ -410,6 +421,7 @@ class MCPHandler(BaseHTTPRequestHandler):
         if self._reject_disallowed_origin():
             return
         self.send_response(204)
+        self._send_local_cors_headers(preflight=True)
         self.end_headers()
 
     def do_GET(self):

@@ -97,6 +97,19 @@ public class McpHttpTransport {
         return true;
     }
 
+    private static void addLocalCorsHeaders(HttpExchange exchange, boolean preflight) {
+        String origin = exchange.getRequestHeaders().getFirst("Origin");
+        if (origin == null || origin.isBlank() || !isOriginAllowed(origin)) {
+            return;
+        }
+        exchange.getResponseHeaders().set("Access-Control-Allow-Origin", origin);
+        exchange.getResponseHeaders().add("Vary", "Origin");
+        if (preflight) {
+            exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+            exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type");
+        }
+    }
+
     /**
      * HTTP handler for standard MCP requests
      */
@@ -106,6 +119,7 @@ public class McpHttpTransport {
             if (rejectDisallowedOrigin(exchange)) {
                 return;
             }
+            addLocalCorsHeaders(exchange, "OPTIONS".equals(exchange.getRequestMethod()));
 
             if ("OPTIONS".equals(exchange.getRequestMethod())) {
                 exchange.sendResponseHeaders(200, -1);
@@ -157,6 +171,7 @@ public class McpHttpTransport {
             if (rejectDisallowedOrigin(exchange)) {
                 return;
             }
+            addLocalCorsHeaders(exchange, "OPTIONS".equals(exchange.getRequestMethod()));
 
             // Add SSE headers
             exchange.getResponseHeaders().add("Content-Type", "text/event-stream");
@@ -227,6 +242,7 @@ public class McpHttpTransport {
             if (rejectDisallowedOrigin(exchange)) {
                 return;
             }
+            addLocalCorsHeaders(exchange, "OPTIONS".equals(exchange.getRequestMethod()));
 
             if ("OPTIONS".equals(exchange.getRequestMethod())) {
                 exchange.sendResponseHeaders(200, -1);
