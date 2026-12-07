@@ -1065,3 +1065,19 @@ Post-fix verification:
 - Runtime proof: PASS (`/tmp/localization-legacy-locale-proof.txt`); after creating legacy `pt_BR` through the legacy endpoint, `mcpext_get_localizations` with `pt_br` returned the stored `pt_BR` map, `mcpext_set_localization` with `pt-br` updated `pt_BR`, repeated `mcpext_add_language pt_br` returned `alreadyExisted=true` without creating lowercase `pt_br`, and `copyFrom=pt_BR` copied the legacy map into new canonical `de_de`; cleanup restored only original `en_us` state
 - Matrix: PASS (`/tmp/mcp_matrix_results_localization_reviewfix_final.json`); 123 ok / 59 expected validation or prerequisite errors / 2 intentional skips / 0 exceptions across all 184 legacy tools, with exact per-tool parity (`/tmp/localization-reviewfix-matrix-compare.txt`)
 - Diagnostics: PASS (`/tmp/localization-reviewfix-final-diagnostics.txt`); compatibility workspace `errorCount=0`, `errors=[]`, zero `ERROR`/`Exception` log matches, and only `CompatStone` remains
+
+## Phase 33 — Built-in MCP Workspace Settings and Mod API Bridge (2026-12-07 UTC)
+
+Environment: MCreator 2026.3.49611; feature branch `devin/1796630974-builtin-settings-mods`; verification workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat`; isolated matrix workspace `/tmp/mcp_matrix_probe_qzmu7b8z/matrix_workspace_ae44f90b`. No Minecraft mod/runtime visual behavior changed.
+
+| Check | Method | Result |
+|-------|--------|--------|
+| Unit tests/build | `./gradlew test jar --console=plain` | PASS; `BUILD SUCCESSFUL`; metadata unit tests pass (`/tmp/settings-build.log`) |
+| Plugin load/bridge | install rebuilt ZIP, restart MCreator, run `scripts/test_builtin_mcp_bridge.py --require-workspace` | PASS; 44 built-in tools total, exactly 19 `mcpext_` tools, no legacy duplicates, typed settings/API fields present, `workspaceSelected=true` |
+| Runtime proof | settings patch/no-op/negative validation plus `mcreator_link` enable/list/disable cycle | PASS; typed settings changed and upstream `query_workspace` read them back; repeated patch returned `changed=false`; empty version and unknown API returned validation errors; uppercase `MCREATOR_LINK` canonicalized, enabled, disabled, and restored disabled (`/tmp/settings-runtime-proof.txt`) |
+| Application metadata | `mcpext_list_installed_plugins`, `mcpext_list_recent_workspaces` | PASS; plugin list included MCreatorMCP/MCreator Link metadata and recent-workspace list contained the compatibility workspace |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_settings_final.json python3 -u scripts/mcp_test.py matrix` | PASS; 123 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 184 legacy tools; exact per-tool parity (`/tmp/settings-matrix-compare.txt`) |
+| Diagnostics | legacy `diagnoseBuildErrors` plus direct log scan on clean compatibility workspace | PASS; `errorCount=0`, `errors=[]`, zero `ERROR`/`Exception` log matches, only `CompatStone` remains (`/tmp/settings-final-diagnostics.txt`) |
+| Visual proof | N/A | MCP workspace settings/metadata infrastructure only; no Minecraft rendering, generated mod content, or visual behavior changed. Prior GPU visual evidence remains applicable. |
+
+Note: matrix workspace restoration again warned after all results because the harness passes the workspace directory rather than the `.mcreator` file; manual open with the full file path rebounded successfully. This is documented harness friction, not a settings regression.
