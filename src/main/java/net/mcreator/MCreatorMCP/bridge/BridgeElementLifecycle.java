@@ -414,17 +414,20 @@ final class BridgeElementLifecycle {
     }
 
     static String replaceJavaResourceLocations(String content, String namespace, String originalRegistryName,
-            String duplicateRegistryName) {
+            String duplicateRegistryName, boolean rewriteAssociatedBlockLoot) {
         Pattern resourceLocation = Pattern.compile("(?<![a-z0-9_])" + Pattern.quote(namespace)
                 + ":((?:[a-z0-9_.-]+/)*)" + Pattern.quote(originalRegistryName) + "(?![a-z0-9_./-])");
         Matcher matcher = resourceLocation.matcher(content);
         StringBuffer replaced = new StringBuffer();
         while (matcher.find()) {
-            if (matcher.group(1).startsWith("textures/")) {
+            String parentPath = matcher.group(1);
+            boolean selfOwnedPath = parentPath.isEmpty()
+                    || ("blocks/".equals(parentPath) && rewriteAssociatedBlockLoot);
+            if (!selfOwnedPath) {
                 matcher.appendReplacement(replaced, Matcher.quoteReplacement(matcher.group()));
             } else {
                 matcher.appendReplacement(replaced, Matcher.quoteReplacement(
-                        namespace + ":" + matcher.group(1) + duplicateRegistryName));
+                        namespace + ":" + parentPath + duplicateRegistryName));
             }
         }
         matcher.appendTail(replaced);
@@ -610,6 +613,10 @@ final class BridgeElementLifecycle {
         for (Map.Entry<File, File> pair : filePairs.entrySet()) {
             File originalFile = pair.getKey();
             File duplicateFile = pair.getValue();
+            boolean rewriteAssociatedBlockLoot = originalFiles.stream()
+                    .map(template -> template.getFile().getPath().replace('\\', '/'))
+                    .anyMatch(path -> path.endsWith("data/" + modid + "/loot_table/blocks/"
+                            + originalRegistryName + ".json"));
             String content = readTextFileOrNull(originalFile);
             if (content != null) {
                 String duplicateGeneratedContent = readTextFileOrNull(duplicateFile);
@@ -619,7 +626,8 @@ final class BridgeElementLifecycle {
                 content = replaceQuotedIdentifierLiterals(content, inferQuotedIdentifierReplacements(
                         generatedContent, originalRegistryName, duplicateRegistryName));
                 if (originalFile.getName().endsWith(".java") && duplicateFile.getName().endsWith(".java")) {
-                    content = replaceJavaResourceLocations(content, modid, originalRegistryName, duplicateRegistryName);
+                    content = replaceJavaResourceLocations(content, modid, originalRegistryName, duplicateRegistryName,
+                            rewriteAssociatedBlockLoot);
                     content = replaceQualifiedRegistryConstants(content, javaModName,
                             inferQualifiedRegistryInitializerSuffixes(generatedContent, javaModName,
                                     initClassSuffixes(original.getModElement().getType()), duplicateRegistryNameUpper),

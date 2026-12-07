@@ -66,7 +66,7 @@ class BridgeElementLifecycleTest {
                 + "other=\"compat20263:blocks/stone_brick\" vanilla=\"minecraft:blocks/stone\"";
         assertEquals("loot=\"compat20263:blocks/dirt\" texture=\"compat20263:textures/block/stone\" "
                         + "other=\"compat20263:blocks/stone_brick\" vanilla=\"minecraft:blocks/stone\"",
-                BridgeElementLifecycle.replaceJavaResourceLocations(input, "compat20263", "stone", "dirt"));
+                BridgeElementLifecycle.replaceJavaResourceLocations(input, "compat20263", "stone", "dirt", true));
     }
 
     @Test
@@ -93,5 +93,15 @@ class BridgeElementLifecycleTest {
                 BridgeElementLifecycle.replaceQualifiedRegistryConstants(input, "Compat20263Mod",
                         BridgeElementLifecycle.inferQualifiedRegistryInitializerSuffixes(generated, "Compat20263Mod",
                                 List.of("Items", "BlockEntities"), "DIRT"), "STONE", "DIRT"));
+    }
+
+
+    @Test
+    void javaResourceLocationsPreserveUnassociatedLootPaths() {
+        String input = "bare=\"compat20263:stone\" loot=\"compat20263:blocks/stone\" "
+                + "custom=\"compat20263:gameplay/stone\"";
+        assertEquals("bare=\"compat20263:dirt\" loot=\"compat20263:blocks/stone\" "
+                        + "custom=\"compat20263:gameplay/stone\"",
+                BridgeElementLifecycle.replaceJavaResourceLocations(input, "compat20263", "stone", "dirt", false));
     }
 }
