@@ -45,7 +45,7 @@ These tools are registered into MCreator's built-in MCP server (default `http://
 **Parameters:**
 No parameters.
 
-**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 31 total tools, six extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
+**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 35 total tools, ten extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
 
 ### `mcpext_validate_workspace`
 
@@ -109,6 +109,52 @@ No parameters.
 **Result fields:** `movedCount`, `moved`, `folderPath`
 
 **Verification:** **Test:** move `FolderProbeItem` into `~/MCPFolderProbe/NestedProbe`, attempt a missing element, then move it back to root — **Result:** valid moves returned `movedCount=1`; missing-element input failed before mutation with `Elements not found`
+
+
+### `mcpext_create_backup`
+
+**Description:** Create a synchronous local-history checkpoint for the workspace selected for built-in MCP use
+
+**Parameters:**
+- `backupName` (`string`, optional) — human-readable label; omit for a timestamped MCP label
+
+**Result fields:** `created`, `noChanges`, `backupName`, and when a new checkpoint exists `checkpointName` and `hash`
+
+**Verification:** **Test:** create a probe item, invoke this tool with `BackupBeforeRestore`, then invoke it again without further file changes — **Result:** first call returned `created=true` with a checkpoint hash; second call honestly returned `created=false` and `noChanges=true`. Because upstream `HistoryManager` expects localization keys, custom labels currently appear in MCreator local history with a `local_history.checkpoint.` prefix.
+
+### `mcpext_list_backups`
+
+**Description:** List local-history checkpoints for the workspace selected for built-in MCP use
+
+**Parameters:** No parameters.
+
+**Result fields:** `backupCount` and `backups` entries with `name`, `hash`, `timestamp`, and `timestampText`
+
+**Verification:** **Test:** invoke before and after checkpoint creation — **Result:** the created checkpoint was listed first with its hash and timestamp; marked read-only
+
+### `mcpext_restore_backup`
+
+**Description:** Restore the selected workspace to a local-history checkpoint using MCreator's upstream safety flow: create a pre-revert checkpoint when needed, rewrite workspace files to the checkpoint state, reload the workspace window, and record the revert event. This tool is marked destructive.
+
+**Parameters:**
+- `backupName` (`string`, optional) — exact checkpoint name, exact hash, partial checkpoint name, or `latest`; default `latest`
+
+**Result fields:** `restored`, `backupName`, `hash`
+
+**Verification:** **Test:** create `BackupRestoreProbeItem` after the checkpoint, restore `BackupBeforeRestore`, then list mod elements — **Result:** restore returned `restored=true`; the post-checkpoint probe item disappeared while the checkpointed baseline item remained, and local history listed `Before revert` plus `Reverted to:` safety checkpoints
+
+### `mcpext_compare_element_versions`
+
+**Description:** Compare one mod element, including both workspace metadata and its stored `elements/*.mod.json` definition, between current state and local-history checkpoints
+
+**Parameters:**
+- `elementName` (`string`, required) — exact mod element name
+- `version1` (`string`, optional) — `current`, `latest`, exact checkpoint hash, exact checkpoint name, or partial checkpoint name; default `current`
+- `version2` (`string`, optional) — same values; default `latest` local-history checkpoint
+
+**Result fields:** `elementName`, resolved `version1`/`version2`, checkpoint hashes when applicable, `differenceCount`, `differences`; difference paths are prefixed with `/workspaceMetadata` or `/definition`
+
+**Verification:** **Test:** checkpoint a probe block, edit only its `hardness` definition property, then compare the checkpoint with `current` — **Result:** the tool returned `differenceCount=1` with `/definition/hardness changed: 1.0 -> 9.0`; a missing element returned a validation error. This verifies definition-only edits, not merely workspace metadata.
 
 ---
 

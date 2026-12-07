@@ -67,6 +67,10 @@ def main():
         "mcpext_list_element_folders",
         "mcpext_create_element_folder",
         "mcpext_move_elements_to_folder",
+        "mcpext_create_backup",
+        "mcpext_list_backups",
+        "mcpext_restore_backup",
+        "mcpext_compare_element_versions",
     }
     for required in sorted(required_extension_tools):
         if required not in extension_names:
@@ -85,6 +89,15 @@ def main():
     element_names_schema = input_schema.get("properties", {}).get("elementNames", {})
     if element_names_schema.get("type") != "array" or "elementNames" not in input_schema.get("required", []):
         failures.append("mcpext_move_elements_to_folder does not expose required typed elementNames array")
+
+    compare_schema = next((tool for tool in tools if tool.get("name") == "mcpext_compare_element_versions"), {})
+    compare_input = compare_schema.get("inputSchema", {})
+    if "elementName" not in compare_input.get("required", []):
+        failures.append("mcpext_compare_element_versions does not expose required elementName")
+
+    restore_schema = next((tool for tool in tools if tool.get("name") == "mcpext_restore_backup"), {})
+    if restore_schema.get("annotations", {}).get("destructiveHint") is not True:
+        failures.append("mcpext_restore_backup is not marked destructive")
 
     info_text = None
     if not failures:
