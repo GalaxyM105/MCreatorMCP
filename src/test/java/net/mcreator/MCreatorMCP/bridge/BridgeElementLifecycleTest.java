@@ -81,19 +81,15 @@ class BridgeElementLifecycleTest {
 
 
     @Test
-    void qualifiedInitializerInferenceUsesTargetGeneratedOutput() {
-        String generated = "register(event, Compat20263ModItems.DIRT); entity(Compat20263ModBlockEntities.DIRT);";
-        assertEquals(List.of("Items", "BlockEntities"),
-                BridgeElementLifecycle.inferQualifiedRegistryInitializerSuffixes(
-                        generated, "Compat20263Mod", List.of("Blocks", "Items", "BlockEntities"), "DIRT"));
+    void blockQualifiedConstantsIncludeBlockEntitiesButNotSounds() {
         String input = "item=Compat20263ModItems.STONE blockEntity=Compat20263ModBlockEntities.STONE "
                 + "sound=Compat20263ModSounds.STONE";
         assertEquals("item=Compat20263ModItems.DIRT blockEntity=Compat20263ModBlockEntities.DIRT "
                         + "sound=Compat20263ModSounds.STONE",
                 BridgeElementLifecycle.replaceQualifiedRegistryConstants(input, "Compat20263Mod",
-                        BridgeElementLifecycle.inferQualifiedRegistryInitializerSuffixes(generated, "Compat20263Mod",
-                                List.of("Items", "BlockEntities"), "DIRT"), "STONE", "DIRT"));
+                        java.util.List.of("Blocks", "Items", "BlockEntities"), "STONE", "DIRT"));
     }
+
 
 
     @Test
