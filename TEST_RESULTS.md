@@ -939,7 +939,7 @@ Environment: documentation-only branch `devin/1796615958-provenance-positioning`
 
 ## Phase 27 — Extension Security Foundation and Tool Disposition Baseline (2026-12-07 UTC)
 
-Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; feature branch `devin/1796617991-extension-security-foundation`; no Minecraft mod/runtime visual behavior changed.
+Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; feature branch `devin/1796617991-extension-security-foundation` merged in PR #24 as squash commit `bdb2ccb`; no Minecraft mod/runtime visual behavior changed.
 
 | Check | Method | Result |
 |-------|--------|--------|
