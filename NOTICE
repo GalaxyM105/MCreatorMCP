@@ -11,6 +11,12 @@ Upstream provenance
 -------------------
 
 MCreatorMCP began as a fork of https://github.com/modpotato/MCreatorMCP/.
+It has since been expanded and changed enough that it is maintained as its
+own independent project and repository rather than as a lightweight
+downstream copy. That independence concerns project direction and
+maintenance; it does not erase upstream authorship, attribution, or license
+obligations.
+
 The upstream plugin metadata identifies its author as "modpotato". The
 upstream repository was distributed with an MIT license file naming Pylo as
 the copyright holder. That notice is preserved in LICENSE. This repository's
