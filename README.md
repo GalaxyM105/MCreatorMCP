@@ -71,6 +71,10 @@ The MCP server exposes endpoints at (default port 5175 unless dynamically select
 
 Configure your MCP-compatible client to connect to one of these endpoints. The HTTP server is intended for local clients: it binds to loopback, does not use wildcard CORS, and rejects browser requests whose `Origin` is not localhost/loopback. Non-browser MCP clients that do not send an `Origin` header can still connect locally.
 
+### Built-in MCreator MCP bridge
+
+When MCreator's built-in MCP integration is enabled, the plugin also registers non-duplicate extension tools directly into MCreator's built-in server at `http://localhost:3025/mcp` (or the configured built-in MCP port). The initial bridge tool is `mcpext_extension_info`, a read-only health/metadata tool. Extension tools use the `mcpext_` prefix so they cannot be confused with upstream MCreator tools or legacy MCreatorMCP duplicate tools. If built-in MCP is disabled, the legacy localhost plugin endpoint continues to run independently.
+
 ### Cold-Start MCreator from the IDE (optional)
 
 Use the standalone MCP launcher when MCreator is not running yet:
@@ -139,7 +143,7 @@ MCreatorMCP/
 
 ## Available Tools
 
-The MCP server currently exposes **183 tools** across workspace, element, asset, build, localization, validation, tags, creative tabs, backups, generators, procedures, procedure templates, lifecycle, folders, fine-grained editing, texture/model processing, prompt-driven texture generation, in-game verification, publishing, datapack/Bedrock helpers, log streaming, CI automation, workspace import/export, addon/plugin integration, custom model binding, build-error diagnostics, element JSON export/import, bulk element operations, advanced mob AI, full Code element editing, build-system hooks, and workspace opening. Call the `tools/list` endpoint to receive the full live list with JSON input schemas. The standalone launcher adds `launchMCreator`, `openMCreator`, `listMCreatorInstallations`, `getMCreatorStatus`, and `stopMCreator` for cold-starting MCreator.
+The legacy plugin endpoint currently exposes **184 tools** across workspace, element, asset, build, localization, validation, tags, creative tabs, backups, generators, procedures, procedure templates, lifecycle, folders, fine-grained editing, texture/model processing, prompt-driven texture generation, in-game verification, publishing, datapack/Bedrock helpers, log streaming, CI automation, workspace import/export, addon/plugin integration, custom model binding, build-error diagnostics, element JSON export/import, bulk element operations, advanced mob AI, full Code element editing, build-system hooks, and workspace opening. Call the `tools/list` endpoint to receive the full live list with JSON input schemas. The standalone launcher adds `launchMCreator`, `openMCreator`, `listMCreatorInstallations`, `getMCreatorStatus`, and `stopMCreator` for cold-starting MCreator.
 
 ### Workspace Management
 - `buildWorkspace()` - Build the current workspace

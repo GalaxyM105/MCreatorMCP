@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Verify that MCreatorMCP extension tools are exposed through MCreator's built-in MCP."""
+
+import argparse
+import json
+import sys
+import time
+import urllib.request
+
+
+def rpc(port, method, params=None, timeout=10):
+    payload = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}
+    request = urllib.request.Request(
+        f"http://localhost:{port}/mcp",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        data = json.load(response)
+    if "error" in data:
+        raise RuntimeError(data["error"])
+    return data.get("result", {})
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, default=3025)
+    parser.add_argument("--require-workspace", action="store_true")
+    parser.add_argument("--timeout", type=int, default=30)
+    args = parser.parse_args()
+
+    deadline = time.time() + args.timeout
+    tools = None
+    while time.time() < deadline:
+        try:
+            tools = rpc(args.port, "tools/list", timeout=5).get("tools", [])
+            break
+        except Exception as e:
+            last_error = e
+            time.sleep(1)
+    if tools is None:
+        print(f"FAIL built-in MCP did not respond on port {args.port}: {last_error}")
+        return 1
+
+    names = [tool.get("name", "") for tool in tools]
+    extension_names = [name for name in names if name.startswith("mcpext_")]
+    camel_case_legacy_names = [
+        name for name in names
+        if not name.startswith("mcpext_") and any(char.isupper() for char in name)
+    ]
+
+    print(f"built-in MCP tool count: {len(names)}")
+    print(f"extension tools: {extension_names}")
+    print(f"legacy camelCase duplicates in built-in MCP: {camel_case_legacy_names}")
+
+    failures = []
+    if "mcpext_extension_info" not in extension_names:
+        failures.append("mcpext_extension_info is missing")
+    if camel_case_legacy_names:
+        failures.append("legacy duplicate tool names are registered in built-in MCP")
+
+    info_text = None
+    if not failures:
+        try:
+            result = rpc(args.port, "tools/call", {
+                "name": "mcpext_extension_info",
+                "arguments": {},
+            }, timeout=10)
+            if result.get("isError"):
+                failures.append("mcpext_extension_info returned an MCP error")
+            else:
+                info_text = result["content"][0]["text"]
+                info = json.loads(info_text)
+                print(f"extension info: {info_text}")
+                if info.get("extension") != "MCreatorMCP Extension":
+                    failures.append("unexpected extension metadata")
+                if args.require_workspace and not info.get("workspaceSelected"):
+                    failures.append("workspaceSelected=false")
+        except Exception as e:
+            failures.append(f"mcpext_extension_info invocation failed: {e}")
+
+    if failures:
+        for failure in failures:
+            print(f"FAIL {failure}")
+        return 1
+
+    print("PASS built-in MCP extension bridge verified")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
