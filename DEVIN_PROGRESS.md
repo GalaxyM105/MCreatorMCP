@@ -369,6 +369,18 @@ Review-fix commits: `853c5c1`, `cb27613`, `7294728` (noninteractive workspace-op
 
 Note: the VM restart wiped the prior `/tmp` baseline JSON, so exact file-based per-tool comparison could not be rerun. The merged production diff does not modify legacy endpoint service implementations; it only adds built-in bridge registration/classes plus the matrix deadline fix. The final matrix matches the documented baseline aggregate exactly and has zero exceptions.
 
+
+## Built-in MCP element lifecycle bridge gate results
+| Gate | Result | Evidence |
+|------|--------|----------|
+| BUILD | PASS | `./gradlew test jar --console=plain` succeeds; lifecycle metadata and localization/resource-token regression unit tests pass (`/tmp/element-lifecycle-final13-build.log`) |
+| PLUGIN LOAD | PASS | Rebuilt plugin SHA-256 `e615de21a5a13e0fd353ec0968de62722a5258ebb3839a28d95f712f3787b742` installed and MCreator 2026.3 restarted on GPU `:0`; built-in MCP exposes 53 total tools and exactly 28 `mcpext_` tools with no legacy duplicates (`/tmp/element-lifecycle-final13-bridge.txt`) |
+| REGRESSION | PASS | `/tmp/mcp_matrix_results_element_lifecycle_final13.json`: 123 ok / 59 expected validation or prerequisite errors / 2 intentional skips / 0 exceptions across all 184 legacy tools; exact per-tool parity with `/tmp/mcp_matrix_results_workspace_archive_final.json` (`/tmp/element-lifecycle-final13-matrix-compare.txt`) |
+| FEATURE VERIFICATION | PASS | `/tmp/element-lifecycle-final13-runtime.log`: 18/18 final runtime checks passed. Locked cloning preserved an unrelated vanilla `Blocks.STONE` reference, retargeted generated Java class/constructor identifiers and definition-owned registry constants atomically, copied a manual JSON edit, retargeted exact/path resource locations, built successfully through MCreator, and preserved distinct regular/splash potion labels; cleanup restored one `CompatStone`. Earlier `/tmp/element-lifecycle-runtime-proof.txt`, `/tmp/element-lifecycle-locked-proof.txt`, and `/tmp/element-lifecycle-edge-proof.txt` cover rename/export/import/no-op/negative paths. |
+| VISUAL PROOF | N/A | MCP element lifecycle infrastructure only; no Minecraft rendering, generated mod content, or visual behavior changed. Prior five-minute GPU evidence remains applicable. |
+| DIAGNOSTICS CLEAN | PASS | `/tmp/element-lifecycle-final13-diagnostics.txt`: compatibility workspace `errorCount=0`/`errors=[]`, `generateTestReport` succeeded, zero `MCreatorMCP` plugin error log lines, only `CompatStone` remains, and `workspaceSelected=true` |
+| DOCS | PASS | `README.md`, `MCP_FUNCTIONS.md`, `docs/ARCHITECTURE.md`, `DEVIN_PROGRESS.md`, and `TEST_RESULTS.md` updated on the feature branch |
+
 ## Prioritized backlog
 1. Bridge remaining lifecycle/workspace-management extension tools using canonical typed schemas.
 2. Rewrite high-level HUD/GUI/procedure/AI/asset helpers on canonical upstream behavior and deprecate duplicate legacy tools.

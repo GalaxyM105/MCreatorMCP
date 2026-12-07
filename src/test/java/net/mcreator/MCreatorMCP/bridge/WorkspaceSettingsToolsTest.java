@@ -75,4 +75,24 @@ class WorkspaceSettingsToolsTest {
         assertEquals(Boolean.FALSE, export.getAnnotations().destructiveHint());
         assertEquals(Boolean.FALSE, importTool.getAnnotations().destructiveHint());
     }
+
+    @Test
+    void elementLifecycleToolsExposeExpectedMetadata() {
+        CloneElementTool clone = new CloneElementTool(() -> null);
+        RenameElementTool rename = new RenameElementTool(() -> null);
+        ExportElementTool export = new ExportElementTool(() -> null);
+        ImportElementTool importTool = new ImportElementTool(() -> null);
+        assertEquals("mcpext_clone_element", clone.getName());
+        assertEquals("mcpext_rename_element", rename.getName());
+        assertEquals("mcpext_export_element", export.getName());
+        assertEquals("mcpext_import_element", importTool.getName());
+        assertEquals(Boolean.FALSE, clone.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, rename.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, export.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, importTool.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, clone.getAnnotations().destructiveHint());
+        assertEquals(Boolean.TRUE, rename.getAnnotations().destructiveHint());
+        assertEquals(Boolean.FALSE, export.getAnnotations().destructiveHint());
+        assertEquals(Boolean.FALSE, importTool.getAnnotations().destructiveHint());
+    }
 }

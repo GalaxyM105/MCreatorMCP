@@ -1,0 +1,257 @@
+package net.mcreator.MCreatorMCP.bridge;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class BridgeElementLifecycleTest {
+
+    @Test
+    void localizationTokenReplacementUsesLastRegistryOccurrence() {
+        assertEquals("item.minecraft.splash_potion.effect.potion",
+                BridgeElementLifecycle.replaceLastOccurrence(
+                        "item.minecraft.splash_potion.effect.splash_potion", "splash_potion", "potion"));
+        assertEquals("item.testmod.renamed_stone.description_0",
+                BridgeElementLifecycle.replaceLastOccurrence(
+                        "item.testmod.splash_stone.description_0", "splash_stone", "renamed_stone"));
+    }
+
+
+    @Test
+    void resourceLocationMappingsComeFromTargetGeneratedOutput() {
+        String duplicateGenerated = "name=compat20263:dirt sequence=compat20263:blocks/dirt "
+                + "model=compat20263:item/dirt portal=compat20263:dirt_portal texture=compat20263:block/stone";
+        var replacements = BridgeElementLifecycle.inferResourceLocationReplacements(
+                duplicateGenerated, "compat20263", "stone", "dirt");
+
+        String input = "name=compat20263:stone sequence=compat20263:blocks/stone model=compat20263:item/stone "
+                + "portal=compat20263:stone_portal texture=compat20263:block/stone longer=compat20263:stone_bricks";
+        String expected = "name=compat20263:dirt sequence=compat20263:blocks/dirt model=compat20263:item/dirt "
+                + "portal=compat20263:dirt_portal texture=compat20263:block/stone longer=compat20263:stone_bricks";
+        assertEquals(expected, BridgeElementLifecycle.replaceResourceLocationLiterals(input, replacements));
+    }
+
+
+    @Test
+    void qualifiedRegistryConstantsRetargetWithoutTouchingVanillaConstants() {
+        String input = "event.registerItem(extension, Compat20263ModItems.STONE.get()); "
+                + "boolean vanilla = state.is(Blocks.STONE); "
+                + "sound(Compat20263ModSounds.STONE);";
+        assertEquals("event.registerItem(extension, Compat20263ModItems.DIRT.get()); "
+                        + "boolean vanilla = state.is(Blocks.STONE); "
+                        + "sound(Compat20263ModSounds.STONE);",
+                BridgeElementLifecycle.replaceQualifiedRegistryConstants(input, "Compat20263Mod", java.util.List.of("Blocks", "Items"), "STONE", "DIRT"));
+    }
+
+
+    @Test
+    void quotedIdentifierMappingsComeFromTargetGeneratedOutput() {
+        String duplicateGenerated = "ResourceLocation.fromNamespaceAndPath(Compat20263Mod.MODID, \"dirt\") "
+                + "Type<DirtSlotMessage> type = new Type<>(id, \"dirt_slots\"); "
+                + "String inheritedTexture = \"stone\";";
+        var replacements = BridgeElementLifecycle.inferQuotedIdentifierReplacements(
+                duplicateGenerated, "stone", "dirt");
+
+        String input = "ResourceLocation.fromNamespaceAndPath(modid, \"stone\") type(ResourceLocation.parse(\"stone_slots\"));\n message(\"stone\") word stone";
+        assertEquals("ResourceLocation.fromNamespaceAndPath(modid, \"dirt\") type(ResourceLocation.parse(\"stone_slots\"));\n message(\"stone\") word stone",
+                BridgeElementLifecycle.replaceQuotedIdentifierLiterals(input, replacements));
+    }
+
+
+    @Test
+    void javaResourceLocationsRetargetManualSelfReferencesWithoutTexturePaths() {
+        String input = "loot=\"compat20263:blocks/stone\" texture=\"compat20263:textures/block/stone\" "
+                + "other=\"compat20263:blocks/stone_brick\" vanilla=\"minecraft:blocks/stone\"";
+        assertEquals("loot=\"compat20263:blocks/dirt\" texture=\"compat20263:textures/block/stone\" "
+                        + "other=\"compat20263:blocks/stone_brick\" vanilla=\"minecraft:blocks/stone\"",
+                BridgeElementLifecycle.replaceJavaResourceLocations(input, "compat20263", "stone", "dirt", true));
+    }
+
+    @Test
+    void nestedGeneratedSuffixesDoNotCollapseIntoStraightModel() {
+        String duplicateGenerated = "straight=compat20263:block/marble inner=compat20263:block/marble_inner";
+        var replacements = BridgeElementLifecycle.inferResourceLocationReplacements(
+                duplicateGenerated, "compat20263", "marble_inner", "marble");
+        String input = "straight=compat20263:block/marble_inner inner=compat20263:block/marble_inner_inner";
+        assertEquals("straight=compat20263:block/marble inner=compat20263:block/marble_inner",
+                BridgeElementLifecycle.replaceResourceLocationLiterals(input, replacements));
+    }
+
+
+    @Test
+    void blockQualifiedConstantsIncludeBlockEntitiesButNotSounds() {
+        String input = "item=Compat20263ModItems.STONE blockEntity=Compat20263ModBlockEntities.STONE "
+                + "sound=Compat20263ModSounds.STONE";
+        assertEquals("item=Compat20263ModItems.DIRT blockEntity=Compat20263ModBlockEntities.DIRT "
+                        + "sound=Compat20263ModSounds.STONE",
+                BridgeElementLifecycle.replaceQualifiedRegistryConstants(input, "Compat20263Mod",
+                        java.util.List.of("Blocks", "Items", "BlockEntities"), "STONE", "DIRT"));
+    }
+
+
+
+    @Test
+    void javaResourceLocationsPreserveUnassociatedLootPaths() {
+        String input = "bare=\"compat20263:stone\" loot=\"compat20263:blocks/stone\" "
+                + "custom=\"compat20263:gameplay/stone\"";
+        assertEquals("bare=\"compat20263:dirt\" loot=\"compat20263:blocks/stone\" "
+                        + "custom=\"compat20263:gameplay/stone\"",
+                BridgeElementLifecycle.replaceJavaResourceLocations(input, "compat20263", "stone", "dirt", false));
+    }
+
+
+    @Test
+    void quotedIdentifierMappingsPreserveVanillaNamespaces() {
+        var replacements = java.util.Map.of("\"stone\"", "\"dirt\"");
+        String input = "mod(Identifier.fromNamespaceAndPath(Compat20263Mod.MODID, \"stone\"));\n"
+                + "vanilla(Identifier.fromNamespaceAndPath(Identifier.DEFAULT_NAMESPACE, \"stone\"));\n"
+                + "vanillaString(Identifier.fromNamespaceAndPath(\"minecraft\", \"stone\"));";
+        String replaced = BridgeElementLifecycle.replaceQuotedIdentifierLiterals(input, replacements);
+        org.junit.jupiter.api.Assertions.assertTrue(replaced.contains("Compat20263Mod.MODID, \"dirt\""));
+        org.junit.jupiter.api.Assertions.assertTrue(replaced.contains("Identifier.DEFAULT_NAMESPACE, \"stone\""));
+        org.junit.jupiter.api.Assertions.assertTrue(replaced.contains("\"minecraft\", \"stone\""));
+    }
+
+
+    @Test
+    void generatedVanillaTagIdentifiersAreRetargeted() {
+        String generated = "return TagKey.create(Registries.GAME_EVENT, Identifier.withDefaultNamespace(\"dirt_can_listen\"));";
+        var replacements = BridgeElementLifecycle.inferQuotedIdentifierReplacements(generated, "stone", "dirt");
+        var vanillaKeys = BridgeElementLifecycle.inferVanillaQuotedIdentifierKeys(generated, "stone", "dirt");
+        String input = "return TagKey.create(Registries.GAME_EVENT, Identifier.withDefaultNamespace(\"stone_can_listen\"));";
+        org.junit.jupiter.api.Assertions.assertTrue(
+                BridgeElementLifecycle.replaceQuotedIdentifierLiterals(input, replacements, vanillaKeys)
+                        .contains("\"dirt_can_listen\""));
+    }
+
+
+
+    @Test
+    void typeAwareSuffixedConstantsIncludeSpawnEggs() {
+        String input = "egg=Compat20263ModItems.STONE_SPAWN_EGG projectile=Compat20263ModEntities.STONE_PROJECTILE "
+                + "sound=Compat20263ModSounds.STONE_SPAWN_EGG";
+        assertEquals("egg=Compat20263ModItems.DIRT_SPAWN_EGG projectile=Compat20263ModEntities.DIRT_PROJECTILE "
+                        + "sound=Compat20263ModSounds.STONE_SPAWN_EGG",
+                BridgeElementLifecycle.replaceSuffixedQualifiedRegistryConstants(input, "Compat20263Mod",
+                        java.util.Map.of("Entities", java.util.List.of("_PROJECTILE"), "Items",
+                                java.util.List.of("_SPAWN_EGG")), "STONE", "DIRT"));
+    }
+
+
+    @Test
+    void flowingFluidConstantsAreRetargeted() {
+        assertEquals("still=Compat20263ModFluids.DIRT flowing=Compat20263ModFluids.FLOWING_DIRT",
+                BridgeElementLifecycle.replacePrefixedQualifiedRegistryConstant(
+                        "still=Compat20263ModFluids.DIRT flowing=Compat20263ModFluids.FLOWING_STONE",
+                        "Compat20263Mod", "Fluids", "FLOWING_", "STONE", "DIRT"));
+    }
+
+
+    @Test
+    void signWallAndStandingConstantsAreRetargetedAtomically() {
+        String content = "standing=Compat20263ModBlocks.STONE_SIGN wall=Compat20263ModBlocks.STONE_WALL_SIGN";
+        assertEquals("standing=Compat20263ModBlocks.STONE_WALL_SIGN wall=Compat20263ModBlocks.STONE_WALL_WALL_SIGN",
+                BridgeElementLifecycle.replaceQualifiedRegistryConstantMap(content, java.util.Map.of(
+                        "Compat20263ModBlocks.STONE_SIGN", "Compat20263ModBlocks.STONE_WALL_SIGN",
+                        "Compat20263ModBlocks.STONE_WALL_SIGN", "Compat20263ModBlocks.STONE_WALL_WALL_SIGN")));
+    }
+
+    @Test
+    void inverseSignWallConstantOverlapIsRetargetedAtomically() {
+        String content = "standing=Compat20263ModBlocks.STONE_WALL_SIGN wall=Compat20263ModBlocks.STONE_WALL_WALL_SIGN";
+        assertEquals("standing=Compat20263ModBlocks.STONE_SIGN wall=Compat20263ModBlocks.STONE_WALL_SIGN",
+                BridgeElementLifecycle.replaceQualifiedRegistryConstantMap(content, java.util.Map.of(
+                        "Compat20263ModBlocks.STONE_WALL_SIGN", "Compat20263ModBlocks.STONE_SIGN",
+                        "Compat20263ModBlocks.STONE_WALL_WALL_SIGN", "Compat20263ModBlocks.STONE_WALL_SIGN")));
+    }
+
+
+    @Test
+    void overlappingStillAndFlowingFluidConstantsAreRetargetedAtomically() {
+        String content = "still=Compat20263ModFluids.STONE flowing=Compat20263ModFluids.FLOWING_STONE";
+        assertEquals("still=Compat20263ModFluids.FLOWING_STONE flowing=Compat20263ModFluids.FLOWING_FLOWING_STONE",
+                BridgeElementLifecycle.replaceQualifiedRegistryConstantMap(content, java.util.Map.of(
+                        "Compat20263ModFluids.STONE", "Compat20263ModFluids.FLOWING_STONE",
+                        "Compat20263ModFluids.FLOWING_STONE", "Compat20263ModFluids.FLOWING_FLOWING_STONE")));
+    }
+
+
+    @Test
+    void overlappingGeneratedClassNamesAreRetargetedAtomically() {
+        assertEquals("new StoneWallSignBlock(new StoneWallSignWallSignBlock());",
+                BridgeElementLifecycle.replaceJavaIdentifierMap("new StoneBlock(new StoneWallSignBlock());", java.util.Map.of(
+                        "StoneBlock", "StoneWallSignBlock",
+                        "StoneWallSignBlock", "StoneWallSignWallSignBlock")));
+    }
+
+
+    @Test
+    void multilineIdentifierCallsAreRecognizedAsResourceContexts() {
+        String content = "var id = Identifier.fromNamespaceAndPath(\n"
+                + "        Compat20263Mod.MODID, \"stone\");";
+        assertEquals("var id = Identifier.fromNamespaceAndPath(\n"
+                        + "        Compat20263Mod.MODID, \"dirt\");",
+                BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
+                        java.util.Map.of("\"stone\"", "\"dirt\"")));
+    }
+
+
+    @Test
+    void singleArgumentParseIdentifiersRemainVanillaReferences() {
+        String content = "var id = Identifier.parse(\"stone\");";
+        assertEquals(content, BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
+                java.util.Map.of("\"stone\"", "\"dirt\"")));
+    }
+
+
+    @Test
+    void earlierParseCallsDoNotMarkLaterModIdentifiersVanilla() {
+        String content = "both(Identifier.parse(\"minecraft:example\"), "
+                + "Identifier.fromNamespaceAndPath(modid, \"stone\"));";
+        assertEquals("both(Identifier.parse(\"minecraft:example\"), "
+                        + "Identifier.fromNamespaceAndPath(modid, \"dirt\"));",
+                BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
+                        java.util.Map.of("\"stone\"", "\"dirt\"")));
+    }
+
+
+    @Test
+    void parenthesesInsideEarlierStringsDoNotHideIdentifierContexts() {
+        String content = "both(\"(\", Identifier.fromNamespaceAndPath(modid, \"stone\"));";
+        assertEquals("both(\"(\", Identifier.fromNamespaceAndPath(modid, \"dirt\"));",
+                BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
+                        java.util.Map.of("\"stone\"", "\"dirt\"")));
+    }
+
+
+    @Test
+    void parenthesizedRegistryPathsStillUseOuterIdentifierContexts() {
+        String content = "var id = Identifier.fromNamespaceAndPath(modid, (\"stone\"));";
+        assertEquals("var id = Identifier.fromNamespaceAndPath(modid, (\"dirt\"));",
+                BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
+                        java.util.Map.of("\"stone\"", "\"dirt\"")));
+    }
+
+    @Test
+    void quotesInsideTextBlocksDoNotHideLaterIdentifierContexts() {
+        String content = "String text = \"\"\"\nvalue \" nested\n\"\"\";\n"
+                + "var id = Identifier.fromNamespaceAndPath(modid, \"stone\");";
+        assertEquals("String text = \"\"\"\nvalue \" nested\n\"\"\";\n"
+                        + "var id = Identifier.fromNamespaceAndPath(modid, \"dirt\");",
+                BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
+                        java.util.Map.of("\"stone\"", "\"dirt\"")));
+    }
+
+
+    @Test
+    void escapedTripleQuotesDoNotCloseTextBlocks() {
+        String content = "String text = \"\"\"\nvalue \\" + "\"\"\"" + " nested\n\"\"\";\n"
+                + "var id = Identifier.fromNamespaceAndPath(modid, \"stone\");";
+        String expected = "String text = \"\"\"\nvalue \\" + "\"\"\"" + " nested\n\"\"\";\n"
+                + "var id = Identifier.fromNamespaceAndPath(modid, \"dirt\");";
+        assertEquals(expected, BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
+                java.util.Map.of("\"stone\"", "\"dirt\"")));
+    }
+}

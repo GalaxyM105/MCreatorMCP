@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 22 (`mcpext_extension_info`, validation/diagnostics, element-folder organization, backup/history, localization, workspace settings, application metadata, generator metadata, and workspace lifecycle tools)
+- **Built-in MCP extension tools:** 28 (`mcpext_extension_info`, validation/diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, application metadata, generator/workspace lifecycle, workspace archive, and element lifecycle tools)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -45,7 +45,7 @@ These tools are registered into MCreator's built-in MCP server (default `http://
 **Parameters:**
 No parameters.
 
-**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 49 total tools, twenty-four extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
+**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 53 total tools, twenty-eight extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
 
 ### `mcpext_validate_workspace`
 
@@ -301,6 +301,55 @@ No parameters.
 **Result fields:** `imported`, `workspaceFile`, `workspaceFolder`, `targetFolder`, `opened`, and when opened `alreadyOpen`/`workspaceSelectedForMcp`
 
 **Verification:** **Test:** import the exported compatibility archive and negative fixtures — **Result:** normal import recreated the workspace file/content; `openWorkspace=true` opened the imported copy in a separate window without changing the MCP-selected compatibility workspace; nonempty targets and multi-workspace ZIPs were rejected before extraction; a zip-slip entry was skipped and did not write outside the target
+
+### `mcpext_clone_element`
+
+**Description:** Clone a generated mod element using MCreator's canonical duplicate-element behavior, including namespaced registry renaming, registry-collision validation, localization copying, and locked-code copying with generated Java identifier and generated resource-location retargeting while preserving unrelated/vanilla identifiers.
+
+**Parameters:**
+- `sourceElementName` (`string`, required) — existing element name
+- `newElementName` (`string`, required) — CamelCase clone name
+
+**Result fields:** `cloned`, `sourceElementName`, `elementName`, `elementType`, `folderPath`, `codeLocked`
+
+**Verification:** **Test:** clone `CompatStone` to `CloneStone` — **Result:** generated `CloneStoneBlock.java`, upstream `mod_element_definition` readback used `clone_stone`, and a locked-source clone copied a manual-code marker, retargeted its Java class/constructor identifiers and generated resource locations, preserved an unrelated vanilla `Blocks.STONE` reference, copied manual JSON edits, compiled successfully, cloned distinct regular/splash potion labels correctly, and returned `codeLocked=true`
+
+### `mcpext_rename_element`
+
+**Description:** Safely rename an unreferenced generated mod element by canonical clone-then-remove orchestration. Annotated references, unannotated custom serialized references, resource-location references, and locked-code references are rejected instead of being silently broken; element translations migrate to the new registry keys.
+
+**Parameters:**
+- `elementName` (`string`, required) — existing element name
+- `newName` (`string`, required) — new CamelCase name
+
+**Result fields:** `renamed`, `oldElementName`, `elementName`, `elementType`, `folderPath`, `codeLocked`, `referencesChecked`
+
+**Verification:** **Test:** rename `CloneStone` to `RenamedStone` — **Result:** the old source file was removed, `RenamedStoneBlock.java` was generated, upstream readback found only the new name, custom translations moved to the renamed registry key, hidden drop/locked-code references were rejected, and the compatibility workspace was restored afterward
+
+### `mcpext_export_element`
+
+**Description:** Export one unlocked generated mod element as canonical MCreator generatable-element JSON. Code-locked elements are rejected because portable JSON cannot represent manual code edits.
+
+**Parameters:**
+- `elementName` (`string`, required) — element to export
+- `outputPath` (`string`, required) — output `.json` path
+- `overwrite` (`boolean`, optional) — replace existing output; default false
+
+**Result fields:** `exported`, `elementName`, `elementType`, `outputPath`, `sizeBytes`, `format`, `codeLocked`
+
+**Verification:** **Test:** export `CompatStone` — **Result:** non-empty JSON contained canonical `_fv`, `_type`, and `definition` fields with `_type=block`; existing output was rejected without `overwrite=true`; locked-code exports fail closed
+
+### `mcpext_import_element`
+
+**Description:** Import one canonical MCreator element JSON export into the workspace selected for MCP use. The element is deserialized through MCreator's canonical validator, normalized through its element UI pipeline, generated, and duplicate names are rejected.
+
+**Parameters:**
+- `inputPath` (`string`, required) — canonical element JSON path
+- `newName` (`string`, optional) — CamelCase import name; defaults to the definition/file name
+
+**Result fields:** `imported`, `elementName`, `elementType`, `inputPath`, `validationResults`, optional `jsonValidationNotes`
+
+**Verification:** **Test:** import the exported `CompatStone` definition as `ImportStone` — **Result:** validation passed, `ImportStoneBlock.java` was generated, upstream readback used `import_stone`, duplicate imports and malformed JSON were rejected, and cleanup restored one compatibility element
 
 ---
 

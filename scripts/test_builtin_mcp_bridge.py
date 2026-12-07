@@ -85,6 +85,10 @@ def main():
         "mcpext_open_workspace",
         "mcpext_export_workspace",
         "mcpext_import_workspace",
+        "mcpext_clone_element",
+        "mcpext_rename_element",
+        "mcpext_export_element",
+        "mcpext_import_element",
     }
     for required in sorted(required_extension_tools):
         if required not in extension_names:
@@ -158,6 +162,27 @@ def main():
     import_workspace_required = import_workspace_schema.get("inputSchema", {}).get("required", [])
     if "zipPath" not in import_workspace_required or "targetFolder" not in import_workspace_required:
         failures.append("mcpext_import_workspace does not expose required zipPath/targetFolder")
+
+    clone_element_schema = next((tool for tool in tools if tool.get("name") == "mcpext_clone_element"), {})
+    clone_element_required = clone_element_schema.get("inputSchema", {}).get("required", [])
+    if "sourceElementName" not in clone_element_required or "newElementName" not in clone_element_required:
+        failures.append("mcpext_clone_element does not expose required sourceElementName/newElementName")
+
+    rename_element_schema = next((tool for tool in tools if tool.get("name") == "mcpext_rename_element"), {})
+    rename_element_input = rename_element_schema.get("inputSchema", {})
+    if "elementName" not in rename_element_input.get("required", []) or "newName" not in rename_element_input.get("required", []):
+        failures.append("mcpext_rename_element does not expose required elementName/newName")
+    if rename_element_schema.get("annotations", {}).get("destructiveHint") is not True:
+        failures.append("mcpext_rename_element is not marked destructive")
+
+    export_element_schema = next((tool for tool in tools if tool.get("name") == "mcpext_export_element"), {})
+    export_element_required = export_element_schema.get("inputSchema", {}).get("required", [])
+    if "elementName" not in export_element_required or "outputPath" not in export_element_required:
+        failures.append("mcpext_export_element does not expose required elementName/outputPath")
+
+    import_element_schema = next((tool for tool in tools if tool.get("name") == "mcpext_import_element"), {})
+    if "inputPath" not in import_element_schema.get("inputSchema", {}).get("required", []):
+        failures.append("mcpext_import_element does not expose required inputPath")
 
     restore_schema = next((tool for tool in tools if tool.get("name") == "mcpext_restore_backup"), {})
     if restore_schema.get("annotations", {}).get("destructiveHint") is not True:
