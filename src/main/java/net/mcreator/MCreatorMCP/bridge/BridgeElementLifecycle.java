@@ -602,11 +602,10 @@ final class BridgeElementLifecycle {
 
     private static List<String> initClassSuffixes(ModElementType<?> type) {
         if (type == ModElementType.BLOCK || type == ModElementType.PLANT)
-            return List.of("Blocks", "Items", "BlockEntities", "WoodTypes");
-        if (type == ModElementType.ITEM || type == ModElementType.TOOL || type == ModElementType.ARMOR
-                || type == ModElementType.PROJECTILE || type == ModElementType.ITEMEXTENSION)
+            return List.of("Blocks");
+        if (type == ModElementType.ITEM || type == ModElementType.TOOL)
             return List.of("Items");
-        if (type == ModElementType.LIVINGENTITY)
+        if (type == ModElementType.PROJECTILE || type == ModElementType.LIVINGENTITY)
             return List.of("Entities");
         if (type == ModElementType.SPECIALENTITY)
             return List.of("Entities", "Items");
@@ -614,27 +613,58 @@ final class BridgeElementLifecycle {
             return List.of("Attributes");
         if (type == ModElementType.FEATURE)
             return List.of("Features", "FeatureTypes");
+        if (type == ModElementType.FLUID)
+            return List.of("Fluids");
         if (type == ModElementType.GAMERULE)
             return List.of("GameRules");
+        if (type == ModElementType.GUI)
+            return List.of("Menus");
         if (type == ModElementType.KEYBIND)
             return List.of("KeyMappings");
         if (type == ModElementType.PARTICLE)
             return List.of("ParticleTypes");
-        if (type == ModElementType.TAB)
-            return List.of("Tabs");
-        if (type == ModElementType.VILLAGERPROFESSION)
-            return List.of("VillagerProfessions");
-        if (type == ModElementType.DIMENSION)
-            return List.of("Blocks", "Items");
-        if (type == ModElementType.FLUID)
-            return List.of("Fluids", "FluidTypes", "Blocks", "Items");
-        if (type == ModElementType.GUI)
-            return List.of("Menus");
         if (type == ModElementType.POTION)
             return List.of("Potions");
         if (type == ModElementType.POTIONEFFECT)
             return List.of("MobEffects");
+        if (type == ModElementType.TAB)
+            return List.of("Tabs");
+        if (type == ModElementType.VILLAGERPROFESSION)
+            return List.of("VillagerProfessions");
         return List.of();
+    }
+
+    private static List<String> exactInitClassSuffixes(GeneratableElement element) {
+        List<String> suffixes = new ArrayList<>(initClassSuffixes(element.getModElement().getType()));
+        ModElementType<?> type = element.getModElement().getType();
+        if (type == ModElementType.BLOCK && element instanceof net.mcreator.element.types.Block block) {
+            if (block.hasBlockItem)
+                suffixes.add("Items");
+            if (block.hasInventory)
+                suffixes.add("BlockEntities");
+        }
+        if (type == ModElementType.PLANT && element instanceof net.mcreator.element.types.Plant plant && plant.hasBlockItem)
+            suffixes.add("Items");
+        if (type == ModElementType.DIMENSION && element instanceof net.mcreator.element.types.Dimension dimension
+                && dimension.hasIgniter())
+            suffixes.add("Items");
+        return suffixes;
+    }
+
+    static String replaceQualifiedRegistryConstant(String content, String javaModName, String initClassSuffix,
+            String originalConstant, String duplicateConstant) {
+        Pattern constant = Pattern.compile("\\b" + Pattern.quote(javaModName + initClassSuffix) + "\\."
+                + Pattern.quote(originalConstant) + "\\b");
+        return constant.matcher(content).replaceAll(Matcher.quoteReplacement(
+                javaModName + initClassSuffix + "." + duplicateConstant));
+    }
+
+    private static String wallRegistryName(String registryName) {
+        if (registryName.endsWith("hanging_sign"))
+            return registryName.substring(0, registryName.length() - 12) + "wall_hanging_sign";
+        if (registryName.endsWith("sign"))
+            return registryName.substring(0, registryName.length() - 4) + "wall_sign";
+        return "wall_" + registryName;
     }
 
     private static Map<String, List<String>> initClassConstantSuffixes(GeneratableElement element) {
@@ -661,8 +691,13 @@ final class BridgeElementLifecycle {
                 suffixes.put("Entities", List.of("_PROJECTILE"));
             return suffixes;
         }
-        if (type == ModElementType.DIMENSION)
+        if (type == ModElementType.DIMENSION && element instanceof net.mcreator.element.types.Dimension dimension
+                && dimension.enablePortal)
             return Map.of("Blocks", List.of("_PORTAL"));
+        if (type == ModElementType.SPECIALENTITY)
+            return Map.of("BoatTypes", List.of("_TYPE"));
+        if (type == ModElementType.KEYBIND)
+            return Map.of("KeyMappings", List.of("_LASTPRESS"));
         if (type == ModElementType.FLUID && element instanceof net.mcreator.element.types.Fluid fluid) {
             Map<String, List<String>> suffixes = new LinkedHashMap<>();
             suffixes.put("FluidTypes", List.of("_TYPE"));
@@ -729,9 +764,14 @@ final class BridgeElementLifecycle {
                 if (originalFile.getName().endsWith(".java") && duplicateFile.getName().endsWith(".java")) {
                     content = replaceJavaResourceLocations(content, modid, originalRegistryName, duplicateRegistryName,
                             rewriteAssociatedBlockLoot);
-                    List<String> initializerSuffixes = initClassSuffixes(original.getModElement().getType());
+                    List<String> initializerSuffixes = exactInitClassSuffixes(original);
                     content = replaceQualifiedRegistryConstants(content, javaModName, initializerSuffixes,
                             originalRegistryNameUpper, duplicateRegistryNameUpper);
+                    if (original instanceof net.mcreator.element.types.Block originalBlock && originalBlock.isSign()) {
+                        content = replaceQualifiedRegistryConstant(content, javaModName, "Blocks",
+                                originalBlock.getWallRegistryNameUpper(),
+                                wallRegistryName(duplicateRegistryName).toUpperCase(Locale.ENGLISH));
+                    }
                     content = replaceSuffixedQualifiedRegistryConstants(content, javaModName,
                             initClassConstantSuffixes(original), originalRegistryNameUpper,
                             duplicateRegistryNameUpper);
