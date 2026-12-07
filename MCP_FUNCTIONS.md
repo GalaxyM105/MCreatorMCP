@@ -45,7 +45,7 @@ These tools are registered into MCreator's built-in MCP server (default `http://
 **Parameters:**
 No parameters.
 
-**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with the `mcreator20263_compat` workspace selected — **Result:** built-in MCP exposed 26 total tools, exactly one extension tool, no legacy camelCase duplicates, and the tool returned `workspaceSelected=true`, workspace name `MCreator 2026.3 Compatibility`, modid `compat20263`, and element count `1`
+**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 26 total tools, exactly one extension tool, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
 
 ---
 
