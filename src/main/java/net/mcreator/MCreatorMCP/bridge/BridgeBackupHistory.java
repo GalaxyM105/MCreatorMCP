@@ -102,17 +102,15 @@ final class BridgeBackupHistory {
 
     static Map<String, Object> compareElementVersions(Workspace workspace, String elementName,
             String version1, String version2) throws IOException, InterruptedException {
-        if (elementName == null || elementName.isBlank()) {
-            throw new IllegalArgumentException("elementName must not be empty");
-        }
+        validateElementName(elementName);
         HistoryManager history = availableHistory(workspace);
         List<HistoryCheckpoint> checkpoints = checkpoints(history);
         VersionTarget firstTarget = resolveVersion(checkpoints, version1, true);
         VersionTarget secondTarget = resolveVersion(checkpoints, version2, false);
         ElementSnapshot first = readElementSnapshot(workspace, firstTarget, elementName);
         ElementSnapshot second = readElementSnapshot(workspace, secondTarget, elementName);
-        if (first.isEmpty()) throw new IllegalArgumentException("Element not found in version1: " + elementName);
-        if (second.isEmpty()) throw new IllegalArgumentException("Element not found in version2: " + elementName);
+        if (first.metadata() == null) throw new IllegalArgumentException("Element not found in version1: " + elementName);
+        if (second.metadata() == null) throw new IllegalArgumentException("Element not found in version2: " + elementName);
 
         List<String> differences = new ArrayList<>();
         diff(first.metadata(), second.metadata(), "/workspaceMetadata", differences);
@@ -206,7 +204,7 @@ final class BridgeBackupHistory {
             throws IOException {
         if (target.current()) {
             JsonNode workspaceJson = MAPPER.readTree(workspace.getFileManager().getWorkspaceFile());
-            File definitionFile = new File(workspace.getWorkspaceFolder(), "elements/" + elementName + ".mod.json");
+            File definitionFile = elementDefinitionFile(workspace, elementName);
             JsonNode definition = definitionFile.isFile() ? definitionRoot(MAPPER.readTree(definitionFile)) : null;
             return new ElementSnapshot(findElement(workspaceJson, elementName), definition);
         }
@@ -215,6 +213,25 @@ final class BridgeBackupHistory {
         JsonNode workspaceJson = readGitJson(workspace, target.hash(), workspaceFileName);
         JsonNode definition = definitionRoot(readGitJson(workspace, target.hash(), "elements/" + elementName + ".mod.json"));
         return new ElementSnapshot(findElement(workspaceJson, elementName), definition);
+    }
+
+    private static void validateElementName(String elementName) {
+        if (elementName == null || elementName.isBlank()) {
+            throw new IllegalArgumentException("elementName must not be empty");
+        }
+        if (elementName.indexOf('/') >= 0 || elementName.indexOf('\\') >= 0 || elementName.indexOf('\0') >= 0) {
+            throw new IllegalArgumentException("elementName must be a plain mod element name");
+        }
+    }
+
+    private static File elementDefinitionFile(Workspace workspace, String elementName) throws IOException {
+        File elementsDirectory = new File(workspace.getWorkspaceFolder(), "elements");
+        File root = elementsDirectory.getCanonicalFile();
+        File definitionFile = new File(elementsDirectory, elementName + ".mod.json").getCanonicalFile();
+        if (!definitionFile.getPath().startsWith(root.getPath() + File.separator)) {
+            throw new IllegalArgumentException("elementName must resolve inside the workspace elements folder");
+        }
+        return definitionFile;
     }
 
     private static JsonNode definitionRoot(JsonNode elementFile) {
@@ -263,9 +280,6 @@ final class BridgeBackupHistory {
     }
 
     private record ElementSnapshot(JsonNode metadata, JsonNode definition) {
-        boolean isEmpty() {
-            return metadata == null && definition == null;
-        }
     }
 
     private static void runOnEdt(Runnable runnable) throws InvocationTargetException, InterruptedException {
