@@ -55,7 +55,7 @@ class BridgeElementLifecycleTest {
                 duplicateGenerated, "stone", "dirt");
 
         String input = "ResourceLocation.fromNamespaceAndPath(modid, \"stone\") type(ResourceLocation.parse(\"stone_slots\"));\n message(\"stone\") word stone";
-        assertEquals("ResourceLocation.fromNamespaceAndPath(modid, \"dirt\") type(ResourceLocation.parse(\"dirt_slots\"));\n message(\"stone\") word stone",
+        assertEquals("ResourceLocation.fromNamespaceAndPath(modid, \"dirt\") type(ResourceLocation.parse(\"stone_slots\"));\n message(\"stone\") word stone",
                 BridgeElementLifecycle.replaceQuotedIdentifierLiterals(input, replacements));
     }
 
@@ -195,5 +195,13 @@ class BridgeElementLifecycleTest {
                         + "        Compat20263Mod.MODID, \"dirt\");",
                 BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
                         java.util.Map.of("\"stone\"", "\"dirt\"")));
+    }
+
+
+    @Test
+    void singleArgumentParseIdentifiersRemainVanillaReferences() {
+        String content = "var id = Identifier.parse(\"stone\");";
+        assertEquals(content, BridgeElementLifecycle.replaceQuotedIdentifierLiterals(content,
+                java.util.Map.of("\"stone\"", "\"dirt\"")));
     }
 }

@@ -550,7 +550,7 @@ final class BridgeElementLifecycle {
     private static boolean isVanillaNamespaceContext(String content, int stringLiteralStart) {
         String prefix = resourceStatementPrefix(content, stringLiteralStart);
         return prefix.contains("DEFAULT_NAMESPACE") || prefix.contains("withDefaultNamespace")
-                || prefix.contains("\"minecraft\"");
+                || prefix.contains("\"minecraft\"") || prefix.contains(".parse(");
     }
 
     private static String resourceStatementPrefix(String content, int stringLiteralStart) {
