@@ -1,11 +1,13 @@
 package net.mcreator.MCreatorMCP;
 
+import net.mcreator.MCreatorMCP.bridge.ExtensionInfoTool;
 import net.mcreator.MCreatorMCP.mcp.McpServer;
 import net.mcreator.MCreatorMCP.mcp.McpHttpTransport;
 import net.mcreator.MCreatorMCP.mcp.McpStdioTransport;
 import net.mcreator.plugin.JavaPlugin;
 import net.mcreator.plugin.Plugin;
 import net.mcreator.plugin.events.ApplicationLoadedEvent;
+import net.mcreator.plugin.events.MCreatorMcpLoadedEvent;
 import net.mcreator.plugin.events.workspace.MCreatorLoadedEvent;
 import net.mcreator.ui.MCreatorApplication;
 import net.mcreator.ui.action.BasicAction;
@@ -49,6 +51,12 @@ public class MCreatorMCP extends JavaPlugin {
             mcpServer.setMCreatorApplication(event.getMCreatorApplication());
             startNoWorkspaceMCPServer();
         }));
+
+        addListener(MCreatorMcpLoadedEvent.class, event -> {
+            event.registerTool(new ExtensionInfoTool(event.getMCreatorMcp().currentMCreator(),
+                    plugin.getInfo().getVersion(), () -> currentHttpPort));
+            LOG.info("Registered MCreatorMCP Extension tools with built-in MCP");
+        });
 
         addListener(MCreatorLoadedEvent.class, event -> SwingUtilities.invokeLater(() -> {
             // Start MCP server

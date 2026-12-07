@@ -952,3 +952,19 @@ Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; fea
 | Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_security_foundation_final.json python3 -u scripts/mcp_test.py matrix` | PASS; 123 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 184 tools; exact per-tool parity with `/tmp/mcp_matrix_results_provenance_docs.json` |
 | Diagnostics | `diagnoseBuildErrors` on clean compatibility workspace `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat` | PASS; `errorCount=0`, `errors=[]` (`/tmp/security-foundation-diagnostics-report.json`) |
 | Visual proof | N/A | Network/security/documentation migration foundation only; no Minecraft rendering, generated mod content, or visual behavior changed |
+
+## Phase 28 — Minimal Built-in MCP Bridge (2026-12-07 UTC)
+
+Environment: MCreator 2026.3.49611 at `/home/ubuntu/repos/mcreator-current`; feature branch `devin/1796619397-builtin-mcp-bridge`; verification workspaces `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat` and the isolated matrix workspace. No Minecraft mod/runtime visual behavior changed.
+
+| Check | Method | Result |
+|-------|--------|--------|
+| Unit tests/build | `./gradlew test jar --console=plain` | PASS; `BUILD SUCCESSFUL`; bridge metadata unit test passes; only pre-existing Gradle deprecation/compile-note classes appeared (`/tmp/builtin-bridge-build3.log`) |
+| Plugin load | install final ZIP into `/home/ubuntu/repos/mcreator-current/plugins` and restart MCreator on GPU `:0` | PASS; launcher reported MCreator started and plugin healthy; legacy endpoint remained available |
+| Built-in bridge enabled | `python3 scripts/test_builtin_mcp_bridge.py --require-workspace` | PASS; built-in MCP exposed 26 total tools, exactly one `mcpext_` extension tool (`mcpext_extension_info`), no legacy duplicate tools, and invocation returned `workspaceSelected=true` with live workspace metadata (`/tmp/builtin-bridge-script-final-proof.txt`) |
+| Built-in MCP disabled mode | set `core.integrations.mcpEnable=false`, restart, then restore `true` | PASS; built-in port was unavailable as expected, legacy plugin endpoint stayed healthy, and re-enabling restored built-in MCP (`/tmp/builtin-bridge-disabled-proof.txt`) |
+| Full matrix regression | `MCP_OUT=/tmp/mcp_matrix_results_builtin_bridge_final.json python3 -u scripts/mcp_test.py matrix` | PASS; 123 ok, 59 expected validation/prerequisite errors, 2 intentional skips, 0 exceptions across all 184 legacy tools; exact per-tool parity with `/tmp/mcp_matrix_results_security_foundation_final.json` (`/tmp/builtin-bridge-matrix-compare.txt`) |
+| Diagnostics | `diagnoseBuildErrors` and `generateTestReport` on clean compatibility workspace | PASS; diagnostics `errorCount=0`, `errors=[]`; report had `jarExists=true` and only pre-existing vanilla/offline-mode warnings (`/tmp/builtin-bridge-clean-diagnostics.txt`) |
+| Visual proof | N/A | MCP integration infrastructure only; no Minecraft rendering, generated mod content, or visual behavior changed |
+
+Note: two cold-start matrix attempts failed before tool execution because MCreator's generator cache was still empty (`Unknown generator 'neoforge-26.3'. Available:`). Opening the compatibility workspace first loaded generator metadata and the final matrix then completed. At matrix completion, workspace restoration timed out even though all 184 results had been collected; manual `openWorkspace` immediately rebound to the already-open compatibility workspace. This is the previously observed harness/UI friction, not a bridge regression.

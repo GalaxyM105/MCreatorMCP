@@ -2,7 +2,8 @@
 
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
-- **Total tools:** 184
+- **Legacy endpoint tools:** 184
+- **Built-in MCP extension tools:** 1 (`mcpext_extension_info`)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -30,6 +31,21 @@ This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by
 - [Publishing](#publishing)
 - [Datapack-Only Worldgen](#datapack-only-worldgen)
 - [Log Streaming & Build Diagnostics](#log-streaming--build-diagnostics)
+
+---
+
+## Built-in MCreator MCP Extension Tools
+
+These tools are registered into MCreator's built-in MCP server (default `http://localhost:3025/mcp`) through upstream `MCreatorMcpLoadedEvent`. They are intentionally prefixed with `mcpext_` and are not legacy-endpoint duplicates.
+
+### `mcpext_extension_info`
+
+**Description:** Report MCreatorMCP Extension bridge status, extension metadata, and whether a workspace is currently selected for built-in MCP use
+
+**Parameters:**
+No parameters.
+
+**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 26 total tools, exactly one extension tool, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
 
 ---
 

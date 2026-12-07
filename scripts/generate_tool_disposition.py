@@ -145,8 +145,14 @@ def parse_catalog() -> list[dict[str, str]]:
     descriptions: dict[str, str] = {}
     for line in text.splitlines():
         section_match = re.match(r"## (.+)", line)
-        if section_match and section_match.group(1) != "Table of Contents":
-            section = section_match.group(1)
+        if section_match:
+            candidate = section_match.group(1)
+            # The disposition matrix is the migration baseline for legacy-endpoint tools.
+            # Built-in extension tools are already bridged and must not enter that baseline.
+            if candidate == "Table of Contents" or candidate.startswith("Built-in MCreator MCP"):
+                section = None
+                continue
+            section = candidate
             sections.setdefault(section, [])
         tool_match = re.match(r"### `([^`]+)`", line)
         if tool_match and section:

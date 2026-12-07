@@ -16,13 +16,14 @@ AI/editor client
 
 The launcher is optional. Use it when MCreator is not already running; once the plugin is healthy it forwards ordinary MCP calls to `:5175`. Both launcher and plugin HTTP endpoints are local automation interfaces: they bind to loopback by default, omit wildcard CORS permission headers, and reject non-local browser `Origin` values so a hostile website cannot drive the unauthenticated local API through a browser.
 
-The long-term migration direction is to register only non-duplicate extension capabilities into MCreator's built-in MCP server. The per-tool baseline is generated in `docs/mcp-tool-disposition.json` and summarized in `docs/MCP_TOOL_DISPOSITION.md`.
+The long-term migration direction is to register only non-duplicate extension capabilities into MCreator's built-in MCP server. The first bridge is active: `MCreatorMCP` listens for upstream `MCreatorMcpLoadedEvent` and registers `mcpext_extension_info` into the built-in server. Extension tools use the `mcpext_` prefix, while legacy camelCase duplicates are not registered into built-in MCP. The per-tool baseline is generated in `docs/mcp-tool-disposition.json` and summarized in `docs/MCP_TOOL_DISPOSITION.md`.
 
 ## Core Java components
 
 | Component | Responsibility |
 |---|---|
-| `MCreatorMCP` | MCreator plugin entry point. Starts/stops transports at application/workspace lifecycle events and keeps workspace-opening calls available before a workspace exists. |
+| `MCreatorMCP` | MCreator plugin entry point. Starts/stops transports at application/workspace lifecycle events, keeps workspace-opening calls available before a workspace exists, and registers extension tools when upstream raises `MCreatorMcpLoadedEvent`. |
+| `bridge/ExtensionInfoTool` | Typed read-only proof-of-bridge tool exposed as `mcpext_extension_info` through MCreator's built-in MCP endpoint. |
 | `mcp/McpServer` | Minimal MCP protocol implementation: initialize handshake, `tools/list`, `tools/call`, resources, errors, and tool registry. |
 | `mcp/McpHttpTransport` / `McpStdioTransport` | Network/stdio transport adapters. They deliver JSON-RPC messages but do not implement workspace behavior. |
 | `MCPToolsService` | Central workspace, element, texture/model import, build, and regeneration tools. Creates the specialized service instances. |
