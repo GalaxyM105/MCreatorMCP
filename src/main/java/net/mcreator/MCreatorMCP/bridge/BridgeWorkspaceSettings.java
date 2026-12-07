@@ -5,6 +5,7 @@ import net.mcreator.plugin.modapis.ModAPIManager;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.action.impl.workspace.WorkspaceSettingsAction;
 import net.mcreator.workspace.Workspace;
+import net.mcreator.workspace.elements.ModElement;
 import net.mcreator.workspace.settings.WorkspaceSettings;
 import net.mcreator.workspace.settings.WorkspaceSettingsChange;
 
@@ -103,6 +104,10 @@ final class BridgeWorkspaceSettings {
             List<String> changedFields = changedFields(oldSettings, newSettings);
             boolean changed = !changedFields.isEmpty();
             WorkspaceSettingsChange change = new WorkspaceSettingsChange(newSettings, oldSettings);
+            if (changed && change.refactorNeeded() && workspace.getModElements().stream().anyMatch(ModElement::isCodeLocked)) {
+                throw new IllegalStateException(
+                        "Workspace contains code-locked elements; unlock them before changing packages or MCreator API dependencies");
+            }
             if (changed) {
                 workspace.getHistoryManager().checkpoint("settings_changed");
                 workspace.setWorkspaceSettings(newSettings);
