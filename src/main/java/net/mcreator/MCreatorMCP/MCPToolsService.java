@@ -567,7 +567,7 @@ public class MCPToolsService {
             if (mcreatorFile.exists()) {
                 selected = mcreatorFile;
             } else {
-                File[] candidates = selected.listFiles((dir, name) -> name.endsWith(".mcreator"));
+                File[] candidates = selected.listFiles((dir, name) -> name.endsWith(".mcreator") && new File(dir, name).isFile());
                 if (candidates != null && candidates.length > 0) {
                     selected = candidates[0];
                 }

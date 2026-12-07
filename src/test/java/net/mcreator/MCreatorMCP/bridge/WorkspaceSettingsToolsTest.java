@@ -44,4 +44,23 @@ class WorkspaceSettingsToolsTest {
         assertEquals(Boolean.FALSE, plugins.getAnnotations().destructiveHint());
         assertEquals(Boolean.FALSE, workspaces.getAnnotations().destructiveHint());
     }
+    @Test
+    void generatorMetadataToolExposesReadOnlyMetadata() {
+        ListGeneratorsTool tool = new ListGeneratorsTool();
+        assertEquals("mcpext_list_generators", tool.getName());
+        assertEquals(Boolean.TRUE, tool.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, tool.getAnnotations().destructiveHint());
+    }
+
+    @Test
+    void workspaceLifecycleToolsExposeMutatingNonDestructiveMetadata() {
+        CreateWorkspaceTool create = new CreateWorkspaceTool(() -> null, () -> null);
+        OpenWorkspaceTool open = new OpenWorkspaceTool(() -> null, () -> null);
+        assertEquals("mcpext_create_workspace", create.getName());
+        assertEquals("mcpext_open_workspace", open.getName());
+        assertEquals(Boolean.FALSE, create.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, open.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, create.getAnnotations().destructiveHint());
+        assertEquals(Boolean.FALSE, open.getAnnotations().destructiveHint());
+    }
 }

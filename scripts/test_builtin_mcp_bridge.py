@@ -80,6 +80,9 @@ def main():
         "mcpext_disable_mod_api",
         "mcpext_list_installed_plugins",
         "mcpext_list_recent_workspaces",
+        "mcpext_list_generators",
+        "mcpext_create_workspace",
+        "mcpext_open_workspace",
     }
     for required in sorted(required_extension_tools):
         if required not in extension_names:
@@ -128,6 +131,22 @@ def main():
     plugins_schema = next((tool for tool in tools if tool.get("name") == "mcpext_list_installed_plugins"), {})
     if plugins_schema.get("annotations", {}).get("readOnlyHint") is not True:
         failures.append("mcpext_list_installed_plugins is not marked read-only")
+
+    generators_schema = next((tool for tool in tools if tool.get("name") == "mcpext_list_generators"), {})
+    if generators_schema.get("annotations", {}).get("readOnlyHint") is not True:
+        failures.append("mcpext_list_generators is not marked read-only")
+
+    create_workspace_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_workspace"), {})
+    create_workspace_required = create_workspace_schema.get("inputSchema", {}).get("required", [])
+    if "workspaceFolder" not in create_workspace_required or "modid" not in create_workspace_required:
+        failures.append("mcpext_create_workspace does not expose required workspaceFolder/modid")
+
+    open_workspace_schema = next((tool for tool in tools if tool.get("name") == "mcpext_open_workspace"), {})
+    open_workspace_input = open_workspace_schema.get("inputSchema", {})
+    if "workspacePath" not in open_workspace_input.get("required", []):
+        failures.append("mcpext_open_workspace does not expose required workspacePath")
+    if "focus" in open_workspace_input.get("properties", {}):
+        failures.append("mcpext_open_workspace exposes unsupported focus option")
 
     restore_schema = next((tool for tool in tools if tool.get("name") == "mcpext_restore_backup"), {})
     if restore_schema.get("annotations", {}).get("destructiveHint") is not True:
