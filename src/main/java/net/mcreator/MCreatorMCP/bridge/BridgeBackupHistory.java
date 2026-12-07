@@ -33,10 +33,20 @@ final class BridgeBackupHistory {
         waitForIdle(history);
         String cleanName = backupName == null || backupName.isBlank()
                 ? "mcp-backup-" + System.currentTimeMillis() : backupName.trim();
+        List<HistoryCheckpoint> before = checkpoints(history);
         history.importantCheckpoint("MCP backup: " + cleanName);
+        List<HistoryCheckpoint> after = checkpoints(history);
+        String beforeHead = before.isEmpty() ? "" : before.getFirst().hash();
+        String afterHead = after.isEmpty() ? "" : after.getFirst().hash();
+        boolean created = !afterHead.isEmpty() && !afterHead.equals(beforeHead);
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("created", true);
+        result.put("created", created);
+        result.put("noChanges", !created);
         result.put("backupName", cleanName);
+        if (created) {
+            result.put("checkpointName", after.getFirst().name());
+            result.put("hash", afterHead);
+        }
         return result;
     }
 
