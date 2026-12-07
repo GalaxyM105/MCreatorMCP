@@ -483,8 +483,10 @@ final class BridgeBatchLifecycle {
     }
 
     private static List<ModElement> resolveSearchTargets(MCreator mcreator, @Nullable List<String> elementNames) {
-        if (elementNames == null || elementNames.isEmpty())
+        if (elementNames == null)
             return new ArrayList<>(mcreator.getWorkspace().getModElements());
+        if (elementNames.isEmpty())
+            return List.of();
         LinkedHashSet<String> uniqueNames = new LinkedHashSet<>();
         for (String elementName : elementNames) {
             if (elementName == null || elementName.isBlank())
