@@ -21,6 +21,7 @@ public class CreateInteractiveGuiTool extends MCreatorMcpTool<CreateInteractiveG
         @Nullable public String text;
         @Nullable public Integer x;
         @Nullable public Integer y;
+        @Nullable public String anchor;
         @SchemaDescription("Optional quick label color as #RRGGBB, #AARRGGBB, 0xRRGGBB, or integer RGB")
         @Nullable public String color;
         @Nullable public Boolean shadow;
@@ -84,7 +85,7 @@ public class CreateInteractiveGuiTool extends MCreatorMcpTool<CreateInteractiveG
     @Override protected CompletableFuture<ToolResult> call(MCreator mcreator, Args input) {
         try {
             Map<String, Object> result = BridgeGuiCreation.createInteractiveGui(mcreator, input.elementName, input.text,
-                    input.x, input.y, input.color, input.shadow, input.center, input.labels, input.images, input.buttons,
+                    input.x, input.y, input.anchor, input.color, input.shadow, input.center, input.labels, input.images, input.buttons,
                     input.imageButtons, input.inputSlots, input.outputSlots, input.textFields, input.checkboxes,
                     input.width, input.height, input.type, input.renderBgLayer, input.doesPauseGame,
                     input.inventoryOffsetX, input.inventoryOffsetY, input.onOpen, input.onTick, input.onClosed);

@@ -176,7 +176,7 @@ final class BridgeGuiCreation {
     }
 
     static Map<String, Object> createInteractiveGui(MCreator mcreator, String elementNameInput, @Nullable String quickText,
-            @Nullable Integer quickX, @Nullable Integer quickY, @Nullable String quickColor,
+            @Nullable Integer quickX, @Nullable Integer quickY, @Nullable String quickAnchor, @Nullable String quickColor,
             @Nullable Boolean quickShadow, @Nullable Boolean quickCenter, @Nullable List<LabelSpec> labels,
             @Nullable List<ImageSpec> images, @Nullable List<ButtonSpec> buttons,
             @Nullable List<ImageButtonSpec> imageButtons, @Nullable List<InputSlotSpec> inputSlots,
@@ -195,6 +195,7 @@ final class BridgeGuiCreation {
             quick.text = quickText != null ? quickText : elementName;
             quick.x = quickX;
             quick.y = quickY;
+            quick.anchor = quickAnchor;
             quick.color = quickColor;
             quick.shadow = quickShadow;
             quick.center = quickCenter == null ? Boolean.TRUE : quickCenter;
