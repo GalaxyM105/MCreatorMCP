@@ -595,16 +595,52 @@ final class BridgeGuiCreation {
         if (nameOnly.equalsIgnoreCase("air"))
             return "";
         ModElement modElement = workspace.getModElementByName(nameOnly);
+        if (modElement == null) {
+            String camel = toCamelCase(nameOnly);
+            modElement = workspace.getModElementByName(camel);
+            if (modElement == null)
+                modElement = workspace.getModElementByName(toCamelCase(raw.replace('_', ' ')));
+        }
         if (modElement != null)
             return "CUSTOM:" + modElement.getName();
-        String upper = nameOnly.toUpperCase(Locale.ROOT).replace('.', '_');
+        String path = raw.contains(":") ? raw.substring(raw.indexOf(':') + 1) : raw;
+        String upper = path.toUpperCase(Locale.ROOT).replace('.', '_');
         if (blocksitems != null) {
             if (blocksitems.containsKey("Items." + upper))
                 return "Items." + upper;
             if (blocksitems.containsKey("Blocks." + upper))
                 return "Blocks." + upper;
+            for (String prefix : List.of("Items.", "Blocks.")) {
+                for (Map.Entry<String, DataListEntry> entry : blocksitems.entrySet()) {
+                    String key = entry.getKey();
+                    if (!key.startsWith(prefix))
+                        continue;
+                    DataListEntry dataListEntry = entry.getValue();
+                    String readable = dataListEntry.getReadableName() == null ? ""
+                            : dataListEntry.getReadableName().toLowerCase(Locale.ROOT).replace(' ', '_');
+                    if (path.equalsIgnoreCase(dataListEntry.getName()) || path.equalsIgnoreCase(readable)
+                            || path.equalsIgnoreCase(key.substring(prefix.length())))
+                        return key;
+                }
+            }
         }
         return raw;
+    }
+
+    private static String toCamelCase(String value) {
+        if (value == null || value.isEmpty())
+            return value;
+        StringBuilder result = new StringBuilder();
+        boolean capitalize = true;
+        for (char c : value.toCharArray()) {
+            if (c == '_' || c == ' ' || c == '-') {
+                capitalize = true;
+            } else {
+                result.append(capitalize ? Character.toUpperCase(c) : c);
+                capitalize = false;
+            }
+        }
+        return result.toString();
     }
 
     private static final class ComponentNameAllocator {
