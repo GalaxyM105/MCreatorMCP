@@ -68,4 +68,14 @@ class ExportPackagingToolsTest {
                 "quilt_loader", "quilt-loader", "quilt.loader", "loader"));
     }
 
+    @Test
+    void resourcePackGeneratorVersionCompatibilityHandlesWildcardFamilies() {
+        assertTrue(BridgeExportPackaging.compatibleMinecraftVersion("26.3.x", "26.3"));
+        assertTrue(BridgeExportPackaging.compatibleMinecraftVersion("1.21.x", "1.21.1"));
+        assertTrue(BridgeExportPackaging.compatibleMinecraftVersion("26.3", "26.3"));
+        assertFalse(BridgeExportPackaging.compatibleMinecraftVersion("26.3.x", "1.21.1"));
+        assertFalse(BridgeExportPackaging.compatibleMinecraftVersion("26.3.x", "26.30"));
+        assertFalse(BridgeExportPackaging.compatibleMinecraftVersion("", "26.3"));
+    }
+
 }

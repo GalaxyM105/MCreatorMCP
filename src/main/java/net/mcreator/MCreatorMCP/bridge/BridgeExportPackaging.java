@@ -361,8 +361,8 @@ final class BridgeExportPackaging {
                 candidate = configuration;
                 break;
             }
-            if (candidate == null
-                    && equalNonBlank(configuration.getGeneratorMinecraftVersion(), current.getGeneratorMinecraftVersion()))
+            if (candidate == null && compatibleMinecraftVersion(configuration.getGeneratorMinecraftVersion(),
+                    current.getGeneratorMinecraftVersion()))
                 candidate = configuration;
         }
         if (candidate == null)
@@ -386,6 +386,21 @@ final class BridgeExportPackaging {
             throw new IllegalStateException("Failed to render resource-pack metadata from "
                     + candidate.getGeneratorName() + ": " + e.getMessage(), e);
         }
+    }
+
+    static boolean compatibleMinecraftVersion(String resourcepackVersion, String modVersion) {
+        if (resourcepackVersion == null || resourcepackVersion.isBlank() || modVersion == null || modVersion.isBlank())
+            return false;
+        if (resourcepackVersion.equals(modVersion)) return true;
+        if (resourcepackVersion.endsWith(".x")) {
+            String prefix = resourcepackVersion.substring(0, resourcepackVersion.length() - 2);
+            if (modVersion.equals(prefix) || modVersion.startsWith(prefix + ".")) return true;
+        }
+        if (modVersion.endsWith(".x")) {
+            String prefix = modVersion.substring(0, modVersion.length() - 2);
+            return resourcepackVersion.equals(prefix) || resourcepackVersion.startsWith(prefix + ".");
+        }
+        return false;
     }
 
     private static boolean equalNonBlank(String left, String right) {
