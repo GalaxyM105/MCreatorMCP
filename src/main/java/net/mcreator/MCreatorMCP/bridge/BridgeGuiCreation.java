@@ -22,6 +22,7 @@ import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.java.JavaConventions;
 import net.mcreator.minecraft.DataListEntry;
 import net.mcreator.minecraft.DataListLoader;
+import net.mcreator.minecraft.MCItem;
 import net.mcreator.element.parts.MItemBlock;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.mcp.tools.utils.ModElementNameValidation;
@@ -728,18 +729,40 @@ final class BridgeGuiCreation {
         return key;
     }
 
-    private static String canonicalCustomReference(Workspace workspace, String elementName, String field, String raw) {
-        ModElement modElement = findModElementAlias(workspace, elementName);
-        if (modElement == null)
-            throw new IllegalArgumentException(field + " references missing custom element: " + raw);
-        if (!isItemOrBlockElement(modElement))
-            throw new IllegalArgumentException(field + " custom reference is not an item or block element: " + raw);
-        return "CUSTOM:" + modElement.getName();
+    private static boolean isItemOrBlockElement(ModElement modElement) {
+        String bareReference = "CUSTOM:" + modElement.getName();
+        return modElement.getMCItems().stream().anyMatch(mcItem -> bareReference.equalsIgnoreCase(mcItem.getName())
+                && ("item".equals(mcItem.getType()) || "block".equals(mcItem.getType())));
     }
 
-    private static boolean isItemOrBlockElement(ModElement modElement) {
-        return modElement.getMCItems().stream()
-                .anyMatch(mcItem -> "item".equals(mcItem.getType()) || "block".equals(mcItem.getType()));
+    private static String canonicalCustomReference(Workspace workspace, String elementName, String field, String raw) {
+        String elementPart = elementName;
+        String suffix = null;
+        int suffixSeparator = elementName.indexOf('.');
+        if (suffixSeparator >= 0) {
+            elementPart = elementName.substring(0, suffixSeparator);
+            suffix = elementName.substring(suffixSeparator + 1);
+            if (suffix.isEmpty())
+                throw new IllegalArgumentException(field + " has an empty custom item suffix: " + raw);
+        }
+        ModElement modElement = findModElementAlias(workspace, elementPart);
+        if (modElement == null)
+            throw new IllegalArgumentException(field + " references missing custom element: " + raw);
+        String wanted = "CUSTOM:" + modElement.getName() + (suffix == null ? "" : "." + suffix);
+        boolean matchedWrongType = false;
+        for (MCItem mcItem : modElement.getMCItems()) {
+            if (!wanted.equalsIgnoreCase(mcItem.getName()))
+                continue;
+            if ("item".equals(mcItem.getType()) || "block".equals(mcItem.getType()))
+                return mcItem.getName();
+            matchedWrongType = true;
+        }
+        if (matchedWrongType)
+            throw new IllegalArgumentException(field + " custom reference has no item form: " + raw
+                    + "; choose an item, an item-form block, or a TAG reference");
+        if (suffix != null)
+            throw new IllegalArgumentException(field + " references missing custom item suffix: " + raw);
+        throw new IllegalArgumentException(field + " custom reference is not an item or block element: " + raw);
     }
 
     @Nullable private static ModElement findModElementAlias(Workspace workspace, String name) {
