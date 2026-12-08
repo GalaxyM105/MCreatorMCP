@@ -202,14 +202,26 @@ final class BridgeDiagnostics {
     private static void scanBlocklyXml(String xml, Map<String, ToolboxBlock> blockDefinitions,
             BlocklyReferenceScan scan) {
         try {
-            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-            factory.setXIncludeAware(false);
-            factory.setExpandEntityReferences(false);
-            Document document = factory.newDocumentBuilder().parse(new InputSource(new StringReader(xml)));
-            scanBlocklyNode(document.getDocumentElement(), blockDefinitions, scan);
+            scanBlocklyNode(parseBlocklyXml(xml).getDocumentElement(), blockDefinitions, scan);
         } catch (Exception ignored) {
-            // Invalid XML is already a workspace problem and is handled separately by validation.
+            // Invalid XML is reported as malformed by validateGeneratableElement.
+        }
+    }
+
+    private static Document parseBlocklyXml(String xml) throws Exception {
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        factory.setXIncludeAware(false);
+        factory.setExpandEntityReferences(false);
+        return factory.newDocumentBuilder().parse(new InputSource(new StringReader(xml)));
+    }
+
+    private static boolean isWellFormedBlocklyXml(String xml) {
+        try {
+            parseBlocklyXml(xml);
+            return true;
+        } catch (Exception e) {
+            return false;
         }
     }
 
@@ -314,6 +326,10 @@ final class BridgeDiagnostics {
             field.setAccessible(true);
             try {
                 Object value = field.get(generatable);
+                if (field.isAnnotationPresent(BlocklyXML.class) && value instanceof String xml && !xml.isBlank()
+                        && !isWellFormedBlocklyXml(xml)) {
+                    warnings.add(element.getName() + ": malformed Blockly XML in " + field.getName());
+                }
                 if (value instanceof TextureHolder textureHolder) {
                     if (!textureExists(textureHolder) && textureHolder.toString() != null
                             && !textureHolder.toString().isEmpty()) {
