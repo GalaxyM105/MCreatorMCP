@@ -1,0 +1,297 @@
+package net.mcreator.MCreatorMCP.bridge;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import net.mcreator.generator.GeneratorConfiguration;
+import net.mcreator.generator.GeneratorFlavor;
+import net.mcreator.generator.GeneratorUtils;
+import net.mcreator.workspace.Workspace;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+final class BridgeExportPackaging {
+
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final Set<String> MODRINTH_LOADERS = Set.of("forge", "neoforge", "fabric", "quilt");
+
+    private BridgeExportPackaging() {
+    }
+
+    static Map<String, Object> exportResourcePack(Workspace workspace, String outputPathValue, boolean overwrite)
+            throws IOException {
+        File output = validateArchiveOutput(workspace, outputPathValue, ".zip", overwrite);
+        GeneratorConfiguration configuration = workspace.getGeneratorConfiguration();
+        GeneratorFlavor flavor = configuration.getGeneratorFlavor();
+        File resourceRoot = GeneratorUtils.getResourceRoot(workspace, configuration);
+        requireDirectory(resourceRoot, "resource pack source");
+
+        Predicate<Path> include;
+        String format;
+        if (flavor == GeneratorFlavor.ADDON) {
+            requireFile(new File(resourceRoot, "manifest.json"), "Bedrock resource-pack manifest");
+            include = path -> true;
+            format = "bedrock-resource-pack";
+        } else if (flavor == GeneratorFlavor.RESOURCEPACK) {
+            requireFile(new File(resourceRoot, "pack.mcmeta"), "Java resource-pack metadata");
+            include = path -> true;
+            format = "java-resource-pack";
+        } else {
+            requireFile(new File(resourceRoot, "pack.mcmeta"), "Java resource-pack metadata");
+            include = path -> {
+                String relative = resourceRoot.toPath().relativize(path).toString().replace(File.separatorChar, '/');
+                return relative.equals("pack.mcmeta") || relative.equals("pack.png") || relative.startsWith("assets/");
+            };
+            format = "java-resource-pack";
+        }
+
+        int entryCount = writeZipAtomically(resourceRoot.toPath(), include, output.toPath(), overwrite);
+        if (entryCount == 0)
+            throw new IllegalStateException("No generated resource-pack files were found; regenerate the workspace first");
+
+        Map<String, Object> result = baseResult(output, format, entryCount);
+        result.put("sourceRoot", resourceRoot.getAbsolutePath());
+        return result;
+    }
+
+    static Map<String, Object> exportBehaviorPack(Workspace workspace, String outputPathValue, boolean overwrite)
+            throws IOException {
+        File output = validateArchiveOutput(workspace, outputPathValue, ".zip", overwrite);
+        GeneratorConfiguration configuration = workspace.getGeneratorConfiguration();
+        GeneratorFlavor flavor = configuration.getGeneratorFlavor();
+        File behaviorRoot;
+        Predicate<Path> include;
+        String format;
+        if (flavor == GeneratorFlavor.ADDON) {
+            behaviorRoot = GeneratorUtils.getSourceRoot(workspace, configuration);
+            requireDirectory(behaviorRoot, "Bedrock behavior-pack source");
+            requireFile(new File(behaviorRoot, "manifest.json"), "Bedrock behavior-pack manifest");
+            include = path -> true;
+            format = "bedrock-behavior-pack";
+        } else {
+            behaviorRoot = GeneratorUtils.getResourceRoot(workspace, configuration);
+            requireDirectory(behaviorRoot, "Java data-pack source");
+            requireFile(new File(behaviorRoot, "pack.mcmeta"), "Java data-pack metadata");
+            File dataRoot = new File(behaviorRoot, "data");
+            requireDirectory(dataRoot, "generated data resources");
+            include = path -> {
+                String relative = behaviorRoot.toPath().relativize(path).toString().replace(File.separatorChar, '/');
+                return relative.equals("pack.mcmeta") || relative.equals("pack.png") || relative.startsWith("data/");
+            };
+            format = "java-data-pack";
+        }
+
+        int entryCount = writeZipAtomically(behaviorRoot.toPath(), include, output.toPath(), overwrite);
+        if (entryCount == 0)
+            throw new IllegalStateException("No generated behavior/data-pack files were found; regenerate the workspace first");
+
+        Map<String, Object> result = baseResult(output, format, entryCount);
+        result.put("sourceRoot", behaviorRoot.getAbsolutePath());
+        return result;
+    }
+
+    static Map<String, Object> exportModrinth(Workspace workspace, String outputPathValue, String summary,
+            boolean overwrite) throws IOException {
+        File output = validateArchiveOutput(workspace, outputPathValue, ".mrpack", overwrite);
+        if (summary != null) {
+            if (summary.isBlank() || summary.length() > 256 || summary.chars().anyMatch(Character::isISOControl))
+                throw new IllegalArgumentException("summary must be 1-256 characters and must not contain control characters");
+        }
+
+        File jar = findBuiltModJar(workspace);
+        String loader = workspace.getGeneratorConfiguration().getGeneratorFlavor().name().toLowerCase(Locale.ROOT);
+        if (!MODRINTH_LOADERS.contains(loader)) loader = null;
+
+        Map<String, Object> index = new LinkedHashMap<>();
+        index.put("formatVersion", 1);
+        index.put("game", "minecraft");
+        index.put("versionId", workspace.getWorkspaceSettings().getVersion());
+        index.put("name", workspace.getWorkspaceSettings().getModName());
+        index.put("summary", summary == null ? "MCreatorMCP generated modpack" : summary);
+        index.put("files", List.of());
+        Map<String, Object> dependencies = new LinkedHashMap<>();
+        dependencies.put("minecraft", workspace.getGenerator().getGeneratorMinecraftVersion());
+        String loaderVersion = workspace.getGeneratorConfiguration().getGeneratorBuildFileVersion();
+        if (loader != null && loaderVersion != null && !loaderVersion.isBlank())
+            dependencies.put(loader, loaderVersion);
+        index.put("dependencies", dependencies);
+
+        Path parent = output.getParentFile().toPath();
+        Path temporary = Files.createTempFile(parent, output.getName(), ".tmp");
+        boolean completed = false;
+        try {
+            try (OutputStream outputStream = Files.newOutputStream(temporary);
+                    ZipOutputStream zip = new ZipOutputStream(outputStream)) {
+                zip.putNextEntry(new ZipEntry("modrinth.index.json"));
+                zip.write(OBJECT_MAPPER.writerWithDefaultPrettyPrinter().writeValueAsBytes(index));
+                zip.closeEntry();
+
+                zip.putNextEntry(new ZipEntry("overrides/mods/" + jar.getName()));
+                Files.copy(jar.toPath(), zip);
+                zip.closeEntry();
+            }
+            moveIntoPlace(temporary, output.toPath(), overwrite);
+            completed = true;
+        } finally {
+            if (!completed) Files.deleteIfExists(temporary);
+        }
+
+        Map<String, Object> result = baseResult(output, "modrinth-modpack", 2);
+        result.put("jarName", jar.getName());
+        result.put("jarSizeBytes", jar.length());
+        result.put("jarSha256", sha256(jar.toPath()));
+        if (loader != null) result.put("loader", loader);
+        result.put("minecraftVersion", workspace.getGenerator().getGeneratorMinecraftVersion());
+        return result;
+    }
+
+    private static File validateArchiveOutput(Workspace workspace, String outputPathValue, String extension,
+            boolean overwrite) {
+        if (outputPathValue == null || outputPathValue.isBlank())
+            throw new IllegalArgumentException("outputPath must not be empty");
+        File output = new File(outputPathValue).getAbsoluteFile();
+        if (!output.getName().endsWith(extension))
+            throw new IllegalArgumentException("outputPath must end with " + extension);
+        try {
+            File workspaceFolder = workspace.getFolderManager().getWorkspaceFolder().getCanonicalFile();
+            File canonicalOutput = output.getCanonicalFile();
+            if (canonicalOutput.equals(workspaceFolder)
+                    || canonicalOutput.getPath().startsWith(workspaceFolder.getPath() + File.separator))
+                throw new IllegalArgumentException("outputPath must be outside the workspace folder");
+        } catch (IOException e) {
+            throw new IllegalArgumentException("outputPath could not be resolved: " + e.getMessage());
+        }
+        if (output.isDirectory())
+            throw new IllegalArgumentException("outputPath is a directory: " + output);
+        if (output.exists() && !overwrite)
+            throw new IllegalArgumentException("outputPath already exists; pass overwrite=true to replace it");
+        File parent = output.getParentFile();
+        if (parent != null && !parent.isDirectory() && !parent.mkdirs())
+            throw new IllegalArgumentException("Could not create output directory: " + parent);
+        return output;
+    }
+
+    private static void requireDirectory(File directory, String description) {
+        if (directory == null || !directory.isDirectory())
+            throw new IllegalStateException("No " + description + " directory was found; regenerate the workspace first");
+    }
+
+    private static void requireFile(File file, String description) {
+        if (!file.isFile())
+            throw new IllegalStateException("No " + description + " was found; regenerate the workspace first");
+    }
+
+    private static int writeZipAtomically(Path sourceRoot, Predicate<Path> include, Path output, boolean overwrite)
+            throws IOException {
+        Path parent = output.getParent();
+        if (parent == null) throw new IllegalArgumentException("outputPath must have a parent directory");
+        Path temporary = Files.createTempFile(parent, output.getFileName().toString(), ".tmp");
+        boolean completed = false;
+        int entryCount = 0;
+        try {
+            try (OutputStream outputStream = Files.newOutputStream(temporary);
+                    ZipOutputStream zip = new ZipOutputStream(outputStream)) {
+                List<Path> files;
+                try (Stream<Path> stream = Files.walk(sourceRoot)) {
+                    files = stream.filter(Files::isRegularFile).filter(include).sorted(Comparator.comparing(Path::toString)).toList();
+                }
+                for (Path file : files) {
+                    String entryName = sourceRoot.relativize(file).toString().replace(File.separatorChar, '/');
+                    zip.putNextEntry(new ZipEntry(entryName));
+                    Files.copy(file, zip);
+                    zip.closeEntry();
+                    entryCount++;
+                }
+            }
+            if (entryCount > 0) {
+                moveIntoPlace(temporary, output, overwrite);
+                completed = true;
+            }
+        } finally {
+            if (!completed) Files.deleteIfExists(temporary);
+        }
+        return entryCount;
+    }
+
+    private static void moveIntoPlace(Path temporary, Path output, boolean overwrite) throws IOException {
+        try {
+            if (overwrite) {
+                Files.move(temporary, output, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } else {
+                Files.move(temporary, output, StandardCopyOption.ATOMIC_MOVE);
+            }
+        } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+            if (overwrite) {
+                Files.move(temporary, output, StandardCopyOption.REPLACE_EXISTING);
+            } else {
+                Files.move(temporary, output);
+            }
+        }
+    }
+
+    private static Map<String, Object> baseResult(File output, String format, int entryCount) throws IOException {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("exported", true);
+        result.put("format", format);
+        result.put("outputPath", output.getAbsolutePath());
+        result.put("sizeBytes", output.length());
+        result.put("sha256", sha256(output.toPath()));
+        result.put("entryCount", entryCount);
+        return result;
+    }
+
+    private static File findBuiltModJar(Workspace workspace) {
+        File libsDir = new File(workspace.getFolderManager().getWorkspaceFolder(), "build/libs");
+        if (!libsDir.isDirectory())
+            throw new IllegalStateException("No built JAR found. Build the workspace first");
+
+        String expectedName = workspace.getWorkspaceSettings().getModID() + "-"
+                + workspace.getWorkspaceSettings().getVersion() + ".jar";
+        File expected = new File(libsDir, expectedName);
+        if (expected.isFile() && expected.length() > 0) return expected;
+
+        File[] jars = libsDir.listFiles(file -> file.isFile() && file.getName().endsWith(".jar")
+                && !file.getName().endsWith("-sources.jar") && !file.getName().endsWith("-javadoc.jar"));
+        if (jars == null || jars.length == 0)
+            throw new IllegalStateException("No built JAR found. Build the workspace first");
+        File newest = jars[0];
+        for (File jar : jars) {
+            if (jar.lastModified() > newest.lastModified()) newest = jar;
+        }
+        if (newest.length() == 0)
+            throw new IllegalStateException("Built JAR is empty; rebuild the workspace");
+        return newest;
+    }
+
+    private static String sha256(Path file) throws IOException {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (InputStream input = Files.newInputStream(file)) {
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = input.read(buffer)) != -1) digest.update(buffer, 0, read);
+            }
+            StringBuilder hex = new StringBuilder();
+            for (byte b : digest.digest()) hex.append(String.format("%02x", b));
+            return hex.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
+    }
+}
