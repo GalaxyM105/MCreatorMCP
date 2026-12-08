@@ -550,7 +550,7 @@ final class BridgeProjectConfiguration {
         throw new IllegalArgumentException("build.gradle has an unterminated constraints block");
     }
 
-    private static String maskGroovyComments(String content) {
+    static String maskGroovyComments(String content) {
         char[] masked = content.toCharArray();
         int i = 0;
         while (i < content.length()) {

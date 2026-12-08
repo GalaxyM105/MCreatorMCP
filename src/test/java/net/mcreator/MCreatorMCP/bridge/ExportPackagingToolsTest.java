@@ -49,6 +49,9 @@ class ExportPackagingToolsTest {
                 "org.quiltmc:quilt-loader"));
         assertNull(BridgeExportPackaging.extractLoaderDependencyVersion(
                 "// implementation \"net.fabricmc:fabric-loader:0.18.0\"", "net.fabricmc:fabric-loader"));
+        assertEquals("0.19.5", BridgeExportPackaging.extractLoaderDependencyVersion(
+                "/* old dependency:\nimplementation \"net.fabricmc:fabric-loader:0.18.0\"\n*/\n"
+                        + buildScript, "net.fabricmc:fabric-loader"));
     }
 
     @Test

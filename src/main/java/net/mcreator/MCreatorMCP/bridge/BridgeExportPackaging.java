@@ -225,7 +225,8 @@ final class BridgeExportPackaging {
 
     static String extractLoaderDependencyVersion(String buildScript, String moduleNotation) {
         Pattern pattern = Pattern.compile(Pattern.quote(moduleNotation) + ":([0-9][A-Za-z0-9._+-]*)");
-        for (String line : buildScript.split("\\R")) {
+        String uncommentedBuildScript = BridgeProjectConfiguration.maskGroovyComments(buildScript);
+        for (String line : uncommentedBuildScript.split("\\R")) {
             String trimmed = line.strip();
             if (trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*")) continue;
             java.util.regex.Matcher matcher = pattern.matcher(trimmed);
