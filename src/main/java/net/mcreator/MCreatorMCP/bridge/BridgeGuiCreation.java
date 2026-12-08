@@ -198,7 +198,7 @@ final class BridgeGuiCreation {
         if ((labelSpecs == null || labelSpecs.isEmpty()) && (quickText != null || !hasInteractiveParts)) {
             LabelSpec quick = new LabelSpec();
             quick.text = quickText != null ? quickText : elementName;
-            quick.x = quickX;
+            quick.x = quickX != null ? quickX : 213;
             quick.y = quickY;
             quick.anchor = quickAnchor;
             quick.color = quickColor;
@@ -610,8 +610,12 @@ final class BridgeGuiCreation {
         if (value == null || value.isBlank())
             return "";
         String raw = value.trim();
-        if (raw.startsWith("TAG:"))
+        if (raw.startsWith("TAG:")) {
+            String tag = raw.substring(4);
+            if (!tag.matches("[a-z0-9_.-]+:[a-z0-9_./-]+"))
+                throw new IllegalArgumentException(field + " invalid tag reference: " + raw);
             return raw;
+        }
         if (raw.startsWith("EXTERNAL:"))
             throw new IllegalArgumentException(field + " does not support external item references in GUI input slots: " + raw);
         if (raw.startsWith("CUSTOM:"))
