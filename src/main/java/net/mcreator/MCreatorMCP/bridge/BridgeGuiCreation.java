@@ -399,8 +399,14 @@ final class BridgeGuiCreation {
             if (spec == null)
                 throw new IllegalArgumentException("inputSlots entries must not be null");
             int id = allocation.inputId(i);
-            MItemBlock inputLimit = new MItemBlock(workspace,
-                    normalizeItemBlockReference(workspace, spec.inputLimit, "inputSlots[" + i + "].inputLimit"));
+            String normalizedInputLimit = normalizeItemBlockReference(workspace, spec.inputLimit,
+                    "inputSlots[" + i + "].inputLimit");
+            if (!normalizedInputLimit.isEmpty() && spec.disablePlacement != null && !spec.disablePlacement.isBlank()
+                    && !"false".equalsIgnoreCase(spec.disablePlacement.trim()))
+                throw new IllegalArgumentException("inputSlots[" + i + "] cannot combine inputLimit with disablePlacement; "
+                        + "MCreator's generator lets the placement procedure replace the item filter. "
+                        + "Use a placement procedure that performs the item check itself, or omit one of the two settings");
+            MItemBlock inputLimit = new MItemBlock(workspace, normalizedInputLimit);
             result.add(new InputSlot(id, spec.x == null ? 150 + i * 20 : spec.x,
                     spec.y == null ? 104 : spec.y,
                     parseColorOrNull(spec.color, "inputSlots[" + i + "].color"),
