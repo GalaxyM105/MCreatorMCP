@@ -342,7 +342,7 @@ No parameters.
 
 **Result fields:** `action` (`inserted`, `updated`, or `already-present`), `configuration`, `dependency`, `dependencyLine`, `changed`, `path`
 
-**Verification:** **Test:** insert, repeat, update version, use buildscript/commented-out/inline-block fixtures, reject single-line and multiline dependency configuration closures without duplication, update parenthesized notation, update across multiple dependencies blocks, allow the same artifact in another configuration, reject quote injection/non-identifier configurations and `mcreatorDependency=true` — **Result:** all positive and negative Gradle probes passed (`/tmp/pr38-reviewfix-probe.log`)
+**Verification:** **Test:** insert, repeat, update version, use buildscript/commented-out/inline-block/comment-prefix/dependency-constraint fixtures, reject single-line and multiline dependency configuration closures without duplication, update parenthesized and CRLF notation, update across multiple dependencies blocks, allow the same artifact in another configuration, reject quote injection/non-identifier configurations and `mcreatorDependency=true` — **Result:** all positive and negative Gradle probes passed (`/tmp/pr38-reviewfix-probe.log`)
 
 ### `mcpext_edit_access_transformer`
 
@@ -366,7 +366,7 @@ No parameters.
 
 **Result fields:** `changed`, `replace`, `updatedKeys`, `addedKeys`, `removedDuplicateLines`, `removedContinuationLines`, `path`. Property values are intentionally not echoed. Backslash-continued Java-properties lines are treated as one logical property during merge/removal.
 
-**Verification:** **Test:** merge `motd`/`max-players`, update a key written with leading whitespace, remove stale continuation lines for a continued value, replace the file, and reject an invalid key — **Result:** merge/replace/validation passed and result metadata did not echo property values (`/tmp/pr38-reviewfix-probe.log`)
+**Verification:** **Test:** merge `motd`/`max-players`, update a key written with leading whitespace, remove stale continuation lines for a continued value, remove a duplicate hidden after a backslash-terminated comment, replace the file, and reject an invalid key — **Result:** merge/replace/validation passed and result metadata did not echo property values (`/tmp/pr38-reviewfix-probe.log`)
 
 ### `mcpext_add_mixin_stub`
 
