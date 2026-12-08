@@ -1402,6 +1402,9 @@ final class BridgeElementLifecycle {
 
         mcreator.getGenerator().generateBase(true);
         mcreator.getGenerator().generateElement(element, true);
+        // Base files can reference classes produced by the element templates. Regenerate them after
+        // those files exist so import organization can resolve the new mod classes.
+        mcreator.getGenerator().generateBase(true);
         mcreator.getModElementManager().storeModElementPicture(element);
         modElement.reinit(mcreator.getWorkspace());
         mcreator.getWorkspace().markDirty();
