@@ -290,6 +290,47 @@ No parameters.
 
 **Verification:** **Test:** reorder two assigned probe blocks, repeat the same order, submit duplicate/unassigned/incomplete/unknown inputs, then clear the override — **Result:** reorder returned `changed=true`; no-op returned `changed=false`; invalid inputs failed before mutation with specific errors; clearing returned `orderOverride=false`; cleanup restored only `CompatStone` (`/tmp/pr36-reviewfix-runtime.log`)
 
+### `mcpext_create_hud_overlay`
+
+**Description:** Create a canonical MCreator overlay element in the workspace selected for built-in MCP use using typed beginner-friendly label/image inputs. The helper constructs MCreator's real overlay/component objects, serializes them through MCreator's canonical generatable-element JSON path, runs normal validation/generation, and rolls the element back if canonical validation or generation fails. It is an extension convenience layer, not a bypass of upstream schema-driven element editing.
+
+**Parameters:**
+- `elementName` (`string`, required) — overlay mod-element registry name
+- Quick label shorthand: `text`, `x`, `y`, `anchor`, `color`, `shadow`, and `center`; centered `TOP_CENTER` positioning is calculated automatically when coordinates are omitted
+- `labels` (`array`, optional) — objects with `text`, optional `x`/`y`/`anchor`/`color`/`shadow`/`center`/`name`, and optional logic-returning `displayCondition` procedure reference
+- `images` (`array`, optional) — objects with required screen-texture `texture`, optional `x`/`y`/`anchor`/`use1Xscale`/`center`, and optional logic-returning `displayCondition`
+- `baseTexture` (`string`, optional) — existing screen texture used as the overlay background
+- `priority` (`string`, optional) — one of `NORMAL`, `HIGH`, `HIGHEST`, `LOW`, `LOWEST`
+- `overlayTarget` (`string`, optional) — MCreator screen target such as `Ingame`
+- `displayCondition` (`string`, optional) — existing logic-returning procedure element controlling whether the overlay displays
+
+**Result fields:** `created`, `elementName`, `elementType`, `overlayTarget`, `priority`, `componentCount`, `validationResults`
+
+**Verification:** **Test:** create quick and rich overlays with a real logic-returning procedure, existing screen texture, explicit priority, and canonical read-back — **Result:** both creations succeeded with valid generated output; logic display conditions, texture references, anchor/centering, colors, and components were preserved; duplicate names, missing textures/procedures, invalid colors, non-procedure references, and non-logic procedures were rejected before mutation (`/tmp/pr37-aliasfix-runtime.log`)
+
+### `mcpext_create_interactive_gui`
+
+**Description:** Create a canonical interactive MCreator GUI element in the workspace selected for built-in MCP use with typed labels, images, buttons, image buttons, input/output slots, text fields, and checkboxes. The helper uses real MCreator GUI component objects and the canonical validation/generation path; it does not bypass upstream schema-driven element editing.
+
+**Parameters:**
+- `elementName` (`string`, required) — GUI mod-element registry name
+- `width` / `height` (`integer`, optional) — GUI dimensions from 0 to 512; inventory GUIs normally use 176x166
+- `type` (`integer`, optional) — `0` without slots or `1` with slots; inferred automatically from supplied slots when omitted
+- Quick label shorthand: `text`, `x`, `y`, `anchor`, `color`, `shadow`, and `center`; component `x`/`y` values use MCreator WYSIWYG editor coordinates, while label/image `anchor` values align omitted axes in the fixed generated GUI
+- `labels` / `images` (`array`, optional) — visual components with optional logic-returning `displayCondition` references
+- `buttons` (`array`, optional) — objects with `text`, bounds, optional `name`, optional event-procedure `onClick`, and optional logic-returning `displayCondition`
+- `imageButtons` (`array`, optional) — existing screen-texture buttons with optional hover texture, event-procedure `onClick`, and logic-returning `displayCondition`
+- `inputSlots` / `outputSlots` (`array`, optional) — optional explicit nonnegative unique `id`, position, item/block `inputLimit`, and `disablePickup` as `true`, `false`, or a logic-procedure reference; `inputLimit` accepts `CUSTOM:`/`TAG:` references, datalist keys, workspace item/block-provider element names including snake-case aliases, and vanilla `minecraft:` IDs. Vanilla IDs are resolved through generator registry mappings so ambiguous legacy constants such as melon block versus melon slice select the correct entry. Blocks without item forms, such as nether portals, are rejected because they cannot match a placeable stack. Multi-item custom elements use exact suffixes such as `CUSTOM:MyArmor.helmet`; bare multi-item references and missing suffixes are rejected. Arbitrary external item IDs are rejected because MCreator's GUI slot templates cannot compile them as item expressions. `inputLimit` cannot be combined with a non-false `disablePlacement` procedure because the upstream generator's procedure branch replaces the item-filter branch. Automatic IDs avoid collisions and generated `input_slot_N`/`output_slot_N` names are reserved
+- `textFields` / `checkboxes` (`array`, optional) — named interactive components; checkbox `isCheckedProcedure` must reference a logic-returning procedure
+- `inventoryOffsetX` / `inventoryOffsetY` (`integer`, optional) — player inventory offset
+- `renderBgLayer` (`boolean`, optional) — render the generated GUI background layer; creation is rejected before mutation if a same-name screen texture already exists, unless this is `false`
+- `doesPauseGame` (`boolean`, optional) — pause the game while the GUI is open
+- `onOpen`, `onTick`, `onClosed` (`string`, optional) — existing procedure element references
+
+**Result fields:** `created`, `elementName`, `elementType`, `guiType`, `width`, `height`, `componentCount`, `validationResults`
+
+**Verification:** **Test:** create a rich GUI with nine components, slots, item filtering, procedure-backed events, and logic conditions; create a component-name collision case — **Result:** canonical read-back preserved dimensions, slot IDs, snake-case custom item normalization, input/output behavior, component names, procedures, and logic references; generated slot names were reserved so a user label named `input_slot_0` was renamed safely; duplicate IDs, invalid names/types/dimensions/textures, malformed tags/external item IDs, incompatible procedure dependencies, preexisting GUI-background texture collisions, input-filter/placement-procedure conflicts, and non-logic checkbox procedures were rejected before mutation; melon/melon-slice registry disambiguation, custom-tool item providers, plus itemless-block, exact custom-suffix, and bare-alias validation passed; edge probes are in `/tmp/pr37-aliasfix-final-edge.log` (`/tmp/pr37-aliasfix-runtime.log`)
+
 ### `mcpext_list_installed_plugins`
 
 **Description:** List installed MCreator plugins and metadata without requiring a selected workspace

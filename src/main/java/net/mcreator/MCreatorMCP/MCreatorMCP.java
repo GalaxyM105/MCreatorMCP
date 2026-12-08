@@ -8,6 +8,8 @@ import net.mcreator.MCreatorMCP.bridge.EnableModAPITool;
 import net.mcreator.MCreatorMCP.bridge.CompareElementVersionsTool;
 import net.mcreator.MCreatorMCP.bridge.GetLocalizationsTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBackupTool;
+import net.mcreator.MCreatorMCP.bridge.CreateHudOverlayTool;
+import net.mcreator.MCreatorMCP.bridge.CreateInteractiveGuiTool;
 import net.mcreator.MCreatorMCP.bridge.CreateWorkspaceTool;
 import net.mcreator.MCreatorMCP.bridge.DeleteElementsTool;
 import net.mcreator.MCreatorMCP.bridge.DeleteTagTool;
@@ -116,6 +118,8 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new DeleteTagTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ListCreativeTabsTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new UpdateCreativeTabOrderTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateHudOverlayTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateInteractiveGuiTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ListInstalledPluginsTool());
             event.registerTool(new ListRecentWorkspacesTool());
             event.registerTool(new ListGeneratorsTool());

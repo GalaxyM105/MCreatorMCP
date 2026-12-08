@@ -99,6 +99,8 @@ def main():
         "mcpext_rename_elements",
         "mcpext_delete_elements",
         "mcpext_search_and_replace",
+        "mcpext_create_hud_overlay",
+        "mcpext_create_interactive_gui",
     }
     for required in sorted(required_extension_tools):
         if required not in extension_names:
@@ -256,6 +258,26 @@ def main():
         failures.append("mcpext_search_and_replace does not expose dryRun/localizations fields")
     if search_schema.get("annotations", {}).get("destructiveHint") is not True:
         failures.append("mcpext_search_and_replace is not marked destructive")
+
+    hud_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_hud_overlay"), {})
+    hud_input = hud_schema.get("inputSchema", {})
+    hud_properties = hud_input.get("properties", {})
+    if "elementName" not in hud_input.get("required", []):
+        failures.append("mcpext_create_hud_overlay does not expose required elementName")
+    if "labels" not in hud_properties or "images" not in hud_properties or "overlayTarget" not in hud_properties:
+        failures.append("mcpext_create_hud_overlay does not expose typed labels/images/overlayTarget fields")
+
+    gui_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_interactive_gui"), {})
+    gui_input = gui_schema.get("inputSchema", {})
+    gui_properties = gui_input.get("properties", {})
+    if "elementName" not in gui_input.get("required", []):
+        failures.append("mcpext_create_interactive_gui does not expose required elementName")
+    for property_name in ("buttons", "imageButtons", "inputSlots", "outputSlots", "textFields", "checkboxes", "width", "height"):
+        if property_name not in gui_properties:
+            failures.append(f"mcpext_create_interactive_gui does not expose typed {property_name} field")
+    input_slots_type = gui_properties.get("inputSlots", {}).get("type")
+    if input_slots_type != "array" and not (isinstance(input_slots_type, list) and "array" in input_slots_type):
+        failures.append("mcpext_create_interactive_gui does not expose typed inputSlots array")
 
     restore_schema = next((tool for tool in tools if tool.get("name") == "mcpext_restore_backup"), {})
     if restore_schema.get("annotations", {}).get("destructiveHint") is not True:

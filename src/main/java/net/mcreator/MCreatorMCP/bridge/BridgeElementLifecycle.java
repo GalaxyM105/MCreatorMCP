@@ -159,8 +159,7 @@ final class BridgeElementLifecycle {
                 response.put("jsonValidationNotes", jsonValidationNotes);
             return response;
         } catch (Exception e) {
-            mcreator.getWorkspace().removeModElement(modElement);
-            ThreadUtil.runOnSwingThreadAndWait(mcreator::reloadWorkspaceTabContents);
+            removeNewElementAndRestoreBase(mcreator, modElement, e);
             throw e;
         }
     }
@@ -1381,6 +1380,16 @@ final class BridgeElementLifecycle {
         }
     }
 
+    static void removeNewElementAndRestoreBase(MCreator mcreator, ModElement modElement, Exception cause) {
+        mcreator.getWorkspace().removeModElement(modElement);
+        try {
+            mcreator.getGenerator().generateBase(true);
+        } catch (Exception rollbackFailure) {
+            cause.addSuppressed(rollbackFailure);
+        }
+        ThreadUtil.runOnSwingThreadAndWait(mcreator::reloadWorkspaceTabContents);
+    }
+
     static GEResult deserializeValidateAndStore(MCreator mcreator, ModElement modElement, String json,
             @Nullable Consumer<String> validationLog) throws Exception {
         return deserializeValidateAndStore(mcreator, modElement, json, validationLog, false);
@@ -1402,6 +1411,9 @@ final class BridgeElementLifecycle {
 
         mcreator.getGenerator().generateBase(true);
         mcreator.getGenerator().generateElement(element, true);
+        // Base files can reference classes produced by the element templates. Regenerate them after
+        // those files exist so import organization can resolve the new mod classes.
+        mcreator.getGenerator().generateBase(true);
         mcreator.getModElementManager().storeModElementPicture(element);
         modElement.reinit(mcreator.getWorkspace());
         mcreator.getWorkspace().markDirty();
