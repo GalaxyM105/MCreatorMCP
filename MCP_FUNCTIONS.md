@@ -306,7 +306,7 @@ No parameters.
 
 **Result fields:** `created`, `elementName`, `elementType`, `overlayTarget`, `priority`, `componentCount`, `validationResults`
 
-**Verification:** **Test:** create quick and rich overlays with a real logic-returning procedure, existing screen texture, explicit priority, and canonical read-back — **Result:** both creations succeeded with valid generated output; logic display conditions, texture references, anchor/centering, colors, and components were preserved; duplicate names, missing textures/procedures, invalid colors, non-procedure references, and non-logic procedures were rejected before mutation (`/tmp/pr37-reviewfix-runtime.log`)
+**Verification:** **Test:** create quick and rich overlays with a real logic-returning procedure, existing screen texture, explicit priority, and canonical read-back — **Result:** both creations succeeded with valid generated output; logic display conditions, texture references, anchor/centering, colors, and components were preserved; duplicate names, missing textures/procedures, invalid colors, non-procedure references, and non-logic procedures were rejected before mutation (`/tmp/pr37-aliasfix-runtime.log`)
 
 ### `mcpext_create_interactive_gui`
 
@@ -329,7 +329,7 @@ No parameters.
 
 **Result fields:** `created`, `elementName`, `elementType`, `guiType`, `width`, `height`, `componentCount`, `validationResults`
 
-**Verification:** **Test:** create a rich GUI with nine components, slots, item filtering, procedure-backed events, and logic conditions; create a component-name collision case — **Result:** canonical read-back preserved dimensions, slot IDs, snake-case custom item normalization, input/output behavior, component names, procedures, and logic references; generated slot names were reserved so a user label named `input_slot_0` was renamed safely; duplicate IDs, invalid names/types/dimensions/textures, malformed tags/external item IDs, incompatible procedure dependencies, preexisting GUI-background texture collisions, input-filter/placement-procedure conflicts, and non-logic checkbox procedures were rejected before mutation; melon/melon-slice registry disambiguation, custom-tool item providers, plus itemless-block and exact custom-suffix validation passed; edge probes are in `/tmp/pr37-final7-edge.log` (`/tmp/pr37-reviewfix-runtime.log`)
+**Verification:** **Test:** create a rich GUI with nine components, slots, item filtering, procedure-backed events, and logic conditions; create a component-name collision case — **Result:** canonical read-back preserved dimensions, slot IDs, snake-case custom item normalization, input/output behavior, component names, procedures, and logic references; generated slot names were reserved so a user label named `input_slot_0` was renamed safely; duplicate IDs, invalid names/types/dimensions/textures, malformed tags/external item IDs, incompatible procedure dependencies, preexisting GUI-background texture collisions, input-filter/placement-procedure conflicts, and non-logic checkbox procedures were rejected before mutation; melon/melon-slice registry disambiguation, custom-tool item providers, plus itemless-block, exact custom-suffix, and bare-alias validation passed; edge probes are in `/tmp/pr37-aliasfix-final-edge.log` (`/tmp/pr37-aliasfix-runtime.log`)
 
 ### `mcpext_list_installed_plugins`
 
