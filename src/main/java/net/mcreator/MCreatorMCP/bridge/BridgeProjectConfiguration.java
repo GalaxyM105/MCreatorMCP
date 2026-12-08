@@ -71,7 +71,7 @@ final class BridgeProjectConfiguration {
             int[] insertionBlock = blocks.get(0);
             String searchableContent = maskGroovyComments(content);
             Pattern linePattern = Pattern.compile("(?m)^([\\t ]*)" + Pattern.quote(configuration)
-                    + "(?:\\s+|\\s*\\()\\s*['\"]([^'\"]+)['\"]\\)?([\\t ]*(?://.*)?)$");
+                    + "(?:[\\t ]+|[\\t ]*\\()[\\t ]*['\"]([^'\"]+)['\"]\\)?([\\t ]*(?://.*)?)$");
             String wantedKey = mavenArtifactKey(dependency);
             int replaceStart = -1;
             int replaceEnd = -1;
