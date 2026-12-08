@@ -105,16 +105,13 @@ final class BridgeProjectConfiguration {
                     action = "updated";
                 }
             } else {
-                Pattern configurationMention = Pattern.compile("(?m)(?<![A-Za-z0-9_$])" + Pattern.quote(configuration)
-                        + "(?![A-Za-z0-9_$])[^\n]*");
+                Pattern unsupportedNotation = Pattern.compile("(?s)(?<![A-Za-z0-9_$])" + Pattern.quote(configuration)
+                        + "(?![A-Za-z0-9_$])\\s*(?:\\(\\s*|\\s+)['\"]" + Pattern.quote(wantedKey + ":"));
                 for (int[] block : blocks) {
                     String blockContent = searchableContent.substring(block[0], block[1]);
-                    Matcher mentionMatcher = configurationMention.matcher(blockContent);
-                    while (mentionMatcher.find()) {
-                        if (mentionMatcher.group().contains(wantedKey + ":")) {
-                            throw new IllegalArgumentException("Dependency " + wantedKey
-                                    + " already exists in build.gradle using unsupported Gradle notation; edit it manually or simplify the existing dependency line");
-                        }
+                    if (unsupportedNotation.matcher(blockContent).find()) {
+                        throw new IllegalArgumentException("Dependency " + wantedKey
+                                + " already exists in build.gradle using unsupported Gradle notation; edit it manually or simplify the existing dependency line");
                     }
                 }
                 int insertionPoint = insertionBlock[2] + 1;
