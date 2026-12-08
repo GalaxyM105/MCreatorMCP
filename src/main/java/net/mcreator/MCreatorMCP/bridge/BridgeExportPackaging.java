@@ -242,6 +242,7 @@ final class BridgeExportPackaging {
     }
 
     static String extractVersionCatalogVersion(String catalog, String... keys) {
+        Map<String, String> versions = new LinkedHashMap<>();
         boolean inVersions = false;
         for (String line : catalog.split("\\R")) {
             String trimmed = line.strip();
@@ -257,9 +258,11 @@ final class BridgeExportPackaging {
             if (equals < 0) continue;
             String key = trimmed.substring(0, equals).strip().replace("\"", "").replace("'", "");
             String value = trimmed.substring(equals + 1).strip().replace("\"", "").replace("'", "");
-            for (String expected : keys) {
-                if (key.equals(expected) && !value.isBlank()) return value;
-            }
+            versions.putIfAbsent(key, value);
+        }
+        for (String expected : keys) {
+            String value = versions.get(expected);
+            if (value != null && !value.isBlank()) return value;
         }
         return null;
     }

@@ -63,6 +63,9 @@ class ExportPackagingToolsTest {
                 "quilt_loader", "quilt-loader", "loader"));
         assertNull(BridgeExportPackaging.extractVersionCatalogVersion(catalog,
                 "fabric_loader", "fabric-loader", "loader"));
+        assertEquals("0.26.3", BridgeExportPackaging.extractVersionCatalogVersion(
+                "[versions]\nloader = \"9.9.9\"\nquilt_loader = \"0.26.3\"\n",
+                "quilt_loader", "quilt-loader", "loader"));
     }
 
 }
