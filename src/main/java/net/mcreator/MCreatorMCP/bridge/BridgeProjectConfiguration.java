@@ -86,7 +86,7 @@ final class BridgeProjectConfiguration {
                     if (wantedKey.equals(mavenArtifactKey(candidate))) {
                         replaceStart = matcher.start();
                         replaceEnd = matcher.end();
-                        indent = matcher.group(1);
+                        indent = content.substring(matcher.start(1), matcher.end(1));
                         oldDependency = candidate;
                         suffix = content.substring(matcher.start(3), matcher.end(3));
                         break;
