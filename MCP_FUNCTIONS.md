@@ -306,7 +306,7 @@ No parameters.
 
 **Result fields:** `created`, `elementName`, `elementType`, `overlayTarget`, `priority`, `componentCount`, `validationResults`
 
-**Verification:** **Test:** create quick and rich overlays with a real logic-returning procedure, existing screen texture, explicit priority, and canonical read-back — **Result:** both creations succeeded with valid generated output; logic display conditions, texture references, anchor/centering, colors, and components were preserved; duplicate names, missing textures/procedures, invalid colors, non-procedure references, and non-logic procedures were rejected before mutation (`/tmp/pr37-runtime-final.log`)
+**Verification:** **Test:** create quick and rich overlays with a real logic-returning procedure, existing screen texture, explicit priority, and canonical read-back — **Result:** both creations succeeded with valid generated output; logic display conditions, texture references, anchor/centering, colors, and components were preserved; duplicate names, missing textures/procedures, invalid colors, non-procedure references, and non-logic procedures were rejected before mutation (`/tmp/pr37-runtime-final5.log`)
 
 ### `mcpext_create_interactive_gui`
 
@@ -316,7 +316,7 @@ No parameters.
 - `elementName` (`string`, required) — GUI mod-element registry name
 - `width` / `height` (`integer`, optional) — GUI dimensions from 0 to 512; inventory GUIs normally use 176x166
 - `type` (`integer`, optional) — `0` without slots or `1` with slots; inferred automatically from supplied slots when omitted
-- Quick label shorthand: `text`, `x`, `y`, `anchor`, `color`, `shadow`, and `center`
+- Quick label shorthand: `text`, `x`, `y`, `anchor`, `color`, `shadow`, and `center`; component `x`/`y` values use MCreator WYSIWYG editor coordinates, while label/image `anchor` values align omitted axes in the fixed generated GUI
 - `labels` / `images` (`array`, optional) — visual components with optional logic-returning `displayCondition` references
 - `buttons` (`array`, optional) — objects with `text`, bounds, optional `name`, optional event-procedure `onClick`, and optional logic-returning `displayCondition`
 - `imageButtons` (`array`, optional) — existing screen-texture buttons with optional hover texture, event-procedure `onClick`, and logic-returning `displayCondition`
@@ -328,7 +328,7 @@ No parameters.
 
 **Result fields:** `created`, `elementName`, `elementType`, `guiType`, `width`, `height`, `componentCount`, `validationResults`
 
-**Verification:** **Test:** create a rich GUI with nine components, slots, item filtering, procedure-backed events, and logic conditions; create a component-name collision case — **Result:** canonical read-back preserved dimensions, slot IDs, snake-case custom item normalization, input/output behavior, component names, procedures, and logic references; generated slot names were reserved so a user label named `input_slot_0` was renamed safely; duplicate IDs, invalid names/types/dimensions/textures, and non-logic checkbox procedures were rejected before mutation (`/tmp/pr37-runtime-final.log`)
+**Verification:** **Test:** create a rich GUI with nine components, slots, item filtering, procedure-backed events, and logic conditions; create a component-name collision case — **Result:** canonical read-back preserved dimensions, slot IDs, snake-case custom item normalization, input/output behavior, component names, procedures, and logic references; generated slot names were reserved so a user label named `input_slot_0` was renamed safely; duplicate IDs, invalid names/types/dimensions/textures, malformed tags/external item IDs, incompatible procedure dependencies, and non-logic checkbox procedures were rejected before mutation; edge probes are in `/tmp/pr37-edge-runtime5.log` (`/tmp/pr37-runtime-final5.log`)
 
 ### `mcpext_list_installed_plugins`
 
