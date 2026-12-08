@@ -80,6 +80,10 @@ def main():
         "mcpext_list_mod_apis",
         "mcpext_enable_mod_api",
         "mcpext_disable_mod_api",
+        "mcpext_update_variable",
+        "mcpext_delete_tag",
+        "mcpext_list_creative_tabs",
+        "mcpext_update_creative_tab_order",
         "mcpext_list_installed_plugins",
         "mcpext_list_recent_workspaces",
         "mcpext_list_generators",
@@ -147,6 +151,32 @@ def main():
     enable_schema = next((tool for tool in tools if tool.get("name") == "mcpext_enable_mod_api"), {})
     if "apiId" not in enable_schema.get("inputSchema", {}).get("required", []):
         failures.append("mcpext_enable_mod_api does not expose required apiId")
+
+    variable_schema = next((tool for tool in tools if tool.get("name") == "mcpext_update_variable"), {})
+    variable_input = variable_schema.get("inputSchema", {})
+    if "variableName" not in variable_input.get("required", []):
+        failures.append("mcpext_update_variable does not expose required variableName")
+    if "variableScope" not in variable_input.get("properties", {}) or "initialValue" not in variable_input.get("properties", {}):
+        failures.append("mcpext_update_variable does not expose typed variableScope/initialValue fields")
+
+    delete_tag_schema = next((tool for tool in tools if tool.get("name") == "mcpext_delete_tag"), {})
+    delete_tag_required = delete_tag_schema.get("inputSchema", {}).get("required", [])
+    if "tagType" not in delete_tag_required or "tagResourcePath" not in delete_tag_required:
+        failures.append("mcpext_delete_tag does not expose required tagType/tagResourcePath")
+    if delete_tag_schema.get("annotations", {}).get("destructiveHint") is not True:
+        failures.append("mcpext_delete_tag is not marked destructive")
+
+    list_tabs_schema = next((tool for tool in tools if tool.get("name") == "mcpext_list_creative_tabs"), {})
+    if list_tabs_schema.get("annotations", {}).get("readOnlyHint") is not True:
+        failures.append("mcpext_list_creative_tabs is not marked read-only")
+
+    tab_order_schema = next((tool for tool in tools if tool.get("name") == "mcpext_update_creative_tab_order"), {})
+    tab_order_input = tab_order_schema.get("inputSchema", {})
+    tab_order_required = tab_order_input.get("required", [])
+    if "tabName" not in tab_order_required or "elementNames" not in tab_order_required:
+        failures.append("mcpext_update_creative_tab_order does not expose required tabName/elementNames")
+    if tab_order_input.get("properties", {}).get("elementNames", {}).get("type") != "array":
+        failures.append("mcpext_update_creative_tab_order does not expose typed elementNames array")
 
     plugins_schema = next((tool for tool in tools if tool.get("name") == "mcpext_list_installed_plugins"), {})
     if plugins_schema.get("annotations", {}).get("readOnlyHint") is not True:
