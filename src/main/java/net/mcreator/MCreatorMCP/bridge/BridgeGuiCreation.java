@@ -608,10 +608,14 @@ final class BridgeGuiCreation {
                 || namespace.equalsIgnoreCase(workspace.getWorkspaceSettings().getModID());
         if (workspaceReferenceAllowed) {
             ModElement modElement = findModElementAlias(workspace, nameOnly);
-            if (modElement != null)
-                return "CUSTOM:" + modElement.getName();
-            if (namespace != null)
+            if (modElement != null) {
+                if (isItemOrBlockElement(modElement))
+                    return "CUSTOM:" + modElement.getName();
+                if (namespace != null)
+                    throw new IllegalArgumentException(field + " custom reference is not an item or block element: " + raw);
+            } else if (namespace != null) {
                 throw new IllegalArgumentException(field + " references missing custom element: " + raw);
+            }
         }
         if (namespace != null && !"minecraft".equalsIgnoreCase(namespace))
             return raw;
@@ -644,7 +648,13 @@ final class BridgeGuiCreation {
         ModElement modElement = findModElementAlias(workspace, elementName);
         if (modElement == null)
             throw new IllegalArgumentException(field + " references missing custom element: " + raw);
+        if (!isItemOrBlockElement(modElement))
+            throw new IllegalArgumentException(field + " custom reference is not an item or block element: " + raw);
         return "CUSTOM:" + modElement.getName();
+    }
+
+    private static boolean isItemOrBlockElement(ModElement modElement) {
+        return modElement.getType() == ModElementType.ITEM || modElement.getType() == ModElementType.BLOCK;
     }
 
     @Nullable private static ModElement findModElementAlias(Workspace workspace, String name) {
