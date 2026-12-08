@@ -101,6 +101,10 @@ def main():
         "mcpext_search_and_replace",
         "mcpext_create_hud_overlay",
         "mcpext_create_interactive_gui",
+        "mcpext_add_gradle_dependency",
+        "mcpext_edit_access_transformer",
+        "mcpext_edit_server_properties",
+        "mcpext_add_mixin_stub",
     }
     for required in sorted(required_extension_tools):
         if required not in extension_names:
@@ -258,6 +262,34 @@ def main():
         failures.append("mcpext_search_and_replace does not expose dryRun/localizations fields")
     if search_schema.get("annotations", {}).get("destructiveHint") is not True:
         failures.append("mcpext_search_and_replace is not marked destructive")
+
+    gradle_schema = next((tool for tool in tools if tool.get("name") == "mcpext_add_gradle_dependency"), {})
+    gradle_input = gradle_schema.get("inputSchema", {})
+    if "configuration" not in gradle_input.get("required", []) or "dependency" not in gradle_input.get("required", []):
+        failures.append("mcpext_add_gradle_dependency does not expose required configuration/dependency")
+    if gradle_schema.get("annotations", {}).get("destructiveHint") is not True:
+        failures.append("mcpext_add_gradle_dependency is not marked destructive-capable")
+
+    access_schema = next((tool for tool in tools if tool.get("name") == "mcpext_edit_access_transformer"), {})
+    access_input = access_schema.get("inputSchema", {})
+    if "entries" not in access_input.get("required", []) or access_input.get("properties", {}).get("entries", {}).get("type") != "array":
+        failures.append("mcpext_edit_access_transformer does not expose required typed entries array")
+    if access_schema.get("annotations", {}).get("destructiveHint") is not True:
+        failures.append("mcpext_edit_access_transformer is not marked destructive-capable")
+
+    server_schema = next((tool for tool in tools if tool.get("name") == "mcpext_edit_server_properties"), {})
+    server_input = server_schema.get("inputSchema", {})
+    if "properties" not in server_input.get("properties", {}) or "replace" not in server_input.get("properties", {}):
+        failures.append("mcpext_edit_server_properties does not expose typed properties/replace fields")
+    if server_schema.get("annotations", {}).get("destructiveHint") is not True:
+        failures.append("mcpext_edit_server_properties is not marked destructive-capable")
+
+    mixin_schema = next((tool for tool in tools if tool.get("name") == "mcpext_add_mixin_stub"), {})
+    mixin_input = mixin_schema.get("inputSchema", {})
+    if "className" not in mixin_input.get("required", []) or "targetClass" not in mixin_input.get("required", []):
+        failures.append("mcpext_add_mixin_stub does not expose required className/targetClass")
+    if mixin_schema.get("annotations", {}).get("destructiveHint") is not True:
+        failures.append("mcpext_add_mixin_stub is not marked destructive-capable")
 
     hud_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_hud_overlay"), {})
     hud_input = hud_schema.get("inputSchema", {})

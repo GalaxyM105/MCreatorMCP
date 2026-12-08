@@ -1,6 +1,8 @@
 package net.mcreator.MCreatorMCP;
 
+import net.mcreator.MCreatorMCP.bridge.AddGradleDependencyTool;
 import net.mcreator.MCreatorMCP.bridge.AddLanguageTool;
+import net.mcreator.MCreatorMCP.bridge.AddMixinStubTool;
 import net.mcreator.MCreatorMCP.bridge.CloneElementTool;
 import net.mcreator.MCreatorMCP.bridge.CloneElementsTool;
 import net.mcreator.MCreatorMCP.bridge.DisableModAPITool;
@@ -15,6 +17,8 @@ import net.mcreator.MCreatorMCP.bridge.DeleteElementsTool;
 import net.mcreator.MCreatorMCP.bridge.DeleteTagTool;
 import net.mcreator.MCreatorMCP.bridge.CreateElementFolderTool;
 import net.mcreator.MCreatorMCP.bridge.DiagnoseBuildErrorsTool;
+import net.mcreator.MCreatorMCP.bridge.EditAccessTransformerTool;
+import net.mcreator.MCreatorMCP.bridge.EditServerPropertiesTool;
 import net.mcreator.MCreatorMCP.bridge.ExtensionInfoTool;
 import net.mcreator.MCreatorMCP.bridge.ListBackupsTool;
 import net.mcreator.MCreatorMCP.bridge.ListCreativeTabsTool;
@@ -120,6 +124,10 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new UpdateCreativeTabOrderTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateHudOverlayTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateInteractiveGuiTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new AddGradleDependencyTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new EditAccessTransformerTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new EditServerPropertiesTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new AddMixinStubTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ListInstalledPluginsTool());
             event.registerTool(new ListRecentWorkspacesTool());
             event.registerTool(new ListGeneratorsTool());
