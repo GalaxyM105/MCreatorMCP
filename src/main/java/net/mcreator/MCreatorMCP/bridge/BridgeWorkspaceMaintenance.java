@@ -64,7 +64,6 @@ final class BridgeWorkspaceMaintenance {
             managedTagEntriesRemoved += before - tag.getValue().size();
         }
 
-        List<String> skippedMissingDefinitions = new ArrayList<>();
         List<String> regenerationErrors = new ArrayList<>();
         List<GeneratableElement> generatableElementsToSave = new ArrayList<>();
         Set<File> filesToReformat = new HashSet<>();
@@ -76,11 +75,6 @@ final class BridgeWorkspaceMaintenance {
                 lockedElementCount++;
             }
             GeneratableElement generatableElement = preloadedElements.get(modElement);
-            if (generatableElement == null) {
-                skippedMissingDefinitions.add(modElement.getName());
-                continue;
-            }
-
             try {
                 List<GeneratorFile> generatedFiles = workspace.getGenerator().generateElement(generatableElement, false);
                 if (!modElement.isCodeLocked()) {
@@ -140,7 +134,6 @@ final class BridgeWorkspaceMaintenance {
         result.put("regeneratedCount", regeneratedCount);
         result.put("elementCount", modElements.size());
         result.put("lockedElementCount", lockedElementCount);
-        result.put("skippedMissingDefinitions", skippedMissingDefinitions);
         result.put("staleDefinitionSavesSkipped", staleDefinitionSavesSkipped);
         result.put("regenerationErrors", regenerationErrors);
         result.put("baseGenerationError", baseGenerationError);
