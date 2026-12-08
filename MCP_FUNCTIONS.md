@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 38 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle, workspace archive, element lifecycle, and batch element lifecycle/search-and-replace tools)
+- **Built-in MCP extension tools:** 44 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, HUD/GUI creation, and project/runtime configuration tools)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -45,7 +45,7 @@ These tools are registered into MCreator's built-in MCP server (default `http://
 **Parameters:**
 No parameters.
 
-**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 63 total tools, thirty-eight extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
+**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 69 total tools, forty-four extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
 
 ### `mcpext_validate_workspace`
 
@@ -330,6 +330,57 @@ No parameters.
 **Result fields:** `created`, `elementName`, `elementType`, `guiType`, `width`, `height`, `componentCount`, `validationResults`
 
 **Verification:** **Test:** create a rich GUI with nine components, slots, item filtering, procedure-backed events, and logic conditions; create a component-name collision case — **Result:** canonical read-back preserved dimensions, slot IDs, snake-case custom item normalization, input/output behavior, component names, procedures, and logic references; generated slot names were reserved so a user label named `input_slot_0` was renamed safely; duplicate IDs, invalid names/types/dimensions/textures, malformed tags/external item IDs, incompatible procedure dependencies, preexisting GUI-background texture collisions, input-filter/placement-procedure conflicts, and non-logic checkbox procedures were rejected before mutation; melon/melon-slice registry disambiguation, custom-tool item providers, plus itemless-block, exact custom-suffix, and bare-alias validation passed; edge probes are in `/tmp/pr37-aliasfix-final-edge.log` (`/tmp/pr37-aliasfix-runtime.log`)
+
+### `mcpext_add_gradle_dependency`
+
+**Description:** Add or update a Maven dependency line in the workspace `build.gradle` using validated Gradle configuration names and Maven coordinates. Existing dependencies with the same group/artifact in the same configuration are updated in place; exact repeats are idempotent. Commented-out dependencies blocks and braces inside strings/comments are not treated as real dependency blocks. All top-level dependencies blocks are searched for an existing coordinate; space and parenthesized single/double-quoted notation can be updated, while complex unsupported notation for the same configuration fails closed instead of creating a duplicate. The same Maven artifact may still be declared independently in different Gradle configurations.
+
+**Parameters:**
+- `configuration` (`string`, required) — Gradle configuration such as `implementation`, `compileOnly`, `runtimeOnly`, or `testImplementation`
+- `dependency` (`string`, required) — Maven coordinates in `group:artifact:version` form, optionally with classifier/extension parts; quotes, backslashes, whitespace, control characters, and interpolation characters are rejected so generated single-quoted Groovy lines cannot escape the string
+- `mcreatorDependency` (`boolean`, optional) — legacy compatibility flag; `true` is rejected intentionally. Enable real MCreator mod APIs with `mcpext_enable_mod_api` first, then add any separate Maven dependency explicitly
+
+**Result fields:** `action` (`inserted`, `updated`, or `already-present`), `configuration`, `dependency`, `dependencyLine`, `changed`, `path`
+
+**Verification:** **Test:** insert, repeat, update version, use commented-out-block fixture, update parenthesized notation, update across multiple dependencies blocks, allow the same artifact in another configuration, reject quote injection/non-identifier configurations and `mcreatorDependency=true` — **Result:** all positive and negative Gradle probes passed (`/tmp/pr38-probe-final.log`)
+
+### `mcpext_edit_access_transformer`
+
+**Description:** Edit `src/main/resources/META-INF/accesstransformer.cfg` inside MCreator's regeneration-safe `custom ATs` user code block. Generated access transformers outside the block are preserved. Appending skips duplicate non-comment entries; replacement replaces only the custom user block rather than the whole generated file.
+
+**Parameters:**
+- `entries` (`array[string]`, required) — access transformer lines or comments. Class-only entries, field entries, method/constructor entries, dot owners, slash owners, and upstream `-f` modifier forms are validated; malformed owners and user-block marker injection are rejected
+- `replace` (`boolean`, optional) — replace only the contents of the custom ATs user code block; defaults to append/merge
+
+**Result fields:** `changed`, `replace`, `replaceScope`, `addedEntries`, `duplicateEntriesSkipped`, `entryCount`, `regenerationSafe`, `path`
+
+**Verification:** **Test:** append comment/member/class-only entries, repeat duplicate, reject malformed entries/extra non-comment tokens and marker injection, then replace the custom block around a generated entry with overlapping entries — **Result:** entries stayed inside the user block, duplicates were skipped, invalid input did not mutate the file, overlapping replacement entries were retained, and generated entries outside the block survived replacement (`/tmp/pr38-probe-final.log`)
+
+### `mcpext_edit_server_properties`
+
+**Description:** Merge or replace `run/server.properties` with key/value validation, comment preservation, duplicate-key cleanup, leading-whitespace key handling, Java-properties escaping, atomic writes, and secret-safe result metadata.
+
+**Parameters:**
+- `properties` (`object`, required unless `replace=true`) — map of server property keys to string values; keys must use letters/numbers/dots/underscores/dashes and values cannot contain line breaks or NUL
+- `replace` (`boolean`, optional) — replace the whole file instead of merging; defaults to false
+
+**Result fields:** `changed`, `replace`, `updatedKeys`, `addedKeys`, `removedDuplicateLines`, `path`. Property values are intentionally not echoed.
+
+**Verification:** **Test:** merge `motd`/`max-players`, update a key written with leading whitespace, replace the file, and reject an invalid key — **Result:** merge/replace/validation passed and result metadata did not echo property values (`/tmp/pr38-probe-final.log`)
+
+### `mcpext_add_mixin_stub`
+
+**Description:** Create a validated Mixin class stub, register it in a generator-independent `<modid>.mcpext.mixins.json` config, and declare that config inside the `neoforge.mods.toml` custom mixins user code block. Existing stubs are protected unless `overwrite=true`; incomplete preexisting mixin configs receive required defaults copied from the active generator mixin template where available, while malformed configs fail before file mutation.
+
+**Parameters:**
+- `className` (`string`, required) — Java class name for the mixin stub, without package or `.java` suffix
+- `targetClass` (`string`, required) — fully qualified Java target class used in `@Mixin`; nested classes must use canonical dot names rather than binary `$` names
+- `code` (`string`, optional) — Java members/injection methods inside the generated class body
+- `overwrite` (`boolean`, optional) — replace an existing same-name stub; defaults to false
+
+**Result fields:** `className`, `targetClass`, `overwritten`, `mixinConfigPath`, `mixinConfigRegistered`, `modsTomlChanged`, `customCodeIncluded`, `path`
+
+**Verification:** **Test:** create/register a stub, reject duplicate overwrite/invalid names/binary nested targets/malformed package/client/mixin config entries, then run a clean no-build-cache workspace Gradle `build` before cleanup — **Result:** file/config/TOML registration succeeded, generator-template defaults were applied, overwrite protection worked, all negative probes failed before mutation, and `compileJava` plus `BUILD SUCCESSFUL` genuinely executed with the registered mixin (`/tmp/pr38-probe-final.log`, `/tmp/pr38-mixin-build.log`)
 
 ### `mcpext_list_installed_plugins`
 
