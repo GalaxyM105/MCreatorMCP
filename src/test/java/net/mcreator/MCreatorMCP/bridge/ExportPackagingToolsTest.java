@@ -52,6 +52,9 @@ class ExportPackagingToolsTest {
         assertEquals("0.19.5", BridgeExportPackaging.extractLoaderDependencyVersion(
                 "/* old dependency:\nimplementation \"net.fabricmc:fabric-loader:0.18.0\"\n*/\n"
                         + buildScript, "net.fabricmc:fabric-loader"));
+        assertEquals("0.19.5", BridgeExportPackaging.extractLoaderDependencyVersion(
+                buildScript + "def glob = \"${project.ext[\"com.example/*\"]}\"\n",
+                "net.fabricmc:fabric-loader"));
     }
 
     @Test

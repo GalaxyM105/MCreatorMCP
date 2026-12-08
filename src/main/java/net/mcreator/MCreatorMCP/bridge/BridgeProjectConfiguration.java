@@ -592,6 +592,11 @@ final class BridgeProjectConfiguration {
                 i += 2;
                 continue;
             }
+            if (quote == '"' && content.charAt(i) == '$' && i + 1 < content.length()
+                    && content.charAt(i + 1) == '{') {
+                i = skipGroovyInterpolation(content, i + 2);
+                continue;
+            }
             if (triple) {
                 if (i + 2 < content.length() && content.charAt(i) == quote && content.charAt(i + 1) == quote
                         && content.charAt(i + 2) == quote) {
@@ -603,6 +608,38 @@ final class BridgeProjectConfiguration {
             i++;
         }
         throw new IllegalArgumentException("build.gradle has an unterminated string literal");
+    }
+
+    private static int skipGroovyInterpolation(String content, int expressionStart) {
+        int depth = 1;
+        int i = expressionStart;
+        while (i < content.length()) {
+            char c = content.charAt(i);
+            if (c == '\'' || c == '"') {
+                i = skipGroovyString(content, i);
+                continue;
+            }
+            if (c == '/' && i + 1 < content.length() && content.charAt(i + 1) == '/') {
+                int newline = content.indexOf('\n', i + 2);
+                i = newline < 0 ? content.length() : newline + 1;
+                continue;
+            }
+            if (c == '/' && i + 1 < content.length() && content.charAt(i + 1) == '*') {
+                int end = content.indexOf("*/", i + 2);
+                if (end < 0)
+                    throw new IllegalArgumentException("build.gradle has an unterminated block comment");
+                i = end + 2;
+                continue;
+            }
+            if (c == '{') {
+                depth++;
+            } else if (c == '}') {
+                depth--;
+                if (depth == 0) return i + 1;
+            }
+            i++;
+        }
+        throw new IllegalArgumentException("build.gradle has an unterminated GString interpolation");
     }
 
     private static List<String> validateAccessTransformerEntries(List<String> entries) {
