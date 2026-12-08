@@ -59,7 +59,7 @@ No parameters.
 - `warningCount` / `warnings` — structured validation warnings
 - `automaticCorrectionCount` / `automaticCorrections` — corrections applied by MCreator's validator; because these corrections can modify in-memory workspace data, this tool is intentionally not marked read-only
 
-**Verification:** **Test:** invoke through `http://localhost:3025/mcp` on the clean MCreator 2026.3 compatibility workspace — **Result:** returned `valid=true`, `warningCount=0`, and `automaticCorrectionCount=0`; after a probe item's referenced texture was externally removed, the same tool returned `valid=false` with `MissingTextureProbe: missing texture negativeprobe`, then returned clean after probe cleanup. A later corrupted custom-drop probe returned `valid=false` with `ValidationWorkspaceProbe: invalid reference CUSTOM:MissingThing in customDrop` and cleanup restored the clean workspace (`/tmp/maintenance-final5-workspace-validation.log`)
+**Verification:** **Test:** invoke through `http://localhost:3025/mcp` on the clean MCreator 2026.3 compatibility workspace — **Result:** returned `valid=true`, `warningCount=0`, and `automaticCorrectionCount=0`; when a corrupted custom-drop probe was validated, it returned `valid=false` with `ValidationWorkspaceProbe: invalid reference CUSTOM:MissingThing in customDrop` and cleanup restored the clean workspace (`/tmp/pr35-final-customdrop-validation.log`)
 
 ### `mcpext_validate_element`
 
@@ -70,7 +70,7 @@ No parameters.
 
 **Result fields:** `valid`, `warningCount`, `warnings`, `automaticCorrectionCount`, `automaticCorrections`, `elementName`, `elementType`
 
-**Verification:** **Test:** validate clean `CompatStone`, a missing element, and a probe clone whose `customDrop` was deliberately corrupted through the legacy endpoint — **Result:** clean validation returned `valid=true`; missing element failed closed; corrupted clone returned `valid=false` with `invalid reference CUSTOM:MissingThing in customDrop`; cleanup restored one clean `CompatStone` (`/tmp/maintenance-final5-runtime.log`)
+**Verification:** **Test:** validate clean `CompatStone`, a missing element, and a probe clone whose `customDrop` was deliberately corrupted through the legacy endpoint — **Result:** clean validation returned `valid=true`; missing element failed closed; clean/missing validation passed (`/tmp/pr35-final-runtime.log`); corrupted clone returned `valid=false` with `invalid reference CUSTOM:MissingThing in customDrop`; cleanup restored one clean `CompatStone` (`/tmp/pr35-final-customdrop-validation.log`)
 
 ### `mcpext_regenerate_code`
 
@@ -78,9 +78,9 @@ No parameters.
 
 **Parameters:** none
 
-**Result fields:** `success`, `regeneratedCount`, `elementCount`, `lockedElementCount`, `skippedMissingDefinitions`, `regenerationErrors`, `baseGenerationError`, `managedTagEntriesRemoved`, `filesReformattedCount`, `buildStarted`. `regeneratedCount` counts unlocked elements processed without a generation error; code-locked elements are counted separately because MCreator intentionally skips their generated code.
+**Result fields:** `success`, `regeneratedCount`, `elementCount`, `lockedElementCount`, `staleDefinitionSavesSkipped`, `regenerationErrors`, `baseGenerationError`, `managedTagEntriesRemoved`, `filesReformattedCount`, `buildStarted`. `regeneratedCount` counts unlocked elements processed without a generation error; code-locked elements are counted separately because MCreator intentionally skips their generated code. If any element definition cannot be loaded, regeneration fails closed before generated files are removed. `staleDefinitionSavesSkipped` lists elements whose cached definitions changed during regeneration, so their newer editor-saved definitions were not overwritten.
 
-**Verification:** **Test:** invoke on the one-element compatibility workspace after validation probes — **Result:** returned `success=true`, `regeneratedCount=1`, `elementCount=1`, empty `regenerationErrors`, `baseGenerationError=null`, and `buildStarted=false`; generated initializer/source files existed and a final clean regeneration after probe cleanup also passed (`/tmp/maintenance-final5-runtime.log`, `/tmp/maintenance-final5-diagnostics.txt`)
+**Verification:** **Test:** invoke on the one-element compatibility workspace after validation probes — **Result:** returned `success=true`, `regeneratedCount=1`, `elementCount=1`, empty `regenerationErrors`, no `baseGenerationError`, and `buildStarted=false`; generated initializer/source files existed and a final clean regeneration after probe cleanup also passed (`/tmp/pr35-final-runtime.log`, `/tmp/pr35-final-diagnostics.txt`)
 
 ### `mcpext_diagnose_build_errors`
 
