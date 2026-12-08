@@ -194,6 +194,10 @@ final class BridgeWorkspaceMetadata {
                 throw new IllegalArgumentException(
                         "Tag not found: " + tagType.name() + " " + resourcePathCandidates.get(0));
             }
+            if (entries.stream().anyMatch(TagElement.Entry::isManaged)) {
+                throw new IllegalArgumentException("Tag contains generator-managed entries and cannot be deleted: "
+                        + tagType.name() + " " + resourcePath);
+            }
             int entriesRemoved = entries.size();
             workspace.removeTagElement(tag);
             mcreator.reloadWorkspaceTabContents();
