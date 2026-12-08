@@ -207,6 +207,8 @@ final class BridgeGuiCreation {
         gui.width = validateDimension("width", width, 176);
         gui.height = validateDimension("height", height, 166);
         gui.type = type != null ? validateGuiType(type) : ((hasEntries(inputSlots) || hasEntries(outputSlots)) ? 1 : 0);
+        if (gui.type == 0 && (hasEntries(inputSlots) || hasEntries(outputSlots)))
+            throw new IllegalArgumentException("type 0 cannot include inputSlots or outputSlots; omit type or use type 1");
         gui.renderBgLayer = renderBgLayer == null || renderBgLayer;
         gui.doesPauseGame = doesPauseGame != null && doesPauseGame;
         gui.inventoryOffsetX = inventoryOffsetX == null ? 0 : inventoryOffsetX;
@@ -371,7 +373,8 @@ final class BridgeGuiCreation {
             if (spec == null)
                 throw new IllegalArgumentException("inputSlots entries must not be null");
             int id = allocation.inputId(i);
-            MItemBlock inputLimit = new MItemBlock(workspace, normalizeItemBlockReference(workspace, spec.inputLimit));
+            MItemBlock inputLimit = new MItemBlock(workspace,
+                    normalizeItemBlockReference(workspace, spec.inputLimit, "inputSlots[" + i + "].inputLimit"));
             result.add(new InputSlot(id, spec.x == null ? 150 + i * 20 : spec.x,
                     spec.y == null ? 104 : spec.y,
                     parseColorOrNull(spec.color, "inputSlots[" + i + "].color"),
@@ -501,7 +504,7 @@ final class BridgeGuiCreation {
                 return hex.length() <= 6 ? new Color(Integer.parseInt(hex, 16))
                         : new Color((int) Long.parseLong(hex, 16), true);
             } else {
-                return new Color(Integer.parseInt(value), true);
+                return new Color(Integer.parseInt(value), false);
             }
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("Invalid " + field + ": " + raw);
@@ -581,28 +584,35 @@ final class BridgeGuiCreation {
         return texture;
     }
 
-    private static String normalizeItemBlockReference(Workspace workspace, @Nullable String value) {
+    private static String normalizeItemBlockReference(Workspace workspace, @Nullable String value, String field) {
         if (value == null || value.isBlank())
             return "";
         String raw = value.trim();
-        if (raw.startsWith("CUSTOM:") || raw.startsWith("TAG:"))
+        if (raw.startsWith("TAG:"))
             return raw;
+        if (raw.startsWith("CUSTOM:"))
+            return canonicalCustomReference(workspace, raw.substring("CUSTOM:".length()), field, raw);
         Map<String, DataListEntry> blocksitems = DataListLoader.loadDataMap("blocksitems");
         if (blocksitems != null && blocksitems.containsKey(raw))
             return raw;
-        String nameOnly = raw.contains(":") ? raw.substring(raw.indexOf(':') + 1) : raw;
+
+        int namespaceSeparator = raw.indexOf(':');
+        String namespace = namespaceSeparator >= 0 ? raw.substring(0, namespaceSeparator) : null;
+        String nameOnly = namespaceSeparator >= 0 ? raw.substring(namespaceSeparator + 1) : raw;
+        if ("custom".equalsIgnoreCase(namespace))
+            return canonicalCustomReference(workspace, nameOnly, field, raw);
         if (nameOnly.equalsIgnoreCase("air"))
             return "";
-        ModElement modElement = workspace.getModElementByName(nameOnly);
-        if (modElement == null) {
-            String camel = toCamelCase(nameOnly);
-            modElement = workspace.getModElementByName(camel);
-            if (modElement == null)
-                modElement = workspace.getModElementByName(toCamelCase(raw.replace('_', ' ')));
+
+        boolean workspaceReferenceAllowed = namespace == null
+                || namespace.equalsIgnoreCase(workspace.getWorkspaceSettings().getModID());
+        if (workspaceReferenceAllowed) {
+            ModElement modElement = findModElementAlias(workspace, nameOnly);
+            if (modElement != null)
+                return "CUSTOM:" + modElement.getName();
         }
-        if (modElement != null)
-            return "CUSTOM:" + modElement.getName();
-        String path = raw.contains(":") ? raw.substring(raw.indexOf(':') + 1) : raw;
+
+        String path = nameOnly;
         String upper = path.toUpperCase(Locale.ROOT).replace('.', '_');
         if (blocksitems != null) {
             if (blocksitems.containsKey("Items." + upper))
@@ -624,6 +634,20 @@ final class BridgeGuiCreation {
             }
         }
         return raw;
+    }
+
+    private static String canonicalCustomReference(Workspace workspace, String elementName, String field, String raw) {
+        ModElement modElement = findModElementAlias(workspace, elementName);
+        if (modElement == null)
+            throw new IllegalArgumentException(field + " references missing custom element: " + raw);
+        return "CUSTOM:" + modElement.getName();
+    }
+
+    @Nullable private static ModElement findModElementAlias(Workspace workspace, String name) {
+        ModElement modElement = workspace.getModElementByName(name);
+        if (modElement == null)
+            modElement = workspace.getModElementByName(toCamelCase(name));
+        return modElement;
     }
 
     private static String toCamelCase(String value) {
