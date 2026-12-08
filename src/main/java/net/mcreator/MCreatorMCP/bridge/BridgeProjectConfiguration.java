@@ -63,13 +63,13 @@ final class BridgeProjectConfiguration {
         String dependencyLine = configuration + " '" + dependency + "'";
         String action;
         String updated = content;
-        String searchableContent = maskGroovyComments(content);
         List<int[]> blocks = findDependenciesBlocks(content);
         if (blocks.isEmpty()) {
             updated = content + (content.endsWith("\n") ? "" : "\n") + "\ndependencies {\n    " + dependencyLine + "\n}\n";
             action = "inserted";
         } else {
             int[] insertionBlock = blocks.get(0);
+            String searchableContent = maskGroovyComments(content);
             Pattern linePattern = Pattern.compile("(?m)^([\\t ]*)" + Pattern.quote(configuration)
                     + "(?:\\s+|\\s*\\()\\s*['\"]([^'\"]+)['\"]\\)?([\\t ]*(?://.*)?)$");
             String wantedKey = mavenArtifactKey(dependency);
@@ -231,6 +231,7 @@ final class BridgeProjectConfiguration {
         List<String> updatedKeys = new ArrayList<>();
         List<String> addedKeys = new ArrayList<>();
         int removedDuplicateLines = 0;
+        int removedContinuationLines = 0;
 
         if (!replacing && file.isFile()) {
             outputLines.addAll(Files.readAllLines(file.toPath(), StandardCharsets.UTF_8));
@@ -241,18 +242,35 @@ final class BridgeProjectConfiguration {
 
         if (!replacing && !outputLines.isEmpty()) {
             Set<String> seenUpdatedKeys = new LinkedHashSet<>();
+            boolean inContinuation = false;
             for (int i = 0; i < outputLines.size(); i++) {
                 String line = outputLines.get(i);
+                if (inContinuation) {
+                    inContinuation = hasPropertyContinuation(line);
+                    continue;
+                }
                 String key = serverPropertyKey(line);
                 if (key != null && validated.containsKey(key)) {
+                    int logicalEnd = logicalPropertyEnd(outputLines, i);
                     if (seenUpdatedKeys.add(key)) {
                         outputLines.set(i, escapePropertyKey(key) + "=" + escapePropertyValue(validated.get(key)));
                         updatedKeys.add(key);
+                        for (int continuation = i + 1; continuation <= logicalEnd; continuation++) {
+                            outputLines.remove(i + 1);
+                            removedContinuationLines++;
+                        }
                     } else {
-                        outputLines.remove(i);
+                        for (int removed = i; removed <= logicalEnd; removed++) {
+                            outputLines.remove(i);
+                            if (removed > i) {
+                                removedContinuationLines++;
+                            }
+                        }
                         i--;
                         removedDuplicateLines++;
                     }
+                } else {
+                    inContinuation = hasPropertyContinuation(line);
                 }
             }
         }
@@ -277,6 +295,7 @@ final class BridgeProjectConfiguration {
         result.put("updatedKeys", updatedKeys);
         result.put("addedKeys", addedKeys);
         result.put("removedDuplicateLines", removedDuplicateLines);
+        result.put("removedContinuationLines", removedContinuationLines);
         return result;
     }
 
@@ -641,6 +660,22 @@ final class BridgeProjectConfiguration {
             return line.substring(keyStart).trim();
         }
         return line.substring(keyStart, separator).trim();
+    }
+
+    private static int logicalPropertyEnd(List<String> lines, int start) {
+        int end = start;
+        while (hasPropertyContinuation(lines.get(end)) && end + 1 < lines.size()) {
+            end++;
+        }
+        return end;
+    }
+
+    private static boolean hasPropertyContinuation(String line) {
+        int trailingBackslashes = 0;
+        for (int i = line.length() - 1; i >= 0 && line.charAt(i) == '\\'; i--) {
+            trailingBackslashes++;
+        }
+        return trailingBackslashes % 2 == 1;
     }
 
     private static String escapePropertyKey(String key) {
