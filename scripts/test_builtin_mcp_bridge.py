@@ -63,6 +63,8 @@ def main():
     required_extension_tools = {
         "mcpext_extension_info",
         "mcpext_validate_workspace",
+        "mcpext_validate_element",
+        "mcpext_regenerate_code",
         "mcpext_diagnose_build_errors",
         "mcpext_list_element_folders",
         "mcpext_create_element_folder",
@@ -111,6 +113,14 @@ def main():
     element_names_schema = input_schema.get("properties", {}).get("elementNames", {})
     if element_names_schema.get("type") != "array" or "elementNames" not in input_schema.get("required", []):
         failures.append("mcpext_move_elements_to_folder does not expose required typed elementNames array")
+
+    validate_element_schema = next((tool for tool in tools if tool.get("name") == "mcpext_validate_element"), {})
+    if "elementName" not in validate_element_schema.get("inputSchema", {}).get("required", []):
+        failures.append("mcpext_validate_element does not expose required elementName")
+
+    regenerate_schema = next((tool for tool in tools if tool.get("name") == "mcpext_regenerate_code"), {})
+    if regenerate_schema.get("annotations", {}).get("destructiveHint") is not True:
+        failures.append("mcpext_regenerate_code is not marked destructive")
 
     compare_schema = next((tool for tool in tools if tool.get("name") == "mcpext_compare_element_versions"), {})
     compare_input = compare_schema.get("inputSchema", {})

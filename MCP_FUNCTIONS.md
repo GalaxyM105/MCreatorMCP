@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 32 (`mcpext_extension_info`, validation/diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, application metadata, generator/workspace lifecycle, workspace archive, element lifecycle, and batch element lifecycle/search-and-replace tools)
+- **Built-in MCP extension tools:** 34 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, application metadata, generator/workspace lifecycle, workspace archive, element lifecycle, and batch element lifecycle/search-and-replace tools)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -45,7 +45,7 @@ These tools are registered into MCreator's built-in MCP server (default `http://
 **Parameters:**
 No parameters.
 
-**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 57 total tools, thirty-two extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
+**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 59 total tools, thirty-four extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
 
 ### `mcpext_validate_workspace`
 
@@ -59,7 +59,28 @@ No parameters.
 - `warningCount` / `warnings` — structured validation warnings
 - `automaticCorrectionCount` / `automaticCorrections` — corrections applied by MCreator's validator; because these corrections can modify in-memory workspace data, this tool is intentionally not marked read-only
 
-**Verification:** **Test:** invoke through `http://localhost:3025/mcp` on the clean MCreator 2026.3 compatibility workspace — **Result:** returned `valid=true`, `warningCount=0`, and `automaticCorrectionCount=0`; after a probe item's referenced texture was externally removed, the same tool returned `valid=false` with `MissingTextureProbe: missing texture negativeprobe`, then returned clean after probe cleanup
+**Verification:** **Test:** invoke through `http://localhost:3025/mcp` on the clean MCreator 2026.3 compatibility workspace — **Result:** returned `valid=true`, `warningCount=0`, and `automaticCorrectionCount=0`; when a corrupted custom-drop probe was validated, it returned `valid=false` with `ValidationWorkspaceProbe: invalid reference CUSTOM:MissingThing in customDrop` and cleanup restored the clean workspace (`/tmp/pr35-reviewfix2-customdrop-validation.log`); malformed Blockly XML is also reported as invalid (`/tmp/pr35-reviewfix2-malformed-probe.log`)
+
+### `mcpext_validate_element`
+
+**Description:** Validate one mod element in the workspace selected for built-in MCP use, apply MCreator safe automatic corrections where available, and return structured warnings.
+
+**Parameters:**
+- `elementName` (`string`, required) — exact mod element name
+
+**Result fields:** `valid`, `warningCount`, `warnings`, `automaticCorrectionCount`, `automaticCorrections`, `elementName`, `elementType`
+
+**Verification:** **Test:** validate clean `CompatStone`, a missing element, and a probe clone whose `customDrop` was deliberately corrupted through the legacy endpoint — **Result:** clean validation returned `valid=true` and missing element failed closed (`/tmp/pr35-reviewfix2-runtime.log`); corrupted clone returned `valid=false` with `invalid reference CUSTOM:MissingThing in customDrop`; cleanup restored one clean `CompatStone` (`/tmp/pr35-reviewfix2-customdrop-validation.log`); malformed Blockly XML is reported as invalid (`/tmp/pr35-reviewfix2-malformed-probe.log`)
+
+### `mcpext_regenerate_code`
+
+**Description:** Regenerate generated code and resources for the workspace selected for built-in MCP use without starting a Gradle build, using MCreator's canonical regeneration sequence adapted for headless MCP operation.
+
+**Parameters:** none
+
+**Result fields:** `success`, `regeneratedCount`, `elementCount`, `lockedElementCount`, `staleDefinitionSavesSkipped`, `regenerationErrors`, `baseGenerationError`, `managedTagEntriesRemoved`, `filesReformattedCount`, `buildStarted`. `regeneratedCount` counts unlocked elements processed without a generation error; code-locked elements are counted separately because MCreator intentionally skips their generated code. If any element definition cannot be loaded, regeneration fails closed before generated files are removed. `staleDefinitionSavesSkipped` lists elements whose cached definitions changed during regeneration, so their newer editor-saved definitions were not overwritten.
+
+**Verification:** **Test:** invoke on the one-element compatibility workspace after validation probes — **Result:** returned `success=true`, `regeneratedCount=1`, `elementCount=1`, empty `regenerationErrors`, no `baseGenerationError`, and `buildStarted=false`; generated initializer/source files existed and a final clean regeneration after probe cleanup also passed (`/tmp/pr35-reviewfix2-runtime.log`, `/tmp/pr35-reviewfix2-diagnostics.txt`)
 
 ### `mcpext_diagnose_build_errors`
 
