@@ -16,7 +16,7 @@ public class UpdateCreativeTabOrderTool extends MCreatorMcpTool<UpdateCreativeTa
     public static class Args {
         @SchemaDescription("Custom creative tab element name. CUSTOM: prefixes are accepted but not required.")
         public String tabName;
-        @SchemaDescription("Replacement ordered element names for this tab. Every element must already be assigned to the tab in its element definition. An empty array clears the ordering override.")
+        @SchemaDescription("Replacement ordered element names for this tab. Every element must already be assigned to the tab in its element definition. A nonempty order must include every assigned element that produces creative-tab items. An empty array clears the ordering override.")
         public List<String> elementNames;
     }
 

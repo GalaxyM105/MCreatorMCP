@@ -15,7 +15,7 @@ public class DeleteTagTool extends MCreatorMcpTool<DeleteTagTool.Args> {
     public static class Args {
         @SchemaDescription("Tag type such as BLOCKS, ITEMS, ENTITIES, BIOMES, FUNCTIONS, or another writable upstream tag type.")
         public String tagType;
-        @SchemaDescription("Exact tag resource path to delete, for example mod:example_tag or minecraft:example_tag. A path without a namespace defaults to minecraft, matching upstream tag behavior.")
+        @SchemaDescription("Exact tag resource path to delete, for example mod:example_tag or minecraft:example_tag. A path without a namespace defaults to minecraft. If a legacy exact workspace-modID key exists, it is preferred over the canonical mod alias.")
         public String tagResourcePath;
     }
 
@@ -28,7 +28,7 @@ public class DeleteTagTool extends MCreatorMcpTool<DeleteTagTool.Args> {
     }
 
     @Override public String getDescription() {
-        return "Deletes an existing workspace tag through MCreator's canonical workspace removal path, including its generated tag file when present. It does not duplicate the upstream tag create/update tool.";
+        return "Deletes an existing workspace tag through MCreator's canonical workspace removal path, including its generated tag file when present. Tags containing generator-managed entries are protected. It does not duplicate the upstream tag create/update tool.";
     }
 
     @Override protected Boolean getReadOnlyHint() {
