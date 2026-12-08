@@ -216,6 +216,10 @@ final class BridgeGuiCreation {
         if (gui.type == 0 && (hasEntries(inputSlots) || hasEntries(outputSlots)))
             throw new IllegalArgumentException("type 0 cannot include inputSlots or outputSlots; omit type or use type 1");
         gui.renderBgLayer = renderBgLayer == null || renderBgLayer;
+        if (gui.renderBgLayer && workspace.getFolderManager()
+                .getTextureFile(modElement.getRegistryName(), TextureType.SCREEN).isFile())
+            throw new IllegalArgumentException("renderBgLayer would overwrite existing screen texture: "
+                    + modElement.getRegistryName() + ".png; remove/rename it or set renderBgLayer false");
         gui.doesPauseGame = doesPauseGame != null && doesPauseGame;
         gui.inventoryOffsetX = inventoryOffsetX == null ? 0 : inventoryOffsetX;
         gui.inventoryOffsetY = inventoryOffsetY == null ? 0 : inventoryOffsetY;
