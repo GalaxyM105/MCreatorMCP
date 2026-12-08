@@ -721,7 +721,8 @@ final class BridgeGuiCreation {
     }
 
     private static boolean isItemOrBlockElement(ModElement modElement) {
-        return modElement.getType() == ModElementType.ITEM || modElement.getType() == ModElementType.BLOCK;
+        return modElement.getMCItems().stream()
+                .anyMatch(mcItem -> "item".equals(mcItem.getType()) || "block".equals(mcItem.getType()));
     }
 
     @Nullable private static ModElement findModElementAlias(Workspace workspace, String name) {
