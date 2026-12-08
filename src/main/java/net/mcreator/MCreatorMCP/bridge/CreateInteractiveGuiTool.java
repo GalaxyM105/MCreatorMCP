@@ -36,7 +36,7 @@ public class CreateInteractiveGuiTool extends MCreatorMcpTool<CreateInteractiveG
         @Nullable public List<BridgeGuiCreation.ButtonSpec> buttons;
         @SchemaDescription("Optional image-button components. texture is required; hoveredTexture defaults to texture.")
         @Nullable public List<BridgeGuiCreation.ImageButtonSpec> imageButtons;
-        @SchemaDescription("Optional input slots. IDs are assigned automatically when omitted and are shared with output slots. disablePickup/disablePlacement accept true, false, or an existing logic-procedure element name. inputLimit cannot be combined with a non-false disablePlacement procedure because the generated procedure branch replaces the item filter.")
+        @SchemaDescription("Optional input slots. IDs are assigned automatically when omitted and are shared with output slots. disablePickup/disablePlacement accept true, false, or an existing logic-procedure element name. inputLimit accepts vanilla IDs, item/block custom elements, exact multi-item suffixes such as CUSTOM:MyArmor.helmet, or TAG references; blocks without item forms are rejected. inputLimit cannot be combined with a non-false disablePlacement procedure because the generated procedure branch replaces the item filter.")
         @Nullable public List<BridgeGuiCreation.InputSlotSpec> inputSlots;
         @SchemaDescription("Optional output slots. IDs are assigned automatically when omitted and are shared with input slots.")
         @Nullable public List<BridgeGuiCreation.OutputSlotSpec> outputSlots;
