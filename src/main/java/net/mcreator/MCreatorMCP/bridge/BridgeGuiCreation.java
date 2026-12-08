@@ -199,7 +199,7 @@ final class BridgeGuiCreation {
         if ((labelSpecs == null || labelSpecs.isEmpty()) && (quickText != null || !hasInteractiveParts)) {
             LabelSpec quick = new LabelSpec();
             quick.text = quickText != null ? quickText : elementName;
-            quick.x = quickX != null ? quickX : 213;
+            quick.x = quickX;
             quick.y = quickY;
             quick.anchor = quickAnchor;
             quick.color = quickColor;
@@ -303,7 +303,10 @@ final class BridgeGuiCreation {
                 applyGuiAnchor(label, workspace, guiWidth, guiHeight, measuredWidth, measureHeight(label, workspace),
                         xOmitted, yOmitted);
             } else if (spec.center != null && spec.center) {
-                label.x -= measuredWidth / 2;
+                if (!overlay && xOmitted)
+                    label.x = WYSIWYG.W / 2 - measuredWidth / 2;
+                else
+                    label.x -= measuredWidth / 2;
             }
             result.add(label);
         }
