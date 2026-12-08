@@ -333,7 +333,7 @@ No parameters.
 
 ### `mcpext_add_gradle_dependency`
 
-**Description:** Add or update a Maven dependency line in the workspace `build.gradle` using validated Gradle configuration names and Maven coordinates. Existing dependencies with the same group/artifact in the same configuration are updated in place; exact repeats are idempotent. Commented-out dependencies blocks and braces inside strings/comments are not treated as real dependency blocks. All top-level dependencies blocks are searched for an existing coordinate; space and parenthesized single/double-quoted notation can be updated, while complex unsupported notation for the same configuration fails closed instead of creating a duplicate. The same Maven artifact may still be declared independently in different Gradle configurations.
+**Description:** Add or update a Maven dependency line in the workspace `build.gradle` using validated Gradle configuration names and Maven coordinates. Existing dependencies with the same group/artifact in the same configuration are updated in place; exact repeats are idempotent. Commented-out dependencies and braces inside strings/comments are not treated as real dependency declarations, and `buildscript` dependencies blocks are not confused with project dependencies blocks. Project dependencies blocks are searched for an existing coordinate; same-line space and parenthesized single/double-quoted notation can be updated, inline blocks remain syntactically separated during insertion, and complex unsupported notation for the same configuration fails closed instead of creating a duplicate. The same Maven artifact may still be declared independently in different Gradle configurations.
 
 **Parameters:**
 - `configuration` (`string`, required) — Gradle configuration such as `implementation`, `compileOnly`, `runtimeOnly`, or `testImplementation`
@@ -342,7 +342,7 @@ No parameters.
 
 **Result fields:** `action` (`inserted`, `updated`, or `already-present`), `configuration`, `dependency`, `dependencyLine`, `changed`, `path`
 
-**Verification:** **Test:** insert, repeat, update version, use commented-out-block fixture, update parenthesized notation, update across multiple dependencies blocks, allow the same artifact in another configuration, reject quote injection/non-identifier configurations and `mcreatorDependency=true` — **Result:** all positive and negative Gradle probes passed (`/tmp/pr38-probe-final.log`)
+**Verification:** **Test:** insert, repeat, update version, use buildscript/commented-out/inline-block fixtures, reject single-line and multiline dependency configuration closures without duplication, update parenthesized notation, update across multiple dependencies blocks, allow the same artifact in another configuration, reject quote injection/non-identifier configurations and `mcreatorDependency=true` — **Result:** all positive and negative Gradle probes passed (`/tmp/pr38-reviewfix-probe.log`)
 
 ### `mcpext_edit_access_transformer`
 
@@ -354,7 +354,7 @@ No parameters.
 
 **Result fields:** `changed`, `replace`, `replaceScope`, `addedEntries`, `duplicateEntriesSkipped`, `entryCount`, `regenerationSafe`, `path`
 
-**Verification:** **Test:** append comment/member/class-only entries, repeat duplicate, reject malformed entries/extra non-comment tokens and marker injection, then replace the custom block around a generated entry with overlapping entries — **Result:** entries stayed inside the user block, duplicates were skipped, invalid input did not mutate the file, overlapping replacement entries were retained, and generated entries outside the block survived replacement (`/tmp/pr38-probe-final.log`)
+**Verification:** **Test:** append comment/member/class-only entries, repeat duplicate, reject malformed entries/extra non-comment tokens and marker injection, then replace the custom block around a generated entry with overlapping entries — **Result:** entries stayed inside the user block, duplicates were skipped, invalid input did not mutate the file, overlapping replacement entries were retained, and generated entries outside the block survived replacement (`/tmp/pr38-reviewfix-probe.log`)
 
 ### `mcpext_edit_server_properties`
 
@@ -364,9 +364,9 @@ No parameters.
 - `properties` (`object`, required unless `replace=true`) — map of server property keys to string values; keys must use letters/numbers/dots/underscores/dashes and values cannot contain line breaks or NUL
 - `replace` (`boolean`, optional) — replace the whole file instead of merging; defaults to false
 
-**Result fields:** `changed`, `replace`, `updatedKeys`, `addedKeys`, `removedDuplicateLines`, `path`. Property values are intentionally not echoed.
+**Result fields:** `changed`, `replace`, `updatedKeys`, `addedKeys`, `removedDuplicateLines`, `removedContinuationLines`, `path`. Property values are intentionally not echoed. Backslash-continued Java-properties lines are treated as one logical property during merge/removal.
 
-**Verification:** **Test:** merge `motd`/`max-players`, update a key written with leading whitespace, replace the file, and reject an invalid key — **Result:** merge/replace/validation passed and result metadata did not echo property values (`/tmp/pr38-probe-final.log`)
+**Verification:** **Test:** merge `motd`/`max-players`, update a key written with leading whitespace, remove stale continuation lines for a continued value, replace the file, and reject an invalid key — **Result:** merge/replace/validation passed and result metadata did not echo property values (`/tmp/pr38-reviewfix-probe.log`)
 
 ### `mcpext_add_mixin_stub`
 
@@ -380,7 +380,7 @@ No parameters.
 
 **Result fields:** `className`, `targetClass`, `overwritten`, `mixinConfigPath`, `mixinConfigRegistered`, `modsTomlChanged`, `customCodeIncluded`, `path`
 
-**Verification:** **Test:** create/register a stub, reject duplicate overwrite/invalid names/binary nested targets/malformed package/client/mixin config entries, then run a clean no-build-cache workspace Gradle `build` before cleanup — **Result:** file/config/TOML registration succeeded, generator-template defaults were applied, overwrite protection worked, all negative probes failed before mutation, and `compileJava` plus `BUILD SUCCESSFUL` genuinely executed with the registered mixin (`/tmp/pr38-probe-final.log`, `/tmp/pr38-mixin-build.log`)
+**Verification:** **Test:** create/register a stub, reject duplicate overwrite/invalid names/binary nested targets/malformed package/client/mixin config entries, then run a clean no-build-cache workspace Gradle `build` before cleanup — **Result:** file/config/TOML registration succeeded, generator-template defaults were applied, overwrite protection worked, all negative probes failed before mutation, and `compileJava` plus `BUILD SUCCESSFUL` genuinely executed with the registered mixin (`/tmp/pr38-reviewfix-probe.log`, `/tmp/pr38-mixin-build.log`)
 
 ### `mcpext_list_installed_plugins`
 
