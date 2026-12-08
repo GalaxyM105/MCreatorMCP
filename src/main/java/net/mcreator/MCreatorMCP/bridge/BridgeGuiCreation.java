@@ -588,8 +588,10 @@ final class BridgeGuiCreation {
         if (value == null || value.isBlank())
             return "";
         String raw = value.trim();
-        if (raw.startsWith("TAG:") || raw.startsWith("EXTERNAL:"))
+        if (raw.startsWith("TAG:"))
             return raw;
+        if (raw.startsWith("EXTERNAL:"))
+            throw new IllegalArgumentException(field + " does not support external item references in GUI input slots: " + raw);
         if (raw.startsWith("CUSTOM:"))
             return canonicalCustomReference(workspace, raw.substring("CUSTOM:".length()), field, raw);
         Map<String, DataListEntry> blocksitems = DataListLoader.loadDataMap("blocksitems");
@@ -618,7 +620,7 @@ final class BridgeGuiCreation {
             }
         }
         if (namespace != null && !"minecraft".equalsIgnoreCase(namespace))
-            return "EXTERNAL:" + raw;
+            throw new IllegalArgumentException(field + " does not support external item references in GUI input slots: " + raw);
 
         String path = nameOnly;
         String upper = path.toUpperCase(Locale.ROOT).replace('.', '_');
@@ -642,7 +644,7 @@ final class BridgeGuiCreation {
             }
         }
         throw new IllegalArgumentException(field + " item/block reference not found: " + raw
-                + "; use a datalist key, workspace element name, vanilla minecraft: ID, TAG: reference, or external namespaced ID");
+                + "; use a datalist key, workspace element name, vanilla minecraft: ID, or TAG: reference");
     }
 
     private static String canonicalCustomReference(Workspace workspace, String elementName, String field, String raw) {
