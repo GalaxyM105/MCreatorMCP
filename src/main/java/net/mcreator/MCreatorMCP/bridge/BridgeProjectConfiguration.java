@@ -63,7 +63,8 @@ final class BridgeProjectConfiguration {
         String dependencyLine = configuration + " '" + dependency + "'";
         String action;
         String updated = content;
-        List<int[]> blocks = findDependenciesBlocks(content);
+        String searchableContent = maskGroovyComments(content);
+        List<int[]> blocks = findDependenciesBlocks(searchableContent);
         if (blocks.isEmpty()) {
             updated = content + (content.endsWith("\n") ? "" : "\n") + "\ndependencies {\n    " + dependencyLine + "\n}\n";
             action = "inserted";
@@ -78,7 +79,7 @@ final class BridgeProjectConfiguration {
             String oldDependency = null;
             String suffix = "";
             for (int[] block : blocks) {
-                Matcher matcher = linePattern.matcher(content);
+                Matcher matcher = linePattern.matcher(searchableContent);
                 matcher.region(block[0], block[1]);
                 while (matcher.find()) {
                     String candidate = matcher.group(2);
@@ -87,7 +88,7 @@ final class BridgeProjectConfiguration {
                         replaceEnd = matcher.end();
                         indent = matcher.group(1);
                         oldDependency = candidate;
-                        suffix = matcher.group(3);
+                        suffix = content.substring(matcher.start(3), matcher.end(3));
                         break;
                     }
                 }
@@ -445,6 +446,38 @@ final class BridgeProjectConfiguration {
             throw new IllegalArgumentException("build.gradle has an unterminated dependencies block");
         }
         return blocks;
+    }
+
+    private static String maskGroovyComments(String content) {
+        char[] masked = content.toCharArray();
+        int i = 0;
+        while (i < content.length()) {
+            char c = content.charAt(i);
+            if (c == '/' && i + 1 < content.length() && content.charAt(i + 1) == '/') {
+                int newline = content.indexOf('\n', i + 2);
+                int end = newline < 0 ? content.length() : newline;
+                for (int j = i; j < end; j++) masked[j] = ' ';
+                i = newline < 0 ? content.length() : newline + 1;
+                continue;
+            }
+            if (c == '/' && i + 1 < content.length() && content.charAt(i + 1) == '*') {
+                int end = content.indexOf("*/", i + 2);
+                if (end < 0) {
+                    throw new IllegalArgumentException("build.gradle has an unterminated block comment");
+                }
+                for (int j = i; j < end + 2; j++) {
+                    if (masked[j] != '\n' && masked[j] != '\r') masked[j] = ' ';
+                }
+                i = end + 2;
+                continue;
+            }
+            if (c == '\'' || c == '"') {
+                i = skipGroovyString(content, i);
+                continue;
+            }
+            i++;
+        }
+        return new String(masked);
     }
 
     private static int skipGroovyString(String content, int quoteStart) {
