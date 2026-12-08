@@ -275,7 +275,8 @@ def main():
     for property_name in ("buttons", "imageButtons", "inputSlots", "outputSlots", "textFields", "checkboxes", "width", "height"):
         if property_name not in gui_properties:
             failures.append(f"mcpext_create_interactive_gui does not expose typed {property_name} field")
-    if gui_properties.get("inputSlots", {}).get("type") != "array":
+    input_slots_type = gui_properties.get("inputSlots", {}).get("type")
+    if input_slots_type != "array" and not (isinstance(input_slots_type, list) and "array" in input_slots_type):
         failures.append("mcpext_create_interactive_gui does not expose typed inputSlots array")
 
     restore_schema = next((tool for tool in tools if tool.get("name") == "mcpext_restore_backup"), {})
