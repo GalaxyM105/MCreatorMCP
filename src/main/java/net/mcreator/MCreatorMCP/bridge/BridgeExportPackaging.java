@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
@@ -114,6 +115,13 @@ final class BridgeExportPackaging {
                 throw new IllegalArgumentException("summary must be 1-256 characters and must not contain control characters");
         }
 
+        String versionId = workspace.getWorkspaceSettings().getVersion();
+        String modName = workspace.getWorkspaceSettings().getModName();
+        if (versionId == null || versionId.isBlank())
+            throw new IllegalStateException("Workspace version is empty; set it before exporting a Modrinth pack");
+        if (modName == null || modName.isBlank())
+            throw new IllegalStateException("Workspace mod name is empty; set it before exporting a Modrinth pack");
+
         File jar = findBuiltModJar(workspace);
         String loader = workspace.getGeneratorConfiguration().getGeneratorFlavor().name().toLowerCase(Locale.ROOT);
         if (!MODRINTH_LOADERS.contains(loader)) loader = null;
@@ -121,8 +129,8 @@ final class BridgeExportPackaging {
         Map<String, Object> index = new LinkedHashMap<>();
         index.put("formatVersion", 1);
         index.put("game", "minecraft");
-        index.put("versionId", workspace.getWorkspaceSettings().getVersion());
-        index.put("name", workspace.getWorkspaceSettings().getModName());
+        index.put("versionId", versionId);
+        index.put("name", modName);
         index.put("summary", summary == null ? "MCreatorMCP generated modpack" : summary);
         index.put("files", List.of());
         Map<String, Object> dependencies = new LinkedHashMap<>();
@@ -209,7 +217,8 @@ final class BridgeExportPackaging {
                     ZipOutputStream zip = new ZipOutputStream(outputStream)) {
                 List<Path> files;
                 try (Stream<Path> stream = Files.walk(sourceRoot)) {
-                    files = stream.filter(Files::isRegularFile).filter(include).sorted(Comparator.comparing(Path::toString)).toList();
+                    files = stream.filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)).filter(include)
+                            .sorted(Comparator.comparing(Path::toString)).toList();
                 }
                 for (Path file : files) {
                     String entryName = sourceRoot.relativize(file).toString().replace(File.separatorChar, '/');
