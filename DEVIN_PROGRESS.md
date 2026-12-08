@@ -398,7 +398,7 @@ Design note: clone/rename batches now prevalidate target-name collisions, same-t
 
 ## Prioritized backlog
 1. Bridge generator switching and any remaining lifecycle/workspace-management extension tools using canonical typed schemas.
-2. Rewrite high-level HUD/GUI/procedure/AI/asset helpers on canonical upstream behavior and deprecate duplicate legacy tools.
+2. Rewrite high-level procedure/AI/asset helpers on canonical upstream behavior and deprecate duplicate legacy tools.
 3. Resolve the blocked GitHub repository rename/default-branch settings change after repository admin permission is available.
 4. Add broader visible-mod showcases and expand matrix fixtures after the migration foundation is stable.
 
@@ -430,3 +430,16 @@ Design note: `mcpext_regenerate_code` intentionally adapts MCreator's canonical 
 | DOCS | PASS | `README.md`, `MCP_FUNCTIONS.md`, `docs/ARCHITECTURE.md`, `DEVIN_PROGRESS.md`, and `TEST_RESULTS.md` updated on the feature branch |
 
 Design note: `mcpext_update_variable` deliberately rejects blank initial values for logic/number/direction variables instead of treating them as omitted because blank input is ambiguous in an update operation; blank strings remain meaningful for string variables. `mcpext_update_creative_tab_order` intentionally manages only canonical ordering overrides. It does not mutate element membership, because membership belongs in each element's canonical `creativeTabs` definition; nonempty ordering overrides must be complete because MCreator treats overrides as the visible ordered contents.
+
+## Built-in MCP HUD overlay and interactive GUI bridge gate results
+| Gate | Result | Evidence |
+|------|--------|----------|
+| BUILD | PASS | `./gradlew test jar --console=plain` succeeds; GUI/overlay metadata/schema tests pass; no new warnings relative to the PR #36 baseline (`/tmp/pr37-final-test-build.log`) |
+| PLUGIN LOAD | PASS | Rebuilt plugin ZIP SHA-256 `49bc5f8adc0e9c1174bc555a1b7bb806f195a5e3fcc2bf7636e3daa23299162e` installed in MCreator 2026.3 and restarted on GPU `:0`; built-in MCP exposes 65 total tools and exactly 40 `mcpext_` tools with no legacy duplicates (`/tmp/pr37-final-hash.txt`, `/tmp/pr37-final-bridge.txt`) |
+| REGRESSION | PASS | `/tmp/pr37-merge-matrix.json`: 123 ok / 59 expected validation or prerequisite errors / 2 intentional skips / 0 exceptions across all 184 legacy tools; exact per-tool parity with `/tmp/pr36-reviewfix-matrix.json` (`/tmp/pr37-merge-matrix-compare.txt`) |
+| FEATURE VERIFICATION | PASS | `/tmp/pr37-runtime-final.log`: 20/20 runtime probes passed for quick/rich HUD overlays, quick/rich/collision GUIs, logic-procedure validation, item aliases, generated slot-name reservation, anchors, priorities, and negative premutation rejection. `/tmp/pr37-compile-fixture.log` plus `/tmp/pr37-final-workspace-build.log`: procedure-backed GUI/overlay canonical fixtures compiled successfully. `/tmp/pr37-rcon-verify.log`: server reached ready state and RCON returned `list -> There are 0 of a max of 20 players online:`. Cleanup/regeneration restored only `CompatStone` and the clean workspace built successfully (`/tmp/pr37-final-cleanup2.log`, `/tmp/pr37-final-clean-build.log`) |
+| VISUAL PROOF | PASS BY DOCUMENTED EXCEPTION | This PR changes creation plumbing/canonical validation only, not generated screen/overlay templates or rendering behavior. Prior directly applicable five-minute GPU evidence remains: `/home/ubuntu/MCreatorWorkspaces/hud_showcase/run/logs/evidence/hud_overlay_final_20261206.mp4` (h264, 1920x1080, 60 fps, 301.7 seconds, SHA-256 `1bc9842dcc3cf5e16fc8a2d9ffc7e9353f07b0aa220aadb553b17b7194de7689`) and `/home/ubuntu/MCreatorWorkspaces/interactive_gui_showcase/run/logs/evidence/interactive_gui_final_5min.mp4` (h264, 1920x1080, 60 fps, 306.867 seconds, SHA-256 `6d92365ca1f8ab042c18216a043d91562d282b3b4411feddaba2a95637bc76d8`) |
+| DIAGNOSTICS CLEAN | PASS | `/tmp/pr37-final-diagnostics.txt`: workspace validation `valid=true`, `diagnoseBuildErrors` returned `errorCount=0`, test report generated, only unlocked `CompatStone` remains, zero unexpected plugin/error lines |
+| DOCS | PASS | `README.md`, `MCP_FUNCTIONS.md`, `docs/ARCHITECTURE.md`, `DEVIN_PROGRESS.md`, and `TEST_RESULTS.md` updated on the feature branch |
+
+Feature commits on branch: `97ba5d5`, `3117aaf`, `3acc985`, `e672994`, `91e542e`, `d48704b`, `1355afa`, `3883e43`, `3345005`. Important implementation note: canonical generation now runs base files before and after element generation because import organization scans existing generated source files; rollback after post-insertion failure removes the new element and regenerates base files before reporting the failure.
