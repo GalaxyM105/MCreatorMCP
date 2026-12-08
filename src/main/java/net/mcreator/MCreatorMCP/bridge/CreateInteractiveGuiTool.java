@@ -40,7 +40,7 @@ public class CreateInteractiveGuiTool extends MCreatorMcpTool<CreateInteractiveG
         @Nullable public List<BridgeGuiCreation.OutputSlotSpec> outputSlots;
         @SchemaDescription("Optional text-field components. Entries support name, x, y, width, height, and placeholder.")
         @Nullable public List<BridgeGuiCreation.TextFieldSpec> textFields;
-        @SchemaDescription("Optional checkbox components. isCheckedProcedure must be an existing procedure element when supplied.")
+        @SchemaDescription("Optional checkbox components. isCheckedProcedure must be an existing logic-returning procedure element when supplied.")
         @Nullable public List<BridgeGuiCreation.CheckboxSpec> checkboxes;
 
         @SchemaDescription("GUI width in generated screen pixels, 0-512; defaults to 176")

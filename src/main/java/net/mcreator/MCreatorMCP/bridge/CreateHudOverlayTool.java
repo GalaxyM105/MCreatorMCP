@@ -39,7 +39,7 @@ public class CreateHudOverlayTool extends MCreatorMcpTool<CreateHudOverlayTool.A
         @Nullable public String priority;
         @SchemaDescription("Optional overlay target screen; defaults to Ingame")
         @Nullable public String overlayTarget;
-        @SchemaDescription("Optional existing procedure element controlling whether the overlay displays")
+        @SchemaDescription("Optional existing logic-returning procedure element controlling whether the overlay displays")
         @Nullable public String displayCondition;
     }
 
@@ -52,7 +52,7 @@ public class CreateHudOverlayTool extends MCreatorMcpTool<CreateHudOverlayTool.A
     }
 
     @Override public String getDescription() {
-        return "Creates a visible HUD overlay through MCreator's canonical schema-driven element pipeline. Simple calls produce a useful centered label; explicit label and image components can use imported screen textures, anchors, colors, and existing display procedures.";
+        return "Creates a visible HUD overlay through MCreator's canonical schema-driven element pipeline. Simple calls produce a useful centered label; explicit label and image components can use imported screen textures, anchors, colors, and existing logic-returning display procedures.";
     }
 
     @Override protected Boolean getReadOnlyHint() {

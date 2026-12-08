@@ -164,7 +164,7 @@ final class BridgeGuiCreation {
         overlay.priority = validatePriority(priority);
         overlay.overlayTarget = new ScreenEntry(workspace, validateOverlayTarget(overlayTarget));
         overlay.baseTexture = normalizeOptionalScreenTexture(workspace, baseTexture, "baseTexture");
-        overlay.displayCondition = procedure(workspace, displayCondition, "displayCondition");
+        overlay.displayCondition = logicReference(workspace, displayCondition, "displayCondition");
         overlay.components = new ArrayList<>();
         ComponentNameAllocator overlayNames = new ComponentNameAllocator();
         overlay.components.addAll(parseLabels(workspace, labelSpecs, true, overlayNames));
@@ -283,7 +283,7 @@ final class BridgeGuiCreation {
             int y = spec.y == null ? (overlay ? 10 + i * 10 : 48 + i * 10) : spec.y;
             Color color = parseColor(spec.color, Color.WHITE, "labels[" + i + "].color");
             boolean shadow = spec.shadow == null || spec.shadow;
-            Procedure condition = procedure(workspace, spec.displayCondition, "labels[" + i + "].displayCondition");
+            Procedure condition = logicReference(workspace, spec.displayCondition, "labels[" + i + "].displayCondition");
             Label label = new Label(name, x, y, new StringProcedure(null, text), color, shadow, condition);
             label.anchorPoint = parseAnchor(spec.anchor, overlay ? GUIComponent.AnchorPoint.TOP_CENTER : null,
                     "labels[" + i + "].anchor");
@@ -307,7 +307,7 @@ final class BridgeGuiCreation {
             int y = spec.y == null ? (overlay ? 10 : 58) : spec.y;
             boolean use1Xscale = spec.use1Xscale == null || spec.use1Xscale;
             Image image = new Image(x, y, texture, use1Xscale,
-                    procedure(workspace, spec.displayCondition, "images[" + i + "].displayCondition"));
+                    logicReference(workspace, spec.displayCondition, "images[" + i + "].displayCondition"));
             image.anchorPoint = parseAnchor(spec.anchor, overlay ? GUIComponent.AnchorPoint.TOP_LEFT : null,
                     "images[" + i + "].anchor");
             if (spec.center != null && spec.center) {
@@ -335,7 +335,7 @@ final class BridgeGuiCreation {
                     positiveDimension("buttons[" + i + "].height", spec.height, 20),
                     spec.undecorated != null && spec.undecorated,
                     procedure(workspace, spec.onClick, "buttons[" + i + "].onClick"),
-                    procedure(workspace, spec.displayCondition, "buttons[" + i + "].displayCondition"));
+                    logicReference(workspace, spec.displayCondition, "buttons[" + i + "].displayCondition"));
             result.add(button);
         }
         return result;
@@ -356,7 +356,7 @@ final class BridgeGuiCreation {
             result.add(new ImageButton(name, spec.x == null ? 140 + i * 22 : spec.x,
                     spec.y == null ? 104 : spec.y, texture, hovered,
                     procedure(workspace, spec.onClick, "imageButtons[" + i + "].onClick"),
-                    procedure(workspace, spec.displayCondition, "imageButtons[" + i + "].displayCondition")));
+                    logicReference(workspace, spec.displayCondition, "imageButtons[" + i + "].displayCondition")));
         }
         return result;
     }
@@ -435,7 +435,7 @@ final class BridgeGuiCreation {
             String text = spec.text == null || spec.text.isBlank() ? "Enabled" : spec.text;
             String name = names.unique(spec.name, "checkbox", i);
             result.add(new Checkbox(name, spec.x == null ? 140 : spec.x, spec.y == null ? 158 + i * 20 : spec.y,
-                    text, procedure(workspace, spec.isCheckedProcedure, "checkboxes[" + i + "].isCheckedProcedure")));
+                    text, logicReference(workspace, spec.isCheckedProcedure, "checkboxes[" + i + "].isCheckedProcedure")));
         }
         return result;
     }
@@ -528,8 +528,23 @@ final class BridgeGuiCreation {
         if ("true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value))
             return new LogicProcedure(null, Boolean.parseBoolean(value));
         String name = stripCustomPrefix(value);
-        validateProcedureExists(workspace, name, field);
+        validateLogicProcedure(workspace, name, field);
         return new LogicProcedure(name, false);
+    }
+
+    private static Procedure logicReference(Workspace workspace, @Nullable String raw, String field) {
+        if (raw == null || raw.isBlank())
+            return new Procedure(null);
+        String name = stripCustomPrefix(raw.trim());
+        validateLogicProcedure(workspace, name, field);
+        return new Procedure(name);
+    }
+
+    private static void validateLogicProcedure(Workspace workspace, String name, String field) {
+        validateProcedureExists(workspace, name, field);
+        String returnType = new Procedure(name).getReturnValueType(workspace);
+        if (!"logic".equals(returnType))
+            throw new IllegalArgumentException(field + " must reference a logic-returning procedure element: " + name);
     }
 
     private static void validateProcedureExists(Workspace workspace, String name, String field) {
