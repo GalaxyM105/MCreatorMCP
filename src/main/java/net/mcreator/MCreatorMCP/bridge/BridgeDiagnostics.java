@@ -1,9 +1,14 @@
 package net.mcreator.MCreatorMCP.bridge;
 
+import net.mcreator.blockly.data.BlocklyLoader;
+import net.mcreator.blockly.data.BlocklyXML;
+import net.mcreator.blockly.data.ToolboxBlock;
 import net.mcreator.element.GeneratableElement;
 import net.mcreator.element.parts.TextureHolder;
 import net.mcreator.element.util.GEValidator;
+import net.mcreator.generator.GeneratorWrapper;
 import net.mcreator.generator.mapping.MappableElement;
+import net.mcreator.ui.blockly.BlocklyEditorType;
 import net.mcreator.ui.workspace.resources.TextureType;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
@@ -12,16 +17,27 @@ import net.mcreator.workspace.references.ReferencesFinder;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.RandomAccessFile;
+import java.io.StringReader;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+
+import javax.xml.parsers.DocumentBuilderFactory;
+
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+import org.xml.sax.InputSource;
 
 /**
  * Workspace diagnostics shared by built-in MCP extension tools.
@@ -44,7 +60,7 @@ final class BridgeDiagnostics {
         List<String> warnings = new ArrayList<>();
         List<String> automaticCorrections = new ArrayList<>();
         validateGeneratableElement(element, warnings, automaticCorrections);
-        validateElementReferences(element, warnings,
+        validateElementReferences(workspace, element, warnings,
                 ReferencesFinder.searchBrokenReferences(workspace).get(element));
 
         Map<String, Object> result = baseValidationResult(warnings, automaticCorrections);
@@ -61,17 +77,17 @@ final class BridgeDiagnostics {
         }
         Map<ModElement, Set<String>> brokenReferences = ReferencesFinder.searchBrokenReferences(workspace);
         for (ModElement element : workspace.getModElements()) {
-            validateElementReferences(element, warnings, brokenReferences.get(element));
+            validateElementReferences(workspace, element, warnings, brokenReferences.get(element));
         }
 
         return baseValidationResult(warnings, automaticCorrections);
     }
 
-    private static void validateElementReferences(ModElement element, List<String> warnings,
+    private static void validateElementReferences(Workspace workspace, ModElement element, List<String> warnings,
             Set<String> canonicalBroken) {
         Set<String> brokenReferences = new TreeSet<>();
         if (canonicalBroken != null) {
-            brokenReferences.addAll(canonicalBroken);
+            brokenReferences.addAll(filterLiteralOnlyBrokenReferences(workspace, element, canonicalBroken));
         }
 
         for (String brokenReference : brokenReferences) {
@@ -79,6 +95,139 @@ final class BridgeDiagnostics {
                 warnings.add(element.getName() + ": broken reference " + brokenReference);
             }
         }
+    }
+
+
+    private static Set<String> filterLiteralOnlyBrokenReferences(Workspace workspace, ModElement element,
+            Set<String> canonicalBroken) {
+        if (canonicalBroken.isEmpty()) {
+            return canonicalBroken;
+        }
+        GeneratableElement generatable = element.getGeneratableElement();
+        if (generatable == null) {
+            return canonicalBroken;
+        }
+
+        BlocklyReferenceScan scan = scanBlocklyReferences(workspace, generatable);
+        if (scan.literalReferences.isEmpty()) {
+            return canonicalBroken;
+        }
+
+        Set<String> filtered = new TreeSet<>(canonicalBroken);
+        filtered.removeIf(reference -> scan.literalReferences.contains(reference)
+                && !scan.referenceCandidates.contains(reference));
+        return filtered;
+    }
+
+    private static BlocklyReferenceScan scanBlocklyReferences(Workspace workspace, GeneratableElement generatable) {
+        BlocklyReferenceScan scan = new BlocklyReferenceScan();
+        Map<String, ToolboxBlock> blockDefinitions = loadBlocklyBlockDefinitions(workspace);
+        for (Field field : allFields(generatable.getClass())) {
+            if (!field.isAnnotationPresent(BlocklyXML.class)) {
+                continue;
+            }
+            field.setAccessible(true);
+            try {
+                if (field.get(generatable) instanceof String xml && !xml.isBlank()) {
+                    scanBlocklyXml(xml, blockDefinitions, scan);
+                }
+            } catch (Exception ignored) {
+                // Unreadable XML remains conservatively classified through ReferencesFinder.
+            }
+        }
+        return scan;
+    }
+
+    private static Map<String, ToolboxBlock> loadBlocklyBlockDefinitions(Workspace workspace) {
+        Map<String, ToolboxBlock> definitions = new HashMap<>();
+        if (BlocklyLoader.INSTANCE == null) {
+            return definitions;
+        }
+        for (String editorTypeName : BlocklyEditorType.getTypes()) {
+            BlocklyEditorType editorType = BlocklyEditorType.fromName(editorTypeName);
+            if (editorType == null) {
+                continue;
+            }
+            try {
+                for (ToolboxBlock block : BlocklyLoader.INSTANCE.getAllToolboxBlocksFor(
+                        workspace.getGeneratorConfiguration(), editorType)) {
+                    definitions.putIfAbsent(block.getMachineName(), block);
+                }
+            } catch (Exception ignored) {
+                // Block metadata is best-effort; unknown fields stay conservative reference candidates.
+            }
+        }
+        return definitions;
+    }
+
+    private static void scanBlocklyXml(String xml, Map<String, ToolboxBlock> blockDefinitions,
+            BlocklyReferenceScan scan) {
+        try {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            factory.setXIncludeAware(false);
+            factory.setExpandEntityReferences(false);
+            Document document = factory.newDocumentBuilder().parse(new InputSource(new StringReader(xml)));
+            scanBlocklyNode(document.getDocumentElement(), blockDefinitions, scan);
+        } catch (Exception ignored) {
+            // Invalid XML is already a workspace problem; do not use it to suppress canonical reference findings.
+        }
+    }
+
+    private static void scanBlocklyNode(Element node, Map<String, ToolboxBlock> blockDefinitions,
+            BlocklyReferenceScan scan) {
+        String nodeName = node.getTagName();
+        if ("block".equals(nodeName) || "shadow".equals(nodeName)) {
+            String blockType = node.getAttribute("type");
+            NodeList children = node.getChildNodes();
+            for (int i = 0; i < children.getLength(); i++) {
+                if (children.item(i).getNodeType() != Node.ELEMENT_NODE) {
+                    continue;
+                }
+                Element child = (Element) children.item(i);
+                if (!"field".equals(child.getTagName())) {
+                    continue;
+                }
+                String value = child.getTextContent() == null ? "" : child.getTextContent().trim();
+                if (!value.startsWith("CUSTOM:")) {
+                    continue;
+                }
+                String plainName = GeneratorWrapper.getElementPlainName(value);
+                if (isReferenceField(blockDefinitions, blockType, child.getAttribute("name"))) {
+                    scan.referenceCandidates.add(plainName);
+                } else {
+                    scan.literalReferences.add(plainName);
+                }
+            }
+        }
+
+        NodeList children = node.getChildNodes();
+        for (int i = 0; i < children.getLength(); i++) {
+            if (children.item(i).getNodeType() == Node.ELEMENT_NODE) {
+                scanBlocklyNode((Element) children.item(i), blockDefinitions, scan);
+            }
+        }
+    }
+
+    private static boolean isReferenceField(Map<String, ToolboxBlock> blockDefinitions, String blockType,
+            String fieldName) {
+        if ("text".equals(blockType) && "TEXT".equals(fieldName)) {
+            return false;
+        }
+        ToolboxBlock block = blockDefinitions.get(blockType);
+        if (block != null) {
+            String fieldType = block.getFieldType(fieldName);
+            if (fieldType != null) {
+                return "field_data_list_selector".equals(fieldType) || "field_mcitem_selector".equals(fieldType);
+            }
+        }
+        // Unknown block metadata is treated as a reference candidate so valid selectors are not suppressed.
+        return true;
+    }
+
+    private static final class BlocklyReferenceScan {
+        private final Set<String> referenceCandidates = new HashSet<>();
+        private final Set<String> literalReferences = new HashSet<>();
     }
 
     private static boolean referenceAlreadyReported(ModElement element, List<String> warnings, String brokenReference) {
