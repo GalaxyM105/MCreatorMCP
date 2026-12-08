@@ -299,6 +299,30 @@ final class BridgeWorkspaceMetadata {
                         + String.join(", ", notInTab) + "; update their creativeTabs definition first");
             }
 
+            if (!cleanElementNames.isEmpty()) {
+                Set<String> requestedNames = new LinkedHashSet<>(cleanElementNames);
+                List<String> omittedAssignedElements = new ArrayList<>();
+                for (ModElement candidate : workspace.getModElements()) {
+                    if (requestedNames.contains(candidate.getName())) {
+                        continue;
+                    }
+                    GeneratableElement generatableElement = candidate.getGeneratableElement();
+                    if (generatableElement instanceof ITabContainedElement tabContainedElement
+                            && tabContainedElement.getCreativeTabs() != null
+                            && tabContainedElement.getCreativeTabs().stream().filter(Objects::nonNull)
+                                    .map(TabEntry::getUnmappedValue).anyMatch(tabKey::equals)
+                            && tabContainedElement.getCreativeTabItems() != null
+                            && !tabContainedElement.getCreativeTabItems().isEmpty()) {
+                        omittedAssignedElements.add(candidate.getName());
+                    }
+                }
+                if (!omittedAssignedElements.isEmpty()) {
+                    throw new IllegalArgumentException("Order omits elements assigned to creative tab " + tabKey + ": "
+                            + String.join(", ", omittedAssignedElements)
+                            + "; include every assigned element or pass an empty array to clear the override");
+                }
+            }
+
             List<String> oldOrder = new ArrayList<>(workspace.getCreativeTabsOrder().getOrDefault(tabKey, new ArrayList<>()));
             boolean hadOverride = workspace.getCreativeTabsOrder().containsKey(tabKey);
             if (cleanElementNames.isEmpty()) {
