@@ -215,24 +215,11 @@ final class BridgeDiagnostics {
 
     private static void scanBlocklyNode(Element node, Map<String, ToolboxBlock> blockDefinitions,
             BlocklyReferenceScan scan) {
-        String nodeName = node.getTagName();
-        if ("block".equals(nodeName) || "shadow".equals(nodeName)) {
-            String blockType = node.getAttribute("type");
-            NodeList children = node.getChildNodes();
-            for (int i = 0; i < children.getLength(); i++) {
-                if (children.item(i).getNodeType() != Node.ELEMENT_NODE) {
-                    continue;
-                }
-                Element child = (Element) children.item(i);
-                if (!"field".equals(child.getTagName())) {
-                    continue;
-                }
-                String value = child.getTextContent() == null ? "" : child.getTextContent().trim();
-                if (!value.startsWith("CUSTOM:")) {
-                    continue;
-                }
+        if ("field".equals(node.getTagName())) {
+            String value = node.getTextContent() == null ? "" : node.getTextContent().trim();
+            if (value.startsWith("CUSTOM:")) {
                 String plainName = GeneratorWrapper.getElementPlainName(value);
-                if (isReferenceField(blockDefinitions, blockType, child.getAttribute("name"))) {
+                if (isReferenceField(blockDefinitions, enclosingBlockType(node), node.getAttribute("name"))) {
                     scan.referenceCandidates.add(plainName);
                 }
             }
@@ -244,6 +231,17 @@ final class BridgeDiagnostics {
                 scanBlocklyNode((Element) children.item(i), blockDefinitions, scan);
             }
         }
+    }
+
+    private static String enclosingBlockType(Element field) {
+        Node parent = field.getParentNode();
+        while (parent instanceof Element element) {
+            if ("block".equals(element.getTagName()) || "shadow".equals(element.getTagName())) {
+                return element.getAttribute("type");
+            }
+            parent = element.getParentNode();
+        }
+        return "";
     }
 
     private static boolean isReferenceField(Map<String, ToolboxBlock> blockDefinitions, String blockType,
