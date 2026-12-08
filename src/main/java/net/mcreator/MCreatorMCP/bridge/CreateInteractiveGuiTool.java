@@ -17,10 +17,11 @@ public class CreateInteractiveGuiTool extends MCreatorMcpTool<CreateInteractiveG
         @SchemaDescription("CamelCase name for the new GUI element")
         public String elementName;
 
-        @SchemaDescription("Optional quick centered label text used when no explicit labels or interactive components are supplied")
+        @SchemaDescription("Optional quick centered label text used when no explicit labels are supplied; if omitted and no interactive components are supplied, elementName becomes a default label")
         @Nullable public String text;
         @Nullable public Integer x;
         @Nullable public Integer y;
+        @SchemaDescription("Optional anchor for the quick label, such as TOP_CENTER or BOTTOM_RIGHT")
         @Nullable public String anchor;
         @SchemaDescription("Optional quick label color as #RRGGBB, #AARRGGBB, 0xRRGGBB, or integer RGB")
         @Nullable public String color;
