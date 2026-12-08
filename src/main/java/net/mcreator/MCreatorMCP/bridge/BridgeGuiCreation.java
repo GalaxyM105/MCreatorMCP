@@ -26,6 +26,7 @@ import net.mcreator.element.parts.MItemBlock;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.mcp.tools.utils.ModElementNameValidation;
 import net.mcreator.ui.workspace.resources.TextureType;
+import net.mcreator.ui.wysiwyg.WYSIWYG;
 import net.mcreator.util.FilenameUtilsPatched;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
@@ -171,8 +172,8 @@ final class BridgeGuiCreation {
         overlay.displayCondition = logicReference(workspace, displayCondition, "displayCondition", GUI_CONTEXT_DEPENDENCIES);
         overlay.components = new ArrayList<>();
         ComponentNameAllocator overlayNames = new ComponentNameAllocator();
-        overlay.components.addAll(parseLabels(workspace, labelSpecs, true, overlayNames));
-        overlay.components.addAll(parseImages(workspace, images, true));
+        overlay.components.addAll(parseLabels(workspace, labelSpecs, true, overlayNames, 0, 0));
+        overlay.components.addAll(parseImages(workspace, images, true, 0, 0));
 
         return storeNewElement(mcreator, modElement, overlay, Map.of(
                 "overlayTarget", overlay.overlayTarget.getUnmappedValue(),
@@ -225,8 +226,8 @@ final class BridgeGuiCreation {
         ComponentNameAllocator guiNames = new ComponentNameAllocator();
         SlotAllocation slots = new SlotAllocation(inputSlots, outputSlots);
         slots.reserveNames(guiNames);
-        gui.components.addAll(parseLabels(workspace, labelSpecs, false, guiNames));
-        gui.components.addAll(parseImages(workspace, images, false));
+        gui.components.addAll(parseLabels(workspace, labelSpecs, false, guiNames, gui.width, gui.height));
+        gui.components.addAll(parseImages(workspace, images, false, gui.width, gui.height));
         gui.components.addAll(parseButtons(workspace, buttons, guiNames));
         gui.components.addAll(parseImageButtons(workspace, imageButtons, guiNames));
         gui.components.addAll(parseInputSlots(workspace, inputSlots, slots));
@@ -276,7 +277,8 @@ final class BridgeGuiCreation {
         }
     }
 
-    private static List<GUIComponent> parseLabels(Workspace workspace, @Nullable List<LabelSpec> specs, boolean overlay, ComponentNameAllocator names) {
+    private static List<GUIComponent> parseLabels(Workspace workspace, @Nullable List<LabelSpec> specs, boolean overlay, ComponentNameAllocator names,
+            int guiWidth, int guiHeight) {
         List<GUIComponent> result = new ArrayList<>();
         if (specs == null)
             return result;
@@ -286,22 +288,30 @@ final class BridgeGuiCreation {
                 throw new IllegalArgumentException("labels entries must not be null");
             String text = spec.text == null || spec.text.isBlank() ? (overlay ? "HUD" : "GUI") : spec.text;
             String name = names.unique(spec.name, "label", i);
-            int x = spec.x == null ? (overlay ? 213 : 140) : spec.x;
-            int y = spec.y == null ? (overlay ? 10 + i * 10 : 48 + i * 10) : spec.y;
+            boolean xOmitted = spec.x == null;
+            boolean yOmitted = spec.y == null;
+            int x = xOmitted ? (overlay ? 213 : 140) : spec.x;
+            int y = yOmitted ? (overlay ? 10 + i * 10 : 48 + i * 10) : spec.y;
             Color color = parseColor(spec.color, Color.WHITE, "labels[" + i + "].color");
             boolean shadow = spec.shadow == null || spec.shadow;
             Procedure condition = logicReference(workspace, spec.displayCondition, "labels[" + i + "].displayCondition", GUI_CONTEXT_DEPENDENCIES);
             Label label = new Label(name, x, y, new StringProcedure(null, text), color, shadow, condition);
             label.anchorPoint = parseAnchor(spec.anchor, overlay ? GUIComponent.AnchorPoint.TOP_CENTER : null,
                     "labels[" + i + "].anchor");
-            if (spec.center != null && spec.center)
-                label.x -= measureLabelWidth(label, text, workspace) / 2;
+            int measuredWidth = measureLabelWidth(label, text, workspace);
+            if (!overlay && label.anchorPoint != null) {
+                applyGuiAnchor(label, workspace, guiWidth, guiHeight, measuredWidth, measureHeight(label, workspace),
+                        xOmitted, yOmitted);
+            } else if (spec.center != null && spec.center) {
+                label.x -= measuredWidth / 2;
+            }
             result.add(label);
         }
         return result;
     }
 
-    private static List<GUIComponent> parseImages(Workspace workspace, @Nullable List<ImageSpec> specs, boolean overlay) {
+    private static List<GUIComponent> parseImages(Workspace workspace, @Nullable List<ImageSpec> specs, boolean overlay,
+            int guiWidth, int guiHeight) {
         List<GUIComponent> result = new ArrayList<>();
         if (specs == null)
             return result;
@@ -310,14 +320,19 @@ final class BridgeGuiCreation {
             if (spec == null)
                 throw new IllegalArgumentException("images entries must not be null");
             String texture = requireScreenTexture(workspace, spec.texture, "images[" + i + "].texture");
-            int x = spec.x == null ? (overlay ? 10 + i * 20 : 140 + i * 20) : spec.x;
-            int y = spec.y == null ? (overlay ? 10 : 58) : spec.y;
+            boolean xOmitted = spec.x == null;
+            boolean yOmitted = spec.y == null;
+            int x = xOmitted ? (overlay ? 10 + i * 20 : 140 + i * 20) : spec.x;
+            int y = yOmitted ? (overlay ? 10 : 58) : spec.y;
             boolean use1Xscale = spec.use1Xscale == null || spec.use1Xscale;
             Image image = new Image(x, y, texture, use1Xscale,
                     logicReference(workspace, spec.displayCondition, "images[" + i + "].displayCondition", GUI_CONTEXT_DEPENDENCIES));
             image.anchorPoint = parseAnchor(spec.anchor, overlay ? GUIComponent.AnchorPoint.TOP_LEFT : null,
                     "images[" + i + "].anchor");
-            if (spec.center != null && spec.center) {
+            if (!overlay && image.anchorPoint != null) {
+                applyGuiAnchor(image, workspace, guiWidth, guiHeight, image.getWidth(workspace), image.getHeight(workspace),
+                        xOmitted, yOmitted);
+            } else if (spec.center != null && spec.center) {
                 int width = image.getWidth(workspace);
                 if (width > 0)
                     image.x -= width / 2;
@@ -726,6 +741,53 @@ final class BridgeGuiCreation {
                 name = base + "_" + suffix++;
             return name;
         }
+    }
+
+    private static void applyGuiAnchor(GUIComponent component, Workspace workspace, int guiWidth, int guiHeight,
+            int componentWidth, int componentHeight, boolean xOmitted, boolean yOmitted) {
+        GUIComponent.AnchorPoint anchor = component.getAnchorPoint();
+        if (anchor == null)
+            return;
+        String anchorName = anchor.name();
+        if (xOmitted) {
+            int margin = 8;
+            int guiX;
+            if (anchorName.contains("LEFT")) {
+                guiX = margin;
+            } else if (anchorName.contains("RIGHT")) {
+                guiX = guiWidth - componentWidth - margin;
+            } else {
+                guiX = (guiWidth - componentWidth) / 2;
+            }
+            component.x = guiEditorCoordinate(guiX, guiWidth, true);
+        }
+        if (yOmitted) {
+            int margin = 8;
+            int guiY;
+            if (anchorName.startsWith("BOTTOM")) {
+                guiY = guiHeight - componentHeight - margin;
+            } else if (anchorName.startsWith("CENTER")) {
+                guiY = (guiHeight - componentHeight) / 2;
+            } else {
+                guiY = margin;
+            }
+            component.y = guiEditorCoordinate(guiY, guiHeight, false);
+        }
+    }
+
+    private static int guiEditorCoordinate(int componentCoordinate, int guiSize, boolean horizontal) {
+        int editorSize = horizontal ? WYSIWYG.W : WYSIWYG.H;
+        return componentCoordinate + (int) Math.ceil((editorSize - guiSize) / 2.0);
+    }
+
+    private static int measureHeight(Label label, Workspace workspace) {
+        try {
+            int measured = label.getHeight(workspace);
+            if (measured > 0)
+                return measured;
+        } catch (Exception ignored) {
+        }
+        return 9;
     }
 
     private static int measureLabelWidth(Label label, String text, Workspace workspace) {
