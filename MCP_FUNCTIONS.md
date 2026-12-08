@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 34 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, application metadata, generator/workspace lifecycle, workspace archive, element lifecycle, and batch element lifecycle/search-and-replace tools)
+- **Built-in MCP extension tools:** 38 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle, workspace archive, element lifecycle, and batch element lifecycle/search-and-replace tools)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -45,7 +45,7 @@ These tools are registered into MCreator's built-in MCP server (default `http://
 **Parameters:**
 No parameters.
 
-**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 59 total tools, thirty-four extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
+**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 63 total tools, thirty-eight extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
 
 ### `mcpext_validate_workspace`
 
@@ -241,6 +241,54 @@ No parameters.
 - `apiId` (`string`, required) — API ID available for the current generator; lookup is case-insensitive and canonicalized
 
 **Verification:** **Test:** enable uppercase `MCREATOR_LINK`, list APIs, disable `mcreator_link`, then list again — **Result:** enable canonicalized to `mcreator_link`, reported dependency refactoring/cache rebuild, and changed enabled state to true; disable removed it and restored `enabled=false`. Unknown `not_an_api` returned validation error. A review regression probe injected unavailable raw ID `unavailable_review_api` through the legacy endpoint; enabling and disabling `mcreator_link` preserved it, and disabling `unavailable_review_api` removed only that ID. In a code-locked workspace, enable failed before mutation in 0.09 seconds and the built-in bridge remained responsive.
+
+### `mcpext_update_variable`
+
+**Description:** Update an existing workspace variable in the workspace selected for built-in MCP use with upstream-compatible type, scope, and initial-value validation. It does not duplicate the upstream variable add/remove tool. Unlike upstream's blank-as-omitted add behavior, an explicitly empty string is meaningful for string variables.
+
+**Parameters:**
+- `variableName` (`string`, required) — exact existing variable name
+- `variableType` (`string`, optional) — replacement global variable type supported by the current generator; changing type resets the initial value to the type default unless `initialValue` is supplied
+- `variableScope` (`string`, optional) — replacement non-local scope supported by the variable type
+- `initialValue` (`string`, optional) — replacement initial value; logic accepts `true`/`false`/`1`/`0`, numbers must be finite numeric text, directions are validated against MCreator's direction data list, and strings are preserved as raw text. Types that do not support custom initial values ignore this input and report `initialValueIgnored=true`
+
+**Result fields:** `variableName`, `variableType`, `variableScope`, `initialValue`, `updatedFields`, `changed`, `initialValueIgnored`
+
+**Verification:** **Test:** create a number variable through the canonical upstream `variable` tool, update scope/value, submit invalid values, convert it to a string, then set an empty string — **Result:** positive mutation returned `GLOBAL_MAP`/`2.5` and exact updated fields; invalid number, blank type, and unsupported `LOCAL` scope failed before mutation; string conversion preserved `hello`; explicit empty string updated `initialValue` to `""`; cleanup removed the fixture (`/tmp/pr36-reviewfix-runtime.log`)
+
+### `mcpext_delete_tag`
+
+**Description:** Delete an existing workspace tag through MCreator's canonical workspace removal path, including its generated tag file when present. It does not duplicate the upstream tag create/update tool. Tags containing generator-managed entries are protected before mutation, matching MCreator's workspace editor; generators without tag coverage fail closed; and an explicit workspace mod-ID key is preferred over the canonical `mod:` alias when legacy exact keys exist.
+
+**Parameters:**
+- `tagType` (`string`, required) — writable upstream tag type such as `BLOCKS`, `ITEMS`, `ENTITIES`, `BIOMES`, or `FUNCTIONS`
+- `tagResourcePath` (`string`, required) — exact tag resource path; a missing namespace defaults to `minecraft`, matching upstream tag behavior. Workspace-mod tags can use the mod ID or `mod` namespace
+
+**Result fields:** `deleted`, `tagType`, `tagResourcePath`, `entriesRemoved`
+
+**Verification:** **Test:** create a two-entry block tag through upstream `tag`, regenerate the workspace, then delete it through built-in MCP — **Result:** regeneration materialized `data/minecraft/tags/block/metadata_probe.json`; deletion returned `entriesRemoved=2`, removed the model entry, and deleted the generated file; missing tags, read-only types, and generator-managed tags failed closed without mutation; exact `compat20263:alias_probe` and canonical `mod:alias_probe` keys coexisted and were deleted independently (`/tmp/pr36-reviewfix-runtime.log`)
+
+### `mcpext_list_creative_tabs`
+
+**Description:** List custom creative tab elements and overridden element ordering in the workspace selected for built-in MCP use.
+
+**Parameters:** none
+
+**Result fields:** `tabElements`, `tabOrder`, `tabElementCount`, `orderOverrideCount`
+
+**Verification:** **Test:** create a probe creative tab, assign two cloned blocks canonically, and reverse their explicit order — **Result:** the tool returned `CUSTOM:MetadataProbeTab` ordered as `[TabOrderProbeB, TabOrderProbeA]`; marked read-only (`/tmp/pr36-reviewfix-runtime.log`)
+
+### `mcpext_update_creative_tab_order`
+
+**Description:** Set or clear the explicit element ordering override for a custom creative tab using MCreator's canonical `CreativeTabsOrder` semantics. Element tab membership must be changed with the canonical mod element definition editor first; this tool intentionally does not mutate membership. Because an override defines the visible ordered contents, nonempty overrides must include every assigned element that produces creative-tab items; use an empty array to clear the override instead.
+
+**Parameters:**
+- `tabName` (`string`, required) — custom creative tab element name; `CUSTOM:` prefix optional
+- `elementNames` (`array[string]`, required) — replacement ordered element names. Every element must exist, implement tab-contained behavior, and already include the tab in its `creativeTabs` definition; nonempty orders must include every assigned element that produces creative-tab items. An empty array clears the ordering override.
+
+**Result fields:** `tabName`, `tabKey`, `elementNames`, `orderedCount`, `orderOverride`, `changed`
+
+**Verification:** **Test:** reorder two assigned probe blocks, repeat the same order, submit duplicate/unassigned/incomplete/unknown inputs, then clear the override — **Result:** reorder returned `changed=true`; no-op returned `changed=false`; invalid inputs failed before mutation with specific errors; clearing returned `orderOverride=false`; cleanup restored only `CompatStone` (`/tmp/pr36-reviewfix-runtime.log`)
 
 ### `mcpext_list_installed_plugins`
 
