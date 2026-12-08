@@ -254,11 +254,11 @@ No parameters.
 
 **Result fields:** `variableName`, `variableType`, `variableScope`, `initialValue`, `updatedFields`, `changed`, `initialValueIgnored`
 
-**Verification:** **Test:** create a number variable through the canonical upstream `variable` tool, update scope/value, submit invalid values, convert it to a string, then set an empty string — **Result:** positive mutation returned `GLOBAL_MAP`/`2.5` and exact updated fields; invalid number, blank type, and unsupported `LOCAL` scope failed before mutation; string conversion preserved `hello`; explicit empty string updated `initialValue` to `""`; cleanup removed the fixture (`/tmp/pr36-final-runtime.log`)
+**Verification:** **Test:** create a number variable through the canonical upstream `variable` tool, update scope/value, submit invalid values, convert it to a string, then set an empty string — **Result:** positive mutation returned `GLOBAL_MAP`/`2.5` and exact updated fields; invalid number, blank type, and unsupported `LOCAL` scope failed before mutation; string conversion preserved `hello`; explicit empty string updated `initialValue` to `""`; cleanup removed the fixture (`/tmp/pr36-reviewfix-runtime.log`)
 
 ### `mcpext_delete_tag`
 
-**Description:** Delete an existing workspace tag through MCreator's canonical workspace removal path, including its generated tag file when present. It does not duplicate the upstream tag create/update tool.
+**Description:** Delete an existing workspace tag through MCreator's canonical workspace removal path, including its generated tag file when present. It does not duplicate the upstream tag create/update tool. Tags containing generator-managed entries are protected before mutation, matching MCreator's workspace editor; generators without tag coverage fail closed; and an explicit workspace mod-ID key is preferred over the canonical `mod:` alias when legacy exact keys exist.
 
 **Parameters:**
 - `tagType` (`string`, required) — writable upstream tag type such as `BLOCKS`, `ITEMS`, `ENTITIES`, `BIOMES`, or `FUNCTIONS`
@@ -266,7 +266,7 @@ No parameters.
 
 **Result fields:** `deleted`, `tagType`, `tagResourcePath`, `entriesRemoved`
 
-**Verification:** **Test:** create a two-entry block tag through upstream `tag`, regenerate the workspace, then delete it through built-in MCP — **Result:** regeneration materialized `data/minecraft/tags/block/metadata_probe.json`; deletion returned `entriesRemoved=2`, removed the model entry, and deleted the generated file; missing tags and read-only upstream tag types failed closed (`/tmp/pr36-final-runtime.log`)
+**Verification:** **Test:** create a two-entry block tag through upstream `tag`, regenerate the workspace, then delete it through built-in MCP — **Result:** regeneration materialized `data/minecraft/tags/block/metadata_probe.json`; deletion returned `entriesRemoved=2`, removed the model entry, and deleted the generated file; missing tags, read-only types, and generator-managed tags failed closed without mutation; exact `compat20263:alias_probe` and canonical `mod:alias_probe` keys coexisted and were deleted independently (`/tmp/pr36-reviewfix-runtime.log`)
 
 ### `mcpext_list_creative_tabs`
 
@@ -276,19 +276,19 @@ No parameters.
 
 **Result fields:** `tabElements`, `tabOrder`, `tabElementCount`, `orderOverrideCount`
 
-**Verification:** **Test:** create a probe creative tab, assign two cloned blocks canonically, and reverse their explicit order — **Result:** the tool returned `CUSTOM:MetadataProbeTab` ordered as `[TabOrderProbeB, TabOrderProbeA]`; marked read-only (`/tmp/pr36-final-runtime.log`)
+**Verification:** **Test:** create a probe creative tab, assign two cloned blocks canonically, and reverse their explicit order — **Result:** the tool returned `CUSTOM:MetadataProbeTab` ordered as `[TabOrderProbeB, TabOrderProbeA]`; marked read-only (`/tmp/pr36-reviewfix-runtime.log`)
 
 ### `mcpext_update_creative_tab_order`
 
-**Description:** Set or clear the explicit element ordering override for a custom creative tab using MCreator's canonical `CreativeTabsOrder` semantics. Element tab membership must be changed with the canonical mod element definition editor first; this tool intentionally does not mutate membership.
+**Description:** Set or clear the explicit element ordering override for a custom creative tab using MCreator's canonical `CreativeTabsOrder` semantics. Element tab membership must be changed with the canonical mod element definition editor first; this tool intentionally does not mutate membership. Because an override defines the visible ordered contents, nonempty overrides must include every assigned element that produces creative-tab items; use an empty array to clear the override instead.
 
 **Parameters:**
 - `tabName` (`string`, required) — custom creative tab element name; `CUSTOM:` prefix optional
-- `elementNames` (`array[string]`, required) — replacement ordered element names. Every element must exist, implement tab-contained behavior, and already include the tab in its `creativeTabs` definition. An empty array clears the ordering override.
+- `elementNames` (`array[string]`, required) — replacement ordered element names. Every element must exist, implement tab-contained behavior, and already include the tab in its `creativeTabs` definition; nonempty orders must include every assigned element that produces creative-tab items. An empty array clears the ordering override.
 
 **Result fields:** `tabName`, `tabKey`, `elementNames`, `orderedCount`, `orderOverride`, `changed`
 
-**Verification:** **Test:** reorder two assigned probe blocks, repeat the same order, submit duplicate/unassigned/unknown inputs, then clear the override — **Result:** reorder returned `changed=true`; no-op returned `changed=false`; invalid inputs failed before mutation with specific errors; clearing returned `orderOverride=false`; cleanup restored only `CompatStone` (`/tmp/pr36-final-runtime.log`)
+**Verification:** **Test:** reorder two assigned probe blocks, repeat the same order, submit duplicate/unassigned/incomplete/unknown inputs, then clear the override — **Result:** reorder returned `changed=true`; no-op returned `changed=false`; invalid inputs failed before mutation with specific errors; clearing returned `orderOverride=false`; cleanup restored only `CompatStone` (`/tmp/pr36-reviewfix-runtime.log`)
 
 ### `mcpext_list_installed_plugins`
 
