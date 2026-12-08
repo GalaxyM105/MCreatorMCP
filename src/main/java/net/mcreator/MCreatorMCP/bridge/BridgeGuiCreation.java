@@ -610,7 +610,11 @@ final class BridgeGuiCreation {
             ModElement modElement = findModElementAlias(workspace, nameOnly);
             if (modElement != null)
                 return "CUSTOM:" + modElement.getName();
+            if (namespace != null)
+                throw new IllegalArgumentException(field + " references missing custom element: " + raw);
         }
+        if (namespace != null && !"minecraft".equalsIgnoreCase(namespace))
+            return raw;
 
         String path = nameOnly;
         String upper = path.toUpperCase(Locale.ROOT).replace('.', '_');
