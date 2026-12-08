@@ -159,8 +159,7 @@ final class BridgeElementLifecycle {
                 response.put("jsonValidationNotes", jsonValidationNotes);
             return response;
         } catch (Exception e) {
-            mcreator.getWorkspace().removeModElement(modElement);
-            ThreadUtil.runOnSwingThreadAndWait(mcreator::reloadWorkspaceTabContents);
+            removeNewElementAndRestoreBase(mcreator, modElement, e);
             throw e;
         }
     }
@@ -1379,6 +1378,16 @@ final class BridgeElementLifecycle {
                 FileIO.copyFile(originalFile, duplicateFile);
             }
         }
+    }
+
+    static void removeNewElementAndRestoreBase(MCreator mcreator, ModElement modElement, Exception cause) {
+        mcreator.getWorkspace().removeModElement(modElement);
+        try {
+            mcreator.getGenerator().generateBase(true);
+        } catch (Exception rollbackFailure) {
+            cause.addSuppressed(rollbackFailure);
+        }
+        ThreadUtil.runOnSwingThreadAndWait(mcreator::reloadWorkspaceTabContents);
     }
 
     static GEResult deserializeValidateAndStore(MCreator mcreator, ModElement modElement, String json,

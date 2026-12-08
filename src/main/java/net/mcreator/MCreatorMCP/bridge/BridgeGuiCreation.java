@@ -23,7 +23,6 @@ import net.mcreator.minecraft.DataListEntry;
 import net.mcreator.minecraft.DataListLoader;
 import net.mcreator.element.parts.MItemBlock;
 import net.mcreator.ui.MCreator;
-import net.mcreator.ui.component.util.ThreadUtil;
 import net.mcreator.ui.mcp.tools.utils.ModElementNameValidation;
 import net.mcreator.ui.workspace.resources.TextureType;
 import net.mcreator.util.FilenameUtilsPatched;
@@ -265,8 +264,7 @@ final class BridgeGuiCreation {
                 response.put("jsonValidationNotes", jsonValidationNotes);
             return response;
         } catch (Exception e) {
-            workspace.removeModElement(modElement);
-            ThreadUtil.runOnSwingThreadAndWait(mcreator::reloadWorkspaceTabContents);
+            BridgeElementLifecycle.removeNewElementAndRestoreBase(mcreator, modElement, e);
             throw e;
         }
     }
