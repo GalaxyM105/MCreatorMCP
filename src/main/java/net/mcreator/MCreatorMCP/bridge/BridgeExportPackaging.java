@@ -239,18 +239,16 @@ final class BridgeExportPackaging {
     }
 
     private static void moveIntoPlace(Path temporary, Path output, boolean overwrite) throws IOException {
+        if (!overwrite) {
+            // Do not use ATOMIC_MOVE here: POSIX atomic rename may replace an existing destination even
+            // when REPLACE_EXISTING is absent, while the plain move contract fails closed in that case.
+            Files.move(temporary, output);
+            return;
+        }
         try {
-            if (overwrite) {
-                Files.move(temporary, output, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } else {
-                Files.move(temporary, output, StandardCopyOption.ATOMIC_MOVE);
-            }
+            Files.move(temporary, output, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (java.nio.file.AtomicMoveNotSupportedException e) {
-            if (overwrite) {
-                Files.move(temporary, output, StandardCopyOption.REPLACE_EXISTING);
-            } else {
-                Files.move(temporary, output);
-            }
+            Files.move(temporary, output, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
