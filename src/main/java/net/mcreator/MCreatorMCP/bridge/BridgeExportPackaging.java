@@ -1,18 +1,24 @@
 package net.mcreator.MCreatorMCP.bridge;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import freemarker.template.Template;
+import net.mcreator.generator.Generator;
 import net.mcreator.generator.GeneratorConfiguration;
 import net.mcreator.generator.GeneratorFlavor;
 import net.mcreator.generator.GeneratorUtils;
+import net.mcreator.generator.template.InlineTemplatesHandler;
+import net.mcreator.plugin.PluginLoader;
 import net.mcreator.workspace.Workspace;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -43,6 +49,7 @@ final class BridgeExportPackaging {
 
         Predicate<Path> include;
         String format;
+        byte[] resourceMetadataOverride = null;
         if (flavor == GeneratorFlavor.ADDON) {
             requireFile(new File(resourceRoot, "manifest.json"), "Bedrock resource-pack manifest");
             include = path -> true;
@@ -53,14 +60,16 @@ final class BridgeExportPackaging {
             format = "java-resource-pack";
         } else {
             requireFile(new File(resourceRoot, "pack.mcmeta"), "Java resource-pack metadata");
+            resourceMetadataOverride = renderCompatibleResourcePackMetadata(workspace).getBytes(StandardCharsets.UTF_8);
             include = path -> {
                 String relative = resourceRoot.toPath().relativize(path).toString().replace(File.separatorChar, '/');
-                return relative.equals("pack.mcmeta") || relative.equals("pack.png") || relative.startsWith("assets/");
+                return relative.equals("pack.png") || relative.startsWith("assets/");
             };
             format = "java-resource-pack";
         }
 
-        int entryCount = writeZipAtomically(resourceRoot.toPath(), include, output.toPath(), overwrite);
+        int entryCount = writeZipAtomically(resourceRoot.toPath(), include, output.toPath(), overwrite,
+                resourceMetadataOverride);
         if (entryCount == 0)
             throw new IllegalStateException("No generated resource-pack files were found; regenerate the workspace first");
 
@@ -77,6 +86,7 @@ final class BridgeExportPackaging {
         File behaviorRoot;
         Predicate<Path> include;
         String format;
+        byte[] resourceMetadataOverride = null;
         if (flavor == GeneratorFlavor.ADDON) {
             behaviorRoot = GeneratorUtils.getSourceRoot(workspace, configuration);
             requireDirectory(behaviorRoot, "Bedrock behavior-pack source");
@@ -96,7 +106,7 @@ final class BridgeExportPackaging {
             format = "java-data-pack";
         }
 
-        int entryCount = writeZipAtomically(behaviorRoot.toPath(), include, output.toPath(), overwrite);
+        int entryCount = writeZipAtomically(behaviorRoot.toPath(), include, output.toPath(), overwrite, null);
         if (entryCount == 0)
             throw new IllegalStateException("No generated behavior/data-pack files were found; regenerate the workspace first");
 
@@ -241,8 +251,8 @@ final class BridgeExportPackaging {
             throw new IllegalStateException("No " + description + " was found; regenerate the workspace first");
     }
 
-    private static int writeZipAtomically(Path sourceRoot, Predicate<Path> include, Path output, boolean overwrite)
-            throws IOException {
+    private static int writeZipAtomically(Path sourceRoot, Predicate<Path> include, Path output, boolean overwrite,
+            byte[] resourceMetadataOverride) throws IOException {
         Path parent = output.getParent();
         if (parent == null) throw new IllegalArgumentException("outputPath must have a parent directory");
         Path temporary = Files.createTempFile(parent, output.getFileName().toString(), ".tmp");
@@ -263,6 +273,12 @@ final class BridgeExportPackaging {
                     zip.closeEntry();
                     entryCount++;
                 }
+                if (resourceMetadataOverride != null) {
+                    zip.putNextEntry(new ZipEntry("pack.mcmeta"));
+                    zip.write(resourceMetadataOverride);
+                    zip.closeEntry();
+                    entryCount++;
+                }
             }
             if (entryCount > 0) {
                 moveIntoPlace(temporary, output, overwrite);
@@ -272,6 +288,46 @@ final class BridgeExportPackaging {
             if (!completed) Files.deleteIfExists(temporary);
         }
         return entryCount;
+    }
+
+    private static String renderCompatibleResourcePackMetadata(Workspace workspace) throws IOException {
+        GeneratorConfiguration current = workspace.getGeneratorConfiguration();
+        GeneratorConfiguration candidate = null;
+        for (GeneratorConfiguration configuration : Generator.GENERATOR_CACHE.values().stream().sorted().toList()) {
+            if (configuration.getGeneratorFlavor() != GeneratorFlavor.RESOURCEPACK) continue;
+            if (equalNonBlank(configuration.getGeneratorBuildFileVersion(), current.getGeneratorBuildFileVersion())) {
+                candidate = configuration;
+                break;
+            }
+            if (candidate == null
+                    && equalNonBlank(configuration.getGeneratorMinecraftVersion(), current.getGeneratorMinecraftVersion()))
+                candidate = configuration;
+        }
+        if (candidate == null)
+            throw new IllegalStateException("No resource-pack generator compatible with "
+                    + current.getGeneratorName() + " is installed; cannot write correct resource-pack metadata");
+
+        String templatePath = candidate.getGeneratorName() + "/templates/pack.mcmeta.ftl";
+        try (InputStream input = PluginLoader.INSTANCE.getResourceAsStream(templatePath)) {
+            if (input == null)
+                throw new IllegalStateException("Compatible resource-pack generator has no pack.mcmeta template: "
+                        + candidate.getGeneratorName());
+            String contents = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            Template template = InlineTemplatesHandler.getTemplate(contents);
+            StringWriter writer = new StringWriter();
+            template.process(workspace.getGenerator().getBaseDataModelProvider().provide(), writer,
+                    InlineTemplatesHandler.getConfiguration().getObjectWrapper());
+            return writer.toString();
+        } catch (IOException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to render resource-pack metadata from "
+                    + candidate.getGeneratorName() + ": " + e.getMessage(), e);
+        }
+    }
+
+    private static boolean equalNonBlank(String left, String right) {
+        return left != null && !left.isBlank() && left.equals(right);
     }
 
     private static void moveIntoPlace(Path temporary, Path output, boolean overwrite) throws IOException {
