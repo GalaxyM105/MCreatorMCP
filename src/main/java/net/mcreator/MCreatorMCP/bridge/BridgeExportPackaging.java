@@ -19,9 +19,8 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
+import java.util.Properties;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -30,7 +29,6 @@ import java.util.zip.ZipOutputStream;
 final class BridgeExportPackaging {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
-    private static final Set<String> MODRINTH_LOADERS = Set.of("forge", "neoforge", "fabric", "quilt");
 
     private BridgeExportPackaging() {
     }
@@ -123,8 +121,9 @@ final class BridgeExportPackaging {
             throw new IllegalStateException("Workspace mod name is empty; set it before exporting a Modrinth pack");
 
         File jar = findBuiltModJar(workspace);
-        String loader = workspace.getGeneratorConfiguration().getGeneratorFlavor().name().toLowerCase(Locale.ROOT);
-        if (!MODRINTH_LOADERS.contains(loader)) loader = null;
+        GeneratorFlavor flavor = workspace.getGeneratorConfiguration().getGeneratorFlavor();
+        String loader = modrinthLoaderKey(flavor);
+        String loaderVersion = loader == null ? null : resolveModrinthLoaderVersion(workspace, flavor);
 
         Map<String, Object> index = new LinkedHashMap<>();
         index.put("formatVersion", 1);
@@ -135,8 +134,7 @@ final class BridgeExportPackaging {
         index.put("files", List.of());
         Map<String, Object> dependencies = new LinkedHashMap<>();
         dependencies.put("minecraft", workspace.getGenerator().getGeneratorMinecraftVersion());
-        String loaderVersion = workspace.getGeneratorConfiguration().getGeneratorBuildFileVersion();
-        if (loader != null && loaderVersion != null && !loaderVersion.isBlank())
+        if (loader != null)
             dependencies.put(loader, loaderVersion);
         index.put("dependencies", dependencies);
 
@@ -167,6 +165,44 @@ final class BridgeExportPackaging {
         if (loader != null) result.put("loader", loader);
         result.put("minecraftVersion", workspace.getGenerator().getGeneratorMinecraftVersion());
         return result;
+    }
+
+    private static String modrinthLoaderKey(GeneratorFlavor flavor) {
+        return switch (flavor) {
+            case FORGE -> "forge";
+            case NEOFORGE -> "neoforge";
+            case FABRIC -> "fabric-loader";
+            case QUILT -> "quilt-loader";
+            default -> null;
+        };
+    }
+
+    private static String resolveModrinthLoaderVersion(Workspace workspace, GeneratorFlavor flavor) throws IOException {
+        if (flavor == GeneratorFlavor.FORGE || flavor == GeneratorFlavor.NEOFORGE) {
+            String version = workspace.getGeneratorConfiguration().getGeneratorBuildFileVersion();
+            if (version != null && !version.isBlank()) return version;
+            throw new IllegalStateException("Workspace generator does not expose a " + flavor.name().toLowerCase() + " loader version");
+        }
+
+        String[] keys = flavor == GeneratorFlavor.FABRIC
+                ? new String[] { "fabric_loader_version", "loader_version" }
+                : new String[] { "quilt_loader_version", "loader_version" };
+        for (String key : keys) {
+            String version = readGradleProperty(workspace, key);
+            if (version != null && !version.isBlank()) return version;
+        }
+        throw new IllegalStateException("Workspace gradle.properties does not expose a " + flavor.name().toLowerCase()
+                + " loader version; export would write incorrect Modrinth dependency metadata");
+    }
+
+    private static String readGradleProperty(Workspace workspace, String key) throws IOException {
+        File propertiesFile = new File(workspace.getFolderManager().getWorkspaceFolder(), "gradle.properties");
+        if (!propertiesFile.isFile()) return null;
+        Properties properties = new Properties();
+        try (InputStream input = Files.newInputStream(propertiesFile.toPath())) {
+            properties.load(input);
+        }
+        return properties.getProperty(key);
     }
 
     private static File validateArchiveOutput(Workspace workspace, String outputPathValue, String extension,
