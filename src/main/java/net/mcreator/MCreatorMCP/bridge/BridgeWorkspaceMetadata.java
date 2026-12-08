@@ -169,18 +169,30 @@ final class BridgeWorkspaceMetadata {
         if (tagType == null || READ_ONLY_TAG_TYPES.contains(tagType)) {
             throw new IllegalArgumentException("Invalid tagType: " + tagTypeName);
         }
-        String resourcePath = parseTagResourcePath(mcreator.getWorkspace(), tagResourcePath);
-        if (resourcePath == null) {
+        List<String> resourcePathCandidates = parseTagResourcePathCandidates(mcreator.getWorkspace(), tagResourcePath);
+        if (resourcePathCandidates == null) {
             throw new IllegalArgumentException("Invalid tagResourcePath: " + tagResourcePath);
         }
 
         AtomicReference<Map<String, Object>> result = new AtomicReference<>();
         runOnEdt(() -> {
             Workspace workspace = mcreator.getWorkspace();
-            TagElement tag = new TagElement(tagType, resourcePath);
-            List<TagElement.Entry> entries = workspace.getTagElements().get(tag);
-            if (entries == null) {
-                throw new IllegalArgumentException("Tag not found: " + tagType.name() + " " + resourcePath);
+            TagElement tag = null;
+            List<TagElement.Entry> entries = null;
+            String resourcePath = null;
+            for (String candidate : resourcePathCandidates) {
+                TagElement candidateTag = new TagElement(tagType, candidate);
+                List<TagElement.Entry> candidateEntries = workspace.getTagElements().get(candidateTag);
+                if (candidateEntries != null) {
+                    tag = candidateTag;
+                    entries = candidateEntries;
+                    resourcePath = candidate;
+                    break;
+                }
+            }
+            if (entries == null || tag == null || resourcePath == null) {
+                throw new IllegalArgumentException(
+                        "Tag not found: " + tagType.name() + " " + resourcePathCandidates.get(0));
             }
             int entriesRemoved = entries.size();
             workspace.removeTagElement(tag);
@@ -320,7 +332,7 @@ final class BridgeWorkspaceMetadata {
         }
     }
 
-    @Nullable private static String parseTagResourcePath(Workspace workspace, @Nullable String raw) {
+    @Nullable private static List<String> parseTagResourcePathCandidates(Workspace workspace, @Nullable String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
         }
@@ -331,12 +343,18 @@ final class BridgeWorkspaceMetadata {
         if (name.isEmpty() || !isRegistryName(namespace) || !isRegistryName(name)) {
             return null;
         }
+
+        String fixedName = RegistryNameFixer.fix(name);
+        String exactResourcePath = RegistryNameFixer.fix(namespace) + ":" + fixedName;
+        String canonicalResourcePath = exactResourcePath;
         if (namespace.equals(workspace.getWorkspaceSettings().getModID()) || namespace.equals("mod")) {
-            namespace = "mod";
-        } else {
-            namespace = RegistryNameFixer.fix(namespace);
+            canonicalResourcePath = "mod:" + fixedName;
         }
-        return namespace + ":" + RegistryNameFixer.fix(name);
+
+        Set<String> candidates = new LinkedHashSet<>();
+        candidates.add(exactResourcePath);
+        candidates.add(canonicalResourcePath);
+        return List.copyOf(candidates);
     }
 
     private static boolean isRegistryName(String value) {
