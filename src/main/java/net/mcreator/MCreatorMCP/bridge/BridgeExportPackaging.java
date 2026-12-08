@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -354,17 +355,26 @@ final class BridgeExportPackaging {
 
     private static String renderCompatibleResourcePackMetadata(Workspace workspace) throws IOException {
         GeneratorConfiguration current = workspace.getGeneratorConfiguration();
-        GeneratorConfiguration candidate = null;
+        GeneratorConfiguration exactMinecraftMatch = null;
+        GeneratorConfiguration exactBuildMatch = null;
+        GeneratorConfiguration compatibleWildcardMatch = null;
         for (GeneratorConfiguration configuration : Generator.GENERATOR_CACHE.values().stream().sorted().toList()) {
             if (configuration.getGeneratorFlavor() != GeneratorFlavor.RESOURCEPACK) continue;
-            if (equalNonBlank(configuration.getGeneratorBuildFileVersion(), current.getGeneratorBuildFileVersion())) {
-                candidate = configuration;
-                break;
-            }
-            if (candidate == null && compatibleMinecraftVersion(configuration.getGeneratorMinecraftVersion(),
-                    current.getGeneratorMinecraftVersion()))
-                candidate = configuration;
+            if (exactMinecraftMatch == null && configuration.getGeneratorMinecraftVersion()
+                    .equals(current.getGeneratorMinecraftVersion()))
+                exactMinecraftMatch = configuration;
+            if (exactBuildMatch == null && equalNonBlank(configuration.getGeneratorBuildFileVersion(),
+                    current.getGeneratorBuildFileVersion()))
+                exactBuildMatch = configuration;
+            if (compatibleWildcardMatch == null && !configuration.getGeneratorMinecraftVersion()
+                    .equals(current.getGeneratorMinecraftVersion())
+                    && compatibleMinecraftVersion(configuration.getGeneratorMinecraftVersion(),
+                            current.getGeneratorMinecraftVersion())
+                    && wildcardDataPackFormatMatches(workspace, configuration))
+                compatibleWildcardMatch = configuration;
         }
+        GeneratorConfiguration candidate = exactMinecraftMatch != null ? exactMinecraftMatch
+                : exactBuildMatch != null ? exactBuildMatch : compatibleWildcardMatch;
         if (candidate == null)
             throw new IllegalStateException("No resource-pack generator compatible with "
                     + current.getGeneratorName() + " is installed; cannot write correct resource-pack metadata");
@@ -386,6 +396,50 @@ final class BridgeExportPackaging {
             throw new IllegalStateException("Failed to render resource-pack metadata from "
                     + candidate.getGeneratorName() + ": " + e.getMessage(), e);
         }
+    }
+
+    private static boolean wildcardDataPackFormatMatches(Workspace workspace,
+            GeneratorConfiguration resourcepackCandidate) throws IOException {
+        File metadataFile = new File(GeneratorUtils.getResourceRoot(workspace, workspace.getGeneratorConfiguration()),
+                "pack.mcmeta");
+        double[] targetRange = extractPackFormatRange(Files.readString(metadataFile.toPath()));
+        double[] candidateDataRange = siblingDataPackFormatRange(resourcepackCandidate);
+        return targetRange != null && candidateDataRange != null
+                && packFormatRangesOverlap(targetRange, candidateDataRange);
+    }
+
+    private static double[] siblingDataPackFormatRange(GeneratorConfiguration resourcepackCandidate) throws IOException {
+        String resourcepackName = resourcepackCandidate.getGeneratorName();
+        if (!resourcepackName.startsWith("resourcepack-")) return null;
+        GeneratorConfiguration datapackConfiguration = Generator.GENERATOR_CACHE
+                .get("datapack-" + resourcepackName.substring("resourcepack-".length()));
+        if (datapackConfiguration == null) return null;
+        String templatePath = datapackConfiguration.getGeneratorName() + "/templates/pack.mcmeta.ftl";
+        try (InputStream input = PluginLoader.INSTANCE.getResourceAsStream(templatePath)) {
+            if (input == null) return null;
+            return extractPackFormatRange(new String(input.readAllBytes(), StandardCharsets.UTF_8));
+        }
+    }
+
+    static double[] extractPackFormatRange(String metadata) {
+        Matcher minMatcher = Pattern.compile("\\\"min_format\\\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)")
+                .matcher(metadata);
+        Matcher maxMatcher = Pattern.compile("\\\"max_format\\\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)")
+                .matcher(metadata);
+        if (minMatcher.find() && maxMatcher.find()) {
+            return new double[] { Double.parseDouble(minMatcher.group(1)), Double.parseDouble(maxMatcher.group(1)) };
+        }
+        Matcher packFormatMatcher = Pattern.compile("\\\"pack_format\\\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)")
+                .matcher(metadata);
+        if (packFormatMatcher.find()) {
+            double packFormat = Double.parseDouble(packFormatMatcher.group(1));
+            return new double[] { packFormat, packFormat };
+        }
+        return null;
+    }
+
+    static boolean packFormatRangesOverlap(double[] first, double[] second) {
+        return first[0] <= second[1] && second[0] <= first[1];
     }
 
     static boolean compatibleMinecraftVersion(String resourcepackVersion, String modVersion) {

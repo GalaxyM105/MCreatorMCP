@@ -81,4 +81,17 @@ class ExportPackagingToolsTest {
         assertFalse(BridgeExportPackaging.compatibleMinecraftVersion("", "26.3"));
     }
 
+    @Test
+    void packFormatRangeExtractionSupportsLegacyAndRangedMetadata() {
+        assertArrayEquals(new double[] { 48.0, 48.0 }, BridgeExportPackaging.extractPackFormatRange(
+                "{\"pack\":{\"pack_format\":48}}"));
+        assertArrayEquals(new double[] { 121.0, 121.0 }, BridgeExportPackaging.extractPackFormatRange(
+                "{\"pack\":{\"min_format\":121.0,\"max_format\":121.0}}"));
+        assertNull(BridgeExportPackaging.extractPackFormatRange("{\"pack\":{\"pack_format\":\"${dynamic}\"}}"));
+        assertTrue(BridgeExportPackaging.packFormatRangesOverlap(new double[] { 121.0, 121.0 },
+                new double[] { 120.0, 122.0 }));
+        assertFalse(BridgeExportPackaging.packFormatRangesOverlap(new double[] { 48.0, 48.0 },
+                new double[] { 57.0, 57.0 }));
+    }
+
 }
