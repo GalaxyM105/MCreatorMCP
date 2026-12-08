@@ -50,6 +50,9 @@ public class UpdateVariableTool extends MCreatorMcpTool<UpdateVariableTool.Args>
             return completedError(e.getCause() == null ? e.getMessage() : e.getCause().getMessage());
         } catch (IllegalArgumentException e) {
             return completedError(e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return completedError("Interrupted while trying to update variable");
         } catch (Exception e) {
             return completedError("Failed to update variable: " + e.getMessage());
         }

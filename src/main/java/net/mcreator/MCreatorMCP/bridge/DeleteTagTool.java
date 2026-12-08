@@ -48,6 +48,9 @@ public class DeleteTagTool extends MCreatorMcpTool<DeleteTagTool.Args> {
             return completedError(e.getCause() == null ? e.getMessage() : e.getCause().getMessage());
         } catch (IllegalArgumentException e) {
             return completedError(e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return completedError("Interrupted while trying to delete tag");
         } catch (Exception e) {
             return completedError("Failed to delete tag: " + e.getMessage());
         }

@@ -45,6 +45,9 @@ final class BridgeWorkspaceMetadata {
     static Map<String, Object> updateVariable(MCreator mcreator, String variableName, @Nullable String variableTypeName,
             @Nullable VariableType.Scope variableScope, @Nullable String initialValue)
             throws InvocationTargetException, InterruptedException {
+        if (!mcreator.getGeneratorStats().hasBaseCoverage("variables")) {
+            throw new IllegalArgumentException("Generator does not support variables");
+        }
         if (variableName == null || variableName.isBlank()) {
             throw new IllegalArgumentException("variableName must not be empty");
         }

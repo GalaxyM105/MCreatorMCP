@@ -33,6 +33,9 @@ public class ListCreativeTabsTool extends MCreatorMcpTool<ListCreativeTabsTool.E
         try {
             Map<String, Object> result = BridgeWorkspaceMetadata.listCreativeTabs(mcreator.getWorkspace());
             return completedObject(result);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return completedError("Interrupted while trying to list creative tabs");
         } catch (Exception e) {
             return completedError("Failed to list creative tabs: " + e.getMessage());
         }
