@@ -201,8 +201,8 @@ final class BridgeExportPackaging {
         if (version != null && !version.isBlank()) return version;
 
         String[] catalogKeys = flavor == GeneratorFlavor.FABRIC
-                ? new String[] { "fabric_loader", "fabric-loader", "loader" }
-                : new String[] { "quilt_loader", "quilt-loader", "loader" };
+                ? new String[] { "fabric_loader", "fabric-loader", "fabric.loader", "loader" }
+                : new String[] { "quilt_loader", "quilt-loader", "quilt.loader", "loader" };
         version = readVersionCatalogVersion(workspace, catalogKeys);
         if (version != null && !version.isBlank()) return version;
 

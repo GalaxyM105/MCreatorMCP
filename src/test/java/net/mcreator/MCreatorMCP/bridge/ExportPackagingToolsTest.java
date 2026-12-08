@@ -60,12 +60,12 @@ class ExportPackagingToolsTest {
                 + "[libraries]\nquilt_loader = { module = \"org.quiltmc:quilt-loader\" }\n";
 
         assertEquals("0.26.3", BridgeExportPackaging.extractVersionCatalogVersion(catalog,
-                "quilt_loader", "quilt-loader", "loader"));
+                "quilt_loader", "quilt-loader", "quilt.loader", "loader"));
         assertNull(BridgeExportPackaging.extractVersionCatalogVersion(catalog,
-                "fabric_loader", "fabric-loader", "loader"));
+                "fabric_loader", "fabric-loader", "fabric.loader", "loader"));
         assertEquals("0.26.3", BridgeExportPackaging.extractVersionCatalogVersion(
                 "[versions]\nloader = \"9.9.9\"\nquilt_loader = \"0.26.3\"\n",
-                "quilt_loader", "quilt-loader", "loader"));
+                "quilt_loader", "quilt-loader", "quilt.loader", "loader"));
     }
 
 }
