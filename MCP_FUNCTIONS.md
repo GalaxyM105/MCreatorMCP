@@ -465,7 +465,7 @@ No parameters.
 
 ### `mcpext_export_resource_pack`
 
-**Description:** Export the selected workspace's generated resource-pack content as a validated ZIP. Java mod workspaces include only `pack.mcmeta`, optional `pack.png`, and `assets/`; pure resource-pack generators and Bedrock addon resource roots export their canonical pack roots.
+**Description:** Export the selected workspace's generated resource-pack content as a validated ZIP. Java mod workspaces render compatible resource-pack `pack.mcmeta` metadata and include only that metadata, optional `pack.png`, and `assets/`; pure resource-pack generators and Bedrock addon resource roots export their canonical pack roots.
 
 **Parameters:**
 - `outputPath` (`string`, required) — output `.zip` path outside the workspace folder
@@ -473,7 +473,7 @@ No parameters.
 
 **Result fields:** `exported`, `format`, `outputPath`, `sizeBytes`, `sha256`, `entryCount`, `sourceRoot`
 
-**Verification:** **Test:** export the compatibility workspace to `/tmp/pr39-export-probe/resource.zip` — **Result:** the ZIP contained `pack.mcmeta` and `assets/` entries, excluded `data/` and `META-INF/`, matched the returned SHA-256, refused overwrite without `overwrite=true`, and then overwrote successfully when requested (`/tmp/pr39-final-probe.log`)
+**Verification:** **Test:** export the compatibility workspace to `/tmp/pr39-export-probe/resource.zip` — **Result:** the ZIP contained resource-pack-correct `pack.mcmeta` metadata (`min_format`/`max_format` 97.1 for the NeoForge 26.3 compatibility workspace) and `assets/` entries, excluded `data/` and `META-INF/`, matched the returned SHA-256, refused overwrite without `overwrite=true`, and then overwrote successfully when requested (`/tmp/pr39-reviewfix-probe.log`)
 
 ### `mcpext_export_behavior_pack`
 
@@ -485,11 +485,11 @@ No parameters.
 
 **Result fields:** `exported`, `format`, `outputPath`, `sizeBytes`, `sha256`, `entryCount`, `sourceRoot`
 
-**Verification:** **Test:** export the NeoForge compatibility workspace to `/tmp/pr39-export-probe/nested/behavior.zip` — **Result:** the ZIP used `java-data-pack` format, contained `pack.mcmeta` and `data/` entries, excluded `assets/` and `META-INF/`, created missing output parent directories, and matched the returned SHA-256 (`/tmp/pr39-final-probe.log`)
+**Verification:** **Test:** export the NeoForge compatibility workspace to `/tmp/pr39-export-probe/nested/behavior.zip` — **Result:** the ZIP used `java-data-pack` format, preserved data-pack metadata (`min_format`/`max_format` 121.0), contained `pack.mcmeta` and `data/` entries, excluded `assets/` and `META-INF/`, created missing output parent directories, and matched the returned SHA-256 (`/tmp/pr39-reviewfix-probe.log`)
 
 ### `mcpext_export_modrinth`
 
-**Description:** Export the latest built mod JAR as a Modrinth-compatible `.mrpack` with validated metadata, loader/Minecraft dependencies, atomic output replacement, and checksums.
+**Description:** Export the latest built mod JAR as a Modrinth-compatible `.mrpack` with validated metadata, correct Modrinth loader dependency keys/versions, Minecraft dependencies, output replacement protection, and checksums.
 
 **Parameters:**
 - `outputPath` (`string`, required) — output `.mrpack` path outside the workspace folder
@@ -498,7 +498,7 @@ No parameters.
 
 **Result fields:** `exported`, `format`, `outputPath`, `sizeBytes`, `sha256`, `entryCount`, `jarName`, `jarSizeBytes`, `jarSha256`, optional `loader`, `minecraftVersion`
 
-**Verification:** **Test:** build the compatibility workspace with `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle ./gradlew build`, then export `/tmp/pr39-export-probe/mod.mrpack` — **Result:** export failed closed before a JAR existed, the built workspace exported successfully, `modrinth.index.json` contained `game=minecraft`, the requested summary, empty `files`, and `minecraft`/`neoforge` dependencies, the mod JAR appeared under `overrides/mods/`, the output SHA-256 matched, and invalid suffix/control-character/existing-output probes were rejected (`/tmp/pr39-final-probe.log`, `/tmp/pr39-workspace-build.log`)
+**Verification:** **Test:** build the compatibility workspace with `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle ./gradlew build`, then export `/tmp/pr39-export-probe/mod.mrpack` — **Result:** export failed closed before a JAR existed, the built workspace exported successfully, `modrinth.index.json` contained `game=minecraft`, the requested summary, empty `files`, and `minecraft=26.3` and `neoforge=26.3.0.99` dependencies, the mod JAR appeared under `overrides/mods/`, the output SHA-256 matched, and invalid suffix/control-character/existing-output probes were rejected (`/tmp/pr39-reviewfix-probe.log`, `/tmp/pr39-workspace-build.log`)
 
 ### `mcpext_clone_element`
 
