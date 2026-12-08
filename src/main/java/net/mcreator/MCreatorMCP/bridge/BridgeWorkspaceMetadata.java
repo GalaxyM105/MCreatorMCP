@@ -162,6 +162,9 @@ final class BridgeWorkspaceMetadata {
 
     static Map<String, Object> deleteTag(MCreator mcreator, String tagTypeName, String tagResourcePath)
             throws InvocationTargetException, InterruptedException {
+        if (!mcreator.getGeneratorStats().hasBaseCoverage("tags")) {
+            throw new IllegalArgumentException("Generator does not support tags");
+        }
         TagType tagType = parseTagType(tagTypeName);
         if (tagType == null || READ_ONLY_TAG_TYPES.contains(tagType)) {
             throw new IllegalArgumentException("Invalid tagType: " + tagTypeName);
