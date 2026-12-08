@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 44 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, HUD/GUI creation, and project/runtime configuration tools)
+- **Built-in MCP extension tools:** 47 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, HUD/GUI creation, project/runtime configuration, and export packaging tools)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -45,7 +45,7 @@ These tools are registered into MCreator's built-in MCP server (default `http://
 **Parameters:**
 No parameters.
 
-**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 69 total tools, forty-four extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
+**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 72 total tools, forty-seven extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
 
 ### `mcpext_validate_workspace`
 
@@ -462,6 +462,43 @@ No parameters.
 **Result fields:** `imported`, `workspaceFile`, `workspaceFolder`, `targetFolder`, `opened`, and when opened `alreadyOpen`/`workspaceSelectedForMcp`
 
 **Verification:** **Test:** import the exported compatibility archive and negative fixtures — **Result:** normal import recreated the workspace file/content; `openWorkspace=true` opened the imported copy in a separate window without changing the MCP-selected compatibility workspace; nonempty targets and multi-workspace ZIPs were rejected before extraction; a zip-slip entry was skipped and did not write outside the target
+
+### `mcpext_export_resource_pack`
+
+**Description:** Export the selected workspace's generated resource-pack content as a validated ZIP. Java mod workspaces include only `pack.mcmeta`, optional `pack.png`, and `assets/`; pure resource-pack generators and Bedrock addon resource roots export their canonical pack roots.
+
+**Parameters:**
+- `outputPath` (`string`, required) — output `.zip` path outside the workspace folder
+- `overwrite` (`boolean`, optional) — replace existing output; default false
+
+**Result fields:** `exported`, `format`, `outputPath`, `sizeBytes`, `sha256`, `entryCount`, `sourceRoot`
+
+**Verification:** **Test:** export the compatibility workspace to `/tmp/pr39-export-probe/resource.zip` — **Result:** the ZIP contained `pack.mcmeta` and `assets/` entries, excluded `data/` and `META-INF/`, matched the returned SHA-256, refused overwrite without `overwrite=true`, and then overwrote successfully when requested (`/tmp/pr39-final-probe.log`)
+
+### `mcpext_export_behavior_pack`
+
+**Description:** Export generated behavior/data content as a validated ZIP. Bedrock addon workspaces export the canonical behavior-pack root; Java workspaces export a data-pack ZIP containing `pack.mcmeta` and `data/` resources.
+
+**Parameters:**
+- `outputPath` (`string`, required) — output `.zip` path outside the workspace folder
+- `overwrite` (`boolean`, optional) — replace existing output; default false
+
+**Result fields:** `exported`, `format`, `outputPath`, `sizeBytes`, `sha256`, `entryCount`, `sourceRoot`
+
+**Verification:** **Test:** export the NeoForge compatibility workspace to `/tmp/pr39-export-probe/nested/behavior.zip` — **Result:** the ZIP used `java-data-pack` format, contained `pack.mcmeta` and `data/` entries, excluded `assets/` and `META-INF/`, created missing output parent directories, and matched the returned SHA-256 (`/tmp/pr39-final-probe.log`)
+
+### `mcpext_export_modrinth`
+
+**Description:** Export the latest built mod JAR as a Modrinth-compatible `.mrpack` with validated metadata, loader/Minecraft dependencies, atomic output replacement, and checksums.
+
+**Parameters:**
+- `outputPath` (`string`, required) — output `.mrpack` path outside the workspace folder
+- `summary` (`string`, optional) — modpack summary, at most 256 characters and no control characters
+- `overwrite` (`boolean`, optional) — replace existing output; default false
+
+**Result fields:** `exported`, `format`, `outputPath`, `sizeBytes`, `sha256`, `entryCount`, `jarName`, `jarSizeBytes`, `jarSha256`, optional `loader`, `minecraftVersion`
+
+**Verification:** **Test:** build the compatibility workspace with `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle ./gradlew build`, then export `/tmp/pr39-export-probe/mod.mrpack` — **Result:** export failed closed before a JAR existed, the built workspace exported successfully, `modrinth.index.json` contained `game=minecraft`, the requested summary, empty `files`, and `minecraft`/`neoforge` dependencies, the mod JAR appeared under `overrides/mods/`, the output SHA-256 matched, and invalid suffix/control-character/existing-output probes were rejected (`/tmp/pr39-final-probe.log`, `/tmp/pr39-workspace-build.log`)
 
 ### `mcpext_clone_element`
 
