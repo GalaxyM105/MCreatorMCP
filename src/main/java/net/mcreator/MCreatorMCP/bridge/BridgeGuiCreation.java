@@ -51,7 +51,7 @@ final class BridgeGuiCreation {
     private static final String GUI_CONTEXT_DEPENDENCIES = "x:number/y:number/z:number/world:world/entity:entity";
     private static final String SLOT_CONTEXT_DEPENDENCIES = GUI_CONTEXT_DEPENDENCIES + "/slot:number";
     private static final String SLOT_AMOUNT_CONTEXT_DEPENDENCIES = SLOT_CONTEXT_DEPENDENCIES + "/amount:number";
-    private static final String SLOT_PLACEMENT_CONTEXT_DEPENDENCIES = SLOT_CONTEXT_DEPENDENCIES + "/itemstack:itemstack";
+    private static final String SLOT_PLACEMENT_CONTEXT_DEPENDENCIES = "x:number/y:number/z:number/world:world/itemstack:itemstack/slot:number";
 
     private BridgeGuiCreation() {
     }
@@ -404,7 +404,7 @@ final class BridgeGuiCreation {
                     logicProcedure(workspace, spec.disablePlacement, "inputSlots[" + i + "].disablePlacement", SLOT_PLACEMENT_CONTEXT_DEPENDENCIES),
                     spec.dropItemsWhenNotBound == null || spec.dropItemsWhenNotBound,
                     procedure(workspace, spec.onSlotChanged, "inputSlots[" + i + "].onSlotChanged", SLOT_CONTEXT_DEPENDENCIES),
-                    procedure(workspace, spec.onTakenFromSlot, "inputSlots[" + i + "].onTakenFromSlot", SLOT_AMOUNT_CONTEXT_DEPENDENCIES),
+                    procedure(workspace, spec.onTakenFromSlot, "inputSlots[" + i + "].onTakenFromSlot", SLOT_CONTEXT_DEPENDENCIES),
                     procedure(workspace, spec.onStackTransfer, "inputSlots[" + i + "].onStackTransfer", SLOT_AMOUNT_CONTEXT_DEPENDENCIES), inputLimit));
         }
         return result;
