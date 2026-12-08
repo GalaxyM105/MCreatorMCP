@@ -36,7 +36,7 @@ public class CreateInteractiveGuiTool extends MCreatorMcpTool<CreateInteractiveG
         @Nullable public List<BridgeGuiCreation.ButtonSpec> buttons;
         @SchemaDescription("Optional image-button components. texture is required; hoveredTexture defaults to texture.")
         @Nullable public List<BridgeGuiCreation.ImageButtonSpec> imageButtons;
-        @SchemaDescription("Optional input slots. IDs are assigned automatically when omitted and are shared with output slots. disablePickup/disablePlacement accept true, false, or an existing logic-procedure element name.")
+        @SchemaDescription("Optional input slots. IDs are assigned automatically when omitted and are shared with output slots. disablePickup/disablePlacement accept true, false, or an existing logic-procedure element name. inputLimit cannot be combined with a non-false disablePlacement procedure because the generated procedure branch replaces the item filter.")
         @Nullable public List<BridgeGuiCreation.InputSlotSpec> inputSlots;
         @SchemaDescription("Optional output slots. IDs are assigned automatically when omitted and are shared with input slots.")
         @Nullable public List<BridgeGuiCreation.OutputSlotSpec> outputSlots;
@@ -51,6 +51,7 @@ public class CreateInteractiveGuiTool extends MCreatorMcpTool<CreateInteractiveG
         @Nullable public Integer height;
         @SchemaDescription("GUI type: 0 without slots or 1 with slots. Defaults to 1 when slots are supplied, otherwise 0.")
         @Nullable public Integer type;
+        @SchemaDescription("Render the generated GUI background layer; creation is rejected instead of overwriting a preexisting screen texture with the same name")
         @Nullable public Boolean renderBgLayer;
         @Nullable public Boolean doesPauseGame;
         @Nullable public Integer inventoryOffsetX;

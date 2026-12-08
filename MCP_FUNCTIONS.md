@@ -306,7 +306,7 @@ No parameters.
 
 **Result fields:** `created`, `elementName`, `elementType`, `overlayTarget`, `priority`, `componentCount`, `validationResults`
 
-**Verification:** **Test:** create quick and rich overlays with a real logic-returning procedure, existing screen texture, explicit priority, and canonical read-back — **Result:** both creations succeeded with valid generated output; logic display conditions, texture references, anchor/centering, colors, and components were preserved; duplicate names, missing textures/procedures, invalid colors, non-procedure references, and non-logic procedures were rejected before mutation (`/tmp/pr37-runtime-final5.log`)
+**Verification:** **Test:** create quick and rich overlays with a real logic-returning procedure, existing screen texture, explicit priority, and canonical read-back — **Result:** both creations succeeded with valid generated output; logic display conditions, texture references, anchor/centering, colors, and components were preserved; duplicate names, missing textures/procedures, invalid colors, non-procedure references, and non-logic procedures were rejected before mutation (`/tmp/pr37-reviewfix-runtime.log`)
 
 ### `mcpext_create_interactive_gui`
 
@@ -320,15 +320,16 @@ No parameters.
 - `labels` / `images` (`array`, optional) — visual components with optional logic-returning `displayCondition` references
 - `buttons` (`array`, optional) — objects with `text`, bounds, optional `name`, optional event-procedure `onClick`, and optional logic-returning `displayCondition`
 - `imageButtons` (`array`, optional) — existing screen-texture buttons with optional hover texture, event-procedure `onClick`, and logic-returning `displayCondition`
-- `inputSlots` / `outputSlots` (`array`, optional) — optional explicit nonnegative unique `id`, position, item/block `inputLimit`, and `disablePickup` as `true`, `false`, or a logic-procedure reference; `inputLimit` accepts `CUSTOM:`/`TAG:` references, datalist keys, workspace element names including snake-case aliases, and vanilla `minecraft:` IDs. Arbitrary external item IDs are rejected because MCreator's GUI slot templates cannot compile them as item expressions. Automatic IDs avoid collisions and generated `input_slot_N`/`output_slot_N` names are reserved
+- `inputSlots` / `outputSlots` (`array`, optional) — optional explicit nonnegative unique `id`, position, item/block `inputLimit`, and `disablePickup` as `true`, `false`, or a logic-procedure reference; `inputLimit` accepts `CUSTOM:`/`TAG:` references, datalist keys, workspace item/block-provider element names including snake-case aliases, and vanilla `minecraft:` IDs. Vanilla IDs are resolved through generator registry mappings so ambiguous legacy constants such as melon block versus melon slice select the correct entry. Arbitrary external item IDs are rejected because MCreator's GUI slot templates cannot compile them as item expressions. `inputLimit` cannot be combined with a non-false `disablePlacement` procedure because the upstream generator's procedure branch replaces the item-filter branch. Automatic IDs avoid collisions and generated `input_slot_N`/`output_slot_N` names are reserved
 - `textFields` / `checkboxes` (`array`, optional) — named interactive components; checkbox `isCheckedProcedure` must reference a logic-returning procedure
 - `inventoryOffsetX` / `inventoryOffsetY` (`integer`, optional) — player inventory offset
-- `renderBgLayer`, `doesPauseGame` (`boolean`, optional) — GUI behavior flags
+- `renderBgLayer` (`boolean`, optional) — render the generated GUI background layer; creation is rejected before mutation if a same-name screen texture already exists, unless this is `false`
+- `doesPauseGame` (`boolean`, optional) — pause the game while the GUI is open
 - `onOpen`, `onTick`, `onClosed` (`string`, optional) — existing procedure element references
 
 **Result fields:** `created`, `elementName`, `elementType`, `guiType`, `width`, `height`, `componentCount`, `validationResults`
 
-**Verification:** **Test:** create a rich GUI with nine components, slots, item filtering, procedure-backed events, and logic conditions; create a component-name collision case — **Result:** canonical read-back preserved dimensions, slot IDs, snake-case custom item normalization, input/output behavior, component names, procedures, and logic references; generated slot names were reserved so a user label named `input_slot_0` was renamed safely; duplicate IDs, invalid names/types/dimensions/textures, malformed tags/external item IDs, incompatible procedure dependencies, and non-logic checkbox procedures were rejected before mutation; edge probes are in `/tmp/pr37-edge-runtime5.log` (`/tmp/pr37-runtime-final5.log`)
+**Verification:** **Test:** create a rich GUI with nine components, slots, item filtering, procedure-backed events, and logic conditions; create a component-name collision case — **Result:** canonical read-back preserved dimensions, slot IDs, snake-case custom item normalization, input/output behavior, component names, procedures, and logic references; generated slot names were reserved so a user label named `input_slot_0` was renamed safely; duplicate IDs, invalid names/types/dimensions/textures, malformed tags/external item IDs, incompatible procedure dependencies, preexisting GUI-background texture collisions, input-filter/placement-procedure conflicts, and non-logic checkbox procedures were rejected before mutation; melon/melon-slice registry disambiguation and custom-tool item providers passed; edge probes are in `/tmp/pr37-reviewfix-edge.log` (`/tmp/pr37-reviewfix-runtime.log`)
 
 ### `mcpext_list_installed_plugins`
 
