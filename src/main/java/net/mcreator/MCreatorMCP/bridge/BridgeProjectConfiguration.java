@@ -115,7 +115,10 @@ final class BridgeProjectConfiguration {
                     }
                 }
                 int insertionPoint = insertionBlock[2] + 1;
-                updated = content.substring(0, insertionPoint) + "\n    " + dependencyLine + content.substring(insertionPoint);
+                String continuationSeparator = insertionPoint < content.length()
+                        && (content.charAt(insertionPoint) == '\n' || content.charAt(insertionPoint) == '\r') ? "" : "\n";
+                updated = content.substring(0, insertionPoint) + "\n    " + dependencyLine + continuationSeparator
+                        + content.substring(insertionPoint);
                 action = "inserted";
             }
         }
