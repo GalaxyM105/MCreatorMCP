@@ -649,7 +649,7 @@ final class BridgeGuiCreation {
             return canonicalCustomReference(workspace, raw.substring("CUSTOM:".length()), field, raw);
         Map<String, DataListEntry> blocksitems = DataListLoader.loadDataMap("blocksitems");
         if (blocksitems != null && blocksitems.containsKey(raw))
-            return raw;
+            return validatedInputLimitKey(blocksitems, raw, field, raw);
 
         int namespaceSeparator = raw.indexOf(':');
         String namespace = namespaceSeparator >= 0 ? raw.substring(0, namespaceSeparator) : null;
@@ -686,13 +686,13 @@ final class BridgeGuiCreation {
                     String mappedId = mapper.getMapping(key, 1);
                     if (mappedId != null && !mappedId.startsWith("#") && (path.equalsIgnoreCase(mappedId)
                             || ("minecraft:" + path).equalsIgnoreCase(mappedId)))
-                        return key;
+                        return validatedInputLimitKey(blocksitems, key, field, raw);
                 }
             }
             if (blocksitems.containsKey("Items." + upper))
-                return "Items." + upper;
+                return validatedInputLimitKey(blocksitems, "Items." + upper, field, raw);
             if (blocksitems.containsKey("Blocks." + upper))
-                return "Blocks." + upper;
+                return validatedInputLimitKey(blocksitems, "Blocks." + upper, field, raw);
             for (String prefix : List.of("Items.", "Blocks.")) {
                 for (Map.Entry<String, DataListEntry> entry : blocksitems.entrySet()) {
                     String key = entry.getKey();
@@ -703,12 +703,29 @@ final class BridgeGuiCreation {
                             : dataListEntry.getReadableName().toLowerCase(Locale.ROOT).replace(' ', '_');
                     if (path.equalsIgnoreCase(dataListEntry.getName()) || path.equalsIgnoreCase(readable)
                             || path.equalsIgnoreCase(key.substring(prefix.length())))
-                        return key;
+                        return validatedInputLimitKey(blocksitems, key, field, raw);
                 }
             }
         }
         throw new IllegalArgumentException(field + " item/block reference not found: " + raw
                 + "; use a datalist key, workspace element name, vanilla minecraft: ID, or TAG: reference");
+    }
+
+    private static String validatedInputLimitKey(Map<String, DataListEntry> blocksitems, String key, String field,
+            String raw) {
+        DataListEntry entry = blocksitems.get(key);
+        String type = entry == null ? null : entry.getType();
+        if (type == null) {
+            int subtypeSeparator = key.indexOf('#');
+            if (subtypeSeparator >= 0) {
+                DataListEntry parent = blocksitems.get(key.substring(0, subtypeSeparator));
+                type = parent == null ? null : parent.getType();
+            }
+        }
+        if ("block_without_item".equals(type))
+            throw new IllegalArgumentException(field + " references a block without an item form: " + raw + " (" + key
+                    + "); choose an item, an item-form block, or a TAG reference");
+        return key;
     }
 
     private static String canonicalCustomReference(Workspace workspace, String elementName, String field, String raw) {
