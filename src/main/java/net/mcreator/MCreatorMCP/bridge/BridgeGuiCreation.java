@@ -672,6 +672,17 @@ final class BridgeGuiCreation {
         String path = nameOnly;
         String upper = path.toUpperCase(Locale.ROOT).replace('.', '_');
         if (blocksitems != null) {
+            NameMapper mapper = new NameMapper(workspace, "blocksitems");
+            for (String prefix : List.of("Items.", "Blocks.")) {
+                for (String key : blocksitems.keySet()) {
+                    if (!key.startsWith(prefix))
+                        continue;
+                    String mappedId = mapper.getMapping(key, 1);
+                    if (mappedId != null && !mappedId.startsWith("#") && (path.equalsIgnoreCase(mappedId)
+                            || ("minecraft:" + path).equalsIgnoreCase(mappedId)))
+                        return key;
+                }
+            }
             if (blocksitems.containsKey("Items." + upper))
                 return "Items." + upper;
             if (blocksitems.containsKey("Blocks." + upper))
