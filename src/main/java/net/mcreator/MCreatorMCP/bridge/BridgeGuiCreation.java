@@ -332,13 +332,12 @@ final class BridgeGuiCreation {
                     logicReference(workspace, spec.displayCondition, "images[" + i + "].displayCondition", GUI_CONTEXT_DEPENDENCIES));
             image.anchorPoint = parseAnchor(spec.anchor, overlay ? GUIComponent.AnchorPoint.TOP_LEFT : null,
                     "images[" + i + "].anchor");
+            int measuredWidth = measureImageWidth(image, workspace);
             if (!overlay && image.anchorPoint != null) {
-                applyGuiAnchor(image, workspace, guiWidth, guiHeight, image.getWidth(workspace), image.getHeight(workspace),
+                applyGuiAnchor(image, workspace, guiWidth, guiHeight, measuredWidth, measureImageHeight(image, workspace),
                         xOmitted, yOmitted);
-            } else if (spec.center != null && spec.center) {
-                int width = image.getWidth(workspace);
-                if (width > 0)
-                    image.x -= width / 2;
+            } else if (spec.center != null && spec.center && measuredWidth > 0) {
+                image.x -= measuredWidth / 2;
             }
             result.add(image);
         }
@@ -781,6 +780,32 @@ final class BridgeGuiCreation {
     private static int guiEditorCoordinate(int componentCoordinate, int guiSize, boolean horizontal) {
         int editorSize = horizontal ? WYSIWYG.W : WYSIWYG.H;
         return componentCoordinate + (int) Math.ceil((editorSize - guiSize) / 2.0);
+    }
+
+    private static int measureImageWidth(Image image, Workspace workspace) {
+        return measureImageDimension(image, workspace, true);
+    }
+
+    private static int measureImageHeight(Image image, Workspace workspace) {
+        return measureImageDimension(image, workspace, false);
+    }
+
+    private static int measureImageDimension(Image image, Workspace workspace, boolean width) {
+        try {
+            File textureFile = workspace.getFolderManager().getTextureFile(
+                    FilenameUtilsPatched.removeExtension(image.image), TextureType.SCREEN);
+            java.awt.image.BufferedImage buffered = javax.imageio.ImageIO.read(textureFile);
+            if (buffered != null) {
+                int dimension = width ? buffered.getWidth() : buffered.getHeight();
+                return image.use1Xscale ? dimension / 2 : dimension;
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            return width ? image.getWidth(workspace) : image.getHeight(workspace);
+        } catch (Exception ignored) {
+            return -1;
+        }
     }
 
     private static int measureHeight(Label label, Workspace workspace) {
