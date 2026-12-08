@@ -35,4 +35,31 @@ class ExportPackagingToolsTest {
         assertEquals(Boolean.FALSE, tool.getAnnotations().readOnlyHint());
         assertEquals(Boolean.TRUE, tool.getAnnotations().destructiveHint());
     }
+
+    @Test
+    void loaderDependencyVersionExtractionSupportsFabricGeneratorBuildScripts() {
+        String buildScript = "dependencies {\n"
+                + "    implementation \"net.fabricmc:fabric-loader:0.19.5\"\n"
+                + "    implementation \"net.fabricmc.fabric-api:fabric-api:0.162.0+26.3\"\n"
+                + "}\n";
+
+        assertEquals("0.19.5", BridgeExportPackaging.extractLoaderDependencyVersion(buildScript,
+                "net.fabricmc:fabric-loader"));
+        assertNull(BridgeExportPackaging.extractLoaderDependencyVersion(buildScript,
+                "org.quiltmc:quilt-loader"));
+        assertNull(BridgeExportPackaging.extractLoaderDependencyVersion(
+                "// implementation \"net.fabricmc:fabric-loader:0.18.0\"", "net.fabricmc:fabric-loader"));
+    }
+
+    @Test
+    void versionCatalogExtractionSupportsQuiltLoaderVersions() {
+        String catalog = "[versions]\nquilt_loader = \"0.26.3\"\n"
+                + "[libraries]\nquilt_loader = { module = \"org.quiltmc:quilt-loader\" }\n";
+
+        assertEquals("0.26.3", BridgeExportPackaging.extractVersionCatalogVersion(catalog,
+                "quilt_loader", "quilt-loader", "loader"));
+        assertNull(BridgeExportPackaging.extractVersionCatalogVersion(catalog,
+                "fabric_loader", "fabric-loader", "loader"));
+    }
+
 }

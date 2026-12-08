@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -194,15 +195,73 @@ final class BridgeExportPackaging {
             throw new IllegalStateException("Workspace generator does not expose a " + flavor.name().toLowerCase() + " loader version");
         }
 
+        String moduleNotation = flavor == GeneratorFlavor.FABRIC
+                ? "net.fabricmc:fabric-loader"
+                : "org.quiltmc:quilt-loader";
+        String version = readLoaderDependencyVersion(workspace, moduleNotation);
+        if (version != null && !version.isBlank()) return version;
+
+        String[] catalogKeys = flavor == GeneratorFlavor.FABRIC
+                ? new String[] { "fabric_loader", "fabric-loader", "loader" }
+                : new String[] { "quilt_loader", "quilt-loader", "loader" };
+        version = readVersionCatalogVersion(workspace, catalogKeys);
+        if (version != null && !version.isBlank()) return version;
+
         String[] keys = flavor == GeneratorFlavor.FABRIC
                 ? new String[] { "fabric_loader_version", "loader_version" }
                 : new String[] { "quilt_loader_version", "loader_version" };
         for (String key : keys) {
-            String version = readGradleProperty(workspace, key);
+            version = readGradleProperty(workspace, key);
             if (version != null && !version.isBlank()) return version;
         }
-        throw new IllegalStateException("Workspace gradle.properties does not expose a " + flavor.name().toLowerCase()
+        throw new IllegalStateException("Workspace Gradle files do not expose a " + flavor.name().toLowerCase()
                 + " loader version; export would write incorrect Modrinth dependency metadata");
+    }
+
+    private static String readLoaderDependencyVersion(Workspace workspace, String moduleNotation) throws IOException {
+        File buildFile = new File(workspace.getFolderManager().getWorkspaceFolder(), "build.gradle");
+        if (!buildFile.isFile()) return null;
+        return extractLoaderDependencyVersion(Files.readString(buildFile.toPath()), moduleNotation);
+    }
+
+    static String extractLoaderDependencyVersion(String buildScript, String moduleNotation) {
+        Pattern pattern = Pattern.compile(Pattern.quote(moduleNotation) + ":([0-9][A-Za-z0-9._+-]*)");
+        for (String line : buildScript.split("\\R")) {
+            String trimmed = line.strip();
+            if (trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*")) continue;
+            java.util.regex.Matcher matcher = pattern.matcher(trimmed);
+            if (matcher.find()) return matcher.group(1);
+        }
+        return null;
+    }
+
+    private static String readVersionCatalogVersion(Workspace workspace, String... keys) throws IOException {
+        File catalogFile = new File(workspace.getFolderManager().getWorkspaceFolder(), "gradle/libs.versions.toml");
+        if (!catalogFile.isFile()) return null;
+        return extractVersionCatalogVersion(Files.readString(catalogFile.toPath()), keys);
+    }
+
+    static String extractVersionCatalogVersion(String catalog, String... keys) {
+        boolean inVersions = false;
+        for (String line : catalog.split("\\R")) {
+            String trimmed = line.strip();
+            int comment = trimmed.indexOf('#');
+            if (comment >= 0) trimmed = trimmed.substring(0, comment).strip();
+            if (trimmed.isEmpty()) continue;
+            if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+                inVersions = trimmed.equals("[versions]");
+                continue;
+            }
+            if (!inVersions) continue;
+            int equals = trimmed.indexOf('=');
+            if (equals < 0) continue;
+            String key = trimmed.substring(0, equals).strip().replace("\"", "").replace("'", "");
+            String value = trimmed.substring(equals + 1).strip().replace("\"", "").replace("'", "");
+            for (String expected : keys) {
+                if (key.equals(expected) && !value.isBlank()) return value;
+            }
+        }
+        return null;
     }
 
     private static String readGradleProperty(Workspace workspace, String key) throws IOException {
