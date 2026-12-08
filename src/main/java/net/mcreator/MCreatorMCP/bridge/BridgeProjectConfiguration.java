@@ -267,7 +267,7 @@ final class BridgeProjectConfiguration {
                         removedDuplicateLines++;
                     }
                 } else {
-                    inContinuation = hasPropertyContinuation(line);
+                    inContinuation = key != null && hasPropertyContinuation(line);
                 }
             }
         }
