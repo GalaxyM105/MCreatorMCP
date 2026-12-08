@@ -64,7 +64,7 @@ final class BridgeProjectConfiguration {
         String action;
         String updated = content;
         String searchableContent = maskGroovyComments(content);
-        List<int[]> blocks = findDependenciesBlocks(searchableContent);
+        List<int[]> blocks = findDependenciesBlocks(content);
         if (blocks.isEmpty()) {
             updated = content + (content.endsWith("\n") ? "" : "\n") + "\ndependencies {\n    " + dependencyLine + "\n}\n";
             action = "inserted";
@@ -393,8 +393,11 @@ final class BridgeProjectConfiguration {
 
     private static List<int[]> findDependenciesBlocks(String content) {
         List<int[]> blocks = new ArrayList<>();
-        int openBrace = -1;
+        List<Integer> buildscriptDepths = new ArrayList<>();
         int depth = 0;
+        int activeDependencyStart = -1;
+        int activeDependencyBrace = -1;
+        int activeDependencyDepth = -1;
         int i = 0;
         while (i < content.length()) {
             char c = content.charAt(i);
@@ -415,37 +418,67 @@ final class BridgeProjectConfiguration {
                 i = skipGroovyString(content, i);
                 continue;
             }
-            if (openBrace < 0 && c == 'd' && content.startsWith("dependencies", i)
-                    && (i == 0 || !Character.isJavaIdentifierPart(content.charAt(i - 1)))) {
-                int afterKeyword = i + "dependencies".length();
-                if (afterKeyword < content.length() && !Character.isJavaIdentifierPart(content.charAt(afterKeyword))) {
-                    int cursor = afterKeyword;
-                    while (cursor < content.length() && Character.isWhitespace(content.charAt(cursor))) cursor++;
-                    if (cursor < content.length() && content.charAt(cursor) == '{') {
-                        openBrace = cursor;
-                        depth = 1;
-                        i = cursor + 1;
-                        continue;
-                    }
+            if (startsBlockKeyword(content, i, "buildscript")) {
+                int brace = braceAfterKeyword(content, i, "buildscript");
+                if (brace >= 0) {
+                    depth++;
+                    buildscriptDepths.add(depth);
+                    i = brace + 1;
+                    continue;
                 }
             }
-            if (openBrace >= 0) {
-                if (c == '{') depth++;
-                else if (c == '}') {
-                    depth--;
-                    if (depth == 0) {
-                        blocks.add(new int[] { openBrace + 1, i, openBrace });
-                        openBrace = -1;
-                        depth = 0;
+            if (startsBlockKeyword(content, i, "dependencies")) {
+                int brace = braceAfterKeyword(content, i, "dependencies");
+                if (brace >= 0) {
+                    boolean insideBuildscript = false;
+                    for (int buildscriptDepth : buildscriptDepths) {
+                        if (depth >= buildscriptDepth) {
+                            insideBuildscript = true;
+                            break;
+                        }
                     }
+                    depth++;
+                    if (!insideBuildscript && activeDependencyDepth < 0) {
+                        activeDependencyStart = brace + 1;
+                        activeDependencyBrace = brace;
+                        activeDependencyDepth = depth;
+                    }
+                    i = brace + 1;
+                    continue;
                 }
+            }
+            if (c == '{') {
+                depth++;
+            } else if (c == '}') {
+                if (activeDependencyDepth == depth) {
+                    blocks.add(new int[] { activeDependencyStart, i, activeDependencyBrace });
+                    activeDependencyStart = -1;
+                    activeDependencyBrace = -1;
+                    activeDependencyDepth = -1;
+                }
+                buildscriptDepths.remove(Integer.valueOf(depth));
+                depth--;
             }
             i++;
         }
-        if (openBrace >= 0) {
+        if (activeDependencyDepth >= 0 || depth != 0) {
             throw new IllegalArgumentException("build.gradle has an unterminated dependencies block");
         }
         return blocks;
+    }
+
+    private static boolean startsBlockKeyword(String content, int index, String keyword) {
+        return index < content.length() && content.charAt(index) == keyword.charAt(0)
+                && content.startsWith(keyword, index)
+                && (index == 0 || !Character.isJavaIdentifierPart(content.charAt(index - 1)))
+                && index + keyword.length() < content.length()
+                && !Character.isJavaIdentifierPart(content.charAt(index + keyword.length()));
+    }
+
+    private static int braceAfterKeyword(String content, int index, String keyword) {
+        int cursor = index + keyword.length();
+        while (cursor < content.length() && Character.isWhitespace(content.charAt(cursor))) cursor++;
+        return cursor < content.length() && content.charAt(cursor) == '{' ? cursor : -1;
     }
 
     private static String maskGroovyComments(String content) {
