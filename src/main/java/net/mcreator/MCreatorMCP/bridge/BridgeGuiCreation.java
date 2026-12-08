@@ -667,8 +667,8 @@ final class BridgeGuiCreation {
             if (modElement != null) {
                 if (isItemOrBlockElement(modElement))
                     return "CUSTOM:" + modElement.getName();
-                if (namespace != null)
-                    throw new IllegalArgumentException(field + " custom reference is not an item or block element: " + raw);
+                throw new IllegalArgumentException(field + " custom reference is not an item or block element: " + raw
+                        + "; multi-item custom elements require an exact item suffix");
             } else if (namespace != null) {
                 throw new IllegalArgumentException(field + " references missing custom element: " + raw);
             }
