@@ -15,10 +15,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -87,7 +87,6 @@ final class BridgeExportPackaging {
         File behaviorRoot;
         Predicate<Path> include;
         String format;
-        byte[] resourceMetadataOverride = null;
         if (flavor == GeneratorFlavor.ADDON) {
             behaviorRoot = GeneratorUtils.getSourceRoot(workspace, configuration);
             requireDirectory(behaviorRoot, "Bedrock behavior-pack source");
