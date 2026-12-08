@@ -69,7 +69,7 @@ final class BridgeProjectConfiguration {
             action = "inserted";
         } else {
             int[] insertionBlock = blocks.get(0);
-            String searchableContent = maskGroovyComments(content);
+            String searchableContent = maskGroovyConstraintsBlocks(maskGroovyComments(content));
             Pattern linePattern = Pattern.compile("(?m)^([\\t ]*)" + Pattern.quote(configuration)
                     + "(?:[\\t ]+|[\\t ]*\\()[\\t ]*['\"]([^'\"]+)['\"]\\)?([\\t ]*(?://.*)?\\r?)$");
             String wantedKey = mavenArtifactKey(dependency);
@@ -501,6 +501,53 @@ final class BridgeProjectConfiguration {
         int cursor = index + keyword.length();
         while (cursor < content.length() && Character.isWhitespace(content.charAt(cursor))) cursor++;
         return cursor < content.length() && content.charAt(cursor) == '{' ? cursor : -1;
+    }
+
+    private static String maskGroovyConstraintsBlocks(String content) {
+        char[] masked = content.toCharArray();
+        int i = 0;
+        while (i < content.length()) {
+            char c = content.charAt(i);
+            if (c == '\'' || c == '"') {
+                i = skipGroovyString(content, i);
+                continue;
+            }
+            if (startsBlockKeyword(content, i, "constraints")) {
+                int brace = braceAfterKeyword(content, i, "constraints");
+                if (brace >= 0) {
+                    int end = findGroovyBlockEnd(content, brace);
+                    for (int j = i; j <= end; j++) {
+                        if (masked[j] != '\n' && masked[j] != '\r') masked[j] = ' ';
+                    }
+                    i = end + 1;
+                    continue;
+                }
+            }
+            i++;
+        }
+        return new String(masked);
+    }
+
+    private static int findGroovyBlockEnd(String content, int openBrace) {
+        int depth = 0;
+        int i = openBrace;
+        while (i < content.length()) {
+            char c = content.charAt(i);
+            if (c == '\'' || c == '"') {
+                i = skipGroovyString(content, i);
+                continue;
+            }
+            if (c == '{') {
+                depth++;
+            } else if (c == '}') {
+                depth--;
+                if (depth == 0) {
+                    return i;
+                }
+            }
+            i++;
+        }
+        throw new IllegalArgumentException("build.gradle has an unterminated constraints block");
     }
 
     private static String maskGroovyComments(String content) {
