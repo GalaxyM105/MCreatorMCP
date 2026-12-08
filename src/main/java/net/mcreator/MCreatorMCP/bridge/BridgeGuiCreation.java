@@ -172,6 +172,7 @@ final class BridgeGuiCreation {
 
         return storeNewElement(mcreator, modElement, overlay, Map.of(
                 "overlayTarget", overlay.overlayTarget.getUnmappedValue(),
+                "priority", overlay.priority,
                 "componentCount", overlay.components.size()));
     }
 
