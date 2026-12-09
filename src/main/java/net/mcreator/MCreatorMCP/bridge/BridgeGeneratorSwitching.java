@@ -2,7 +2,9 @@ package net.mcreator.MCreatorMCP.bridge;
 
 import net.mcreator.generator.Generator;
 import net.mcreator.generator.GeneratorConfiguration;
+import net.mcreator.generator.GeneratorFlavor;
 import net.mcreator.generator.setup.WorkspaceGeneratorSetup;
+import net.mcreator.generator.usercode.UserCodeProcessor;
 import net.mcreator.gradle.GradleUtils;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.gradle.GradleConsole;
@@ -16,6 +18,9 @@ import net.mcreator.workspace.resources.Model;
 import org.gradle.tooling.BuildActionExecuter;
 import org.gradle.tooling.ProjectConnection;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -81,6 +86,7 @@ final class BridgeGeneratorSwitching {
         }
 
         List<String> removedJavaModels = findRemovedJavaModels(workspace, targetConfiguration);
+        String customAccessTransformerUserCode = readCustomAccessTransformerUserCode(workspace);
         String workspaceFolder = workspace.getWorkspaceFolder().getAbsolutePath();
         if (!SWITCH_RUNNING.compareAndSet(false, true))
             throw new IllegalStateException("Another generator switch is already running");
@@ -121,7 +127,8 @@ final class BridgeGeneratorSwitching {
                 String finalError = null;
                 try {
                     outcome = finishGeneratorSwitch(mcreator, workspace, targetConfiguration,
-                            workspaceFolder, previousGenerator, generatorName, removedJavaModels);
+                            workspaceFolder, previousGenerator, generatorName, removedJavaModels,
+                            customAccessTransformerUserCode);
                     Object failedStage = outcome.get("failedStage");
                     finalStage = failedStage instanceof String ? (String) failedStage : "completed";
                     finalError = outcome.get("error") instanceof String ? (String) outcome.get("error") : null;
@@ -160,9 +167,16 @@ final class BridgeGeneratorSwitching {
 
     private static Map<String, Object> finishGeneratorSwitch(MCreator mcreator, Workspace workspace,
             GeneratorConfiguration targetConfiguration, String workspaceFolder, String previousGenerator,
-            String generatorName, List<String> removedJavaModels) throws Exception {
-        String stage = "Gradle synchronization";
+            String generatorName, List<String> removedJavaModels,
+            String customAccessTransformerUserCode) throws Exception {
+        String stage = "access transformer preservation";
+        int preservedAccessTransformerLines = 0;
         try {
+            updateStatus(true, false, workspaceFolder, previousGenerator, generatorName, stage, null, null);
+            preservedAccessTransformerLines = restoreCustomAccessTransformerUserCode(workspace, targetConfiguration,
+                    customAccessTransformerUserCode);
+
+            stage = "Gradle synchronization";
             updateStatus(true, false, workspaceFolder, previousGenerator, generatorName, stage, null, null);
             runGradleSync(workspace, targetConfiguration);
 
@@ -199,6 +213,7 @@ final class BridgeGeneratorSwitching {
             result.put("generator", generatorName);
             result.put("setupCompleted", true);
             result.put("initialBaseGenerationError", initialBaseGenerationError);
+            result.put("preservedAccessTransformerLines", preservedAccessTransformerLines);
             result.put("removedJavaModels", removedJavaModels);
             result.put("brokenReferenceCount", brokenReferences.size());
             result.put("brokenReferenceElements", brokenReferenceElements);
@@ -208,6 +223,71 @@ final class BridgeGeneratorSwitching {
         } catch (Exception e) {
             return failureResult(workspaceFolder, previousGenerator, generatorName, stage, e);
         }
+    }
+
+    private static String readCustomAccessTransformerUserCode(Workspace workspace) throws IOException {
+        java.io.File accessTransformer = accessTransformerFile(workspace);
+        if (!accessTransformer.isFile())
+            return null;
+        return UserCodeProcessor.getUserCodeBlocks(Files.readString(accessTransformer.toPath(), StandardCharsets.UTF_8), "#")
+                .get("custom ATs");
+    }
+
+    private static int restoreCustomAccessTransformerUserCode(Workspace workspace,
+            GeneratorConfiguration targetConfiguration, String customUserCode) throws IOException {
+        if (customUserCode == null || customUserCode.isBlank() || targetConfiguration.getGeneratorFlavor()
+                .getBaseLanguage() != GeneratorFlavor.BaseLanguage.JAVA)
+            return 0;
+
+        java.io.File accessTransformer = accessTransformerFile(workspace);
+        Files.createDirectories(accessTransformer.toPath().getParent());
+        String existingContent = accessTransformer.isFile() ?
+                Files.readString(accessTransformer.toPath(), StandardCharsets.UTF_8) : "";
+        String mergedContent = mergeCustomAccessTransformerUserCode(existingContent, customUserCode);
+        if (!mergedContent.equals(existingContent))
+            Files.writeString(accessTransformer.toPath(), mergedContent, StandardCharsets.UTF_8);
+        return (int) customUserCode.lines().filter(line -> !line.isBlank()).count();
+    }
+
+    static String mergeCustomAccessTransformerUserCode(String existingContent, String customUserCode) {
+        String startMarker = "# Start of user code block custom ATs";
+        String endMarker = "# End of user code block custom ATs";
+        List<String> customLines = customUserCode.lines().toList();
+        List<String> lines = new ArrayList<>();
+        if (existingContent != null && !existingContent.isEmpty())
+            existingContent.lines().forEach(lines::add);
+
+        int startIndex = -1;
+        int endIndex = -1;
+        for (int i = 0; i < lines.size(); i++) {
+            String trimmed = lines.get(i).trim();
+            if (startMarker.equals(trimmed))
+                startIndex = i;
+            if (endMarker.equals(trimmed) && startIndex >= 0) {
+                endIndex = i;
+                break;
+            }
+        }
+
+        List<String> output = new ArrayList<>();
+        if (startIndex >= 0 && endIndex > startIndex) {
+            output.addAll(lines.subList(0, startIndex + 1));
+            output.addAll(customLines);
+            output.addAll(lines.subList(endIndex, lines.size()));
+        } else {
+            output.addAll(lines);
+            if (!output.isEmpty() && !output.get(output.size() - 1).isBlank())
+                output.add("");
+            output.add(startMarker);
+            output.addAll(customLines);
+            output.add(endMarker);
+        }
+        return String.join("\n", output) + "\n";
+    }
+
+    private static java.io.File accessTransformerFile(Workspace workspace) {
+        return new java.io.File(new java.io.File(workspace.getWorkspaceFolder(), "src/main/resources/META-INF"),
+                "accesstransformer.cfg");
     }
 
     private static void runGradleSync(Workspace workspace, GeneratorConfiguration targetConfiguration) {
