@@ -550,7 +550,7 @@ final class BridgeProjectConfiguration {
         throw new IllegalArgumentException("build.gradle has an unterminated constraints block");
     }
 
-    private static String maskGroovyComments(String content) {
+    static String maskGroovyComments(String content) {
         char[] masked = content.toCharArray();
         int i = 0;
         while (i < content.length()) {
@@ -592,6 +592,11 @@ final class BridgeProjectConfiguration {
                 i += 2;
                 continue;
             }
+            if (quote == '"' && content.charAt(i) == '$' && i + 1 < content.length()
+                    && content.charAt(i + 1) == '{') {
+                i = skipGroovyInterpolation(content, i + 2);
+                continue;
+            }
             if (triple) {
                 if (i + 2 < content.length() && content.charAt(i) == quote && content.charAt(i + 1) == quote
                         && content.charAt(i + 2) == quote) {
@@ -603,6 +608,95 @@ final class BridgeProjectConfiguration {
             i++;
         }
         throw new IllegalArgumentException("build.gradle has an unterminated string literal");
+    }
+
+    private static int skipGroovyInterpolation(String content, int expressionStart) {
+        int depth = 1;
+        int i = expressionStart;
+        while (i < content.length()) {
+            char c = content.charAt(i);
+            if (c == '\'' || c == '"') {
+                i = skipGroovyString(content, i);
+                continue;
+            }
+            if (c == '/' && i + 1 < content.length() && content.charAt(i + 1) == '/') {
+                int newline = content.indexOf('\n', i + 2);
+                i = newline < 0 ? content.length() : newline + 1;
+                continue;
+            }
+            if (c == '/' && i + 1 < content.length() && content.charAt(i + 1) == '*') {
+                int end = content.indexOf("*/", i + 2);
+                if (end < 0)
+                    throw new IllegalArgumentException("build.gradle has an unterminated block comment");
+                i = end + 2;
+                continue;
+            }
+            if (c == '$' && i + 1 < content.length() && content.charAt(i + 1) == '/'
+                    && isSlashyStringStart(content, expressionStart, i)) {
+                i = skipDollarSlashyGroovyString(content, i);
+                continue;
+            }
+            if (c == '/' && isSlashyStringStart(content, expressionStart, i)) {
+                i = skipSlashyGroovyString(content, i);
+                continue;
+            }
+            if (c == '{') {
+                depth++;
+            } else if (c == '}') {
+                depth--;
+                if (depth == 0) return i + 1;
+            }
+            i++;
+        }
+        throw new IllegalArgumentException("build.gradle has an unterminated GString interpolation");
+    }
+
+    private static boolean isSlashyStringStart(String content, int expressionStart, int slashIndex) {
+        int cursor = slashIndex - 1;
+        while (cursor >= expressionStart && Character.isWhitespace(content.charAt(cursor))) cursor--;
+        if (cursor < expressionStart) return true;
+        char previous = content.charAt(cursor);
+        if ((previous == '+' || previous == '-') && cursor - 1 >= expressionStart
+                && content.charAt(cursor - 1) == previous)
+            return false;
+        return "([{=,:!&|?+-*~;<>^%".indexOf(previous) >= 0;
+    }
+
+    private static int skipSlashyGroovyString(String content, int slashStart) {
+        boolean inCharacterClass = false;
+        int i = slashStart + 1;
+        while (i < content.length()) {
+            char c = content.charAt(i);
+            if (c == '\\') {
+                i += 2;
+                continue;
+            }
+            if (c == '[' && !inCharacterClass) {
+                inCharacterClass = true;
+            } else if (c == ']' && inCharacterClass) {
+                inCharacterClass = false;
+            } else if (c == '/' && !inCharacterClass) {
+                return i + 1;
+            }
+            i++;
+        }
+        throw new IllegalArgumentException("build.gradle has an unterminated slashy string literal");
+    }
+
+    private static int skipDollarSlashyGroovyString(String content, int dollarStart) {
+        int i = dollarStart + 2;
+        while (i < content.length()) {
+            char c = content.charAt(i);
+            if (c == '/' && i + 1 < content.length() && content.charAt(i + 1) == '$') {
+                return i + 2;
+            }
+            if (c == '$') {
+                i += 2;
+                continue;
+            }
+            i++;
+        }
+        throw new IllegalArgumentException("build.gradle has an unterminated dollar-slashy string literal");
     }
 
     private static List<String> validateAccessTransformerEntries(List<String> entries) {

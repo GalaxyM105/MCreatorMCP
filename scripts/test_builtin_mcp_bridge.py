@@ -105,6 +105,9 @@ def main():
         "mcpext_edit_access_transformer",
         "mcpext_edit_server_properties",
         "mcpext_add_mixin_stub",
+        "mcpext_export_resource_pack",
+        "mcpext_export_behavior_pack",
+        "mcpext_export_modrinth",
     }
     for required in sorted(required_extension_tools):
         if required not in extension_names:
@@ -290,6 +293,19 @@ def main():
         failures.append("mcpext_add_mixin_stub does not expose required className/targetClass")
     if mixin_schema.get("annotations", {}).get("destructiveHint") is not True:
         failures.append("mcpext_add_mixin_stub is not marked destructive-capable")
+
+    for export_name in ("mcpext_export_resource_pack", "mcpext_export_behavior_pack", "mcpext_export_modrinth"):
+        export_schema = next((tool for tool in tools if tool.get("name") == export_name), {})
+        export_input = export_schema.get("inputSchema", {})
+        if "outputPath" not in export_input.get("required", []):
+            failures.append(f"{export_name} does not expose required outputPath")
+        if "overwrite" not in export_input.get("properties", {}):
+            failures.append(f"{export_name} does not expose typed overwrite field")
+        if export_schema.get("annotations", {}).get("destructiveHint") is not True:
+            failures.append(f"{export_name} is not marked destructive-capable")
+    modrinth_schema = next((tool for tool in tools if tool.get("name") == "mcpext_export_modrinth"), {})
+    if "summary" not in modrinth_schema.get("inputSchema", {}).get("properties", {}):
+        failures.append("mcpext_export_modrinth does not expose typed summary field")
 
     hud_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_hud_overlay"), {})
     hud_input = hud_schema.get("inputSchema", {})
