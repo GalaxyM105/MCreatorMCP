@@ -98,6 +98,11 @@ class ExportPackagingToolsTest {
         assertArrayEquals(new double[] { packVersion(121, 0), packVersion(121, Integer.MAX_VALUE) },
                 BridgeExportPackaging.extractPackFormatRange("{\"outer\":{\"pack\":{\"description\":\"nested\"}},"
                         + "\"pack\":{\"min_format\":121.0,\"max_format\":121.0}}"));
+        assertArrayEquals(new double[] { packVersion(97, 0), packVersion(97, 1) },
+                BridgeExportPackaging.extractPackFormatRange("{\"pack\":{\"overlays\":{\"entries\":[{\"min_format\":48,"
+                        + "\"max_format\":57}]},\"min_format\":[97,0],\"max_format\":[97,1]}}"));
+        assertNull(BridgeExportPackaging.extractPackFormatRange("{\"pack\":{\"overlays\":{\"entries\":[{\"min_format\":48,"
+                + "\"max_format\":57}]}}}"));
         assertNull(BridgeExportPackaging.extractPackFormatRange("{\"pack\":{\"pack_format\":\"${dynamic}\"}}"));
         assertTrue(BridgeExportPackaging.packFormatRangesOverlap(
                 new double[] { packVersion(121, 0), packVersion(121, 0) },

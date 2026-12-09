@@ -496,10 +496,34 @@ final class BridgeExportPackaging {
     }
 
     private static Double extractPackFormatValue(String packObject, String key, boolean upperBound) {
-        Matcher matcher = Pattern.compile("\\\"" + Pattern.quote(key) + "\\\"\\s*:\\s*(\\[[^\\]]+\\]|[0-9]+(?:\\.[0-9]+)?)")
-                .matcher(packObject);
-        if (!matcher.find()) return null;
-        return parsePackFormatVersion(matcher.group(1), upperBound);
+        int depth = 0;
+        for (int i = 0; i < packObject.length(); i++) {
+            char c = packObject.charAt(i);
+            if (c == '"') {
+                int stringEnd = skipJsonString(packObject, i);
+                if (depth == 1 && stringEnd < packObject.length()) {
+                    int colon = stringEnd + 1;
+                    while (colon < packObject.length() && Character.isWhitespace(packObject.charAt(colon))) colon++;
+                    if (colon < packObject.length() && packObject.charAt(colon) == ':'
+                            && key.equals(packObject.substring(i + 1, stringEnd))) {
+                        int valueStart = colon + 1;
+                        while (valueStart < packObject.length() && Character.isWhitespace(packObject.charAt(valueStart)))
+                            valueStart++;
+                        Matcher matcher = Pattern.compile("\\[[^\\]]+\\]|[0-9]+(?:\\.[0-9]+)?")
+                                .matcher(packObject).region(valueStart, packObject.length());
+                        return matcher.lookingAt() ? parsePackFormatVersion(matcher.group(), upperBound) : null;
+                    }
+                }
+                i = stringEnd;
+                continue;
+            }
+            if (c == '{') {
+                depth++;
+            } else if (c == '}') {
+                depth--;
+            }
+        }
+        return null;
     }
 
     private static Double parsePackFormatVersion(String token, boolean upperBound) {
