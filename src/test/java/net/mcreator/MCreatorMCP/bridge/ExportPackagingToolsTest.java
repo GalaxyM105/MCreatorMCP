@@ -88,7 +88,7 @@ class ExportPackagingToolsTest {
     void packFormatRangeExtractionSupportsLegacyAndRangedMetadata() {
         assertArrayEquals(new double[] { packVersion(48, 0), packVersion(48, 0) },
                 BridgeExportPackaging.extractPackFormatRange("{\"pack\":{\"pack_format\":48}}"));
-        assertArrayEquals(new double[] { packVersion(121, 0), packVersion(121, 0) },
+        assertArrayEquals(new double[] { packVersion(121, 0), packVersion(121, Integer.MAX_VALUE) },
                 BridgeExportPackaging.extractPackFormatRange("{\"pack\":{\"min_format\":121.0,\"max_format\":121.0}}"));
         assertArrayEquals(new double[] { packVersion(97, 0), packVersion(97, 1) },
                 BridgeExportPackaging.extractPackFormatRange("{\"pack\":{\"min_format\":[97,0],\"max_format\":[97,1]}}"));

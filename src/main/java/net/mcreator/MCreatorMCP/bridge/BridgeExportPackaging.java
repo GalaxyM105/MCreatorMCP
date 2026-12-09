@@ -488,21 +488,15 @@ final class BridgeExportPackaging {
             } catch (NumberFormatException e) {
                 return null;
             }
-        } else if (token.matches("[0-9]+")) {
+        } else if (token.matches("[0-9]+(?:\\.[0-9]+)?")) {
             try {
-                major = Integer.parseInt(token);
+                int decimal = token.indexOf('.');
+                major = Integer.parseInt(decimal < 0 ? token : token.substring(0, decimal));
             } catch (NumberFormatException e) {
                 return null;
             }
+            // Minecraft's codec reads numeric bounds as integers and reserves minor versions for array form.
             minor = upperBound ? Integer.MAX_VALUE : 0;
-        } else if (token.matches("[0-9]+\\.[0-9]+")) {
-            String[] parts = token.split("\\.", -1);
-            try {
-                major = Integer.parseInt(parts[0]);
-                minor = Integer.parseInt(parts[1]);
-            } catch (NumberFormatException e) {
-                return null;
-            }
         } else {
             return null;
         }
