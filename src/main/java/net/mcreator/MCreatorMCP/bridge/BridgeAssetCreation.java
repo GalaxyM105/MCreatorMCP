@@ -89,6 +89,7 @@ final class BridgeAssetCreation {
         particle.renderType = validateRenderType(renderType);
         particle.additionalExpiryCondition = procedureReference(workspace, additionalExpiryCondition,
                 "additionalExpiryCondition", "logic", PARTICLE_EXPIRY_DEPENDENCIES);
+        validateParticleTextureOutputCollisions(workspace, modElement, particle, texture);
 
         Map<String, Object> extra = new LinkedHashMap<>();
         extra.put("texture", texture);
@@ -199,6 +200,25 @@ final class BridgeAssetCreation {
         result.put("localizationKey", "subtitles." + soundName);
         result.put("copiedFiles", targets.stream().map(File::getAbsolutePath).toList());
         return result;
+    }
+
+    private static void validateParticleTextureOutputCollisions(Workspace workspace, ModElement modElement,
+            Particle particle, String texture) throws IOException {
+        File textureFolder = workspace.getFolderManager().getTexturesFolder(TextureType.PARTICLE);
+        File source = workspace.getFolderManager().getTextureFile(texture, TextureType.PARTICLE);
+        int tiles = particle.getTextureTileCount();
+        List<File> outputs = new ArrayList<>();
+        if (tiles <= 1) {
+            outputs.add(new File(textureFolder, modElement.getRegistryName() + ".png"));
+        } else {
+            for (int i = 1; i <= tiles; i++)
+                outputs.add(new File(textureFolder, modElement.getRegistryName() + "_" + i + ".png"));
+        }
+        for (File output : outputs) {
+            if (output.isFile() && !output.getCanonicalFile().equals(source.getCanonicalFile()))
+                throw new IllegalArgumentException("Particle generation would overwrite existing workspace texture: "
+                        + output.getName() + "; rename the element or remove the conflicting texture first");
+        }
     }
 
     private static String requireParticleTexture(Workspace workspace, @Nullable String textureInput) {
