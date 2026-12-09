@@ -437,9 +437,36 @@ final class BridgeExportPackaging {
     }
 
     private static String extractPackObject(String metadata) {
-        Matcher packMatcher = Pattern.compile("\\\"pack\\\"\\s*:\\s*\\{").matcher(metadata);
-        if (!packMatcher.find()) return null;
-        int objectStart = packMatcher.end() - 1;
+        int depth = 0;
+        for (int i = 0; i < metadata.length(); i++) {
+            char c = metadata.charAt(i);
+            if (c == '"') {
+                int stringEnd = skipJsonString(metadata, i);
+                if (depth == 1 && stringEnd < metadata.length()) {
+                    int colon = stringEnd + 1;
+                    while (colon < metadata.length() && Character.isWhitespace(metadata.charAt(colon))) colon++;
+                    if (colon < metadata.length() && metadata.charAt(colon) == ':'
+                            && "pack".equals(metadata.substring(i + 1, stringEnd))) {
+                        int valueStart = colon + 1;
+                        while (valueStart < metadata.length() && Character.isWhitespace(metadata.charAt(valueStart)))
+                            valueStart++;
+                        if (valueStart < metadata.length() && metadata.charAt(valueStart) == '{')
+                            return extractObjectAt(metadata, valueStart);
+                    }
+                }
+                i = stringEnd;
+                continue;
+            }
+            if (c == '{') {
+                depth++;
+            } else if (c == '}') {
+                depth--;
+            }
+        }
+        return null;
+    }
+
+    private static String extractObjectAt(String metadata, int objectStart) {
         int depth = 0;
         for (int i = objectStart; i < metadata.length(); i++) {
             char c = metadata.charAt(i);
