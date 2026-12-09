@@ -21,7 +21,7 @@ public class CreateSoundEventTool extends MCreatorMcpTool<CreateSoundEventTool.A
         public List<String> audioFiles;
         @SchemaDescription("Optional vanilla sound category such as master, music, or hostile; defaults to MCreator's first sound category")
         @Nullable public String category;
-        @SchemaDescription("Optional subtitle text stored at subtitles.<soundName>")
+        @SchemaDescription("Optional subtitle text stored at subtitles.<soundName>; when omitted, an existing translation for a recreated sound is preserved")
         @Nullable public String subtitle;
     }
 

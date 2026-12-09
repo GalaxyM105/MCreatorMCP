@@ -175,7 +175,13 @@ final class BridgeAssetCreation {
             targetNames.add(targetBaseName);
         }
 
-        String subtitle = subtitleInput == null ? "" : subtitleInput;
+        String localizationKey = "subtitles." + soundName;
+        String subtitle = subtitleInput;
+        if (subtitle == null) {
+            subtitle = workspace.getLanguageMap().getOrDefault("en_us", new LinkedHashMap<>()).get(localizationKey);
+            if (subtitle == null)
+                subtitle = "";
+        }
         Files.createDirectories(soundsDir.toPath());
         List<File> copied = new ArrayList<>();
         try {
@@ -194,7 +200,7 @@ final class BridgeAssetCreation {
             throw e;
         }
 
-        workspace.setLocalization("subtitles." + soundName, subtitle);
+        workspace.setLocalization(localizationKey, subtitle);
         workspace.addSoundElement(new SoundElement(soundName, targetNames, category, subtitle));
         mcreator.reloadWorkspaceTabContents();
 
@@ -204,7 +210,7 @@ final class BridgeAssetCreation {
         result.put("files", targetNames);
         result.put("category", category);
         result.put("subtitle", subtitle);
-        result.put("localizationKey", "subtitles." + soundName);
+        result.put("localizationKey", localizationKey);
         result.put("copiedFiles", targets.stream().map(File::getAbsolutePath).toList());
         return result;
     }
