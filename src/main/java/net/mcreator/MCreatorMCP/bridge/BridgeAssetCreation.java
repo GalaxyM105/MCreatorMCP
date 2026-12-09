@@ -54,6 +54,10 @@ final class BridgeAssetCreation {
             @Nullable String rotationProvider, @Nullable String renderType, @Nullable String additionalExpiryCondition)
             throws Exception {
         Workspace workspace = mcreator.getWorkspace();
+        if (!mcreator.getGeneratorStats().isModElementTypeCovered(ModElementType.PARTICLE))
+            throw new IllegalArgumentException("The active generator does not support particle elements");
+        if (workspace.getFolderManager().getTexturesFolder(TextureType.PARTICLE) == null)
+            throw new IllegalArgumentException("The active generator does not support particle textures");
         if (scale != null && scaleProcedure != null && !scaleProcedure.isBlank())
             throw new IllegalArgumentException("Use either scale or scaleProcedure, not both");
         String elementName = BridgeElementCreation.prepareNewElement(mcreator, elementNameInput, ModElementType.PARTICLE);
@@ -118,6 +122,9 @@ final class BridgeAssetCreation {
     private static Map<String, Object> createSoundEventOnEdt(MCreator mcreator, String soundNameInput,
             List<String> audioFiles, @Nullable String categoryInput, @Nullable String subtitleInput) throws IOException {
         Workspace workspace = mcreator.getWorkspace();
+        if (!mcreator.getGeneratorStats().hasBaseCoverage("sounds")
+                || workspace.getFolderManager().getSoundsDir() == null)
+            throw new IllegalArgumentException("The active generator does not support custom sounds");
         if (soundNameInput == null || soundNameInput.isBlank())
             throw new IllegalArgumentException("soundName must not be empty");
         validateSoundResourceName(soundNameInput);
@@ -258,7 +265,7 @@ final class BridgeAssetCreation {
         return normalized;
     }
 
-    private static void validateSoundResourceName(String soundName) {
+    static void validateSoundResourceName(String soundName) {
         if (soundName.length() > 64)
             throw new IllegalArgumentException("soundName must be at most 64 characters");
         char[] chars = soundName.toCharArray();
