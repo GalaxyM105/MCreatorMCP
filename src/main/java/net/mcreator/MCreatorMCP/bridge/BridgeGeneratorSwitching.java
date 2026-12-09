@@ -91,6 +91,8 @@ final class BridgeGeneratorSwitching {
         if (!SWITCH_RUNNING.compareAndSet(false, true))
             throw new IllegalStateException("Another generator switch is already running");
 
+        gradleConsole.markRunning();
+        gradleConsole.setGradleSetupTaskRunningFlag(true);
         String stage = "generator cleanup";
         try {
             updateStatus(true, false, workspaceFolder, previousGenerator, generatorName, stage, null, null);
@@ -108,6 +110,8 @@ final class BridgeGeneratorSwitching {
             updateStatus(true, false, workspaceFolder, previousGenerator, generatorName, stage, null, null);
             WorkspaceGeneratorSetup.setupWorkspaceBase(workspace);
         } catch (Exception e) {
+            gradleConsole.setGradleSetupTaskRunningFlag(false);
+            gradleConsole.markReady();
             SWITCH_RUNNING.set(false);
             Map<String, Object> failure = failureResult(workspaceFolder, previousGenerator, generatorName, stage, e);
             failure.put("switched", !"generator cleanup".equals(stage));
@@ -119,7 +123,6 @@ final class BridgeGeneratorSwitching {
         }
 
         CompletableFuture<Map<String, Object>> completion = new CompletableFuture<>();
-        gradleConsole.setGradleSetupTaskRunningFlag(true);
         try {
             Thread finalizer = new Thread(() -> {
                 Map<String, Object> outcome;
@@ -137,6 +140,7 @@ final class BridgeGeneratorSwitching {
                     finalError = e.getMessage();
                 }
                 gradleConsole.setGradleSetupTaskRunningFlag(false);
+                gradleConsole.markReady();
                 SWITCH_RUNNING.set(false);
                 updateStatus(false, true, workspaceFolder, previousGenerator, generatorName, finalStage, outcome,
                         finalError);
@@ -145,6 +149,7 @@ final class BridgeGeneratorSwitching {
             finalizer.start();
         } catch (RuntimeException e) {
             gradleConsole.setGradleSetupTaskRunningFlag(false);
+            gradleConsole.markReady();
             SWITCH_RUNNING.set(false);
             throw e;
         }
