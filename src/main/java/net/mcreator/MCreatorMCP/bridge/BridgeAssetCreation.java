@@ -6,6 +6,7 @@ import net.mcreator.element.parts.TextureHolder;
 import net.mcreator.element.parts.procedure.NumberProcedure;
 import net.mcreator.element.parts.procedure.Procedure;
 import net.mcreator.element.types.Particle;
+import net.mcreator.generator.GeneratorFlavor;
 import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.minecraft.DataListEntry;
 import net.mcreator.minecraft.DataListLoader;
@@ -136,13 +137,15 @@ final class BridgeAssetCreation {
                 .anyMatch(existing -> existing.getName().equalsIgnoreCase(soundName));
         if (duplicate)
             throw new IllegalArgumentException("Sound event already exists: " + soundName);
-        String soundJavaName = new SoundElement(soundName, List.of(), "", null).getJavaName();
-        String collidingJavaName = workspace.getSoundElements().stream()
-                .filter(existing -> existing.getJavaName().equals(soundJavaName))
-                .map(SoundElement::getName).findFirst().orElse(null);
-        if (collidingJavaName != null)
-            throw new IllegalArgumentException("Sound event Java registration name collides with existing sound "
-                    + collidingJavaName + ": " + soundName);
+        if (workspace.getGeneratorConfiguration().getGeneratorFlavor().getBaseLanguage() == GeneratorFlavor.BaseLanguage.JAVA) {
+            String soundJavaName = new SoundElement(soundName, List.of(), "", null).getJavaName();
+            String collidingJavaName = workspace.getSoundElements().stream()
+                    .filter(existing -> existing.getJavaName().equals(soundJavaName))
+                    .map(SoundElement::getName).findFirst().orElse(null);
+            if (collidingJavaName != null)
+                throw new IllegalArgumentException("Sound event Java registration name collides with existing sound "
+                        + collidingJavaName + ": " + soundName);
+        }
         if (audioFiles == null || audioFiles.isEmpty())
             throw new IllegalArgumentException("audioFiles must contain at least one .ogg file");
         String category = validateSoundCategory(categoryInput);
