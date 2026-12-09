@@ -6,6 +6,7 @@ import net.mcreator.generator.GeneratorFlavor;
 import net.mcreator.generator.setup.WorkspaceGeneratorSetup;
 import net.mcreator.generator.usercode.UserCodeProcessor;
 import net.mcreator.gradle.GradleUtils;
+import net.mcreator.plugin.PluginLoader;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.gradle.GradleConsole;
 import net.mcreator.util.diff.ListDiff;
@@ -20,12 +21,14 @@ import org.gradle.tooling.BuildActionExecuter;
 import org.gradle.tooling.ProjectConnection;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -362,7 +365,7 @@ final class BridgeGeneratorSwitching {
     }
 
     private static void validateTargetSoundRegistrationNames(Workspace workspace, GeneratorConfiguration targetConfiguration) {
-        if (targetConfiguration.getGeneratorFlavor().getBaseLanguage() != GeneratorFlavor.BaseLanguage.JAVA)
+        if (!targetEmitsSoundJavaNames(targetConfiguration))
             return;
 
         Map<String, List<String>> soundsByJavaName = new LinkedHashMap<>();
@@ -378,6 +381,42 @@ final class BridgeGeneratorSwitching {
             throw new IllegalArgumentException("Target Java generator cannot represent sound events with colliding "
                     + "registration names: " + String.join("; ", collisions)
                     + ". Remove or rename one sound event before switching generators");
+    }
+
+    private static boolean targetEmitsSoundJavaNames(GeneratorConfiguration targetConfiguration) {
+        if (targetConfiguration.getGeneratorFlavor().getBaseLanguage() != GeneratorFlavor.BaseLanguage.JAVA)
+            return false;
+
+        for (Object baseTemplate : targetConfiguration.getBaseTemplates()) {
+            if (!(baseTemplate instanceof Map<?, ?> templateDefinition))
+                continue;
+            if (!(templateDefinition.get("template") instanceof String template)
+                    || !(templateDefinition.get("name") instanceof String outputName)
+                    || !outputName.endsWith(".java"))
+                continue;
+
+            String content = readGeneratorTemplate(targetConfiguration, template);
+            if (content == null) {
+                if (template.toLowerCase(Locale.ENGLISH).contains("sound"))
+                    return true;
+                continue;
+            }
+            String normalizedContent = content.toLowerCase(Locale.ENGLISH);
+            if (normalizedContent.contains("sounds") && normalizedContent.contains("javaname"))
+                return true;
+        }
+        return false;
+    }
+
+    private static String readGeneratorTemplate(GeneratorConfiguration targetConfiguration, String template) {
+        for (String path : targetConfiguration.getGeneratorPaths("templates/" + template)) {
+            try (InputStream stream = PluginLoader.INSTANCE.getResourceAsStream(path)) {
+                if (stream != null)
+                    return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            } catch (IOException ignored) {
+            }
+        }
+        return null;
     }
 
     private static List<String> findRemovedJavaModels(Workspace workspace, GeneratorConfiguration targetConfiguration) {
