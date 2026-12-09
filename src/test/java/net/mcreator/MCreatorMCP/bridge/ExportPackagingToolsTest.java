@@ -83,15 +83,26 @@ class ExportPackagingToolsTest {
 
     @Test
     void packFormatRangeExtractionSupportsLegacyAndRangedMetadata() {
-        assertArrayEquals(new double[] { 48.0, 48.0 }, BridgeExportPackaging.extractPackFormatRange(
-                "{\"pack\":{\"pack_format\":48}}"));
-        assertArrayEquals(new double[] { 121.0, 121.0 }, BridgeExportPackaging.extractPackFormatRange(
-                "{\"pack\":{\"min_format\":121.0,\"max_format\":121.0}}"));
+        assertArrayEquals(new double[] { packVersion(48, 0), packVersion(48, 0) },
+                BridgeExportPackaging.extractPackFormatRange("{\"pack\":{\"pack_format\":48}}"));
+        assertArrayEquals(new double[] { packVersion(121, 0), packVersion(121, 0) },
+                BridgeExportPackaging.extractPackFormatRange("{\"pack\":{\"min_format\":121.0,\"max_format\":121.0}}"));
+        assertArrayEquals(new double[] { packVersion(97, 0), packVersion(97, 1) },
+                BridgeExportPackaging.extractPackFormatRange("{\"pack\":{\"min_format\":[97,0],\"max_format\":[97,1]}}"));
+        assertArrayEquals(new double[] { packVersion(97, 0), packVersion(97, 1) },
+                BridgeExportPackaging.extractPackFormatRange("{\"pack\":{\"min_format\":[97,0],\"max_format\":[97,1]},"
+                        + "\"overlays\":{\"entries\":[{\"min_format\":48,\"max_format\":57}]}}"));
         assertNull(BridgeExportPackaging.extractPackFormatRange("{\"pack\":{\"pack_format\":\"${dynamic}\"}}"));
-        assertTrue(BridgeExportPackaging.packFormatRangesOverlap(new double[] { 121.0, 121.0 },
-                new double[] { 120.0, 122.0 }));
-        assertFalse(BridgeExportPackaging.packFormatRangesOverlap(new double[] { 48.0, 48.0 },
-                new double[] { 57.0, 57.0 }));
+        assertTrue(BridgeExportPackaging.packFormatRangesOverlap(
+                new double[] { packVersion(121, 0), packVersion(121, 0) },
+                new double[] { packVersion(120, 0), packVersion(122, 0) }));
+        assertFalse(BridgeExportPackaging.packFormatRangesOverlap(
+                new double[] { packVersion(48, 0), packVersion(48, 0) },
+                new double[] { packVersion(57, 0), packVersion(57, 0) }));
+    }
+
+    private static double packVersion(int major, int minor) {
+        return major * 1_000_000_000.0 + minor;
     }
 
 }

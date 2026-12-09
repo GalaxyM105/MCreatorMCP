@@ -422,20 +422,92 @@ final class BridgeExportPackaging {
     }
 
     static double[] extractPackFormatRange(String metadata) {
-        Matcher minMatcher = Pattern.compile("\\\"min_format\\\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)")
-                .matcher(metadata);
-        Matcher maxMatcher = Pattern.compile("\\\"max_format\\\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)")
-                .matcher(metadata);
-        if (minMatcher.find() && maxMatcher.find()) {
-            return new double[] { Double.parseDouble(minMatcher.group(1)), Double.parseDouble(maxMatcher.group(1)) };
+        String packObject = extractPackObject(metadata);
+        if (packObject == null) return null;
+        Double minimum = extractPackFormatValue(packObject, "min_format", false);
+        Double maximum = extractPackFormatValue(packObject, "max_format", true);
+        if (minimum != null && maximum != null) {
+            return new double[] { minimum, maximum };
         }
-        Matcher packFormatMatcher = Pattern.compile("\\\"pack_format\\\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)")
-                .matcher(metadata);
-        if (packFormatMatcher.find()) {
-            double packFormat = Double.parseDouble(packFormatMatcher.group(1));
+        Double packFormat = extractPackFormatValue(packObject, "pack_format", false);
+        if (packFormat != null) {
             return new double[] { packFormat, packFormat };
         }
         return null;
+    }
+
+    private static String extractPackObject(String metadata) {
+        Matcher packMatcher = Pattern.compile("\\\"pack\\\"\\s*:\\s*\\{").matcher(metadata);
+        if (!packMatcher.find()) return null;
+        int objectStart = packMatcher.end() - 1;
+        int depth = 0;
+        for (int i = objectStart; i < metadata.length(); i++) {
+            char c = metadata.charAt(i);
+            if (c == '"') {
+                i = skipJsonString(metadata, i);
+                continue;
+            }
+            if (c == '{') {
+                depth++;
+            } else if (c == '}') {
+                depth--;
+                if (depth == 0) return metadata.substring(objectStart, i + 1);
+            }
+        }
+        return null;
+    }
+
+    private static int skipJsonString(String content, int quoteStart) {
+        for (int i = quoteStart + 1; i < content.length(); i++) {
+            if (content.charAt(i) == '\\') {
+                i++;
+            } else if (content.charAt(i) == '"') {
+                return i;
+            }
+        }
+        return content.length();
+    }
+
+    private static Double extractPackFormatValue(String packObject, String key, boolean upperBound) {
+        Matcher matcher = Pattern.compile("\\\"" + Pattern.quote(key) + "\\\"\\s*:\\s*(\\[[^\\]]+\\]|[0-9]+(?:\\.[0-9]+)?)")
+                .matcher(packObject);
+        if (!matcher.find()) return null;
+        return parsePackFormatVersion(matcher.group(1), upperBound);
+    }
+
+    private static Double parsePackFormatVersion(String token, boolean upperBound) {
+        token = token.strip();
+        int major;
+        int minor;
+        if (token.startsWith("[")) {
+            String[] parts = token.substring(1, token.length() - 1).split(",", -1);
+            if (parts.length < 1 || parts.length > 2) return null;
+            try {
+                major = Integer.parseInt(parts[0].strip());
+                minor = parts.length == 2 ? Integer.parseInt(parts[1].strip()) : 0;
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        } else if (token.matches("[0-9]+")) {
+            try {
+                major = Integer.parseInt(token);
+            } catch (NumberFormatException e) {
+                return null;
+            }
+            minor = upperBound ? Integer.MAX_VALUE : 0;
+        } else if (token.matches("[0-9]+\\.[0-9]+")) {
+            String[] parts = token.split("\\.", -1);
+            try {
+                major = Integer.parseInt(parts[0]);
+                minor = Integer.parseInt(parts[1]);
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        } else {
+            return null;
+        }
+        if (major < 0 || minor < 0 || major > 1_000_000) return null;
+        return major * 1_000_000_000.0 + minor;
     }
 
     static boolean packFormatRangesOverlap(double[] first, double[] second) {
