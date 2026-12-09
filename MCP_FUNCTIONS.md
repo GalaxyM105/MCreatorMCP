@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 49 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle and generator switching, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, HUD/GUI creation, project/runtime configuration, and export packaging tools)
+- **Built-in MCP extension tools:** 51 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle and generator switching, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, HUD/GUI creation, particle/sound asset creation, project/runtime configuration, and export packaging tools)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -45,7 +45,7 @@ These tools are registered into MCreator's built-in MCP server (default `http://
 **Parameters:**
 No parameters.
 
-**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 72 total tools, forty-seven extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
+**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 76 total tools, fifty-one extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
 
 ### `mcpext_validate_workspace`
 
@@ -330,6 +330,40 @@ No parameters.
 **Result fields:** `created`, `elementName`, `elementType`, `guiType`, `width`, `height`, `componentCount`, `validationResults`
 
 **Verification:** **Test:** create a rich GUI with nine components, slots, item filtering, procedure-backed events, and logic conditions; create a component-name collision case — **Result:** canonical read-back preserved dimensions, slot IDs, snake-case custom item normalization, input/output behavior, component names, procedures, and logic references; generated slot names were reserved so a user label named `input_slot_0` was renamed safely; duplicate IDs, invalid names/types/dimensions/textures, malformed tags/external item IDs, incompatible procedure dependencies, preexisting GUI-background texture collisions, input-filter/placement-procedure conflicts, and non-logic checkbox procedures were rejected before mutation; melon/melon-slice registry disambiguation, custom-tool item providers, plus itemless-block, exact custom-suffix, and bare-alias validation passed; edge probes are in `/tmp/pr37-aliasfix-final-edge.log` (`/tmp/pr37-aliasfix-runtime.log`)
+
+### `mcpext_create_particle_effect`
+
+**Description:** Create a particle effect through MCreator's canonical schema-driven element pipeline. The helper validates the imported workspace particle texture, numeric ranges, render type, procedure return/dependency context, and preexisting generated-texture output collisions before storing, validating, and generating the element. A preexisting output is allowed only when it is byte-identical to the copied source or pixel-identical to the animated tile generation would write, which permits recreation after MCreator leaves equivalent generated textures behind.
+
+**Parameters:**
+- `elementName` (`string`, required) — CamelCase name for the new particle element
+- `texture` (`string`, required) — imported workspace particle texture name, with or without the `.png` suffix
+- `animate` / `frameDuration` (optional) — animated vertical-strip behavior and frame timing
+- `width` / `height` (`number`, optional) — particle bounding-box dimensions
+- `scale` (`number`, optional) — fixed visual scale from 0.1 to 4096; use either `scale` or `scaleProcedure`
+- `scaleProcedure` (`string`, optional) — existing number-returning procedure using the particle scale dependency context
+- `fixedScale`, `speedFactor`, `gravity`, `maxAge`, `maxAgeDiff`, `angularVelocity`, `angularAcceleration`, `canCollide`, `alwaysShow`, `emissiveRendering` (optional) — canonical particle physics/rendering settings with MCreator UI defaults and ranges
+- `rotationProvider` (`string`, optional) — existing vector-returning procedure using the particle rotation dependency context
+- `renderType` (`string`, optional) — `OPAQUE` or `TRANSLUCENT`; input is case-insensitive
+- `additionalExpiryCondition` (`string`, optional) — existing logic-returning procedure using the particle expiry dependency context
+
+**Result fields:** `created`, `elementName`, `elementType`, `texture`, `renderType`, `animated`, `scaleProcedure`, `fixedScale`, `validationResults`
+
+**Verification:** **Test:** create an animated translucent particle using `bridge_sparkle.png`, inspect canonical element JSON, validate it, create particles backed by number/vector/logic procedures, submit duplicate/missing-texture/out-of-range/conflicting-scale/wrong-procedure-return-type inputs, attempt generation over a sentinel `texture_collision_particle.png`, regenerate the workspace, and build it directly — **Result:** creation returned canonical `texture=bridge_sparkle`/`renderType=TRANSLUCENT`, JSON preserved fixed scale/animation/physics values and procedure references, validation passed with zero warnings, all invalid inputs failed before mutation, overwrite of the sentinel texture was rejected without changing its bytes, equivalent stale non-animated and animated generated outputs allowed recreation after deletion while different outputs remained protected, regeneration succeeded, and direct workspace Gradle build passed (`/tmp/pr41-runtime-probe.log`, `/tmp/pr41-procedure-positive.log`, `/tmp/pr41-procedure-probe.log`, `/tmp/pr41-reviewfix2-probe.log`, `/tmp/pr41-workspace-build.log`)
+
+### `mcpext_create_sound_event`
+
+**Description:** Register a workspace sound event using MCreator's canonical `SoundElement` behavior. The helper validates a unique lowercase resource name and rejects different resource names whose generated Java registration identifiers collide when the active generator uses Java as its base language, copies one or more lowercase `.ogg` files into the workspace sounds folder without overwriting existing files, validates the sound category, and writes the canonical `subtitles.<soundName>` localization key. When `subtitle` is omitted, an existing translation for a recreated sound is preserved; an explicit empty subtitle intentionally clears it.
+
+**Parameters:**
+- `soundName` (`string`, required) — sound resource name using lowercase letters, digits, `_`, `/`, `.`, or `-`; it must start with a lowercase letter and be at most 64 characters
+- `audioFiles` (`array[string]`, required) — one or more existing local lowercase `.ogg` files. Normalized target names must be unique and must not already exist in the workspace
+- `category` (`string`, optional) — vanilla sound category such as `neutral`, `master`, `music`, `hostile`, or `ui`; lookup is case-insensitive and defaults to MCreator's first sound category
+- `subtitle` (`string`, optional) — subtitle text stored at `subtitles.<soundName>` and in the sound element; omitting it preserves an existing translation, while an explicit empty string clears it
+
+**Result fields:** `created`, `soundName`, `files`, `category`, `subtitle`, `localizationKey`, `copiedFiles`
+
+**Verification:** **Test:** register generated Vorbis `.ogg` files as `bridge_tone` and `ambient/door`, inspect copied files/result metadata, submit duplicate/uppercase-sound-name/invalid-category/missing-audio inputs, attempt colliding `ambient.door` registration, recreate `preserved_tone` without a subtitle after seeding `Keep me`, create `cleared_tone` with an explicit empty subtitle after seeding `Clear me`, and regenerate the workspace — **Result:** valid sounds copied to the canonical sounds folder, category canonicalized to `master`, localization keys were canonical, invalid inputs failed before mutation or file copying where applicable, `collision_two.ogg` was not copied, `subtitles.preserved_tone` remained `Keep me`, `subtitles.cleared_tone` became empty, and regeneration succeeded (`/tmp/pr41-runtime-probe.log`). In a Bedrock addon workspace, both `ambient.door` and `ambient_door` were accepted and regenerated as distinct JSON sound keys because no Java sound registry is emitted (`/tmp/pr41-bedrock-sound-verification.log`)
 
 ### `mcpext_add_gradle_dependency`
 

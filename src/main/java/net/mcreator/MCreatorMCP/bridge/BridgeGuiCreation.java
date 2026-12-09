@@ -1,7 +1,6 @@
 package net.mcreator.MCreatorMCP.bridge;
 
 import net.mcreator.blockly.data.Dependency;
-import net.mcreator.element.GeneratableElement;
 import net.mcreator.element.ModElementType;
 import net.mcreator.element.parts.ScreenEntry;
 import net.mcreator.element.parts.gui.Button;
@@ -25,7 +24,6 @@ import net.mcreator.minecraft.DataListLoader;
 import net.mcreator.minecraft.MCItem;
 import net.mcreator.element.parts.MItemBlock;
 import net.mcreator.ui.MCreator;
-import net.mcreator.ui.mcp.tools.utils.ModElementNameValidation;
 import net.mcreator.ui.workspace.resources.TextureType;
 import net.mcreator.ui.wysiwyg.WYSIWYG;
 import net.mcreator.util.FilenameUtilsPatched;
@@ -37,7 +35,6 @@ import java.awt.Color;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -151,7 +148,7 @@ final class BridgeGuiCreation {
             @Nullable String priority, @Nullable String overlayTarget, @Nullable String displayCondition)
             throws Exception {
         Workspace workspace = mcreator.getWorkspace();
-        String elementName = prepareNewElement(mcreator, elementNameInput, ModElementType.OVERLAY);
+        String elementName = BridgeElementCreation.prepareNewElement(mcreator, elementNameInput, ModElementType.OVERLAY);
         List<LabelSpec> labelSpecs = labels;
         if ((labelSpecs == null || labelSpecs.isEmpty()) && (quickText != null || images == null || images.isEmpty())) {
             LabelSpec quick = new LabelSpec();
@@ -176,7 +173,7 @@ final class BridgeGuiCreation {
         overlay.components.addAll(parseLabels(workspace, labelSpecs, true, overlayNames, 0, 0));
         overlay.components.addAll(parseImages(workspace, images, true, 0, 0));
 
-        return storeNewElement(mcreator, modElement, overlay, Map.of(
+        return BridgeElementCreation.storeNewElement(mcreator, modElement, overlay, Map.of(
                 "overlayTarget", overlay.overlayTarget.getUnmappedValue(),
                 "priority", overlay.priority,
                 "componentCount", overlay.components.size()));
@@ -193,7 +190,7 @@ final class BridgeGuiCreation {
             @Nullable Integer inventoryOffsetX, @Nullable Integer inventoryOffsetY, @Nullable String onOpen,
             @Nullable String onTick, @Nullable String onClosed) throws Exception {
         Workspace workspace = mcreator.getWorkspace();
-        String elementName = prepareNewElement(mcreator, elementNameInput, ModElementType.GUI);
+        String elementName = BridgeElementCreation.prepareNewElement(mcreator, elementNameInput, ModElementType.GUI);
         boolean hasInteractiveParts = hasEntries(images) || hasEntries(buttons) || hasEntries(imageButtons)
                 || hasEntries(inputSlots) || hasEntries(outputSlots) || hasEntries(textFields) || hasEntries(checkboxes);
         List<LabelSpec> labelSpecs = labels;
@@ -240,46 +237,11 @@ final class BridgeGuiCreation {
         gui.components.addAll(parseTextFields(textFields, guiNames));
         gui.components.addAll(parseCheckboxes(workspace, checkboxes, guiNames));
 
-        return storeNewElement(mcreator, modElement, gui, Map.of(
+        return BridgeElementCreation.storeNewElement(mcreator, modElement, gui, Map.of(
                 "width", gui.width,
                 "height", gui.height,
                 "guiType", gui.type,
                 "componentCount", gui.components.size()));
-    }
-
-    private static String prepareNewElement(MCreator mcreator, String elementNameInput, ModElementType<?> type) {
-        if (elementNameInput == null || elementNameInput.isBlank())
-            throw new IllegalArgumentException("elementName must not be empty");
-        String elementName = ModElementNameValidation.normalizeAndValidateName(mcreator.getWorkspace(), elementNameInput);
-        BridgeElementLifecycle.validateRegistryNameAvailable(mcreator.getWorkspace(), type, elementName);
-        return elementName;
-    }
-
-    private static Map<String, Object> storeNewElement(MCreator mcreator, ModElement modElement,
-            GeneratableElement element, Map<String, Object> extraResult) throws Exception {
-        Workspace workspace = mcreator.getWorkspace();
-        workspace.addModElement(modElement);
-        try {
-            String json = mcreator.getModElementManager().generatableElementToJSON(element);
-            List<String> jsonValidationNotes = new ArrayList<>();
-            BridgeElementLifecycle.GEResult result = BridgeElementLifecycle.deserializeValidateAndStore(
-                    mcreator, modElement, json, jsonValidationNotes::add);
-            workspace.getHistoryManager().checkpoint("mod_element_added", modElement.getType().getReadableName(),
-                    modElement.getName());
-
-            Map<String, Object> response = new LinkedHashMap<>();
-            response.put("created", true);
-            response.put("elementName", modElement.getName());
-            response.put("elementType", modElement.getType().getRegistryName());
-            response.putAll(extraResult);
-            response.put("validationResults", BridgeElementLifecycle.validationSummary(result.validationResults()));
-            if (!jsonValidationNotes.isEmpty())
-                response.put("jsonValidationNotes", jsonValidationNotes);
-            return response;
-        } catch (Exception e) {
-            BridgeElementLifecycle.removeNewElementAndRestoreBase(mcreator, modElement, e);
-            throw e;
-        }
     }
 
     private static List<GUIComponent> parseLabels(Workspace workspace, @Nullable List<LabelSpec> specs, boolean overlay, ComponentNameAllocator names,

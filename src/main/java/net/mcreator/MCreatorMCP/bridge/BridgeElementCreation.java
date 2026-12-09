@@ -1,0 +1,57 @@
+package net.mcreator.MCreatorMCP.bridge;
+
+import net.mcreator.element.GeneratableElement;
+import net.mcreator.element.ModElementType;
+import net.mcreator.ui.MCreator;
+import net.mcreator.ui.mcp.tools.utils.ModElementNameValidation;
+import net.mcreator.workspace.Workspace;
+import net.mcreator.workspace.elements.ModElement;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Shared canonical creation pipeline for newly constructed generatable elements.
+ */
+final class BridgeElementCreation {
+
+    private BridgeElementCreation() {
+    }
+
+    static String prepareNewElement(MCreator mcreator, String elementNameInput, ModElementType<?> type) {
+        if (elementNameInput == null || elementNameInput.isBlank())
+            throw new IllegalArgumentException("elementName must not be empty");
+        String elementName = ModElementNameValidation.normalizeAndValidateName(mcreator.getWorkspace(), elementNameInput);
+        BridgeElementLifecycle.validateRegistryNameAvailable(mcreator.getWorkspace(), type, elementName);
+        return elementName;
+    }
+
+    static Map<String, Object> storeNewElement(MCreator mcreator, ModElement modElement,
+            GeneratableElement element, Map<String, Object> extraResult) throws Exception {
+        Workspace workspace = mcreator.getWorkspace();
+        workspace.addModElement(modElement);
+        try {
+            String json = mcreator.getModElementManager().generatableElementToJSON(element);
+            List<String> jsonValidationNotes = new ArrayList<>();
+            BridgeElementLifecycle.GEResult result = BridgeElementLifecycle.deserializeValidateAndStore(
+                    mcreator, modElement, json, jsonValidationNotes::add);
+            workspace.getHistoryManager().checkpoint("mod_element_added", modElement.getType().getReadableName(),
+                    modElement.getName());
+
+            Map<String, Object> response = new LinkedHashMap<>();
+            response.put("created", true);
+            response.put("elementName", modElement.getName());
+            response.put("elementType", modElement.getType().getRegistryName());
+            response.putAll(extraResult);
+            response.put("validationResults", BridgeElementLifecycle.validationSummary(result.validationResults()));
+            if (!jsonValidationNotes.isEmpty())
+                response.put("jsonValidationNotes", jsonValidationNotes);
+            return response;
+        } catch (Exception e) {
+            BridgeElementLifecycle.removeNewElementAndRestoreBase(mcreator, modElement, e);
+            throw e;
+        }
+    }
+}
