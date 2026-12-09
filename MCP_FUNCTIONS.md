@@ -333,7 +333,7 @@ No parameters.
 
 ### `mcpext_create_particle_effect`
 
-**Description:** Create a particle effect through MCreator's canonical schema-driven element pipeline. The helper validates the imported workspace particle texture, numeric ranges, render type, and procedure return/dependency context before storing, validating, and generating the element.
+**Description:** Create a particle effect through MCreator's canonical schema-driven element pipeline. The helper validates the imported workspace particle texture, numeric ranges, render type, procedure return/dependency context, and preexisting generated-texture output collisions before storing, validating, and generating the element.
 
 **Parameters:**
 - `elementName` (`string`, required) — CamelCase name for the new particle element
@@ -349,21 +349,21 @@ No parameters.
 
 **Result fields:** `created`, `elementName`, `elementType`, `texture`, `renderType`, `animated`, `scaleProcedure`, `fixedScale`, `validationResults`
 
-**Verification:** **Test:** create an animated translucent particle using `bridge_sparkle.png`, inspect canonical element JSON, validate it, create particles backed by number/vector/logic procedures, submit duplicate/missing-texture/out-of-range/conflicting-scale and wrong-procedure-return-type inputs, regenerate the workspace, and build it directly — **Result:** creation returned canonical `texture=bridge_sparkle`/`renderType=TRANSLUCENT`, JSON preserved fixed scale/animation/physics values and procedure references, validation passed with zero warnings, all invalid inputs failed before mutation, regeneration succeeded, and direct workspace Gradle build passed (`/tmp/pr41-runtime-probe.log`, `/tmp/pr41-procedure-positive.log`, `/tmp/pr41-procedure-probe.log`, `/tmp/pr41-workspace-build.log`)
+**Verification:** **Test:** create an animated translucent particle using `bridge_sparkle.png`, inspect canonical element JSON, validate it, create particles backed by number/vector/logic procedures, submit duplicate/missing-texture/out-of-range/conflicting-scale/wrong-procedure-return-type inputs, attempt generation over a sentinel `texture_collision_particle.png`, regenerate the workspace, and build it directly — **Result:** creation returned canonical `texture=bridge_sparkle`/`renderType=TRANSLUCENT`, JSON preserved fixed scale/animation/physics values and procedure references, validation passed with zero warnings, all invalid inputs failed before mutation, overwrite of the sentinel texture was rejected without changing its bytes, regeneration succeeded, and direct workspace Gradle build passed (`/tmp/pr41-runtime-probe.log`, `/tmp/pr41-procedure-positive.log`, `/tmp/pr41-procedure-probe.log`, `/tmp/pr41-workspace-build.log`)
 
 ### `mcpext_create_sound_event`
 
-**Description:** Register a workspace sound event using MCreator's canonical `SoundElement` behavior. The helper validates a unique lowercase resource name, copies one or more lowercase `.ogg` files into the workspace sounds folder without overwriting existing files, validates the sound category, and writes the canonical `subtitles.<soundName>` localization key.
+**Description:** Register a workspace sound event using MCreator's canonical `SoundElement` behavior. The helper validates a unique lowercase resource name and rejects different resource names whose generated Java registration identifiers collide, copies one or more lowercase `.ogg` files into the workspace sounds folder without overwriting existing files, validates the sound category, and writes the canonical `subtitles.<soundName>` localization key. When `subtitle` is omitted, an existing translation for a recreated sound is preserved; an explicit empty subtitle intentionally clears it.
 
 **Parameters:**
 - `soundName` (`string`, required) — sound resource name using lowercase letters, digits, `_`, `/`, `.`, or `-`; it must start with a lowercase letter and be at most 64 characters
 - `audioFiles` (`array[string]`, required) — one or more existing local lowercase `.ogg` files. Normalized target names must be unique and must not already exist in the workspace
 - `category` (`string`, optional) — vanilla sound category such as `neutral`, `master`, `music`, `hostile`, or `ui`; lookup is case-insensitive and defaults to MCreator's first sound category
-- `subtitle` (`string`, optional) — subtitle text stored at `subtitles.<soundName>` and in the sound element
+- `subtitle` (`string`, optional) — subtitle text stored at `subtitles.<soundName>` and in the sound element; omitting it preserves an existing translation, while an explicit empty string clears it
 
 **Result fields:** `created`, `soundName`, `files`, `category`, `subtitle`, `localizationKey`, `copiedFiles`
 
-**Verification:** **Test:** register a generated Vorbis `.ogg` as `bridge_tone` with uppercase `MASTER` category input, inspect copied files/result metadata, submit duplicate/uppercase-sound-name/invalid-category/missing-audio inputs, and regenerate the workspace — **Result:** the sound copied to the canonical sounds folder, category canonicalized to `master`, localization key was `subtitles.bridge_tone`, invalid inputs failed before mutation or file copying where applicable, and regeneration succeeded (`/tmp/pr41-runtime-probe.log`)
+**Verification:** **Test:** register generated Vorbis `.ogg` files as `bridge_tone` and `ambient/door`, inspect copied files/result metadata, submit duplicate/uppercase-sound-name/invalid-category/missing-audio inputs, attempt colliding `ambient.door` registration, recreate `preserved_tone` without a subtitle after seeding `Keep me`, create `cleared_tone` with an explicit empty subtitle after seeding `Clear me`, and regenerate the workspace — **Result:** valid sounds copied to the canonical sounds folder, category canonicalized to `master`, localization keys were canonical, invalid inputs failed before mutation or file copying where applicable, `collision_two.ogg` was not copied, `subtitles.preserved_tone` remained `Keep me`, `subtitles.cleared_tone` became empty, and regeneration succeeded (`/tmp/pr41-runtime-probe.log`)
 
 ### `mcpext_add_gradle_dependency`
 
