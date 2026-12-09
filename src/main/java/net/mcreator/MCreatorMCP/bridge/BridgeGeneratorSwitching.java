@@ -13,6 +13,7 @@ import net.mcreator.workspace.MissingGeneratorFeaturesException;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.WorkspaceUtils;
 import net.mcreator.workspace.elements.ModElement;
+import net.mcreator.workspace.elements.SoundElement;
 import net.mcreator.workspace.references.ReferencesFinder;
 import net.mcreator.workspace.resources.Model;
 import org.gradle.tooling.BuildActionExecuter;
@@ -84,6 +85,7 @@ final class BridgeGeneratorSwitching {
             throw new IllegalArgumentException("Target generator cannot represent this workspace: "
                     + formatMissingDefinitions(e.getMissingDefinitions()));
         }
+        validateTargetSoundRegistrationNames(workspace, targetConfiguration);
 
         List<String> removedJavaModels = findRemovedJavaModels(workspace, targetConfiguration);
         String customAccessTransformerUserCode = readCustomAccessTransformerUserCode(workspace);
@@ -357,6 +359,25 @@ final class BridgeGeneratorSwitching {
             LAST_STATUS.put("finished", false);
             LAST_STATUS.put("message", "No generator switch has run in this MCreator session");
         }
+    }
+
+    private static void validateTargetSoundRegistrationNames(Workspace workspace, GeneratorConfiguration targetConfiguration) {
+        if (targetConfiguration.getGeneratorFlavor().getBaseLanguage() != GeneratorFlavor.BaseLanguage.JAVA)
+            return;
+
+        Map<String, List<String>> soundsByJavaName = new LinkedHashMap<>();
+        for (SoundElement sound : workspace.getSoundElements())
+            soundsByJavaName.computeIfAbsent(sound.getJavaName(), key -> new ArrayList<>()).add(sound.getName());
+
+        List<String> collisions = new ArrayList<>();
+        soundsByJavaName.forEach((javaName, soundNames) -> {
+            if (soundNames.size() > 1)
+                collisions.add(String.join(" + ", soundNames) + " map to " + javaName);
+        });
+        if (!collisions.isEmpty())
+            throw new IllegalArgumentException("Target Java generator cannot represent sound events with colliding "
+                    + "registration names: " + String.join("; ", collisions)
+                    + ". Remove or rename one sound event before switching generators");
     }
 
     private static List<String> findRemovedJavaModels(Workspace workspace, GeneratorConfiguration targetConfiguration) {
