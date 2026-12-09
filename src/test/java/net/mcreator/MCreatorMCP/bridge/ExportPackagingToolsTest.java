@@ -55,6 +55,9 @@ class ExportPackagingToolsTest {
         assertEquals("0.19.5", BridgeExportPackaging.extractLoaderDependencyVersion(
                 buildScript + "def glob = \"${project.ext[\"com.example/*\"]}\"\n",
                 "net.fabricmc:fabric-loader"));
+        assertEquals("0.19.5", BridgeExportPackaging.extractLoaderDependencyVersion(
+                buildScript + "def braceMatched = \"${('}' ==~ /}/)}\"\n",
+                "net.fabricmc:fabric-loader"));
     }
 
     @Test

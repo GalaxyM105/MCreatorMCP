@@ -631,6 +631,10 @@ final class BridgeProjectConfiguration {
                 i = end + 2;
                 continue;
             }
+            if (c == '/' && isSlashyStringStart(content, expressionStart, i)) {
+                i = skipSlashyGroovyString(content, i);
+                continue;
+            }
             if (c == '{') {
                 depth++;
             } else if (c == '}') {
@@ -640,6 +644,35 @@ final class BridgeProjectConfiguration {
             i++;
         }
         throw new IllegalArgumentException("build.gradle has an unterminated GString interpolation");
+    }
+
+    private static boolean isSlashyStringStart(String content, int expressionStart, int slashIndex) {
+        int cursor = slashIndex - 1;
+        while (cursor >= expressionStart && Character.isWhitespace(content.charAt(cursor))) cursor--;
+        if (cursor < expressionStart) return true;
+        char previous = content.charAt(cursor);
+        return "([{=,:!&|?+-*~;<>^%".indexOf(previous) >= 0;
+    }
+
+    private static int skipSlashyGroovyString(String content, int slashStart) {
+        boolean inCharacterClass = false;
+        int i = slashStart + 1;
+        while (i < content.length()) {
+            char c = content.charAt(i);
+            if (c == '\\') {
+                i += 2;
+                continue;
+            }
+            if (c == '[' && !inCharacterClass) {
+                inCharacterClass = true;
+            } else if (c == ']' && inCharacterClass) {
+                inCharacterClass = false;
+            } else if (c == '/' && !inCharacterClass) {
+                return i + 1;
+            }
+            i++;
+        }
+        throw new IllegalArgumentException("build.gradle has an unterminated slashy string literal");
     }
 
     private static List<String> validateAccessTransformerEntries(List<String> entries) {
