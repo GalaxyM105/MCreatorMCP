@@ -651,6 +651,9 @@ final class BridgeProjectConfiguration {
         while (cursor >= expressionStart && Character.isWhitespace(content.charAt(cursor))) cursor--;
         if (cursor < expressionStart) return true;
         char previous = content.charAt(cursor);
+        if ((previous == '+' || previous == '-') && cursor - 1 >= expressionStart
+                && content.charAt(cursor - 1) == previous)
+            return false;
         return "([{=,:!&|?+-*~;<>^%".indexOf(previous) >= 0;
     }
 

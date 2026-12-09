@@ -58,6 +58,9 @@ class ExportPackagingToolsTest {
         assertEquals("0.19.5", BridgeExportPackaging.extractLoaderDependencyVersion(
                 buildScript + "def braceMatched = \"${('}' ==~ /}/)}\"\n",
                 "net.fabricmc:fabric-loader"));
+        assertEquals("0.19.5", BridgeExportPackaging.extractLoaderDependencyVersion(
+                buildScript + "def divided = \"${(i++ / 2)}\"\n",
+                "net.fabricmc:fabric-loader"));
     }
 
     @Test
