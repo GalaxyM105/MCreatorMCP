@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 47 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, HUD/GUI creation, project/runtime configuration, and export packaging tools)
+- **Built-in MCP extension tools:** 49 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle and generator switching, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, HUD/GUI creation, project/runtime configuration, and export packaging tools)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -407,6 +407,28 @@ No parameters.
 **Result fields:** `generatorCount` and `generators` entries with `id`, display `name`, `minecraftVersion`, `buildFileVersion`, `flavor`, `baseLanguage`, and `status`
 
 **Verification:** **Test:** invoke through `http://localhost:3025/mcp` — **Result:** returned seven generators including `neoforge-26.3`; marked read-only
+
+### `mcpext_switch_generator`
+
+**Description:** Switch the selected workspace to another installed generator using MCreator's canonical cleanup, generator switch, workspace-generator hook, workspace-base setup, Gradle synchronization, cache reload, base generation, setup completion, full code regeneration, and broken-reference scan. The tool preflights target-generator API/mod-element/variable compatibility before destructive cleanup and is marked destructive. Long-running Gradle/setup work continues on a background finalizer so the built-in MCP executor is not blocked indefinitely.
+
+**Parameters:**
+- `generatorName` (`string`, required) — target generator ID from `mcpext_list_generators`, such as `neoforge-26.3` or `datapack-26.3.x`
+- `waitForCompletion` (`boolean`, optional) — wait up to 45 seconds for completion; default true. If false or the timeout is reached, poll `mcpext_generator_switch_status`
+
+**Result fields:** final responses include `success`, `finished`, `switched`, `alreadyInPlace`, `previousGenerator`, `generator`, `setupCompleted`, `initialBaseGenerationError`, `preservedAccessTransformerLines`, `removedJavaModels`, `brokenReferenceCount`, `brokenReferenceElements`, `regeneration`, and `historyCheckpoint`; pending responses include `finished=false`, `running=true`, and polling guidance. Failure responses include `failedStage`, `error`, and recovery guidance.
+
+**Verification:** **Test:** empty sacrificial NeoForge workspace switched to `datapack-26.3.x` and back to `neoforge-26.3` — **Result:** both directions completed successfully with `setupCompleted=true`, zero broken references, successful regeneration, correct `.mcreator` generator updates, valid setup markers, and a direct workspace Gradle build; async start returned in 0.29 seconds with accurate polling guidance, custom access-transformer user entries survived Java-generator switches, graceful workspace close requests were blocked while setup ran, and a block element caused datapack switching to fail before cleanup with the original generator and element intact (`/tmp/pr40-final-probe.log`, `/tmp/pr40-final2-runtime.log`, `/tmp/pr40-final2-workspace-build.log`, `/tmp/pr40-reviewfix-closeprobe.log`, `/tmp/pr40-reviewfix-workspace-build.log`)
+
+### `mcpext_generator_switch_status`
+
+**Description:** Read the current or most recent generator-switch operation status. This application-level read-only tool remains callable while generator setup is running, unlike workspace mutation tools that are intentionally blocked by MCreator's Gradle-setup guard.
+
+**Parameters:** none
+
+**Result fields:** `running`, `finished`, `workspaceFolder`, `previousGenerator`, `generator`, `stage`, nested final `result`, and `error` when present
+
+**Verification:** **Test:** start `mcpext_switch_generator` with `waitForCompletion=false` and poll immediately — **Result:** status remained callable during Gradle synchronization, exposed `running=true` plus the active stage, then transitioned to `finished=true`, `stage=completed`, and the nested successful regeneration result (`/tmp/pr40-final-probe.log`, `/tmp/pr40-final2-runtime.log`)
 
 ### `mcpext_create_workspace`
 
