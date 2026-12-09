@@ -631,6 +631,11 @@ final class BridgeProjectConfiguration {
                 i = end + 2;
                 continue;
             }
+            if (c == '$' && i + 1 < content.length() && content.charAt(i + 1) == '/'
+                    && isSlashyStringStart(content, expressionStart, i)) {
+                i = skipDollarSlashyGroovyString(content, i);
+                continue;
+            }
             if (c == '/' && isSlashyStringStart(content, expressionStart, i)) {
                 i = skipSlashyGroovyString(content, i);
                 continue;
@@ -676,6 +681,22 @@ final class BridgeProjectConfiguration {
             i++;
         }
         throw new IllegalArgumentException("build.gradle has an unterminated slashy string literal");
+    }
+
+    private static int skipDollarSlashyGroovyString(String content, int dollarStart) {
+        int i = dollarStart + 2;
+        while (i < content.length()) {
+            char c = content.charAt(i);
+            if (c == '/' && i + 1 < content.length() && content.charAt(i + 1) == '$') {
+                return i + 2;
+            }
+            if (c == '$') {
+                i += 2;
+                continue;
+            }
+            i++;
+        }
+        throw new IllegalArgumentException("build.gradle has an unterminated dollar-slashy string literal");
     }
 
     private static List<String> validateAccessTransformerEntries(List<String> entries) {
