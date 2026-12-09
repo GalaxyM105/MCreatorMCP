@@ -102,10 +102,16 @@ class ExportPackagingToolsTest {
         assertFalse(BridgeExportPackaging.packFormatRangesOverlap(
                 new double[] { packVersion(48, 0), packVersion(48, 0) },
                 new double[] { packVersion(57, 0), packVersion(57, 0) }));
+        double[] integerMajor97Range = BridgeExportPackaging.extractPackFormatRange(
+                "{\"pack\":{\"min_format\":97,\"max_format\":97}}");
+        assertTrue(BridgeExportPackaging.packFormatRangesOverlap(integerMajor97Range,
+                BridgeExportPackaging.extractPackFormatRange("{\"pack\":{\"min_format\":[97,1],\"max_format\":[97,1]}}")));
+        assertFalse(BridgeExportPackaging.packFormatRangesOverlap(integerMajor97Range,
+                BridgeExportPackaging.extractPackFormatRange("{\"pack\":{\"min_format\":[98,0],\"max_format\":[98,0]}}")));
     }
 
     private static double packVersion(int major, int minor) {
-        return major * 1_000_000_000.0 + minor;
+        return major * 4_000_000_000.0 + minor;
     }
 
 }

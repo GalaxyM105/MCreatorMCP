@@ -501,7 +501,7 @@ final class BridgeExportPackaging {
             return null;
         }
         if (major < 0 || minor < 0 || major > 1_000_000) return null;
-        return major * 1_000_000_000.0 + minor;
+        return major * 4_000_000_000.0 + minor;
     }
 
     static boolean packFormatRangesOverlap(double[] first, double[] second) {
