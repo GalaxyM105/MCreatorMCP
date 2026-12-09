@@ -87,6 +87,8 @@ def main():
         "mcpext_list_installed_plugins",
         "mcpext_list_recent_workspaces",
         "mcpext_list_generators",
+        "mcpext_switch_generator",
+        "mcpext_generator_switch_status",
         "mcpext_create_workspace",
         "mcpext_open_workspace",
         "mcpext_export_workspace",
@@ -194,6 +196,18 @@ def main():
     generators_schema = next((tool for tool in tools if tool.get("name") == "mcpext_list_generators"), {})
     if generators_schema.get("annotations", {}).get("readOnlyHint") is not True:
         failures.append("mcpext_list_generators is not marked read-only")
+
+    switch_schema = next((tool for tool in tools if tool.get("name") == "mcpext_switch_generator"), {})
+    if "generatorName" not in switch_schema.get("inputSchema", {}).get("required", []):
+        failures.append("mcpext_switch_generator does not expose required generatorName")
+    if switch_schema.get("annotations", {}).get("destructiveHint") is not True:
+        failures.append("mcpext_switch_generator is not marked destructive")
+    if "waitForCompletion" not in switch_schema.get("inputSchema", {}).get("properties", {}):
+        failures.append("mcpext_switch_generator does not expose waitForCompletion")
+
+    switch_status_schema = next((tool for tool in tools if tool.get("name") == "mcpext_generator_switch_status"), {})
+    if switch_status_schema.get("annotations", {}).get("readOnlyHint") is not True:
+        failures.append("mcpext_generator_switch_status is not marked read-only")
 
     create_workspace_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_workspace"), {})
     create_workspace_required = create_workspace_schema.get("inputSchema", {}).get("required", [])

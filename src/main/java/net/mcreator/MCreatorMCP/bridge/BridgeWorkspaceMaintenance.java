@@ -143,7 +143,7 @@ final class BridgeWorkspaceMaintenance {
         return result;
     }
 
-    private static void runOnEdt(Runnable runnable) throws InvocationTargetException, InterruptedException {
+    static void runOnEdt(Runnable runnable) throws InvocationTargetException, InterruptedException {
         if (SwingUtilities.isEventDispatchThread()) {
             runnable.run();
         } else {
