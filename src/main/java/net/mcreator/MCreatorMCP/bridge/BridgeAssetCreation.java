@@ -20,6 +20,8 @@ import net.mcreator.workspace.elements.ModElement;
 import net.mcreator.workspace.elements.SoundElement;
 
 import javax.annotation.Nullable;
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
@@ -230,11 +232,43 @@ final class BridgeAssetCreation {
             for (int i = 1; i <= tiles; i++)
                 outputs.add(new File(textureFolder, modElement.getRegistryName() + "_" + i + ".png"));
         }
-        for (File output : outputs) {
-            if (output.isFile() && !output.getCanonicalFile().equals(source.getCanonicalFile()))
+        for (int outputIndex = 0; outputIndex < outputs.size(); outputIndex++) {
+            File output = outputs.get(outputIndex);
+            if (output.isFile() && !output.getCanonicalFile().equals(source.getCanonicalFile())
+                    && !isGeneratedOutputEquivalent(output, source, tiles <= 1 ? 0 : outputIndex + 1))
                 throw new IllegalArgumentException("Particle generation would overwrite existing workspace texture: "
                         + output.getName() + "; rename the element or remove the conflicting texture first");
         }
+    }
+
+    private static boolean isGeneratedOutputEquivalent(File output, File source, int tileIndex) {
+        try {
+            if (tileIndex == 0)
+                return Files.mismatch(source.toPath(), output.toPath()) == -1;
+
+            BufferedImage sourceImage = ImageIO.read(source);
+            BufferedImage outputImage = ImageIO.read(output);
+            if (sourceImage == null || outputImage == null)
+                return false;
+            int tileSize = sourceImage.getWidth();
+            if (tileSize < 1 || sourceImage.getHeight() < tileIndex * tileSize)
+                return false;
+            return samePixels(sourceImage.getSubimage(0, (tileIndex - 1) * tileSize, tileSize, tileSize), outputImage);
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static boolean samePixels(BufferedImage expected, BufferedImage actual) {
+        if (expected.getWidth() != actual.getWidth() || expected.getHeight() != actual.getHeight())
+            return false;
+        for (int y = 0; y < expected.getHeight(); y++) {
+            for (int x = 0; x < expected.getWidth(); x++) {
+                if (expected.getRGB(x, y) != actual.getRGB(x, y))
+                    return false;
+            }
+        }
+        return true;
     }
 
     private static String requireParticleTexture(Workspace workspace, @Nullable String textureInput) {
