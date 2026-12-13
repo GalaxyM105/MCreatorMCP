@@ -17,15 +17,15 @@ public class CreateAIBehaviorTool extends MCreatorMcpTool<CreateAIBehaviorTool.A
         public String elementName;
         @SchemaDescription("Imported workspace entity texture name, with or without the .png suffix")
         public String texture;
-        @SchemaDescription("Built-in model name such as Biped, Zombie, or Spider, or an imported compatible Java model name; Default is accepted as Biped")
+        @SchemaDescription("Built-in model name such as Biped or Spider, or an imported compatible Java model name; Default is accepted as Biped. Built-in selections apply MCreator's model hitbox dimensions")
         @Nullable public String model;
         @SchemaDescription("AI base: (none), Bat, Blaze, Chicken, Cow, Creeper, Enderman, Horse, IronGolem, MagmaCube, Ocelot, Pig, Skeleton, Slime, Spider, Squid, Villager, Witch, Wolf, or Zombie")
         @Nullable public String aiBase;
-        @SchemaDescription("Entity behavior type: Mob, Creature, or Raider")
+        @SchemaDescription("Entity behavior type: Mob, Creature, or Raider; raiders require aiBase (none)")
         @Nullable public String mobBehaviourType;
         @SchemaDescription("Creature type: UNDEFINED, UNDEAD, ARTHROPOD, ILLAGER, or WATER")
         @Nullable public String mobCreatureType;
-        @SchemaDescription("Whether AI is enabled; cannot be false when AI or ranged settings are provided")
+        @SchemaDescription("Whether AI is enabled; cannot be false when AI or ranged settings are provided, or on breedable entities")
         @Nullable public Boolean hasAI;
         @Nullable public Integer health;
         @Nullable public Integer attackStrength;
@@ -40,7 +40,7 @@ public class CreateAIBehaviorTool extends MCreatorMcpTool<CreateAIBehaviorTool.A
         @Nullable public String rangedItemType;
         @Nullable public Integer rangedAttackInterval;
         @Nullable public Double rangedAttackRadius;
-        @SchemaDescription("Blockly AI tasks XML. It must be well formed and is validated through MCreator's canonical UI/Blockly pipeline")
+        @SchemaDescription("Blockly AI tasks XML. It must be well formed, use one top-level aitasks_container, and contain only generator-supported AI task blocks")
         @Nullable public String aiTasksXml;
     }
 
@@ -53,7 +53,7 @@ public class CreateAIBehaviorTool extends MCreatorMcpTool<CreateAIBehaviorTool.A
     }
 
     @Override public String getDescription() {
-        return "Creates a living entity preconfigured for AI behavior through MCreator's canonical schema-driven element pipeline. It validates entity texture/model references, AI base compatibility, combat ranges, ranged projectile settings, and Blockly XML before storing and generating the element.";
+        return "Creates a living entity preconfigured for AI behavior through MCreator's canonical schema-driven element pipeline. It validates entity texture/model references, editor-enforced AI combinations, AI base compatibility, combat ranges, ranged projectile settings, entity-registry collisions, and Blockly XML before storing and generating the element.";
     }
 
     @Override protected Boolean getReadOnlyHint() {
