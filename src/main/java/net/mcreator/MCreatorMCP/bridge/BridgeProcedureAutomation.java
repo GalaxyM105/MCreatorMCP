@@ -166,7 +166,7 @@ final class BridgeProcedureAutomation {
         List<String> validationLog = new ArrayList<>();
         try {
             validateReturnTypeCompatibility(eventField.getType(), analysis, procedureName, eventField.getName());
-            validateDependencyCompatibility(mcreator, target, eventField, analysis);
+            validateEditorCompatibility(mcreator, target, eventField, analysis, procedureName);
             BridgeElementLifecycle.GEResult result = attachProcedure(mcreator, target, eventField, procedureName, validationLog);
             Map<String, Object> response = baseAttachmentResponse(target, eventField, procedureName, created,
                     procedureUpdated, result, validationLog);
@@ -306,9 +306,18 @@ final class BridgeProcedureAutomation {
         return canonical;
     }
 
-    private static void validateDependencyCompatibility(MCreator mcreator, ModElement target, Field eventField,
-            ProcedureAnalysis analysis) throws Exception {
-        Set<Dependency> provided = providedDependencies(mcreator, target, eventField);
+    private static void validateEditorCompatibility(MCreator mcreator, ModElement target, Field eventField,
+            ProcedureAnalysis analysis, String procedureName) throws Exception {
+        ProcedureSelectorContext selectorContext = procedureSelectorContext(mcreator, target, eventField);
+        String expectedReturnType = selectorContext.returnType();
+        if (expectedReturnType != null && !expectedReturnType.equals(analysis.returnType())
+                && !(selectorContext.returnTypeOptional() && "none".equals(analysis.returnType()))) {
+            throw new IllegalArgumentException("Event '" + eventField.getName() + "' requires a " + expectedReturnType
+                    + "-returning procedure, but " + procedureName + " returns " + analysis.returnType()
+                    + (selectorContext.returnTypeOptional() ? " (a non-returning procedure is also allowed)" : ""));
+        }
+
+        Set<Dependency> provided = selectorContext.dependencies();
         List<String> missing = new ArrayList<>();
         for (String dependencyDescription : analysis.dependencies()) {
             int separator = dependencyDescription.indexOf(':');
@@ -326,7 +335,11 @@ final class BridgeProcedureAutomation {
         }
     }
 
-    private static Set<Dependency> providedDependencies(MCreator mcreator, ModElement target, Field eventField)
+    private record ProcedureSelectorContext(Set<Dependency> dependencies, @Nullable String returnType,
+            boolean returnTypeOptional) {
+    }
+
+    private static ProcedureSelectorContext procedureSelectorContext(MCreator mcreator, ModElement target, Field eventField)
             throws Exception {
         AtomicReference<ModElementGUI<?>> guiReference = new AtomicReference<>();
         AtomicReference<Exception> creationFailure = new AtomicReference<>();
@@ -362,7 +375,14 @@ final class BridgeProcedureAutomation {
                         if (dependency instanceof Dependency dep)
                             result.add(dep);
                     }
-                    return result;
+                    Field returnTypeField = AbstractProcedureSelector.class.getDeclaredField("returnType");
+                    returnTypeField.setAccessible(true);
+                    Object returnTypeValue = returnTypeField.get(selector);
+                    String returnType = returnTypeValue instanceof net.mcreator.workspace.elements.VariableType variableType ?
+                            variableType.getName().toLowerCase(Locale.ENGLISH) : null;
+                    Field optionalField = AbstractProcedureSelector.class.getDeclaredField("returnTypeOptional");
+                    optionalField.setAccessible(true);
+                    return new ProcedureSelectorContext(result, returnType, optionalField.getBoolean(selector));
                 }
             }
             throw new IllegalArgumentException("Could not verify dependencies for event '" + eventField.getName()
