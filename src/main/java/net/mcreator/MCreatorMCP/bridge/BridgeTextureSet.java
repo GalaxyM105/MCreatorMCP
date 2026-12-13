@@ -28,7 +28,6 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -80,7 +79,7 @@ final class BridgeTextureSet {
         for (PreparedTexture prepared : preparedTextures) {
             Map<String, Object> textureResult = new LinkedHashMap<>();
             textureResult.put("name", prepared.name());
-            textureResult.put("type", prepared.type().toString().toLowerCase(Locale.ROOT));
+            textureResult.put("type", prepared.type().getID());
             textureResult.put("textureFile", prepared.textureFile().getAbsolutePath());
             textureResult.put("width", prepared.width());
             textureResult.put("height", prepared.height());
@@ -174,14 +173,8 @@ final class BridgeTextureSet {
         String name = rawName.trim();
         if (name.endsWith(".png"))
             name = name.substring(0, name.length() - 4);
-        if (name.isEmpty() || name.length() > 128 || !name.matches("[a-z0-9][a-z0-9_./-]*"))
-            throw new IllegalArgumentException("textures[" + index + "].name must be a lowercase texture resource path");
-        if (name.endsWith("/"))
-            throw new IllegalArgumentException("textures[" + index + "].name must not contain empty, '.' or '..' path segments");
-        for (String segment : name.split("/")) {
-            if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment))
-                throw new IllegalArgumentException("textures[" + index + "].name must not contain empty, '.' or '..' path segments");
-        }
+        if (name.isEmpty() || name.length() > 128 || !name.matches("[a-z0-9][a-z0-9_.-]*"))
+            throw new IllegalArgumentException("textures[" + index + "].name must be a lowercase texture resource name");
         return name;
     }
 
@@ -198,7 +191,7 @@ final class BridgeTextureSet {
         if (type == TextureType.ARMOR)
             throw new IllegalArgumentException("textures[" + index + "].type armor is unsupported here because canonical armor textures use separate layer files; use the built-in armor texture tool");
         if (!type.isSupported(workspace) || workspace.getFolderManager().getTexturesFolder(type) == null)
-            throw new IllegalArgumentException("textures[" + index + "].type " + type.toString().toLowerCase(Locale.ROOT)
+            throw new IllegalArgumentException("textures[" + index + "].type " + type.getID()
                     + " is not supported by the active generator");
         return type;
     }

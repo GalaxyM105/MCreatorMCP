@@ -20,7 +20,7 @@ public class CreateTextureSetTool extends MCreatorMcpTool<CreateTextureSetTool.A
     }
 
     public static class TextureDefinition {
-        @SchemaDescription("Lowercase texture resource path without .png, using letters, digits, '_', '.', '-' or '/'; nested paths may not contain empty, '.' or '..' segments. A single trailing .png is accepted and removed")
+        @SchemaDescription("Lowercase texture resource name without .png or '/', using letters, digits, '_', '.' or '-'. Nested paths are rejected because MCreator's canonical texture lists scan direct texture-folder children. A single trailing .png is accepted and removed")
         public String name;
         @SchemaDescription("Texture type: block, item, entity, effect, particle, screen, or other. Armor is rejected because canonical armor textures use separate layer files")
         public String type;

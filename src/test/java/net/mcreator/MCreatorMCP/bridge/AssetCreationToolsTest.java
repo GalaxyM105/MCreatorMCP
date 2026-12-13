@@ -67,16 +67,17 @@ class AssetCreationToolsTest {
         Method validateName = BridgeTextureSet.class.getDeclaredMethod("validateTextureName", String.class, int.class);
         validateName.setAccessible(true);
 
-        assertEquals("nested/test_texture", validateName.invoke(null, "nested/test_texture.png", 0));
+        assertEquals("test_texture", validateName.invoke(null, "test_texture.png", 0));
         assertThrows(java.lang.reflect.InvocationTargetException.class,
                 () -> validateName.invoke(null, "../outside", 0));
         assertThrows(java.lang.reflect.InvocationTargetException.class,
-                () -> validateName.invoke(null, "nested//texture", 0));
+                () -> validateName.invoke(null, "nested/texture", 0));
         assertThrows(java.lang.reflect.InvocationTargetException.class,
                 () -> validateName.invoke(null, "nested/", 0));
         assertThrows(java.lang.reflect.InvocationTargetException.class,
                 () -> validateName.invoke(null, "Uppercase", 0));
     }
+
 
     @Test
     void animationMetadataUsesCanonicalVanillaShape() throws Exception {
