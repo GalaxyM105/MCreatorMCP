@@ -29,6 +29,7 @@ import net.mcreator.ui.procedure.AbstractProcedureSelector;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.util.StringUtils;
 import net.mcreator.workspace.elements.ModElement;
+import net.mcreator.workspace.references.ReferencesFinder;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -156,6 +157,7 @@ final class BridgeProcedureAutomation {
                 net.mcreator.element.types.Procedure current = requireProcedureData(procedureElement);
                 originalXml = current.procedurexml;
                 analysis = analyzeProcedureXml(workspace, procedureElement, xml);
+                validateSharedProcedureSignatureChange(workspace, procedureElement, target, analysis);
                 updateProcedureElement(mcreator, procedureElement, xml, analysis);
                 procedureUpdated = true;
             } else {
@@ -283,6 +285,30 @@ final class BridgeProcedureAutomation {
                 throw new IllegalArgumentException("Element is not a procedure: " + procedureElement.getName());
             procedure.procedurexml = xml;
         }, validationLog::add);
+    }
+
+    private static void validateSharedProcedureSignatureChange(Workspace workspace, ModElement procedureElement,
+            ModElement target, ProcedureAnalysis replacement) {
+        List<String> sharedReferences = ReferencesFinder.searchModElementUsages(workspace, procedureElement).stream()
+                .map(ModElement::getName).filter(name -> !name.equals(target.getName())).sorted().toList();
+        if (sharedReferences.isEmpty())
+            return;
+
+        ProcedureAnalysis existing;
+        try {
+            existing = analyzeExistingProcedure(workspace, procedureElement);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Cannot safely overwrite shared procedure " + procedureElement.getName()
+                    + " because its existing XML could not be analyzed; referenced by: "
+                    + String.join(", ", sharedReferences) + "; cause: " + e.getMessage(), e);
+        }
+        if (existing.returnType().equals(replacement.returnType())
+                && existing.dependencies().equals(replacement.dependencies()))
+            return;
+        throw new IllegalArgumentException("Cannot change the return type or dependencies of shared procedure "
+                + procedureElement.getName() + " while it is referenced by other elements: "
+                + String.join(", ", sharedReferences)
+                + "; detach those references or edit them consistently first so generated callers do not use an obsolete procedure signature");
     }
 
     private static String canonicalProcedureName(String name) {
