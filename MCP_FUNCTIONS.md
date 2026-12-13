@@ -371,7 +371,7 @@ No parameters.
 
 **Parameters:**
 - `elementName` (`string`, required) — CamelCase name for the new living entity element
-- `texture` (`string`, required) — imported workspace entity texture name, with or without `.png`; canonical storage may include the `.png` suffix
+- `texture` (`string`, required) — imported workspace entity texture name, with or without `.png`; the helper returns/stores the canonical `.png` file name
 - `model` (`string`, optional) — built-in model such as `Biped`, `Zombie`, or `Spider`, an imported compatible Java model, or `Default` as an alias for `Biped`
 - `aiBase` (`string`, optional) — canonical AI base such as `(none)` or `Zombie`; input is case-insensitive. Bases that the generator marks unmodifiable, currently including `Bat`, `MagmaCube`, and `Slime` in NeoForge 26.3, are rejected when custom AI XML is present instead of silently discarding it
 - `mobBehaviourType` (`string`, optional) — `Mob`, `Creature`, or `Raider`
@@ -1940,7 +1940,7 @@ No parameters.
 
 ### `createAIBehavior`
 
-**Description:** Create a LivingEntity element pre-configured with AI behavior
+**Description:** Legacy loose-endpoint helper that creates a LivingEntity element pre-configured with AI behavior. Prefer built-in `mcpext_create_ai_behavior` for canonical typed validation/generation in new automation; this legacy tool remains for compatibility and is not registered into built-in MCP.
 
 **Parameters:**
 - `elementName` (`string`, required) — New mob element name
@@ -1965,7 +1965,7 @@ No parameters.
 
 ### `addAIGoal`
 
-**Description:** Update an existing LivingEntity's AI base, combat stats, and ranged settings
+**Description:** Legacy loose-endpoint helper that updates an existing LivingEntity's AI base, combat stats, and ranged settings. Prefer built-in `mcpext_update_ai_behavior` for canonical typed validation/generation in new automation; this legacy tool remains for compatibility and is not registered into built-in MCP.
 
 **Parameters:**
 - `elementName` (`string`, required) — Existing mob element name
