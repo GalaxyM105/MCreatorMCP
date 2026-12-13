@@ -1,0 +1,50 @@
+package net.mcreator.MCreatorMCP.bridge;
+
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Method;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class AIBehaviorToolsTest {
+
+    @Test
+    void createAIBehaviorExposesTypedNonDestructiveMetadata() {
+        CreateAIBehaviorTool tool = new CreateAIBehaviorTool(() -> null);
+
+        assertEquals("mcpext_create_ai_behavior", tool.getName());
+        assertTrue(tool.getDescription().contains("canonical schema-driven element pipeline"));
+        assertEquals(Boolean.FALSE, tool.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, tool.getAnnotations().destructiveHint());
+    }
+
+    @Test
+    void updateAIBehaviorExposesTypedNonDestructiveMetadata() {
+        UpdateAIBehaviorTool tool = new UpdateAIBehaviorTool(() -> null);
+
+        assertEquals("mcpext_update_ai_behavior", tool.getName());
+        assertTrue(tool.getDescription().contains("canonical validation/generation pipeline"));
+        assertEquals(Boolean.FALSE, tool.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, tool.getAnnotations().destructiveHint());
+    }
+
+    @Test
+    void contradictoryAiAndRangedInputsAreRejectedBeforeMutation() throws Exception {
+        Method validate = BridgeAIBehavior.class.getDeclaredMethod("validateSpecCombinations", BridgeAIBehavior.Spec.class);
+        validate.setAccessible(true);
+
+        BridgeAIBehavior.Spec conflictingAI = new BridgeAIBehavior.Spec();
+        conflictingAI.hasAI = false;
+        conflictingAI.aiTasksXml = "<xml/>";
+        assertThrows(java.lang.reflect.InvocationTargetException.class, () -> validate.invoke(null, conflictingAI));
+
+        BridgeAIBehavior.Spec conflictingRanged = new BridgeAIBehavior.Spec();
+        conflictingRanged.ranged = false;
+        conflictingRanged.rangedAttackItem = "minecraft:arrow";
+        assertThrows(java.lang.reflect.InvocationTargetException.class, () -> validate.invoke(null, conflictingRanged));
+
+        BridgeAIBehavior.Spec valid = new BridgeAIBehavior.Spec();
+        valid.rangedAttackItem = "minecraft:arrow";
+        assertDoesNotThrow(() -> validate.invoke(null, valid));
+    }
+}

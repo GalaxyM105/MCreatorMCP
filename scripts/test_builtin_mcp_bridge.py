@@ -105,6 +105,8 @@ def main():
         "mcpext_create_interactive_gui",
         "mcpext_create_particle_effect",
         "mcpext_create_sound_event",
+        "mcpext_create_ai_behavior",
+        "mcpext_update_ai_behavior",
         "mcpext_add_gradle_dependency",
         "mcpext_edit_access_transformer",
         "mcpext_edit_server_properties",
@@ -364,6 +366,28 @@ def main():
         failures.append("mcpext_create_sound_event does not expose typed audioFiles array")
     if sound_schema.get("annotations", {}).get("destructiveHint") is not False:
         failures.append("mcpext_create_sound_event is not marked non-destructive")
+
+    create_ai_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_ai_behavior"), {})
+    create_ai_input = create_ai_schema.get("inputSchema", {})
+    create_ai_properties = create_ai_input.get("properties", {})
+    if "elementName" not in create_ai_input.get("required", []) or "texture" not in create_ai_input.get("required", []):
+        failures.append("mcpext_create_ai_behavior does not expose required elementName/texture")
+    for property_name in ("aiBase", "mobBehaviourType", "mobCreatureType", "hasAI", "ranged", "rangedAttackItem", "rangedItemType", "aiTasksXml"):
+        if property_name not in create_ai_properties:
+            failures.append(f"mcpext_create_ai_behavior does not expose typed {property_name} field")
+    if create_ai_schema.get("annotations", {}).get("destructiveHint") is not False:
+        failures.append("mcpext_create_ai_behavior is not marked non-destructive")
+
+    update_ai_schema = next((tool for tool in tools if tool.get("name") == "mcpext_update_ai_behavior"), {})
+    update_ai_input = update_ai_schema.get("inputSchema", {})
+    update_ai_properties = update_ai_input.get("properties", {})
+    if "elementName" not in update_ai_input.get("required", []):
+        failures.append("mcpext_update_ai_behavior does not expose required elementName")
+    for property_name in ("texture", "model", "aiBase", "hasAI", "ranged", "rangedAttackItem", "aiTasksXml"):
+        if property_name not in update_ai_properties:
+            failures.append(f"mcpext_update_ai_behavior does not expose typed {property_name} field")
+    if update_ai_schema.get("annotations", {}).get("destructiveHint") is not False:
+        failures.append("mcpext_update_ai_behavior is not marked non-destructive")
 
     restore_schema = next((tool for tool in tools if tool.get("name") == "mcpext_restore_backup"), {})
     if restore_schema.get("annotations", {}).get("destructiveHint") is not True:

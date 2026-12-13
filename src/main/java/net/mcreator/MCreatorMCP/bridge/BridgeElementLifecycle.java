@@ -1380,6 +1380,49 @@ final class BridgeElementLifecycle {
         }
     }
 
+    interface ElementMutator {
+        void mutate(GeneratableElement element) throws Exception;
+    }
+
+    static GEResult updateExistingElement(MCreator mcreator, ModElement modElement, ElementMutator mutator,
+            @Nullable Consumer<String> validationLog) throws Exception {
+        if (modElement.isCodeLocked())
+            throw new IllegalArgumentException(
+                    "Element code is locked; generated JSON cannot represent manual code edits. Unlock the code before using this tool.");
+        GeneratableElement original = modElement.getGeneratableElement();
+        if (original == null)
+            throw new IllegalArgumentException("Element has no generatable data: " + modElement.getName());
+
+        String originalJson = mcreator.getModElementManager().generatableElementToJSON(original);
+        GeneratableElement working = mcreator.getModElementManager()
+                .fromJSONtoGeneratableElement(originalJson, modElement, validationLog);
+        mutator.mutate(working);
+        String editedJson = mcreator.getModElementManager().generatableElementToJSON(working);
+        try {
+            GEResult result = deserializeValidateAndStore(mcreator, modElement, editedJson, validationLog);
+            mcreator.getWorkspace().getHistoryManager().checkpoint("mod_element_edited", modElement.getName());
+            return result;
+        } catch (Exception e) {
+            try {
+                revertGeneratableElement(mcreator, original);
+            } catch (Exception revertFailure) {
+                e.addSuppressed(revertFailure);
+            }
+            throw e;
+        }
+    }
+
+    private static void revertGeneratableElement(MCreator mcreator, GeneratableElement element) throws Exception {
+        mcreator.getModElementManager().storeModElement(element);
+        mcreator.getGenerator().generateBase(true);
+        mcreator.getGenerator().generateElement(element, true);
+        mcreator.getGenerator().generateBase(true);
+        mcreator.getModElementManager().storeModElementPicture(element);
+        element.getModElement().reinit(mcreator.getWorkspace());
+        mcreator.getWorkspace().markDirty();
+        reloadUI(mcreator, element.getModElement());
+    }
+
     static void removeNewElementAndRestoreBase(MCreator mcreator, ModElement modElement, Exception cause) {
         mcreator.getWorkspace().removeModElement(modElement);
         try {
