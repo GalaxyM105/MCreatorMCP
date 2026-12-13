@@ -515,6 +515,8 @@ final class BridgeAIBehavior {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("mobModelName", entity.mobModelName);
         result.put("mobModelTexture", entity.mobModelTexture);
+        result.put("modelWidth", entity.modelWidth);
+        result.put("modelHeight", entity.modelHeight);
         result.put("hasAI", entity.hasAI);
         result.put("aiBase", entity.aiBase);
         result.put("mobBehaviourType", entity.mobBehaviourType);
