@@ -107,6 +107,11 @@ def main():
         "mcpext_create_sound_event",
         "mcpext_create_ai_behavior",
         "mcpext_update_ai_behavior",
+        "mcpext_get_event_procedures",
+        "mcpext_update_event_procedure",
+        "mcpext_create_procedure_and_attach",
+        "mcpext_list_procedure_templates",
+        "mcpext_apply_procedure_template",
         "mcpext_add_gradle_dependency",
         "mcpext_edit_access_transformer",
         "mcpext_edit_server_properties",
@@ -388,6 +393,36 @@ def main():
             failures.append(f"mcpext_update_ai_behavior does not expose typed {property_name} field")
     if update_ai_schema.get("annotations", {}).get("destructiveHint") is not False:
         failures.append("mcpext_update_ai_behavior is not marked non-destructive")
+
+    event_get_schema = next((tool for tool in tools if tool.get("name") == "mcpext_get_event_procedures"), {})
+    event_get_required = event_get_schema.get("inputSchema", {}).get("required", [])
+    if "elementName" not in event_get_required:
+        failures.append("mcpext_get_event_procedures does not expose required elementName")
+
+    update_event_schema = next((tool for tool in tools if tool.get("name") == "mcpext_update_event_procedure"), {})
+    update_event_required = update_event_schema.get("inputSchema", {}).get("required", [])
+    if sorted(update_event_required) != ["elementName", "eventType"]:
+        failures.append("mcpext_update_event_procedure does not expose required elementName/eventType")
+    update_event_props = update_event_schema.get("inputSchema", {}).get("properties", {})
+    if "createIfMissing" not in update_event_props or "clear" not in update_event_props:
+        failures.append("mcpext_update_event_procedure does not expose createIfMissing/clear")
+
+    create_attach_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_procedure_and_attach"), {})
+    create_attach_required = create_attach_schema.get("inputSchema", {}).get("required", [])
+    if sorted(create_attach_required) != ["elementName", "eventType", "procedureName"]:
+        failures.append("mcpext_create_procedure_and_attach does not expose required procedure/element/event fields")
+
+    template_list_schema = next((tool for tool in tools if tool.get("name") == "mcpext_list_procedure_templates"), {})
+    if template_list_schema.get("annotations", {}).get("readOnlyHint") is not True:
+        failures.append("mcpext_list_procedure_templates is not marked read-only")
+
+    apply_template_schema = next((tool for tool in tools if tool.get("name") == "mcpext_apply_procedure_template"), {})
+    apply_template_required = apply_template_schema.get("inputSchema", {}).get("required", [])
+    if sorted(apply_template_required) != ["elementName", "eventType", "templateName"]:
+        failures.append("mcpext_apply_procedure_template does not expose required element/event/template fields")
+    apply_template_props = apply_template_schema.get("inputSchema", {}).get("properties", {})
+    if "values" not in apply_template_props or "overwriteExisting" not in apply_template_props:
+        failures.append("mcpext_apply_procedure_template does not expose values/overwriteExisting")
 
     restore_schema = next((tool for tool in tools if tool.get("name") == "mcpext_restore_backup"), {})
     if restore_schema.get("annotations", {}).get("destructiveHint") is not True:
