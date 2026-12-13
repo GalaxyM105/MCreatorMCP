@@ -3,8 +3,10 @@ package net.mcreator.MCreatorMCP.bridge;
 import net.mcreator.element.ModElementType;
 import net.mcreator.element.parts.MItemBlock;
 import net.mcreator.element.types.Recipe;
+import net.mcreator.generator.GeneratorFile;
 import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.minecraft.DataListEntry;
+import net.mcreator.minecraft.DataListLoader;
 import net.mcreator.minecraft.ElementUtil;
 import net.mcreator.minecraft.RegistryNameFixer;
 import net.mcreator.minecraft.TagType;
@@ -15,6 +17,7 @@ import net.mcreator.workspace.elements.ModElement;
 import net.mcreator.workspace.elements.TagElement;
 
 import javax.annotation.Nullable;
+import java.io.File;
 import java.lang.module.ModuleDescriptor;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -54,13 +57,14 @@ final class BridgeRecipeChain {
         List<PreparedRecipe> preparedRecipes = new ArrayList<>();
         Set<String> batchElementNames = new HashSet<>();
         Set<String> batchResourceLocations = new HashSet<>();
+        Set<String> batchGeneratedFileKeys = new HashSet<>();
         String previousOutput = null;
         for (int i = 0; i < recipeSteps.size(); i++) {
             CreateRecipeChainTool.RecipeStep step = recipeSteps.get(i);
             if (step == null)
                 throw new IllegalArgumentException("recipes[" + i + "] must not be null");
             PreparedRecipe prepared = prepareRecipe(mcreator, recipeName.trim(), step, i, batchElementNames,
-                    batchResourceLocations);
+                    batchResourceLocations, batchGeneratedFileKeys);
             String expectedPreviousOutput = previousOutput;
             if (expectedPreviousOutput != null && prepared.inputReferences().stream()
                     .noneMatch(input -> input.equalsIgnoreCase(expectedPreviousOutput))) {
@@ -117,7 +121,7 @@ final class BridgeRecipeChain {
 
     private static PreparedRecipe prepareRecipe(MCreator mcreator, String recipeNamePrefix,
             CreateRecipeChainTool.RecipeStep step, int index, Set<String> batchElementNames,
-            Set<String> batchResourceLocations) {
+            Set<String> batchResourceLocations, Set<String> batchGeneratedFileKeys) {
         Workspace workspace = mcreator.getWorkspace();
         String recipeType = normalizeRecipeType(step.recipeType);
         String defaultName = recipeNamePrefix + "Step" + (index + 1);
@@ -205,9 +209,13 @@ final class BridgeRecipeChain {
         String output = normalizeOutputReference(workspace, step.output, "recipes[" + index + "].output",
                 "Brewing".equals(recipeType));
         List<String> unlockingItems = validateUnlockingItems(workspace, step.unlockingItems, recipeType, inputs, index);
-        return new PreparedRecipe(elementName, recipeType, namespace, registryName, inputs, craftingSlots, output,
-                outputCount, shapeless, smithingTemplate, group, craftingCategory, cookingCategory, xpReward,
-                cookingTime, unlockingItems);
+        PreparedRecipe prepared = new PreparedRecipe(elementName, recipeType, namespace, registryName, inputs,
+                craftingSlots, output, outputCount, shapeless, smithingTemplate, group, craftingCategory,
+                cookingCategory, xpReward, cookingTime, unlockingItems);
+        GenerationPreview preview = previewRecipeGeneration(mcreator, workspace, prepared, index);
+        validateGeneratedRecipeOutputs(mcreator, workspace, preview, batchGeneratedFileKeys, index);
+        validateRequestedFieldsAffectGeneration(mcreator, workspace, prepared, step, preview, index);
+        return prepared;
     }
 
     private static Recipe buildRecipe(Workspace workspace, ModElement modElement, PreparedRecipe prepared) {
@@ -267,6 +275,149 @@ final class BridgeRecipeChain {
         }
         }
         return recipe;
+    }
+
+    private static GenerationPreview previewRecipeGeneration(MCreator mcreator, Workspace workspace,
+            PreparedRecipe prepared, int index) {
+        List<GeneratorFile> generatedFiles = dryRunRecipeGeneration(mcreator, workspace, prepared, index);
+        if (generatedFiles.isEmpty())
+            throw new IllegalArgumentException("recipes[" + index + "].recipeType " + prepared.recipeType()
+                    + " is not emitted by the active generator; choose a supported recipe type or generator");
+        return new GenerationPreview(generatedFileKeys(generatedFiles), generationFingerprint(generatedFiles));
+    }
+
+    private static List<GeneratorFile> dryRunRecipeGeneration(MCreator mcreator, Workspace workspace,
+            PreparedRecipe prepared, int index) {
+        ModElement previewElement = new ModElement(workspace, prepared.elementName(), ModElementType.RECIPE);
+        Recipe recipe = buildRecipe(workspace, previewElement, prepared);
+        try {
+            return mcreator.getGenerator().generateElement(recipe, true, false);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("recipes[" + index + "] failed canonical recipe generation preflight: "
+                    + e.getMessage(), e);
+        }
+    }
+
+    private static void validateGeneratedRecipeOutputs(MCreator mcreator, Workspace workspace,
+            GenerationPreview preview, Set<String> batchGeneratedFileKeys, int index) {
+        for (ModElement existing : workspace.getModElementsByType(ModElementType.RECIPE)) {
+            if (!(existing.getGeneratableElement() instanceof Recipe existingRecipe))
+                continue;
+            Set<String> existingKeys = new HashSet<>();
+            for (File associatedFile : existing.getAssociatedFiles())
+                existingKeys.add(generatedFileKey(associatedFile));
+            try {
+                existingKeys.addAll(generatedFileKeys(mcreator.getGenerator().generateElement(existingRecipe, true, false)));
+            } catch (Exception ignored) {
+                // Broken pre-existing recipes are handled by workspace validation; exact resource collisions are still preflighted.
+            }
+            for (String candidateKey : preview.fileKeys()) {
+                if (existingKeys.contains(candidateKey))
+                    throw new IllegalArgumentException("recipes[" + index + "] generated recipe output collides with existing recipe element "
+                            + existing.getName() + ": " + displayWorkspacePath(workspace, candidateKey));
+            }
+        }
+        for (String candidateKey : preview.fileKeys()) {
+            if (!batchGeneratedFileKeys.add(candidateKey))
+                throw new IllegalArgumentException("recipes[" + index + "] duplicates a generated recipe output in this chain: "
+                        + displayWorkspacePath(workspace, candidateKey));
+        }
+    }
+
+    private static void validateRequestedFieldsAffectGeneration(MCreator mcreator, Workspace workspace,
+            PreparedRecipe prepared, CreateRecipeChainTool.RecipeStep step, GenerationPreview preview, int index) {
+        if (step.xpReward != null && !generationChanges(mcreator, workspace, preview,
+                withXpReward(prepared, alternateXpReward(prepared.xpReward())), index))
+            throw new IllegalArgumentException("recipes[" + index + "].xpReward is ignored by the active generator for "
+                    + prepared.recipeType() + "; omit it or use a generator that emits cooking XP");
+        if (step.cookingTime != null && !generationChanges(mcreator, workspace, preview,
+                withCookingTime(prepared, alternateCookingTime(prepared.cookingTime())), index))
+            throw new IllegalArgumentException("recipes[" + index + "].cookingTime is ignored by the active generator for "
+                    + prepared.recipeType() + "; omit it or use a generator that emits cooking time");
+        if (step.craftingBookCategory != null && !generationChanges(mcreator, workspace, preview,
+                withCraftingBookCategory(prepared,
+                        "MISC".equals(prepared.craftingBookCategory()) ? "EQUIPMENT" : "MISC"), index))
+            throw new IllegalArgumentException(
+                    "recipes[" + index + "].craftingBookCategory is ignored by the active generator; omit it or use a generator that emits recipe-book categories");
+        if (step.cookingBookCategory != null && !generationChanges(mcreator, workspace, preview,
+                withCookingBookCategory(prepared,
+                        "MISC".equals(prepared.cookingBookCategory()) ? "FOOD" : "MISC"), index))
+            throw new IllegalArgumentException(
+                    "recipes[" + index + "].cookingBookCategory is ignored by the active generator; omit it or use a generator that emits recipe-book categories");
+    }
+
+    private static boolean generationChanges(MCreator mcreator, Workspace workspace, GenerationPreview preview,
+            PreparedRecipe variant, int index) {
+        List<GeneratorFile> variantFiles = dryRunRecipeGeneration(mcreator, workspace, variant, index);
+        return !preview.fingerprint().equals(generationFingerprint(variantFiles));
+    }
+
+    private static Set<String> generatedFileKeys(List<GeneratorFile> files) {
+        Set<String> keys = new HashSet<>();
+        for (GeneratorFile file : files)
+            keys.add(generatedFileKey(file.getFile()));
+        return keys;
+    }
+
+    private static String generatedFileKey(File file) {
+        return file.toPath().toAbsolutePath().normalize().toString();
+    }
+
+    private static String displayWorkspacePath(Workspace workspace, String fileKey) {
+        String workspaceRoot = workspace.getWorkspaceFolder().toPath().toAbsolutePath().normalize().toString();
+        if (fileKey.startsWith(workspaceRoot + File.separator))
+            return fileKey.substring(workspaceRoot.length() + 1);
+        return fileKey;
+    }
+
+    private static String generationFingerprint(List<GeneratorFile> files) {
+        List<GeneratorFile> sorted = new ArrayList<>(files);
+        sorted.sort((a, b) -> generatedFileKey(a.getFile()).compareTo(generatedFileKey(b.getFile())));
+        StringBuilder fingerprint = new StringBuilder();
+        for (GeneratorFile file : sorted) {
+            fingerprint.append(generatedFileKey(file.getFile())).append('\0')
+                    .append(file.contents() == null ? "" : file.contents()).append('\1');
+        }
+        return fingerprint.toString();
+    }
+
+    private static double alternateXpReward(double current) {
+        return current <= 255.75 ? current + 0.25 : current - 0.25;
+    }
+
+    private static int alternateCookingTime(int current) {
+        return current <= 999993 ? current + 7 : current - 7;
+    }
+
+    private static PreparedRecipe withXpReward(PreparedRecipe prepared, double value) {
+        return new PreparedRecipe(prepared.elementName(), prepared.recipeType(), prepared.namespace(),
+                prepared.registryName(), prepared.inputReferences(), prepared.craftingSlots(), prepared.output(),
+                prepared.outputCount(), prepared.shapeless(), prepared.smithingTemplate(), prepared.group(),
+                prepared.craftingBookCategory(), prepared.cookingBookCategory(), value, prepared.cookingTime(),
+                prepared.unlockingItems());
+    }
+
+    private static PreparedRecipe withCookingTime(PreparedRecipe prepared, int value) {
+        return new PreparedRecipe(prepared.elementName(), prepared.recipeType(), prepared.namespace(),
+                prepared.registryName(), prepared.inputReferences(), prepared.craftingSlots(), prepared.output(),
+                prepared.outputCount(), prepared.shapeless(), prepared.smithingTemplate(), prepared.group(),
+                prepared.craftingBookCategory(), prepared.cookingBookCategory(), prepared.xpReward(), value,
+                prepared.unlockingItems());
+    }
+
+    private static PreparedRecipe withCraftingBookCategory(PreparedRecipe prepared, String value) {
+        return new PreparedRecipe(prepared.elementName(), prepared.recipeType(), prepared.namespace(),
+                prepared.registryName(), prepared.inputReferences(), prepared.craftingSlots(), prepared.output(),
+                prepared.outputCount(), prepared.shapeless(), prepared.smithingTemplate(), prepared.group(), value,
+                prepared.cookingBookCategory(), prepared.xpReward(), prepared.cookingTime(), prepared.unlockingItems());
+    }
+
+    private static PreparedRecipe withCookingBookCategory(PreparedRecipe prepared, String value) {
+        return new PreparedRecipe(prepared.elementName(), prepared.recipeType(), prepared.namespace(),
+                prepared.registryName(), prepared.inputReferences(), prepared.craftingSlots(), prepared.output(),
+                prepared.outputCount(), prepared.shapeless(), prepared.smithingTemplate(), prepared.group(),
+                prepared.craftingBookCategory(), value, prepared.xpReward(), prepared.cookingTime(),
+                prepared.unlockingItems());
     }
 
     private static void rollbackCreatedRecipes(MCreator mcreator, List<ModElement> createdElements, Exception cause) {
@@ -501,6 +652,7 @@ final class BridgeRecipeChain {
                 throw new IllegalArgumentException(field + " must not reference air: " + raw);
             if (normalized.startsWith("TAG:"))
                 return normalizeTagReference(workspace, normalized, field);
+            validateWorkspaceSupportedItemReference(workspace, normalized, field, raw);
             return normalized;
         } catch (IllegalArgumentException itemFailure) {
             if (allowPotions) {
@@ -512,6 +664,17 @@ final class BridgeRecipeChain {
             }
             throw itemFailure;
         }
+    }
+
+    private static void validateWorkspaceSupportedItemReference(Workspace workspace, String normalized, String field,
+            String raw) {
+        if (normalized.startsWith("CUSTOM:") || normalized.startsWith("POTION:"))
+            return;
+        Map<String, DataListEntry> blocksitems = DataListLoader.loadDataMap("blocksitems");
+        DataListEntry entry = blocksitems == null ? null : blocksitems.get(normalized);
+        if (entry != null && !entry.isSupportedInWorkspace(workspace))
+            throw new IllegalArgumentException(field + " references an item/block unavailable in the active generator: "
+                    + raw + " (" + normalized + "); choose an item mapped by this generator");
     }
 
     private static String normalizeOutputReference(Workspace workspace, @Nullable String raw, String field,
@@ -592,6 +755,9 @@ final class BridgeRecipeChain {
                 return key;
         }
         return null;
+    }
+
+    private record GenerationPreview(Set<String> fileKeys, String fingerprint) {
     }
 
     private record PreparedRecipe(String elementName, String recipeType, String namespace, String registryName,
