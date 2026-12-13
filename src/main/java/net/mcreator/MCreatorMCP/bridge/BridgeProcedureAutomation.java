@@ -279,12 +279,19 @@ final class BridgeProcedureAutomation {
     private static void updateProcedureElement(MCreator mcreator, ModElement procedureElement, String xml)
             throws Exception {
         List<String> validationLog = new ArrayList<>();
-        BridgeElementLifecycle.updateExistingElement(mcreator, procedureElement, element -> {
-            if (!(element instanceof net.mcreator.element.types.Procedure procedure))
-                throw new IllegalArgumentException("Element is not a procedure: " + procedureElement.getName());
-            procedure.procedurexml = xml;
-        }, validationLog::add);
-        regenerateProcedureCallers(mcreator, procedureElement, new java.util.HashSet<>());
+        Map<String, ModElement> callers = new HashMap<>();
+        collectProcedureCallers(mcreator.getWorkspace(), procedureElement, callers, new java.util.HashSet<>());
+        Map<String, CallerLocalizationSnapshot> localizationSnapshots = snapshotCallerLocalizations(mcreator, callers.values());
+        try {
+            BridgeElementLifecycle.updateExistingElement(mcreator, procedureElement, element -> {
+                if (!(element instanceof net.mcreator.element.types.Procedure procedure))
+                    throw new IllegalArgumentException("Element is not a procedure: " + procedureElement.getName());
+                procedure.procedurexml = xml;
+            }, validationLog::add);
+            regenerateProcedureCallers(mcreator, procedureElement, new java.util.HashSet<>());
+        } finally {
+            restoreCallerLocalizations(mcreator.getWorkspace(), localizationSnapshots);
+        }
     }
 
     private static void regenerateProcedureCallers(MCreator mcreator, ModElement procedure, Set<String> recursionLock)
@@ -296,7 +303,7 @@ final class BridgeProcedureAutomation {
                 GeneratableElement callerElement = caller.getGeneratableElement();
                 if (caller.isCodeLocked() || callerElement == null)
                     continue;
-                generateCallerPreservingLocalizations(mcreator, callerElement);
+                mcreator.getGenerator().generateElement(callerElement, true);
                 if (caller.getType() == ModElementType.PROCEDURE)
                     regenerateProcedureCallers(mcreator, caller, recursionLock);
             }
@@ -305,26 +312,53 @@ final class BridgeProcedureAutomation {
         }
     }
 
-    private static void generateCallerPreservingLocalizations(MCreator mcreator, GeneratableElement callerElement)
-            throws Exception {
-        Workspace workspace = mcreator.getWorkspace();
-        List<String> localizationKeys = mcreator.getGenerator().getElementLocalizationKeys(callerElement);
-        Map<String, Map<String, String>> localizationSnapshot = new HashMap<>();
-        for (Map.Entry<String, LinkedHashMap<String, String>> language : workspace.getLanguageMap().entrySet()) {
-            Map<String, String> values = new HashMap<>();
-            for (String key : localizationKeys) {
-                if (language.getValue().containsKey(key))
-                    values.put(key, language.getValue().get(key));
-            }
-            localizationSnapshot.put(language.getKey(), values);
-        }
-
+    private static void collectProcedureCallers(Workspace workspace, ModElement procedure,
+            Map<String, ModElement> callers, Set<String> recursionLock) {
+        if (!recursionLock.add(procedure.getName()))
+            return;
         try {
-            mcreator.getGenerator().generateElement(callerElement, true);
+            for (ModElement caller : ReferencesFinder.searchModElementUsages(workspace, procedure)) {
+                callers.putIfAbsent(caller.getName(), caller);
+                if (caller.getType() == ModElementType.PROCEDURE)
+                    collectProcedureCallers(workspace, caller, callers, recursionLock);
+            }
         } finally {
+            recursionLock.remove(procedure.getName());
+        }
+    }
+
+    private record CallerLocalizationSnapshot(List<String> keys, Map<String, Map<String, String>> valuesByLanguage) {
+    }
+
+    private static Map<String, CallerLocalizationSnapshot> snapshotCallerLocalizations(MCreator mcreator,
+            java.util.Collection<ModElement> callers) {
+        Workspace workspace = mcreator.getWorkspace();
+        Map<String, CallerLocalizationSnapshot> result = new HashMap<>();
+        for (ModElement caller : callers) {
+            GeneratableElement callerElement = caller.getGeneratableElement();
+            if (callerElement == null)
+                continue;
+            List<String> keys = mcreator.getGenerator().getElementLocalizationKeys(callerElement);
+            Map<String, Map<String, String>> valuesByLanguage = new HashMap<>();
             for (Map.Entry<String, LinkedHashMap<String, String>> language : workspace.getLanguageMap().entrySet()) {
-                Map<String, String> values = localizationSnapshot.getOrDefault(language.getKey(), Map.of());
-                for (String key : localizationKeys) {
+                Map<String, String> values = new HashMap<>();
+                for (String key : keys) {
+                    if (language.getValue().containsKey(key))
+                        values.put(key, language.getValue().get(key));
+                }
+                valuesByLanguage.put(language.getKey(), values);
+            }
+            result.put(caller.getName(), new CallerLocalizationSnapshot(keys, valuesByLanguage));
+        }
+        return result;
+    }
+
+    private static void restoreCallerLocalizations(Workspace workspace,
+            Map<String, CallerLocalizationSnapshot> snapshots) {
+        for (CallerLocalizationSnapshot snapshot : snapshots.values()) {
+            for (Map.Entry<String, LinkedHashMap<String, String>> language : workspace.getLanguageMap().entrySet()) {
+                Map<String, String> values = snapshot.valuesByLanguage().getOrDefault(language.getKey(), Map.of());
+                for (String key : snapshot.keys()) {
                     if (values.containsKey(key))
                         language.getValue().put(key, values.get(key));
                     else
