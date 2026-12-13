@@ -31,7 +31,11 @@ final class BridgeElementCreation {
     static Map<String, Object> storeNewElement(MCreator mcreator, ModElement modElement,
             GeneratableElement element, Map<String, Object> extraResult) throws Exception {
         Workspace workspace = mcreator.getWorkspace();
+        if (workspace.getModElementByName(modElement.getName()) != null)
+            throw new IllegalArgumentException("Mod element name was claimed concurrently: " + modElement.getName());
         workspace.addModElement(modElement);
+        if (workspace.getModElementByName(modElement.getName()) != modElement)
+            throw new IllegalStateException("Mod element name was claimed concurrently: " + modElement.getName());
         try {
             String json = mcreator.getModElementManager().generatableElementToJSON(element);
             List<String> jsonValidationNotes = new ArrayList<>();
