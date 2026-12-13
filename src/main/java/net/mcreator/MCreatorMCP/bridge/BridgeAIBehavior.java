@@ -252,6 +252,11 @@ final class BridgeAIBehavior {
             throw new IllegalArgumentException("aiTasksXml must contain exactly one top-level aitasks_container block");
 
         Set<String> supportedBlocks = workspace.getGeneratorStats().getBlocklyBlocks(BlocklyEditorType.AI_TASK);
+        if (supportedBlocks == null) {
+            workspace.getGeneratorStats().addBlocklyFolder(workspace.getGenerator().getGeneratorConfiguration(),
+                    BlocklyEditorType.AI_TASK);
+            supportedBlocks = workspace.getGeneratorStats().getBlocklyBlocks(BlocklyEditorType.AI_TASK);
+        }
         if (supportedBlocks == null || supportedBlocks.isEmpty())
             throw new IllegalArgumentException("The active generator does not expose AI task Blockly blocks");
         validateBlockTypes(container, supportedBlocks);
@@ -287,9 +292,9 @@ final class BridgeAIBehavior {
                 throw new IllegalArgumentException("AI base '" + entity.aiBase
                         + "' does not support custom AI task XML in this generator; use a modifiable base such as Zombie or (none)");
         }
-        if (entity.ranged) {
+        if (entity.ranged && (entity.rangedItemType == null || "Default item".equals(entity.rangedItemType))) {
             if (entity.rangedAttackItem == null || entity.rangedAttackItem.isEmpty())
-                throw new IllegalArgumentException("rangedAttackItem is required when ranged=true");
+                throw new IllegalArgumentException("rangedAttackItem is required when ranged=true and rangedItemType is Default item");
             String itemReference = entity.rangedAttackItem.getUnmappedValue();
             if (itemReference != null && itemReference.startsWith("TAG:"))
                 throw new IllegalArgumentException("rangedAttackItem must be a concrete item, not a tag");

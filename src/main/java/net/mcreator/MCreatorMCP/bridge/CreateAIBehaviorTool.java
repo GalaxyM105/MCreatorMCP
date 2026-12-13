@@ -34,7 +34,7 @@ public class CreateAIBehaviorTool extends MCreatorMcpTool<CreateAIBehaviorTool.A
         @Nullable public Integer followRange;
         @SchemaDescription("Whether the entity uses ranged attacks; omitting it with ranged settings enables ranged behavior")
         @Nullable public Boolean ranged;
-        @SchemaDescription("Concrete projectile item as a datalist key, vanilla minecraft: ID, or custom item/block element reference")
+        @SchemaDescription("Concrete projectile item required for Default item ranged attacks, as a datalist key, vanilla minecraft: ID, or custom item/block element reference")
         @Nullable public String rangedAttackItem;
         @SchemaDescription("Custom projectile element name, or Default item")
         @Nullable public String rangedItemType;

@@ -365,6 +365,39 @@ No parameters.
 
 **Verification:** **Test:** register generated Vorbis `.ogg` files as `bridge_tone` and `ambient/door`, inspect copied files/result metadata, submit duplicate/uppercase-sound-name/invalid-category/missing-audio inputs, attempt colliding `ambient.door` registration, recreate `preserved_tone` without a subtitle after seeding `Keep me`, create `cleared_tone` with an explicit empty subtitle after seeding `Clear me`, and regenerate the workspace — **Result:** valid sounds copied to the canonical sounds folder, category canonicalized to `master`, localization keys were canonical, invalid inputs failed before mutation or file copying where applicable, `collision_two.ogg` was not copied, `subtitles.preserved_tone` remained `Keep me`, `subtitles.cleared_tone` became empty, and regeneration succeeded (`/tmp/pr41-runtime-probe.log`). In a Bedrock addon workspace, both `ambient.door` and `ambient_door` were accepted and regenerated as distinct JSON sound keys because no Java sound registry is emitted (`/tmp/pr41-bedrock-sound-verification.log`)
 
+### `mcpext_create_ai_behavior`
+
+**Description:** Create a living entity preconfigured for AI behavior through MCreator's canonical schema-driven element pipeline. The helper validates living-entity/generator coverage, imported entity textures, built-in or imported Java models, limited AI base/behavior/creature values, numeric ranges, ranged projectile requirements, projectile-element references, and Blockly AI task XML before storing, validating, generating, and checkpointing the element. Creation uses safe automation defaults with no natural spawning and no spawn egg unless later edited; AI itself is enabled by default.
+
+**Parameters:**
+- `elementName` (`string`, required) — CamelCase name for the new living entity element
+- `texture` (`string`, required) — imported workspace entity texture name, with or without `.png`; canonical storage may include the `.png` suffix
+- `model` (`string`, optional) — built-in model such as `Biped`, `Zombie`, or `Spider`, an imported compatible Java model, or `Default` as an alias for `Biped`
+- `aiBase` (`string`, optional) — canonical AI base such as `(none)` or `Zombie`; input is case-insensitive. Bases that the generator marks unmodifiable, currently including `Bat`, `MagmaCube`, and `Slime` in NeoForge 26.3, are rejected when custom AI XML is present instead of silently discarding it
+- `mobBehaviourType` (`string`, optional) — `Mob`, `Creature`, or `Raider`
+- `mobCreatureType` (`string`, optional) — `UNDEFINED`, `UNDEAD`, `ARTHROPOD`, `ILLAGER`, or `WATER`
+- `hasAI` (`boolean`, optional) — explicitly enable/disable AI; `false` cannot be combined with AI base, AI XML, or ranged settings
+- `health`, `attackStrength`, `attackKnockback`, `movementSpeed`, `followRange` (optional) — combat/movement values validated against MCreator's canonical numeric annotations
+- `ranged` (`boolean`, optional) — enable/disable ranged attacks; supplying ranged settings without `ranged` infers ranged behavior, while `ranged=false` cannot be combined with those settings
+- `rangedAttackItem` (`string`, optional) — concrete projectile item as a datalist key, vanilla `minecraft:` ID, custom item/block-provider reference, or existing canonical key; required when `rangedItemType` is `Default item`, ignored for custom projectile elements, and tags/unknown/external IDs are rejected
+- `rangedItemType` (`string`, optional) — `Default item` or an existing projectile element name; a custom projectile element does not require `rangedAttackItem`
+- `rangedAttackInterval` / `rangedAttackRadius` (optional) — ranged attack timing and distance within canonical numeric ranges
+- `aiTasksXml` (`string`, optional) — well-formed Blockly XML with exactly one top-level `aitasks_container`; every nested block type must be supported by the active generator so unsupported tasks are rejected instead of silently omitted. If omitted, MCreator's canonical default AI task XML is used
+
+**Result fields:** `created`, `elementName`, `elementType`, `mobModelName`, `mobModelTexture`, `hasAI`, `aiBase`, `mobBehaviourType`, `mobCreatureType`, combat/ranged values, `validationResults`
+
+**Verification:** **Test:** create `BridgeAiMob` with texture/model aliases, `Zombie` AI base, custom AI XML, undead creature type, combat stats, and `minecraft:arrow` ranged behavior; submit duplicate/missing-texture/unknown-model/malformed-XML/unmodifiable-base/missing-or-invalid-projectile inputs — **Result:** creation succeeded with canonical `Items.ARROW` normalization and persisted generated JSON; invalid inputs failed before mutation; regeneration and direct workspace Gradle build passed (`/tmp/pr42-runtime-final.log`, `/tmp/pr42-final-workspace-build.log`)
+
+### `mcpext_update_ai_behavior`
+
+**Description:** Update AI, combat, texture/model, and ranged settings on an existing living entity through MCreator's canonical validation/generation pipeline. The update first round-trips the existing generated JSON, applies typed mutations, validates the final state, and stores/generates through the same canonical path as creation. Locked-code elements are rejected because generated JSON cannot represent manual code edits; validation or generation failures restore the original definition and generated files.
+
+**Parameters:** `elementName` (`string`, required) plus the optional fields documented for `mcpext_create_ai_behavior`. Omitted fields keep their current values.
+
+**Result fields:** `updated`, `elementName`, `elementType`, canonical behavior values, `validationResults`, and optional `jsonValidationNotes`
+
+**Verification:** **Test:** update `BridgeAiMob` combat values, switch AI base to `(none)`, disable then re-enable ranged behavior through ranged settings, submit wrong-type/contradictory/out-of-range/malformed-XML inputs, try an unsupported AI block type, and lock/unlock the element around a locked-update attempt — **Result:** valid updates persisted canonically, ranged settings inferred `ranged=true`, unsupported/incorrect inputs left the definition unchanged, and locked-code updates were rejected without mutation (`/tmp/pr42-runtime-final.log`, `/tmp/pr42-edge-final.log`)
+
 ### `mcpext_add_gradle_dependency`
 
 **Description:** Add or update a Maven dependency line in the workspace `build.gradle` using validated Gradle configuration names and Maven coordinates. Existing dependencies with the same group/artifact in the same configuration are updated in place; exact repeats are idempotent. Commented-out dependencies and braces inside strings/comments are not treated as real dependency declarations, and `buildscript` dependencies blocks are not confused with project dependencies blocks. Project dependencies blocks are searched for an existing coordinate; same-line space and parenthesized single/double-quoted notation can be updated, inline blocks remain syntactically separated during insertion, and complex unsupported notation for the same configuration fails closed instead of creating a duplicate. The same Maven artifact may still be declared independently in different Gradle configurations.
