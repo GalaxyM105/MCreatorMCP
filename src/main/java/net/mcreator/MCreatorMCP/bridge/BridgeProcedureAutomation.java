@@ -157,8 +157,8 @@ final class BridgeProcedureAutomation {
                 net.mcreator.element.types.Procedure current = requireProcedureData(procedureElement);
                 originalXml = current.procedurexml;
                 analysis = analyzeProcedureXml(workspace, procedureElement, xml);
-                updateProcedureElement(mcreator, procedureElement, xml, analysis);
                 procedureUpdated = true;
+                updateProcedureElement(mcreator, procedureElement, xml);
             } else {
                 analysis = analyzeExistingProcedure(workspace, procedureElement);
             }
@@ -183,8 +183,8 @@ final class BridgeProcedureAutomation {
                 BridgeElementLifecycle.removeNewElementAndRestoreBase(mcreator, procedureElement, e);
             } else if (procedureUpdated && originalXml != null) {
                 try {
-                    ProcedureAnalysis originalAnalysis = analyzeProcedureXml(workspace, procedureElement, originalXml);
-                    updateProcedureElement(mcreator, procedureElement, originalXml, originalAnalysis);
+                    analyzeProcedureXml(workspace, procedureElement, originalXml);
+                    updateProcedureElement(mcreator, procedureElement, originalXml);
                 } catch (Exception rollbackFailure) {
                     e.addSuppressed(rollbackFailure);
                 }
@@ -276,8 +276,8 @@ final class BridgeProcedureAutomation {
         return BridgeElementCreation.storeNewElement(mcreator, modElement, procedure, extra);
     }
 
-    private static void updateProcedureElement(MCreator mcreator, ModElement procedureElement, String xml,
-            ProcedureAnalysis analysis) throws Exception {
+    private static void updateProcedureElement(MCreator mcreator, ModElement procedureElement, String xml)
+            throws Exception {
         List<String> validationLog = new ArrayList<>();
         BridgeElementLifecycle.updateExistingElement(mcreator, procedureElement, element -> {
             if (!(element instanceof net.mcreator.element.types.Procedure procedure))
