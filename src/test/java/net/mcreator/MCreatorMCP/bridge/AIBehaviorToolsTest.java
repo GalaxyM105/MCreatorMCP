@@ -38,6 +38,25 @@ class AIBehaviorToolsTest {
     }
 
     @Test
+    void builtinModelSelectionUsesEditorHitboxDimensions() {
+        LivingEntity spider = new LivingEntity(null);
+        spider.mobModelName = "Spider";
+        spider.modelWidth = 0.6;
+        spider.modelHeight = 1.8;
+        BridgeAIBehavior.applyBuiltinModelDimensions(spider);
+        assertEquals(1.4, spider.modelWidth);
+        assertEquals(0.9, spider.modelHeight);
+
+        LivingEntity custom = new LivingEntity(null);
+        custom.mobModelName = "ImportedCustomModel";
+        custom.modelWidth = 0.8;
+        custom.modelHeight = 1.2;
+        BridgeAIBehavior.applyBuiltinModelDimensions(custom);
+        assertEquals(0.8, custom.modelWidth);
+        assertEquals(1.2, custom.modelHeight);
+    }
+
+    @Test
     void editorForcedAiCombinationsAreRejectedBeforeMutation() {
         LivingEntity raider = new LivingEntity(null);
         raider.mobBehaviourType = "Raider";

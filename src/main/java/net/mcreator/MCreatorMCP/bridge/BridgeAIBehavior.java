@@ -175,8 +175,10 @@ final class BridgeAIBehavior {
     private static void applySpec(Workspace workspace, LivingEntity entity, Spec spec, boolean creation) {
         if (spec.texture != null)
             entity.mobModelTexture = requireEntityTexture(workspace, spec.texture);
-        if (spec.model != null)
+        if (spec.model != null) {
             entity.mobModelName = normalizeModel(workspace, spec.model);
+            applyBuiltinModelDimensions(entity);
+        }
         if (spec.aiBase != null)
             entity.aiBase = normalizeLimited("aiBase", spec.aiBase, true);
         if (spec.mobBehaviourType != null)
@@ -418,6 +420,30 @@ final class BridgeAIBehavior {
         }
         File textureFile = workspace.getFolderManager().getTextureFile(texture, TextureType.ENTITY);
         throw new IllegalArgumentException("Entity texture not found: " + texture + " (" + textureFile.getAbsolutePath() + ")");
+    }
+
+    static void applyBuiltinModelDimensions(LivingEntity entity) {
+        switch (entity.mobModelName) {
+        case "Biped" -> setModelDimensions(entity, 0.6, 1.8);
+        case "Chicken" -> setModelDimensions(entity, 0.4, 0.7);
+        case "Cod" -> setModelDimensions(entity, 0.5, 0.3);
+        case "Cow" -> setModelDimensions(entity, 0.9, 1.4);
+        case "Creeper" -> setModelDimensions(entity, 0.6, 1.7);
+        case "Ghast", "Slime" -> setModelDimensions(entity, 1.0, 1.0);
+        case "Ocelot" -> setModelDimensions(entity, 0.6, 0.7);
+        case "Pig" -> setModelDimensions(entity, 0.9, 0.9);
+        case "Piglin", "Villager", "Witch" -> setModelDimensions(entity, 0.6, 1.95);
+        case "Salmon" -> setModelDimensions(entity, 0.7, 0.4);
+        case "Silverfish" -> setModelDimensions(entity, 0.4, 0.3);
+        case "Spider" -> setModelDimensions(entity, 1.4, 0.9);
+        default -> {
+        }
+        }
+    }
+
+    private static void setModelDimensions(LivingEntity entity, double width, double height) {
+        entity.modelWidth = width;
+        entity.modelHeight = height;
     }
 
     private static String normalizeModel(Workspace workspace, String modelInput) {
