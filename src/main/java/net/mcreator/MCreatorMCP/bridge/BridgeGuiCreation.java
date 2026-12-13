@@ -597,6 +597,11 @@ final class BridgeGuiCreation {
     }
 
     static String normalizeItemBlockReference(Workspace workspace, @Nullable String value, String field) {
+        return normalizeItemBlockReference(workspace, value, field, false);
+    }
+
+    static String normalizeItemBlockReference(Workspace workspace, @Nullable String value, String field,
+            boolean allowBlockWithoutItem) {
         if (value == null || value.isBlank())
             return "";
         String raw = value.trim();
@@ -612,7 +617,7 @@ final class BridgeGuiCreation {
             return canonicalCustomReference(workspace, raw.substring("CUSTOM:".length()), field, raw);
         Map<String, DataListEntry> blocksitems = DataListLoader.loadDataMap("blocksitems");
         if (blocksitems != null && blocksitems.containsKey(raw))
-            return validatedInputLimitKey(blocksitems, raw, field, raw);
+            return validatedInputLimitKey(blocksitems, raw, field, raw, allowBlockWithoutItem);
 
         int namespaceSeparator = raw.indexOf(':');
         String namespace = namespaceSeparator >= 0 ? raw.substring(0, namespaceSeparator) : null;
@@ -649,13 +654,13 @@ final class BridgeGuiCreation {
                     String mappedId = mapper.getMapping(key, 1);
                     if (mappedId != null && !mappedId.startsWith("#") && (path.equalsIgnoreCase(mappedId)
                             || ("minecraft:" + path).equalsIgnoreCase(mappedId)))
-                        return validatedInputLimitKey(blocksitems, key, field, raw);
+                        return validatedInputLimitKey(blocksitems, key, field, raw, allowBlockWithoutItem);
                 }
             }
             if (blocksitems.containsKey("Items." + upper))
-                return validatedInputLimitKey(blocksitems, "Items." + upper, field, raw);
+                return validatedInputLimitKey(blocksitems, "Items." + upper, field, raw, allowBlockWithoutItem);
             if (blocksitems.containsKey("Blocks." + upper))
-                return validatedInputLimitKey(blocksitems, "Blocks." + upper, field, raw);
+                return validatedInputLimitKey(blocksitems, "Blocks." + upper, field, raw, allowBlockWithoutItem);
             for (String prefix : List.of("Items.", "Blocks.")) {
                 for (Map.Entry<String, DataListEntry> entry : blocksitems.entrySet()) {
                     String key = entry.getKey();
@@ -666,7 +671,7 @@ final class BridgeGuiCreation {
                             : dataListEntry.getReadableName().toLowerCase(Locale.ROOT).replace(' ', '_');
                     if (path.equalsIgnoreCase(dataListEntry.getName()) || path.equalsIgnoreCase(readable)
                             || path.equalsIgnoreCase(key.substring(prefix.length())))
-                        return validatedInputLimitKey(blocksitems, key, field, raw);
+                        return validatedInputLimitKey(blocksitems, key, field, raw, allowBlockWithoutItem);
                 }
             }
         }
@@ -675,7 +680,7 @@ final class BridgeGuiCreation {
     }
 
     private static String validatedInputLimitKey(Map<String, DataListEntry> blocksitems, String key, String field,
-            String raw) {
+            String raw, boolean allowBlockWithoutItem) {
         DataListEntry entry = blocksitems.get(key);
         String type = entry == null ? null : entry.getType();
         if (type == null) {
@@ -685,7 +690,7 @@ final class BridgeGuiCreation {
                 type = parent == null ? null : parent.getType();
             }
         }
-        if ("block_without_item".equals(type))
+        if ("block_without_item".equals(type) && !allowBlockWithoutItem)
             throw new IllegalArgumentException(field + " references a block without an item form: " + raw + " (" + key
                     + "); choose an item, an item-form block, or a TAG reference");
         return key;

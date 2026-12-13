@@ -906,7 +906,9 @@ final class BridgeProcedureAutomation {
     }
 
     private static String concreteBlockReference(Workspace workspace, String raw, String field) {
-        String normalized = concreteItemReference(workspace, raw, field);
+        String normalized = BridgeGuiCreation.normalizeItemBlockReference(workspace, raw, field, true);
+        if (normalized.isBlank() || normalized.startsWith("TAG:") || normalized.startsWith("EXTERNAL:"))
+            throw new IllegalArgumentException(field + " must reference a concrete block, not air, tags, or external references");
         if (normalized.startsWith("Items.")) {
             String blockKey = "Blocks." + normalized.substring("Items.".length());
             Map<String, DataListEntry> blocksitems = DataListLoader.loadDataMap("blocksitems");
