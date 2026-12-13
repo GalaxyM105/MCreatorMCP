@@ -337,6 +337,8 @@ final class BridgeTextureSet {
     private static void removeEmptyDirectoriesUpTo(Path directory, Path stopAt, Exception failure) {
         Path current = directory;
         while (current != null && !current.equals(stopAt) && current.startsWith(stopAt)) {
+            if (!Files.isDirectory(current))
+                return;
             try {
                 Files.deleteIfExists(current);
             } catch (DirectoryNotEmptyException e) {

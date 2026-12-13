@@ -80,6 +80,22 @@ class AssetCreationToolsTest {
 
 
     @Test
+    void textureRollbackDoesNotDeletePreExistingFiles() throws Exception {
+        java.nio.file.Path textureRoot = tempDir.resolve("textures");
+        java.nio.file.Files.createDirectories(textureRoot);
+        java.nio.file.Path conflictingFile = textureRoot.resolve("block");
+        java.nio.file.Files.writeString(conflictingFile, "pre-existing");
+
+        Method cleanup = BridgeTextureSet.class.getDeclaredMethod("removeEmptyDirectoriesUpTo", java.nio.file.Path.class,
+                java.nio.file.Path.class, Exception.class);
+        cleanup.setAccessible(true);
+        cleanup.invoke(null, conflictingFile, textureRoot, new Exception("probe"));
+
+        assertTrue(java.nio.file.Files.isRegularFile(conflictingFile));
+        assertEquals("pre-existing", java.nio.file.Files.readString(conflictingFile));
+    }
+
+    @Test
     void animationMetadataUsesCanonicalVanillaShape() throws Exception {
         Method animationJson = BridgeTextureSet.class.getDeclaredMethod("animationJson", int.class,
                 java.util.List.class, Boolean.class);
