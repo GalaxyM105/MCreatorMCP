@@ -15,7 +15,7 @@ The ongoing product goal is iterative improvement of MCreatorMCP until it can ge
    - current phase and goal;
    - completed PRs, squash commits, and feature commits;
    - environment state and endpoints;
-   - evidence paths;
+   - persistent evidence paths;
    - blockers;
    - prioritized backlog.
 2. Read the newest relevant phases in `TEST_RESULTS.md` for verification details.
@@ -41,15 +41,25 @@ Repeated invocation must be safe. Before creating or modifying anything, detect 
 
 Resume or reuse existing state where appropriate. Avoid duplicate PRs, branches, elements, workspaces, evidence scenarios, and work items. If the requested state already exists, all required evidence is present, and the PR/merge loop is complete, make no changes; if implementation exists but gates or review are incomplete, continue that existing branch/PR instead of restarting.
 
-## 3. Select and isolate one work item
+## 3. Evidence persistence
+
+1. `/tmp` is only for scratch or intermediate files that do not need to survive VM sleep/restart.
+2. Final evidence referenced by PRs, `DEVIN_PROGRESS.md`, or `TEST_RESULTS.md` must be written directly to, or copied before completion into, a persistent location such as the verification workspace's `run/logs/evidence/` directory or `~/devin-evidence/<phase-or-pr>/`.
+3. Persistent evidence must include, when applicable: final regression-matrix JSON, exact matrix comparison output, matrix baselines, positive/negative/collision/cross-generator probe results, canonical/generated/JAR inspection outputs, workspace build logs, diagnostics output, plugin install hashes, MCreator launch logs, screenshots, videos, and video-capture logs.
+4. Matrix baselines must be stored persistently so future VM restarts do not prevent exact per-tool regression comparisons. If an older baseline is unavailable, regenerate a new baseline when possible and transparently document any unavailable exact-comparison baseline.
+5. PR bodies, `DEVIN_PROGRESS.md`, and `TEST_RESULTS.md` must reference persistent evidence paths rather than `/tmp` paths. `/tmp` may appear only when describing transient scratch commands, not as final evidence.
+6. Before reporting completion or merging, verify that every final evidence path referenced in the documentation still exists in a persistent location. If evidence was lost because it only existed in `/tmp`, disclose that caveat or regenerate the evidence.
+7. Do not commit videos or large binary evidence files to git; keep them as local persistent evidence and reference their paths.
+
+## 4. Select and isolate one work item
 
 1. Pick one backlog item or implement the user's specific requested item.
 2. Check for an existing branch/PR and workspace artifacts for that item first. Reuse or resume them instead of creating duplicates.
 3. Create one feature branch off current `origin/devin-main` for that item.
 4. Keep changes focused. Avoid committing unrelated or generated local artifacts.
-5. Do not commit secrets, API tokens, or video files.
+5. Do not commit secrets, API tokens, videos, or large binary evidence files.
 
-## 4. Implementation rules
+## 5. Implementation rules
 
 - Develop the MCP plugin and validate it through MCreator workspaces and in-game Minecraft runs.
 - Prefer general-purpose fixes over scenario-specific hacks.
@@ -57,7 +67,7 @@ Resume or reuse existing state where appropriate. Avoid duplicate PRs, branches,
 - Keep display handling behind `MCP_DISPLAY` or existing display helpers so non-Linux ports remain isolated.
 - Direct workspace Gradle commands must use `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle` unless the environment state in `DEVIN_PROGRESS.md` says otherwise.
 
-## 5. Execution loop
+## 6. Execution loop
 
 For each iteration:
 
@@ -67,10 +77,10 @@ For each iteration:
 4. Exercise the changed capability end-to-end through MCP tools.
 5. Regenerate/build the target mod workspace.
 6. Start the Minecraft server and verify behavior with RCON commands such as summon/place/inspect.
-7. If the scenario launches a client, record at least 5 minutes of video (use `captureSeconds` of 300 or more where supported) and capture corroborating screenshots.
+7. If the scenario launches a client, record at least 5 minutes of video (use `captureSeconds` of 300 or more where supported) and capture corroborating screenshots. Copy final videos, screenshots, logs, probe outputs, matrices, comparisons, hashes, diagnostics, and inspection outputs into the persistent evidence location before relying on them as final evidence.
 8. Inspect failures and fix them on the same feature branch. Do not open a replacement PR for the same work item.
 
-## 6. GPU visual verification requirements
+## 7. GPU visual verification requirements
 
 - Use the real NVIDIA Xorg display, normally `:0`, through the existing display helper.
 - Never use Xvfb, llvmpipe, or Wayland for Minecraft rendering verification.
@@ -78,38 +88,47 @@ For each iteration:
 - The video is passing only when it visibly shows the expected content rendering smoothly: correct entity/model/texture, animations playing, particles/procedures firing, or other expected visible feature.
 - A black, frozen, obscured, or wrong-content video is a failure to diagnose, not a pass.
 
-## 7. Merge gates — all seven must pass
+## 8. Merge gates — all seven must pass
 
 Do not merge unless every gate passes:
 
 1. **BUILD**: `./gradlew jar` completes with zero errors and zero new warnings relative to the `devin-main` baseline.
 2. **PLUGIN LOAD**: MCreator starts on the GPU display with the built plugin installed; `tools/list` responds on `:5175` (and `:5176` through the launcher when applicable); no plugin exceptions appear in the MCreator log.
-3. **REGRESSION**: run the full `scripts/mcp_test.py matrix` suite. Every scenario that passed on `devin-main` must still pass; compare exact per-tool statuses where a baseline exists.
+3. **REGRESSION**: run the full `scripts/mcp_test.py matrix` suite. Every scenario that passed on `devin-main` must still pass; compare exact per-tool statuses against the persistent baseline when one exists, and store the new matrix/baseline persistently for future comparisons.
 4. **FEATURE VERIFICATION**: changed capability is exercised end-to-end in-game; mod builds to a JAR; server starts; RCON returns expected results; `generateTestReport` reports no errors.
 5. **VISUAL PROOF**: 1080p60 GPU video at least 5 minutes long and screenshots corroborate the expected visible result, unless the change is strictly non-visual and the PR explains why prior visual evidence is sufficient.
 6. **DIAGNOSTICS CLEAN**: `diagnoseBuildErrors` reports no errors; server logs contain no new mod/plugin exceptions or stack traces. Headless OpenAL audio errors are environmental and exempt.
 7. **DOCS**: `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, user-facing tool documentation such as `MCP_FUNCTIONS.md` (when applicable), and beginner architecture docs such as `docs/ARCHITECTURE.md` (when behavior or request flow changes) are updated on the feature branch before merge.
 
-## 8. PR and merge procedure
+## 9. PR and merge procedure
 
 1. Open exactly one PR per work item into `devin-main`.
 2. The PR body must include:
    - what changed;
    - MCP tools exercised;
    - RCON verification output;
-   - evidence paths;
+   - persistent evidence paths;
    - pass/fail for every merge-gate criterion.
 3. Address review findings on the same feature branch. Commit each substantive fix separately, push the round, and re-run affected gates.
 4. After any substantive fix, re-run the applicable verification and the full regression matrix before merge.
 5. Squash-merge only when CI/review and all seven gates are green. Delete the remote feature branch. Never merge with a failing gate.
 6. If the requested end state is already merged, close the loop without creating a duplicate branch, PR, element, or documentation entry. If it is implemented but not yet verified, reviewed, documented, or merged, resume the existing branch/PR and finish those steps.
 
-## 9. Documentation and shutdown/resume
+## 10. Autonomous continuation
+
+1. Finishing and merging one migration/feature PR does not end the overall development program. After merge, inspect `DEVIN_PROGRESS.md` and the prioritized backlog, then select the next appropriate migration or gameplay-visible improvement item and continue autonomously.
+2. Before starting the next item, reuse the normal idempotency checks: inspect existing branches, PRs, workspaces, artifacts, evidence, and documentation; never duplicate an existing branch, PR, workspace element, or completed work item.
+3. Work on only one focused feature/migration item at a time, using exactly one feature branch and one PR into `devin-main` for that item.
+4. Continue across successive items until the backlog is exhausted, the user stops or redirects the work, a hard blocker is reached, or a genuinely major design/product decision requires user input. Do not stop merely because the previous PR merged.
+5. Do not start items already known to be blocked by external permissions, such as repository rename/default-branch changes blocked by GitHub HTTP 403, unless the user explicitly reauthorizes or unblocks them.
+6. When selecting a new item autonomously, briefly report which item was selected and why, then proceed without waiting unless the item involves a major design decision or contradicts prior user instructions.
+
+## 11. Documentation and shutdown/resume
 
 Before finishing, update and commit documentation on the feature branch:
 
-- `DEVIN_PROGRESS.md`: current phase, completed PRs/SHAs, branch/PR state, evidence paths, environment state, blockers, and prioritized backlog.
-- `TEST_RESULTS.md`: append the current phase using the established format, including exact commands, evidence paths, verification outputs, and gate results.
+- `DEVIN_PROGRESS.md`: current phase, completed PRs/SHAs, branch/PR state, persistent evidence paths, environment state, blockers, and prioritized backlog.
+- `TEST_RESULTS.md`: append the current phase using the established format, including exact commands, persistent evidence paths, verification outputs, and gate results. Before completion or merge, verify that every referenced final evidence path exists in a persistent location.
 - `MCP_FUNCTIONS.md`: document any new or changed MCP tools/parameters/behavior.
 - `docs/ARCHITECTURE.md` and `README.md`: keep setup, request-flow, terminology, tool-count, and verification requirements synchronized when behavior changes.
 
