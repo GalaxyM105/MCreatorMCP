@@ -296,12 +296,41 @@ final class BridgeProcedureAutomation {
                 GeneratableElement callerElement = caller.getGeneratableElement();
                 if (caller.isCodeLocked() || callerElement == null)
                     continue;
-                mcreator.getGenerator().generateElement(callerElement, true);
+                generateCallerPreservingLocalizations(mcreator, callerElement);
                 if (caller.getType() == ModElementType.PROCEDURE)
                     regenerateProcedureCallers(mcreator, caller, recursionLock);
             }
         } finally {
             recursionLock.remove(procedure.getName());
+        }
+    }
+
+    private static void generateCallerPreservingLocalizations(MCreator mcreator, GeneratableElement callerElement)
+            throws Exception {
+        Workspace workspace = mcreator.getWorkspace();
+        List<String> localizationKeys = mcreator.getGenerator().getElementLocalizationKeys(callerElement);
+        Map<String, Map<String, String>> localizationSnapshot = new HashMap<>();
+        for (Map.Entry<String, LinkedHashMap<String, String>> language : workspace.getLanguageMap().entrySet()) {
+            Map<String, String> values = new HashMap<>();
+            for (String key : localizationKeys) {
+                if (language.getValue().containsKey(key))
+                    values.put(key, language.getValue().get(key));
+            }
+            localizationSnapshot.put(language.getKey(), values);
+        }
+
+        try {
+            mcreator.getGenerator().generateElement(callerElement, true);
+        } finally {
+            for (Map.Entry<String, LinkedHashMap<String, String>> language : workspace.getLanguageMap().entrySet()) {
+                Map<String, String> values = localizationSnapshot.getOrDefault(language.getKey(), Map.of());
+                for (String key : localizationKeys) {
+                    if (values.containsKey(key))
+                        language.getValue().put(key, values.get(key));
+                    else
+                        language.getValue().remove(key);
+                }
+            }
         }
     }
 
