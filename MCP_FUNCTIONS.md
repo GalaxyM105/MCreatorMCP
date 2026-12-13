@@ -398,6 +398,68 @@ No parameters.
 
 **Verification:** **Test:** update `BridgeAiMob` combat values, switch AI base to `(none)`, disable then re-enable ranged behavior through ranged settings, submit wrong-type/contradictory/out-of-range/malformed-XML inputs, try an unsupported AI block type, and lock/unlock the element around a locked-update attempt — **Result:** valid updates persisted canonically, ranged settings inferred `ranged=true`, unsupported/incorrect inputs left the definition unchanged, and locked-code updates were rejected without mutation (`/tmp/pr42-runtime-final.log`, `/tmp/pr42-edge-final.log`)
 
+### `mcpext_get_event_procedures`
+
+**Description:** Inspect the direct procedure-reference fields on one mod element without mutating the workspace. Results distinguish plain procedures from logic/number/string/string-list retval fields, report fixed fallback values, resolve whether referenced procedure elements exist, and include canonical procedure return type, dependencies, and Blockly XML when available.
+
+**Parameters:** `elementName` (`string`, required) — exact mod element name
+
+**Result fields:** `elementName`, `elementType`, `eventCount`, and `events[]` entries containing `eventType`, `fieldType`, `declaringClass`, optional `procedureName`, optional retval `fixedValue`, `procedureExists`, and existing-procedure metadata
+
+**Verification:** **Test:** inspect `CompatStone` before and after attaching plain and number-returning procedures — **Result:** all 28 direct block procedure fields were listed, canonical procedure references/XML/dependencies were reported, and clearing `luminance` preserved fixed fallback `7.0` (`/tmp/pr43-edge-final.log`, `/tmp/pr43-event-inspection-final.txt`)
+
+### `mcpext_update_event_procedure`
+
+**Description:** Attach an existing procedure, create and attach a missing procedure when `createIfMissing=true`, replace procedure Blockly XML, or clear a direct event reference through MCreator's canonical generated-JSON validation/generation pipeline. Procedure XML must contain exactly one top-level `event_trigger`, use only Blockly procedure blocks supported by the active generator, and compile without Blockly errors before mutation. The helper also validates retval compatibility and the event dependency context using MCreator's editor metadata, so entity/position/world-dependent procedures cannot be attached to events that do not provide those dependencies. Retval fixed fallback values are preserved when replacing or clearing references. When a shared procedure dependency signature changes, callers are regenerated recursively while their customized localization labels are preserved. Locked-code elements are rejected, and procedure edits are rolled back if attachment validation or generation fails.
+
+**Parameters:**
+- `elementName` (`string`, required) — exact mod element name
+- `eventType` (`string`, required) — direct procedure-reference field name such as `onRightClicked` or `luminance`
+- `procedureName` (`string`, conditionally required) — existing procedure element or the new procedure to create; omit only when `clear=true`
+- `xml` (`string`, optional) — replacement procedure Blockly XML; required structure/block support/compile validity is checked before mutation
+- `createIfMissing` (`boolean`, optional) — create the named procedure when absent; empty event-trigger XML is used when `xml` is omitted
+- `clear` (`boolean`, optional) — remove only the event reference while preserving the procedure element and retval fixed fallback value
+
+**Result fields:** `updated`, `elementName`, `elementType`, `eventType`, `fieldType`, `procedureName`, `procedureCreated`, `procedureXmlUpdated`, `validationResults`, `cleared`, `procedureExistedBefore`, `procedureReturnType`, `procedureDependencies`
+
+**Verification:** **Test:** create/attach a number-returning procedure to `luminance`, clear it, replace XML on an existing procedure, submit wrong-return/dependency-mismatch/unknown-event/unsupported-block/compile-error inputs, and inspect canonical `.mod.json` files — **Result:** valid updates generated canonical code, fixed fallback `7.0` survived clearing, invalid operations failed before mutation, and both newly created procedures and existing procedure XML were rolled back correctly (`/tmp/pr43-edge-final.log`)
+
+### `mcpext_create_procedure_and_attach`
+
+**Description:** Create one new canonical procedure element and attach it to a direct event field in one orchestrated operation. This is the typed built-in replacement for the legacy loose helper: it uses canonical procedure-name validation, Blockly compile validation, generator-supported block validation, return/dependency compatibility checks, generated-JSON UI validation, code regeneration, history checkpoints, and removal rollback when attachment fails.
+
+**Parameters:** `procedureName`, `elementName`, `eventType` (`string`, required); optional `xml` (`string`) as documented for `mcpext_update_event_procedure`
+
+**Result fields:** same as `mcpext_update_event_procedure`
+
+**Verification:** **Test:** create `PR43DirectXml` from positional command XML and attach it to `CompatStone.onHitByProjectile` — **Result:** canonical procedure JSON and generated Java were produced, dependencies were `x/y/z/world`, and the workspace compiled (`/tmp/pr43-edge-final.log`, `/tmp/pr43-workspace-build-final.log`)
+
+### `mcpext_list_procedure_templates`
+
+**Description:** List curated high-level procedure templates with parameter names, defaults, approximate dependency requirements, required Blockly block types, and whether those blocks are supported by the active generator. Support detection follows MCreator's own union of generator statistics, internal Blockly blocks, and dynamic blocks.
+
+**Parameters:** none
+
+**Result fields:** `templates[]` entries containing `templateName`, `description`, `parameters`, `defaults`, `requiredBlocks`, `approximateDependencies`, and `supportedByGenerator`
+
+**Verification:** **Test:** list templates in NeoForge 26.3 — **Result:** control-flow templates (`if_then`, `if_else`, `repeat`) and the empty template reported `supportedByGenerator=true` after internal/dynamic block support was included (`/tmp/pr43-template-list-final.txt`)
+
+### `mcpext_apply_procedure_template`
+
+**Description:** Render a curated procedure template, create or update the target procedure, and attach it canonically. Templates normalize beginner-friendly vanilla IDs such as `minecraft:stone`, `minecraft:cow`, `minecraft:regeneration`, and `minecraft:entity.creeper.primed` into MCreator/generator datalist keys, reject item/block/entity/effect/sound references that do not exist or have the wrong kind, validate numeric/boolean/enum parameters strictly, XML-escape user text, compile the rendered Blockly XML, and enforce event dependency and retval compatibility. Existing procedures are protected unless `overwriteExisting=true`; failed attachment restores existing XML or removes newly created procedures.
+
+**Parameters:**
+- `elementName`, `eventType`, `templateName` (`string`, required)
+- `procedureName` (`string`, optional) — omitted values use a deterministic CamelCase `<Element><Event>Procedure` name
+- `values` (`object`, optional) — template parameters such as `item`, `amount`, `message`, `actbar`, `command`, `block`, `entity`, `potion`, `level`, `duration`, `power`, `mode`, `sound`, `volume`, `pitch`, `category`, `condition`, `actionCommand`, `thenCommand`, `elseCommand`, `times`
+- `overwriteExisting` (`boolean`, optional) — allow replacement of an existing procedure's Blockly XML
+
+**Templates:** `empty`, `give_item`, `send_message`/`message`, `execute_command`, `entity_execute_command`, `kill_entity`, `set_block`, `spawn_entity`, `apply_potion`, `explode`, `play_sound`, `if_then`, `if_else`, and `repeat`
+
+**Result fields:** same as `mcpext_update_event_procedure`
+
+**Verification:** **Test:** apply all batch concrete/control templates across compatible `CompatStone` events, overwrite an existing procedure with permission, verify overwrite protection, use a custom block reference, and build the workspace directly — **Result:** all batch template applications passed, `CUSTOM:CompatStone` normalized into a valid custom block reference, invalid overwrite/dependency/retval cases failed safely, generated Java used correct vanilla/custom mappings, and direct workspace Gradle builds passed for block and item events (`/tmp/pr43-template-probe1.log`, `/tmp/pr43-edge-final.log`, `/tmp/pr43-item-probe-final.log`, `/tmp/pr43-workspace-build-final.log`, `/tmp/pr43-item-workspace-build.log`)
+
 ### `mcpext_add_gradle_dependency`
 
 **Description:** Add or update a Maven dependency line in the workspace `build.gradle` using validated Gradle configuration names and Maven coordinates. Existing dependencies with the same group/artifact in the same configuration are updated in place; exact repeats are idempotent. Commented-out dependencies and braces inside strings/comments are not treated as real dependency declarations, and `buildscript` dependencies blocks are not confused with project dependencies blocks. Project dependencies blocks are searched for an existing coordinate; same-line space and parenthesized single/double-quoted notation can be updated, inline blocks remain syntactically separated during insertion, and complex unsupported notation for the same configuration fails closed instead of creating a duplicate. The same Maven artifact may still be declared independently in different Gradle configurations.
@@ -1854,7 +1916,7 @@ Additional dimension behavior:
 
 ### `createProcedure`
 
-**Description:** Create a Procedure mod element
+**Description:** Legacy loose-endpoint helper that creates a Procedure mod element. Prefer built-in `mcpext_create_procedure_and_attach` or `mcpext_update_event_procedure` for canonical validation/generation in new automation.
 
 **Parameters:**
 - `elementName` (`string`, required) — Name of the new Procedure
@@ -1864,7 +1926,7 @@ Additional dimension behavior:
 
 ### `createProcedure`
 
-**Description:** Create a reusable procedure with Blockly XML
+**Description:** Legacy loose-endpoint helper that creates a reusable procedure with Blockly XML. Prefer built-in `mcpext_create_procedure_and_attach` or `mcpext_update_event_procedure` for canonical validation/generation in new automation.
 
 **Parameters:**
 - `elementName` (`string`, required) — Procedure name
@@ -1874,7 +1936,7 @@ Additional dimension behavior:
 
 ### `getEventProcedures`
 
-**Description:** List all event/procedure hooks on a mod element
+**Description:** Legacy loose-endpoint helper that lists event/procedure hooks. Prefer built-in `mcpext_get_event_procedures` in new automation.
 
 **Parameters:**
 - `elementName` (`string`, required) — Element name
@@ -1883,7 +1945,7 @@ Additional dimension behavior:
 
 ### `updateEventProcedure`
 
-**Description:** Attach or update an event procedure on an element
+**Description:** Legacy loose-endpoint helper that attaches or updates an event procedure without the built-in helper's full canonical rollback/dependency preflight. Prefer built-in `mcpext_update_event_procedure` in new automation.
 
 **Parameters:**
 - `elementName` (`string`, required) — Element name
@@ -1906,7 +1968,7 @@ Additional dimension behavior:
 
 ### `listProcedureTemplates`
 
-**Description:** List available procedure templates with parameter descriptions
+**Description:** Legacy loose-endpoint helper that lists procedure templates. Prefer built-in `mcpext_list_procedure_templates` in new automation.
 
 **Parameters:**
 No parameters.
@@ -1915,7 +1977,7 @@ No parameters.
 
 ### `applyProcedureTemplate`
 
-**Description:** Create a procedure from a named template and attach it to an element event
+**Description:** Legacy loose-endpoint helper that creates a procedure from a named template and attaches it to an element event. Prefer built-in `mcpext_apply_procedure_template` for canonical validation/generation in new automation.
 
 **Parameters:**
 - `elementName` (`string`, required) — Element name to attach to
