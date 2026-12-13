@@ -112,6 +112,7 @@ def main():
         "mcpext_create_procedure_and_attach",
         "mcpext_list_procedure_templates",
         "mcpext_apply_procedure_template",
+        "mcpext_create_recipe_chain",
         "mcpext_add_gradle_dependency",
         "mcpext_edit_access_transformer",
         "mcpext_edit_server_properties",
@@ -423,6 +424,21 @@ def main():
     apply_template_props = apply_template_schema.get("inputSchema", {}).get("properties", {})
     if "values" not in apply_template_props or "overwriteExisting" not in apply_template_props:
         failures.append("mcpext_apply_procedure_template does not expose values/overwriteExisting")
+
+    recipe_chain_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_recipe_chain"), {})
+    recipe_chain_input = recipe_chain_schema.get("inputSchema", {})
+    if sorted(recipe_chain_input.get("required", [])) != ["recipeName", "recipes"]:
+        failures.append("mcpext_create_recipe_chain does not expose required recipeName/recipes")
+    recipe_steps = recipe_chain_input.get("properties", {}).get("recipes", {}).get("items", {})
+    recipe_step_props = recipe_steps.get("properties", {})
+    for property_name in ("recipeType", "inputs", "craftingGrid", "output", "outputCount", "shapeless",
+            "smithingTemplate", "craftingBookCategory", "cookingBookCategory", "xpReward", "cookingTime"):
+        if property_name not in recipe_step_props:
+            failures.append(f"mcpext_create_recipe_chain does not expose typed {property_name} step field")
+    if sorted(recipe_steps.get("required", [])) != ["output", "recipeType"]:
+        failures.append("mcpext_create_recipe_chain steps do not require recipeType/output")
+    if recipe_chain_schema.get("annotations", {}).get("destructiveHint") is not False:
+        failures.append("mcpext_create_recipe_chain is not marked non-destructive")
 
     restore_schema = next((tool for tool in tools if tool.get("name") == "mcpext_restore_backup"), {})
     if restore_schema.get("annotations", {}).get("destructiveHint") is not True:
