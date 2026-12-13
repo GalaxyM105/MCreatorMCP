@@ -365,6 +365,39 @@ No parameters.
 
 **Verification:** **Test:** register generated Vorbis `.ogg` files as `bridge_tone` and `ambient/door`, inspect copied files/result metadata, submit duplicate/uppercase-sound-name/invalid-category/missing-audio inputs, attempt colliding `ambient.door` registration, recreate `preserved_tone` without a subtitle after seeding `Keep me`, create `cleared_tone` with an explicit empty subtitle after seeding `Clear me`, and regenerate the workspace — **Result:** valid sounds copied to the canonical sounds folder, category canonicalized to `master`, localization keys were canonical, invalid inputs failed before mutation or file copying where applicable, `collision_two.ogg` was not copied, `subtitles.preserved_tone` remained `Keep me`, `subtitles.cleared_tone` became empty, and regeneration succeeded (`/tmp/pr41-runtime-probe.log`). In a Bedrock addon workspace, both `ambient.door` and `ambient_door` were accepted and regenerated as distinct JSON sound keys because no Java sound registry is emitted (`/tmp/pr41-bedrock-sound-verification.log`)
 
+### `mcpext_create_ai_behavior`
+
+**Description:** Create a living entity preconfigured for AI behavior through MCreator's canonical schema-driven element pipeline. The helper validates living-entity/generator coverage, imported entity textures, built-in or imported Java models, editor-enforced AI combinations, limited AI base/behavior/creature values, numeric ranges, ranged projectile requirements, projectile-element references, entity-registry collisions, and Blockly AI task XML before storing, validating, generating, and checkpointing the element. Creation uses safe automation defaults with no natural spawning and no spawn egg unless later edited; AI itself is enabled by default.
+
+**Parameters:**
+- `elementName` (`string`, required) — CamelCase name for the new living entity element
+- `texture` (`string`, required) — imported workspace entity texture name, with or without `.png`; the helper returns/stores the canonical `.png` file name
+- `model` (`string`, optional) — built-in model such as `Biped` or `Spider`, an imported compatible Java model, or `Default` as an alias for `Biped`; selecting a built-in model applies the same hitbox width/height as MCreator's editor
+- `aiBase` (`string`, optional) — canonical AI base such as `(none)` or `Zombie`; input is case-insensitive. Bases that the generator marks unmodifiable, currently including `Bat`, `MagmaCube`, and `Slime` in NeoForge 26.3, allow stock default AI tasks but are rejected when semantically custom AI XML is present instead of silently discarding it
+- `mobBehaviourType` (`string`, optional) — `Mob`, `Creature`, or `Raider`; raiders require `aiBase` `(none)` because MCreator's editor does not support custom AI bases for raiders
+- `mobCreatureType` (`string`, optional) — `UNDEFINED`, `UNDEAD`, `ARTHROPOD`, `ILLAGER`, or `WATER`
+- `hasAI` (`boolean`, optional) — explicitly enable/disable AI; `false` cannot be combined with AI base, AI XML, or ranged settings. Existing breedable entities must keep AI enabled
+- `health`, `attackStrength`, `attackKnockback`, `movementSpeed`, `followRange` (optional) — combat/movement values validated against MCreator's canonical numeric annotations
+- `ranged` (`boolean`, optional) — enable/disable ranged attacks; supplying ranged settings without `ranged` infers ranged behavior, while `ranged=false` cannot be combined with those settings
+- `rangedAttackItem` (`string`, optional) — concrete projectile item as a datalist key, vanilla `minecraft:` ID, custom item/block-provider reference, or existing canonical key; required when `rangedItemType` is `Default item`, ignored for custom projectile elements, and tags/unknown/external IDs are rejected; generated default projectile entity IDs are preflighted against elements that provide the active generator's `entity` base type, so non-entity boat types in older generators do not cause false collisions
+- `rangedItemType` (`string`, optional) — `Default item` or an existing projectile element name; a custom projectile element does not require `rangedAttackItem`
+- `rangedAttackInterval` / `rangedAttackRadius` (optional) — ranged attack timing and distance within canonical numeric ranges
+- `aiTasksXml` (`string`, optional) — well-formed Blockly XML with exactly one top-level `aitasks_container`; every nested block type must be supported by the active generator so unsupported tasks are rejected instead of silently omitted. If omitted, MCreator's canonical default AI task XML is used
+
+**Result fields:** `created`, `elementName`, `elementType`, `mobModelName`, `mobModelTexture`, `modelWidth`, `modelHeight`, `hasAI`, `aiBase`, `mobBehaviourType`, `mobCreatureType`, combat/ranged values, `validationResults`
+
+**Verification:** **Test:** create `BridgeAiMob` with texture/model aliases, `Zombie` AI base, custom AI XML, undead creature type, combat stats, and `minecraft:arrow` ranged behavior; submit duplicate/missing-texture/unknown-model/malformed-XML/unmodifiable-base/missing-or-invalid-projectile inputs; probe projectile-registry collisions including generator-dependent boat/entity base types, default AI tasks on fixed bases, editor-overridden AI combinations, and built-in model hitboxes — **Result:** creation succeeded with canonical `Items.ARROW` normalization and persisted generated JSON; invalid inputs failed before mutation; Spider persisted 1.4x0.9 dimensions; regeneration and direct workspace Gradle builds passed; NeoForge 1.21.1 non-entity boats did not falsely collide while 26.3 entity-registering boats still did (`/tmp/pr42-runtime-final.log`, `/tmp/pr42-reviewfix-probes.log`, `/tmp/pr42-finalreview-probes.log`, `/tmp/pr42-boat-collision-probe.log`, `/tmp/pr42-special-collision-probe.log`, `/tmp/pr42-boatfix-workspace-build.log`)
+
+### `mcpext_update_ai_behavior`
+
+**Description:** Update AI, combat, texture/model, and ranged settings on an existing living entity through MCreator's canonical validation/generation pipeline. The update first round-trips the existing generated JSON, applies typed mutations, validates the final state, and stores/generates through the same canonical path as creation. Inputs that MCreator's editor would forcibly rewrite, such as custom AI bases on raiders or disabled AI on breedable mobs, are rejected before mutation. Locked-code elements are rejected because generated JSON cannot represent manual code edits; validation or generation failures restore the original definition and generated files.
+
+**Parameters:** `elementName` (`string`, required) plus the optional fields documented for `mcpext_create_ai_behavior`. Omitted fields keep their current values.
+
+**Result fields:** `updated`, `elementName`, `elementType`, canonical behavior values, `validationResults`, and optional `jsonValidationNotes`
+
+**Verification:** **Test:** update `BridgeAiMob` combat values, switch AI base to `(none)`, disable then re-enable ranged behavior through ranged settings, submit wrong-type/contradictory/out-of-range/malformed-XML inputs, try an unsupported AI block type, and lock/unlock the element around a locked-update attempt — **Result:** valid updates persisted canonically, ranged settings inferred `ranged=true`, unsupported/incorrect inputs left the definition unchanged, and locked-code updates were rejected without mutation (`/tmp/pr42-runtime-final.log`, `/tmp/pr42-edge-final.log`)
+
 ### `mcpext_add_gradle_dependency`
 
 **Description:** Add or update a Maven dependency line in the workspace `build.gradle` using validated Gradle configuration names and Maven coordinates. Existing dependencies with the same group/artifact in the same configuration are updated in place; exact repeats are idempotent. Commented-out dependencies and braces inside strings/comments are not treated as real dependency declarations, and `buildscript` dependencies blocks are not confused with project dependencies blocks. Project dependencies blocks are searched for an existing coordinate; same-line space and parenthesized single/double-quoted notation can be updated, inline blocks remain syntactically separated during insertion, and complex unsupported notation for the same configuration fails closed instead of creating a duplicate. The same Maven artifact may still be declared independently in different Gradle configurations.
@@ -1907,7 +1940,7 @@ No parameters.
 
 ### `createAIBehavior`
 
-**Description:** Create a LivingEntity element pre-configured with AI behavior
+**Description:** Legacy loose-endpoint helper that creates a LivingEntity element pre-configured with AI behavior. Prefer built-in `mcpext_create_ai_behavior` for canonical typed validation/generation in new automation; this legacy tool remains for compatibility and is not registered into built-in MCP.
 
 **Parameters:**
 - `elementName` (`string`, required) — New mob element name
@@ -1932,7 +1965,7 @@ No parameters.
 
 ### `addAIGoal`
 
-**Description:** Update an existing LivingEntity's AI base, combat stats, and ranged settings
+**Description:** Legacy loose-endpoint helper that updates an existing LivingEntity's AI base, combat stats, and ranged settings. Prefer built-in `mcpext_update_ai_behavior` for canonical typed validation/generation in new automation; this legacy tool remains for compatibility and is not registered into built-in MCP.
 
 **Parameters:**
 - `elementName` (`string`, required) — Existing mob element name

@@ -596,7 +596,7 @@ final class BridgeGuiCreation {
         return texture;
     }
 
-    private static String normalizeItemBlockReference(Workspace workspace, @Nullable String value, String field) {
+    static String normalizeItemBlockReference(Workspace workspace, @Nullable String value, String field) {
         if (value == null || value.isBlank())
             return "";
         String raw = value.trim();
@@ -607,7 +607,7 @@ final class BridgeGuiCreation {
             return raw;
         }
         if (raw.startsWith("EXTERNAL:"))
-            throw new IllegalArgumentException(field + " does not support external item references in GUI input slots: " + raw);
+            throw new IllegalArgumentException(field + " does not support external item references: " + raw);
         if (raw.startsWith("CUSTOM:"))
             return canonicalCustomReference(workspace, raw.substring("CUSTOM:".length()), field, raw);
         Map<String, DataListEntry> blocksitems = DataListLoader.loadDataMap("blocksitems");
@@ -636,7 +636,7 @@ final class BridgeGuiCreation {
             }
         }
         if (namespace != null && !"minecraft".equalsIgnoreCase(namespace))
-            throw new IllegalArgumentException(field + " does not support external item references in GUI input slots: " + raw);
+            throw new IllegalArgumentException(field + " does not support external item references: " + raw);
 
         String path = nameOnly;
         String upper = path.toUpperCase(Locale.ROOT).replace('.', '_');
