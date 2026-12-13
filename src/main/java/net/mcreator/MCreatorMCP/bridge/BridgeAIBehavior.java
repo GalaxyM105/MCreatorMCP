@@ -319,11 +319,11 @@ final class BridgeAIBehavior {
         if (texture.contains(":") || texture.contains("/") || texture.contains("\\"))
             throw new IllegalArgumentException("texture must be an entity texture name, not a path or external reference: " + texture);
         if (workspace.getFolderManager().getTextureFile(texture, TextureType.ENTITY).isFile())
-            return texture;
+            return texture + ".png";
         if (texture.toLowerCase(Locale.ROOT).endsWith(".png")) {
             String withoutExtension = texture.substring(0, texture.length() - 4);
             if (workspace.getFolderManager().getTextureFile(withoutExtension, TextureType.ENTITY).isFile())
-                return withoutExtension;
+                return withoutExtension + ".png";
         }
         File textureFile = workspace.getFolderManager().getTextureFile(texture, TextureType.ENTITY);
         throw new IllegalArgumentException("Entity texture not found: " + texture + " (" + textureFile.getAbsolutePath() + ")");
