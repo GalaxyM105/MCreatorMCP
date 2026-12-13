@@ -20,6 +20,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateParticleEffectTool;
 import net.mcreator.MCreatorMCP.bridge.CreateProcedureAndAttachTool;
 import net.mcreator.MCreatorMCP.bridge.CreateRecipeChainTool;
 import net.mcreator.MCreatorMCP.bridge.CreateSoundEventTool;
+import net.mcreator.MCreatorMCP.bridge.CreateTextureSetTool;
 import net.mcreator.MCreatorMCP.bridge.CreateWorkspaceTool;
 import net.mcreator.MCreatorMCP.bridge.DeleteElementsTool;
 import net.mcreator.MCreatorMCP.bridge.DeleteTagTool;
@@ -141,6 +142,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateInteractiveGuiTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateParticleEffectTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateSoundEventTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateTextureSetTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateAIBehaviorTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new UpdateAIBehaviorTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new GetEventProceduresTool(event.getMCreatorMcp().currentMCreator()));
