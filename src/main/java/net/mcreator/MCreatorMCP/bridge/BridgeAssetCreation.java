@@ -15,12 +15,15 @@ import net.mcreator.ui.MCreator;
 import net.mcreator.ui.validation.validators.RegistryNameValidator;
 import net.mcreator.ui.workspace.resources.TextureType;
 import net.mcreator.util.FilenameUtilsPatched;
+import net.mcreator.util.image.ImageUtils;
+import net.mcreator.util.image.TiledImageUtils;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
 import net.mcreator.workspace.elements.SoundElement;
 
 import javax.annotation.Nullable;
 import javax.imageio.ImageIO;
+import javax.swing.ImageIcon;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -246,15 +249,19 @@ final class BridgeAssetCreation {
             if (tileIndex == 0)
                 return Files.mismatch(source.toPath(), output.toPath()) == -1;
 
-            BufferedImage sourceImage = ImageIO.read(source);
             BufferedImage outputImage = ImageIO.read(output);
-            if (sourceImage == null || outputImage == null)
+            if (outputImage == null)
                 return false;
-            int tileSize = sourceImage.getWidth();
-            if (tileSize < 1 || sourceImage.getHeight() < tileIndex * tileSize)
+
+            ImageIcon original = new ImageIcon(source.getAbsolutePath());
+            int tileSize = original.getIconWidth();
+            if (tileSize < 1 || original.getIconHeight() < tileIndex * tileSize)
                 return false;
-            return samePixels(sourceImage.getSubimage(0, (tileIndex - 1) * tileSize, tileSize, tileSize), outputImage);
-        } catch (IOException | RuntimeException e) {
+            TiledImageUtils tiledImage = new TiledImageUtils(ImageUtils.toBufferedImage(original.getImage()), tileSize,
+                    tileSize);
+            BufferedImage expectedTile = ImageUtils.toBufferedImage(tiledImage.getIcon(1, tileIndex).getImage());
+            return samePixels(expectedTile, outputImage);
+        } catch (Exception e) {
             return false;
         }
     }
