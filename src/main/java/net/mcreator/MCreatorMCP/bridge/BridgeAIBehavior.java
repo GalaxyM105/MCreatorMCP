@@ -1,5 +1,6 @@
 package net.mcreator.MCreatorMCP.bridge;
 
+import net.mcreator.element.BaseType;
 import net.mcreator.element.ModElementType;
 import net.mcreator.element.parts.MItemBlock;
 import net.mcreator.element.parts.MobSpawnType;
@@ -330,7 +331,7 @@ final class BridgeAIBehavior {
         for (ModElement existing : workspace.getModElements()) {
             if (existing == entity.getModElement() || existing.getName().equals(entity.getModElement().getName()))
                 continue;
-            if (!isEntityRegisteringType(existing.getType()))
+            if (!isEntityRegisteringElement(existing))
                 continue;
 
             String existingRegistryName = existing.getRegistryName();
@@ -359,8 +360,12 @@ final class BridgeAIBehavior {
         }
     }
 
-    private static boolean isEntityRegisteringType(ModElementType<?> type) {
-        return type == ModElementType.LIVINGENTITY || type == ModElementType.PROJECTILE || type == ModElementType.SPECIALENTITY;
+    private static boolean isEntityRegisteringElement(ModElement element) {
+        try {
+            return element.getBaseTypesProvided().contains(BaseType.ENTITY);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private static boolean generatesDefaultProjectile(LivingEntity entity) {
