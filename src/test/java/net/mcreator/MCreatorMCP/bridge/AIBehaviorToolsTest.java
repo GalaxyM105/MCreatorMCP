@@ -1,5 +1,7 @@
 package net.mcreator.MCreatorMCP.bridge;
 
+import net.mcreator.element.types.LivingEntity;
+import net.mcreator.element.util.AnnotationUtils;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
@@ -26,6 +28,13 @@ class AIBehaviorToolsTest {
         assertTrue(tool.getDescription().contains("canonical validation/generation pipeline"));
         assertEquals(Boolean.FALSE, tool.getAnnotations().readOnlyHint());
         assertEquals(Boolean.FALSE, tool.getAnnotations().destructiveHint());
+    }
+
+    @Test
+    void defaultAITasksXmlIsRecognizedEvenWithDifferentWhitespace() {
+        String defaultXml = AnnotationUtils.getBlocklyXMLDefaultValue(LivingEntity.class, "aixml");
+        assertTrue(BridgeAIBehavior.isDefaultAITasksXml(defaultXml));
+        assertTrue(BridgeAIBehavior.isDefaultAITasksXml(defaultXml.replace("\n", "")));
     }
 
     @Test

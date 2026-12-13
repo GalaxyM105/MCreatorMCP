@@ -357,9 +357,35 @@ final class BridgeAIBehavior {
             List<?> unmodifiableAIBases = (List<?>) workspace.getGenerator().getGeneratorConfiguration()
                     .getDefinitionsProvider().getModElementDefinition(ModElementType.LIVINGENTITY)
                     .get("unmodifiable_ai_bases");
-            return unmodifiableAIBases != null && unmodifiableAIBases.contains(aiBase);
+            return unmodifiableAIBases != null && unmodifiableAIBases.contains(aiBase) && !isDefaultAITasksXml(aiXml);
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    static boolean isDefaultAITasksXml(String aiXml) {
+        String defaultXml = AnnotationUtils.getBlocklyXMLDefaultValue(LivingEntity.class, "aixml");
+        if (aiXml.equals(defaultXml))
+            return true;
+        try {
+            Document actual = BridgeDiagnostics.parseBlocklyXml(aiXml);
+            Document expected = BridgeDiagnostics.parseBlocklyXml(defaultXml);
+            removeWhitespaceText(actual);
+            removeWhitespaceText(expected);
+            return actual.getDocumentElement().isEqualNode(expected.getDocumentElement());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static void removeWhitespaceText(Node node) {
+        NodeList children = node.getChildNodes();
+        for (int i = children.getLength() - 1; i >= 0; i--) {
+            Node child = children.item(i);
+            if (child.getNodeType() == Node.TEXT_NODE && child.getTextContent().isBlank())
+                node.removeChild(child);
+            else
+                removeWhitespaceText(child);
         }
     }
 
