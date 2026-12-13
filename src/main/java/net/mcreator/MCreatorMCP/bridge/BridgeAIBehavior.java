@@ -454,8 +454,6 @@ final class BridgeAIBehavior {
             if (builtin.equalsIgnoreCase(model))
                 return builtin;
         }
-        if ("Zombie".equalsIgnoreCase(model))
-            return "Zombie";
         if (Model.getModelByParams(workspace, model, Model.Type.JAVA) != null)
             return model;
         throw new IllegalArgumentException("Unknown living entity model: " + modelInput
