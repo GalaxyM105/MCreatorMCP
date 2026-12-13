@@ -388,22 +388,28 @@ final class BridgeAIBehavior {
         try {
             Document actual = BridgeDiagnostics.parseBlocklyXml(aiXml);
             Document expected = BridgeDiagnostics.parseBlocklyXml(defaultXml);
-            removeWhitespaceText(actual);
-            removeWhitespaceText(expected);
+            removeNonSemanticXmlState(actual);
+            removeNonSemanticXmlState(expected);
             return actual.getDocumentElement().isEqualNode(expected.getDocumentElement());
         } catch (Exception e) {
             return false;
         }
     }
 
-    private static void removeWhitespaceText(Node node) {
+    private static void removeNonSemanticXmlState(Node node) {
+        if (node instanceof Element element) {
+            element.removeAttribute("id");
+            element.removeAttribute("x");
+            element.removeAttribute("y");
+            element.removeAttribute("deletable");
+        }
         NodeList children = node.getChildNodes();
         for (int i = children.getLength() - 1; i >= 0; i--) {
             Node child = children.item(i);
             if (child.getNodeType() == Node.TEXT_NODE && child.getTextContent().isBlank())
                 node.removeChild(child);
             else
-                removeWhitespaceText(child);
+                removeNonSemanticXmlState(child);
         }
     }
 

@@ -35,6 +35,7 @@ class AIBehaviorToolsTest {
         String defaultXml = AnnotationUtils.getBlocklyXMLDefaultValue(LivingEntity.class, "aixml");
         assertTrue(BridgeAIBehavior.isDefaultAITasksXml(defaultXml));
         assertTrue(BridgeAIBehavior.isDefaultAITasksXml(defaultXml.replace("\n", "")));
+        assertTrue(BridgeAIBehavior.isDefaultAITasksXml(defaultXml.replace("x=\"40\" y=\"40\"", "x=\"140\" y=\"90\" id=\"layout-only\"")));
     }
 
     @Test
