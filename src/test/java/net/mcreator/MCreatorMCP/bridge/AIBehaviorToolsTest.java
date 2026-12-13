@@ -38,6 +38,28 @@ class AIBehaviorToolsTest {
     }
 
     @Test
+    void editorForcedAiCombinationsAreRejectedBeforeMutation() {
+        LivingEntity raider = new LivingEntity(null);
+        raider.mobBehaviourType = "Raider";
+        raider.aiBase = "Zombie";
+        assertThrows(IllegalArgumentException.class, () -> BridgeAIBehavior.validateEditorInvariantCombinations(raider));
+
+        LivingEntity breedableWithoutAi = new LivingEntity(null);
+        breedableWithoutAi.mobBehaviourType = "Creature";
+        breedableWithoutAi.aiBase = "(none)";
+        breedableWithoutAi.breedable = true;
+        breedableWithoutAi.hasAI = false;
+        assertThrows(IllegalArgumentException.class, () -> BridgeAIBehavior.validateEditorInvariantCombinations(breedableWithoutAi));
+
+        LivingEntity breedable = new LivingEntity(null);
+        breedable.mobBehaviourType = "Creature";
+        breedable.aiBase = "(none)";
+        breedable.breedable = true;
+        breedable.hasAI = true;
+        assertDoesNotThrow(() -> BridgeAIBehavior.validateEditorInvariantCombinations(breedable));
+    }
+
+    @Test
     void contradictoryAiAndRangedInputsAreRejectedBeforeMutation() throws Exception {
         Method validate = BridgeAIBehavior.class.getDeclaredMethod("validateSpecCombinations", BridgeAIBehavior.Spec.class);
         validate.setAccessible(true);

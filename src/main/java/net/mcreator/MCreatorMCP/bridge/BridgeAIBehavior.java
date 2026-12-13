@@ -286,6 +286,7 @@ final class BridgeAIBehavior {
     private static void validatePostState(Workspace workspace, LivingEntity entity) {
         if (entity.mobModelTexture == null || entity.mobModelTexture.isBlank())
             throw new IllegalArgumentException("Living entity model texture is required");
+        validateEditorInvariantCombinations(entity);
         if (entity.hasAI) {
             if (entity.aixml == null || entity.aixml.isBlank())
                 throw new IllegalArgumentException("AI-enabled living entities require AI task Blockly XML");
@@ -301,6 +302,21 @@ final class BridgeAIBehavior {
                 throw new IllegalArgumentException("rangedAttackItem must be a concrete item, not a tag");
         }
         validateEntityRegistrationCollisions(workspace, entity);
+    }
+
+    static void validateEditorInvariantCombinations(LivingEntity entity) {
+        if ("Raider".equals(entity.mobBehaviourType)) {
+            if (!"(none)".equals(entity.aiBase))
+                throw new IllegalArgumentException("mobBehaviourType Raider requires aiBase '(none)'; MCreator does not support custom AI bases for raiders");
+            if (entity.breedable)
+                throw new IllegalArgumentException("mobBehaviourType Raider cannot be combined with breedable=true");
+        }
+        if (entity.breedable) {
+            if (!entity.hasAI)
+                throw new IllegalArgumentException("breedable living entities require hasAI=true; MCreator forces AI on for breedable mobs");
+            if (!"(none)".equals(entity.aiBase))
+                throw new IllegalArgumentException("breedable living entities require aiBase '(none)'; MCreator does not support custom AI bases for breedable mobs");
+        }
     }
 
     private static void validateEntityRegistrationCollisions(Workspace workspace, LivingEntity entity) {
