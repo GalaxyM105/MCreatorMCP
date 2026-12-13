@@ -103,6 +103,8 @@ def main():
         "mcpext_search_and_replace",
         "mcpext_create_hud_overlay",
         "mcpext_create_interactive_gui",
+        "mcpext_create_particle_effect",
+        "mcpext_create_sound_event",
         "mcpext_add_gradle_dependency",
         "mcpext_edit_access_transformer",
         "mcpext_edit_server_properties",
@@ -340,6 +342,28 @@ def main():
     input_slots_type = gui_properties.get("inputSlots", {}).get("type")
     if input_slots_type != "array" and not (isinstance(input_slots_type, list) and "array" in input_slots_type):
         failures.append("mcpext_create_interactive_gui does not expose typed inputSlots array")
+
+    particle_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_particle_effect"), {})
+    particle_input = particle_schema.get("inputSchema", {})
+    particle_required = particle_input.get("required", [])
+    particle_properties = particle_input.get("properties", {})
+    if "elementName" not in particle_required or "texture" not in particle_required:
+        failures.append("mcpext_create_particle_effect does not expose required elementName/texture")
+    for property_name in ("scaleProcedure", "rotationProvider", "renderType", "additionalExpiryCondition"):
+        if property_name not in particle_properties:
+            failures.append(f"mcpext_create_particle_effect does not expose typed {property_name} field")
+    if particle_schema.get("annotations", {}).get("destructiveHint") is not False:
+        failures.append("mcpext_create_particle_effect is not marked non-destructive")
+
+    sound_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_sound_event"), {})
+    sound_input = sound_schema.get("inputSchema", {})
+    sound_properties = sound_input.get("properties", {})
+    if "soundName" not in sound_input.get("required", []) or "audioFiles" not in sound_input.get("required", []):
+        failures.append("mcpext_create_sound_event does not expose required soundName/audioFiles")
+    if sound_properties.get("audioFiles", {}).get("type") != "array":
+        failures.append("mcpext_create_sound_event does not expose typed audioFiles array")
+    if sound_schema.get("annotations", {}).get("destructiveHint") is not False:
+        failures.append("mcpext_create_sound_event is not marked non-destructive")
 
     restore_schema = next((tool for tool in tools if tool.get("name") == "mcpext_restore_backup"), {})
     if restore_schema.get("annotations", {}).get("destructiveHint") is not True:

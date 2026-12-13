@@ -13,6 +13,8 @@ import net.mcreator.MCreatorMCP.bridge.GetLocalizationsTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBackupTool;
 import net.mcreator.MCreatorMCP.bridge.CreateHudOverlayTool;
 import net.mcreator.MCreatorMCP.bridge.CreateInteractiveGuiTool;
+import net.mcreator.MCreatorMCP.bridge.CreateParticleEffectTool;
+import net.mcreator.MCreatorMCP.bridge.CreateSoundEventTool;
 import net.mcreator.MCreatorMCP.bridge.CreateWorkspaceTool;
 import net.mcreator.MCreatorMCP.bridge.DeleteElementsTool;
 import net.mcreator.MCreatorMCP.bridge.DeleteTagTool;
@@ -129,6 +131,8 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new UpdateCreativeTabOrderTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateHudOverlayTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateInteractiveGuiTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateParticleEffectTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateSoundEventTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new AddGradleDependencyTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new EditAccessTransformerTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new EditServerPropertiesTool(event.getMCreatorMcp().currentMCreator()));
