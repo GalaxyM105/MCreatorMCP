@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 51 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle and generator switching, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, HUD/GUI creation, particle/sound asset creation, project/runtime configuration, and export packaging tools)
+- **Built-in MCP extension tools:** 59 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle and generator switching, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, HUD/GUI creation, particle/sound asset creation, AI/procedure helpers, recipe-chain orchestration, project/runtime configuration, and export packaging tools)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -45,7 +45,7 @@ These tools are registered into MCreator's built-in MCP server (default `http://
 **Parameters:**
 No parameters.
 
-**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 76 total tools, fifty-one extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
+**Verification:** **Test:** `scripts/test_builtin_mcp_bridge.py --require-workspace` with a workspace selected in MCreator's built-in MCP UI — **Result:** built-in MCP exposed 84 total tools, fifty-nine extension tools, no legacy duplicates, and the tool returned `workspaceSelected=true` with live workspace metadata
 
 ### `mcpext_validate_workspace`
 
@@ -459,6 +459,20 @@ No parameters.
 **Result fields:** same as `mcpext_update_event_procedure`
 
 **Verification:** **Test:** apply all batch concrete/control templates across compatible `CompatStone` events, overwrite an existing procedure with permission, verify overwrite protection, use a custom block reference, and build the workspace directly — **Result:** all batch template applications passed, `CUSTOM:CompatStone` normalized into a valid custom block reference, invalid overwrite/dependency/retval cases failed safely, generated Java used correct vanilla/custom mappings, and direct workspace Gradle builds passed for block and item events (`/tmp/pr43-template-probe1.log`, `/tmp/pr43-edge-final.log`, `/tmp/pr43-item-probe-final.log`, `/tmp/pr43-workspace-build-final.log`, `/tmp/pr43-item-workspace-build.log`)
+
+### `mcpext_create_recipe_chain`
+
+**Description:** Create an ordered chain of linked recipe elements through MCreator's canonical generated-JSON validation/generation pipeline. This is the typed built-in replacement for high-level recipe-chain automation rather than a duplicate of upstream single-element primitives: every step is prevalidated before mutation, every step after the first must consume the immediately preceding step output in at least one input slot, and creation is atomic. If canonical validation or generation fails for any later step, previously created chain recipe elements and generated recipe/advancement outputs are removed.
+
+**Parameters:**
+- `recipeName` (`string`, required) — CamelCase prefix used for generated `<prefix>Step<N>` element names unless a step supplies `elementName`
+- `recipes` (`array[object]`, required, maximum 64) — ordered recipe steps. Each step requires `recipeType` and `output`; optional typed fields include `elementName`, `inputs`, `craftingGrid`, `outputCount`, `shapeless`, `smithingTemplate`, `group`, `craftingBookCategory`, `cookingBookCategory`, `xpReward`, `cookingTime`, `unlockingItems`, `namespace`, and `registryName`
+
+**Step rules:** canonical recipe types are `Crafting`, `Smelting`, `Blasting`, `Smoking`, `Stone cutting`, `Campfire cooking`, `Smithing`, and `Brewing`, with beginner-friendly aliases normalized. Shapeless crafting uses 1–9 `inputs`; shaped crafting requires exactly nine row-major `craftingGrid` slots. Cooking and stone cutting use one input; smithing uses `[base, addition]` plus optional `smithingTemplate`; brewing uses `[input, reagent]`. References may be MCreator datalist keys, vanilla `minecraft:` IDs, exact `CUSTOM:` item/block references, or `TAG:namespace:path` where ingredients accept tags. Brewing input/output also accept valid `POTION:` references. Outputs must be concrete items/item-form blocks or brewing potions, never tags. Output counts are 1–99 only for crafting/stone cutting; cooking categories are `MISC`/`FOOD`/`BLOCKS`; crafting categories are `MISC`/`BUILDING`/`REDSTONE`/`EQUIPMENT`; XP is 0–256; cooking time is 0–1000000 ticks. Type-inapplicable fields are rejected rather than silently ignored.
+
+**Result fields:** `created`, `createdCount`, `chainLinked`, `atomicRollback`, and `createdRecipes[]` with `elementName`, `recipeType`, `resourceLocation`, normalized `inputs`/`output`, `outputCount`, and canonical `validationResults`
+
+**Verification:** **Test:** create an eight-step chain covering all recipe types including a vanilla tag input and brewing potion output, plus a shaped/custom `CompatStone` chain, then inspect canonical `.mod.json`, generated recipe/advancement JSON, and build the workspace — **Result:** all chains were generated with correct shaped/shapeless/cooking/stonecutting/smithing/brewing JSON and `GRADLE_USER_HOME=/home/ubuntu/.mcreator/gradle bash gradlew build` passed. Thirty-one negative probes rejected invalid recipe types, missing/external references, malformed or missing tags, tag outputs, invalid potions, bad counts/categories/numeric ranges, unlinked chains, type-inapplicable fields, malformed resource names, batch/internal collisions, empty references, and oversized chains without mutation. A concurrent resource-conflict probe failed step 2 after step 1 was created and the tool rolled back step 1 completely. In-world RCON unlocked all nine non-brewing generated recipes for `Dev`; the brewing step is not recipe-book unlockable in this runtime, but its generated brewing JSON was packaged and the test report had `recipeParseErrors=0`. The final 1920x1080/60 fps GPU video ran 308.567 seconds and showed the client joined in-world with `CompatStone` (`/tmp/pr44-positive-call.json`, `/tmp/pr44-shaped-custom-call.json`, `/tmp/pr44-negative-probes.json`, `/tmp/pr44-race-rollback-probe.json`, `/tmp/pr44-workspace-build.log`, `/tmp/pr44-verify-inworld2.json`, `/home/ubuntu/MCreatorWorkspaces/mcreator20263_compat/run/logs/evidence/pr44_recipe_chain_final2_5min.mp4`)
 
 ### `mcpext_add_gradle_dependency`
 

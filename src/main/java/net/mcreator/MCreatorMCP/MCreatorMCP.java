@@ -18,6 +18,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateHudOverlayTool;
 import net.mcreator.MCreatorMCP.bridge.CreateInteractiveGuiTool;
 import net.mcreator.MCreatorMCP.bridge.CreateParticleEffectTool;
 import net.mcreator.MCreatorMCP.bridge.CreateProcedureAndAttachTool;
+import net.mcreator.MCreatorMCP.bridge.CreateRecipeChainTool;
 import net.mcreator.MCreatorMCP.bridge.CreateSoundEventTool;
 import net.mcreator.MCreatorMCP.bridge.CreateWorkspaceTool;
 import net.mcreator.MCreatorMCP.bridge.DeleteElementsTool;
@@ -147,6 +148,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateProcedureAndAttachTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ListProcedureTemplatesTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ApplyProcedureTemplateTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateRecipeChainTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new AddGradleDependencyTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new EditAccessTransformerTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new EditServerPropertiesTool(event.getMCreatorMcp().currentMCreator()));
