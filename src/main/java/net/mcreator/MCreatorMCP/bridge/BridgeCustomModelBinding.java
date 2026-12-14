@@ -343,15 +343,31 @@ final class BridgeCustomModelBinding {
                 throw new IllegalArgumentException("JAVA model is incompatible with the current generator");
             }
         }
-        boolean hasLayerLocation = classSource.getField("LAYER_LOCATION") != null;
+        org.jboss.forge.roaster.model.Field<JavaClassSource> layerLocation = classSource.getField("LAYER_LOCATION");
+        boolean hasLayerLocation = layerLocation != null && layerLocation.isPublic() && layerLocation.isStatic()
+                && isNamedType(layerLocation.getType(), "ModelLayerLocation",
+                        "net.minecraft.client.model.geom.ModelLayerLocation");
         boolean hasBodyLayer = classSource.getMethods().stream()
-                .anyMatch(method -> "createBodyLayer".equals(method.getName()) && method.isStatic());
-        if (!hasLayerLocation || !hasBodyLayer)
+                .anyMatch(method -> !method.isConstructor() && "createBodyLayer".equals(method.getName())
+                        && method.isPublic() && method.isStatic() && method.getParameters().isEmpty()
+                        && isNamedType(method.getReturnType(), "LayerDefinition",
+                                "net.minecraft.client.model.geom.builders.LayerDefinition"));
+        boolean hasModelPartConstructor = classSource.getMethods().stream()
+                .anyMatch(method -> method.isConstructor() && method.isPublic() && method.getParameters().size() == 1
+                        && isNamedType(method.getParameters().get(0).getType(), "ModelPart",
+                                "net.minecraft.client.model.geom.ModelPart"));
+        if (!hasLayerLocation || !hasBodyLayer || !hasModelPartConstructor)
             throw new IllegalArgumentException(
-                    "JAVA model must define LAYER_LOCATION and static createBodyLayer for block/item rendering");
+                    "JAVA model must define public static ModelLayerLocation LAYER_LOCATION, public static LayerDefinition createBodyLayer(), and a public ModelPart constructor for block/item rendering");
         if (code.contains("software.bernie.geckolib.animation.model.AnimatedEntityModel")
                 && !mcreator.getWorkspaceSettings().getMCreatorDependencies().contains("geckolib"))
             throw new IllegalArgumentException("JAVA model requires the geckolib mod API dependency");
         return model;
+    }
+
+    private static boolean isNamedType(org.jboss.forge.roaster.model.Type<?> type, String simpleName,
+            String qualifiedName) {
+        return type != null && (simpleName.equals(type.getSimpleName()) || simpleName.equals(type.getName())
+                || qualifiedName.equals(type.getQualifiedName()) || qualifiedName.equals(type.getName()));
     }
 }
