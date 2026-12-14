@@ -17,6 +17,7 @@ import net.mcreator.workspace.resources.TexturedModel;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -94,7 +95,7 @@ final class BridgeJsonModel {
         String modelResourceName = modelName + ":default";
         List<java.nio.file.Path> directoriesCreatedByCopy = missingDirectoriesUpTo(
                 copiedModelFile.getParentFile().toPath(), mcreator.getGenerator().getResourceRoot().toPath());
-        boolean modelsDirMissing = !modelsDir.isDirectory();
+        boolean modelsDirMissing = !Files.exists(modelsDir.toPath(), LinkOption.NOFOLLOW_LINKS);
 
         boolean importAttempted = false;
         try {
@@ -391,10 +392,12 @@ final class BridgeJsonModel {
 
     private static java.nio.file.Path nearestExistingParent(java.nio.file.Path path) {
         java.nio.file.Path current = path.getParent();
-        while (current != null && !Files.exists(current))
+        while (current != null && !Files.exists(current, LinkOption.NOFOLLOW_LINKS))
             current = current.getParent();
         if (current == null)
             throw new IllegalArgumentException("The generated custom model folder does not have an existing parent");
+        if (!Files.isDirectory(current))
+            throw new IllegalArgumentException("A model output path segment is not a directory: " + current);
         return current;
     }
 
