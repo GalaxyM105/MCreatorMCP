@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
 final class BridgeCustomModelBinding {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
-    private static final Pattern RESOURCE_MODEL_NAME = Pattern.compile("[a-z0-9][a-z0-9_.-]*");
+    private static final Pattern RESOURCE_MODEL_NAME = Pattern.compile("[a-z0-9_][a-z0-9_.-]*");
     private static final Pattern TEXTURE_MAPPING_NAME = Pattern.compile("[a-z0-9_]+");
 
     private BridgeCustomModelBinding() {

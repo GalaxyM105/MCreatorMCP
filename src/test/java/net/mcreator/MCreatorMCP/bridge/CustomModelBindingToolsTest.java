@@ -22,6 +22,7 @@ class CustomModelBindingToolsTest {
         assertEquals("shrine_core", BridgeCustomModelBinding.normalizeResourceModelName("shrine_core", "json"));
         assertEquals("shrine_core", BridgeCustomModelBinding.normalizeResourceModelName("shrine_core.json", "json"));
         assertEquals("shrine_obj", BridgeCustomModelBinding.normalizeResourceModelName("shrine_obj.obj", "obj"));
+        assertEquals("_lantern", BridgeCustomModelBinding.normalizeResourceModelName("_lantern", "json"));
 
         assertThrows(IllegalArgumentException.class,
                 () -> BridgeCustomModelBinding.normalizeResourceModelName("nested/model", "json"));
