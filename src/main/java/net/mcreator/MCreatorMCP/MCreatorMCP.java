@@ -16,6 +16,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateAIBehaviorTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBackupTool;
 import net.mcreator.MCreatorMCP.bridge.CreateHudOverlayTool;
 import net.mcreator.MCreatorMCP.bridge.CreateInteractiveGuiTool;
+import net.mcreator.MCreatorMCP.bridge.CreateJsonModelTool;
 import net.mcreator.MCreatorMCP.bridge.CreateParticleEffectTool;
 import net.mcreator.MCreatorMCP.bridge.CreateProcedureAndAttachTool;
 import net.mcreator.MCreatorMCP.bridge.CreateRecipeChainTool;
@@ -143,6 +144,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateParticleEffectTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateSoundEventTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateTextureSetTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateJsonModelTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateAIBehaviorTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new UpdateAIBehaviorTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new GetEventProceduresTool(event.getMCreatorMcp().currentMCreator()));
