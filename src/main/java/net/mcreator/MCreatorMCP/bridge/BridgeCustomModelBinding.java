@@ -299,8 +299,9 @@ final class BridgeCustomModelBinding {
         Model model = requireModel(mcreator, modelName, Model.Type.JAVA,
                 "JAVA model not found in a generator-compatible models folder: " + modelName);
         String code = Files.readString(model.getFile().toPath());
+        JavaClassSource classSource;
         try {
-            JavaClassSource classSource = (JavaClassSource) Roaster.parse(code);
+            classSource = (JavaClassSource) Roaster.parse(code);
             if (!modelName.equals(classSource.getName()))
                 throw new IllegalArgumentException("JAVA model class name does not match modelName: " + classSource.getName());
         } catch (IllegalArgumentException e) {
@@ -316,9 +317,12 @@ final class BridgeCustomModelBinding {
                 throw new IllegalArgumentException("JAVA model is incompatible with the current generator");
             }
         }
-        if (!code.contains("LAYER_LOCATION") || !code.contains("createBodyLayer"))
+        boolean hasLayerLocation = classSource.getField("LAYER_LOCATION") != null;
+        boolean hasBodyLayer = classSource.getMethods().stream()
+                .anyMatch(method -> "createBodyLayer".equals(method.getName()) && method.isStatic());
+        if (!hasLayerLocation || !hasBodyLayer)
             throw new IllegalArgumentException(
-                    "JAVA model must define LAYER_LOCATION and createBodyLayer for block/item rendering");
+                    "JAVA model must define LAYER_LOCATION and static createBodyLayer for block/item rendering");
         if (code.contains("software.bernie.geckolib.animation.model.AnimatedEntityModel")
                 && !mcreator.getWorkspaceSettings().getMCreatorDependencies().contains("geckolib"))
             throw new IllegalArgumentException("JAVA model requires the geckolib mod API dependency");
