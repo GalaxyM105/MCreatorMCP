@@ -76,6 +76,10 @@ final class BridgeJsonModel {
                     "Generated custom model output already exists for " + modelName + "; remove the stale generated file or regenerate the workspace");
         if (!mcreator.getGeneratorStats().hasBaseCoverage("model_json"))
             throw new IllegalArgumentException("JSON models are not supported by the current generator");
+        if (!Files.isWritable(modelsDir.toPath()))
+            throw new IllegalArgumentException("The workspace models folder is not writable");
+        if (!Files.isWritable(nearestExistingParent(copiedModelFile.toPath())))
+            throw new IllegalArgumentException("The generated custom model folder is not writable");
 
         LinkedHashMap<String, TextureHolder> textureHolders = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : textures.entrySet())
@@ -370,6 +374,15 @@ final class BridgeJsonModel {
         if (element.isCodeLocked())
             throw new IllegalArgumentException(
                     "Element code is locked; unlock the code before binding a generated JSON model");
+    }
+
+    private static java.nio.file.Path nearestExistingParent(java.nio.file.Path path) {
+        java.nio.file.Path current = path.getParent();
+        while (current != null && !Files.exists(current))
+            current = current.getParent();
+        if (current == null)
+            throw new IllegalArgumentException("The generated custom model folder does not have an existing parent");
+        return current;
     }
 
     private static File copiedJsonModelFile(MCreator mcreator, String modelName) {
