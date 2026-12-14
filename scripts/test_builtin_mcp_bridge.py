@@ -107,6 +107,7 @@ def main():
         "mcpext_create_sound_event",
         "mcpext_create_texture_set",
         "mcpext_create_json_model",
+        "mcpext_bind_custom_model",
         "mcpext_create_ai_behavior",
         "mcpext_update_ai_behavior",
         "mcpext_get_event_procedures",

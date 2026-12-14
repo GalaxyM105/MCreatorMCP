@@ -377,9 +377,9 @@ final class BridgeJsonModel {
             node.add(value);
     }
 
-    private static void validateBindTarget(ModElement element) {
+    static void validateBindTarget(ModElement element) {
         if (element.getType() != ModElementType.BLOCK && element.getType() != ModElementType.ITEM)
-            throw new IllegalArgumentException("bindElementName must reference a Block or Item element");
+            throw new IllegalArgumentException("target element must reference a Block or Item element");
         if (element.getType() == ModElementType.BLOCK
                 && element.getGeneratableElement() instanceof net.mcreator.element.types.Block block
                 && block.blockBase != null && !block.blockBase.isBlank() && !"FlowerPot".equals(block.blockBase))
@@ -387,7 +387,7 @@ final class BridgeJsonModel {
                     "Block base " + block.blockBase + " uses generator-owned models; bind a default basic block or FlowerPot instead");
         if (element.isCodeLocked())
             throw new IllegalArgumentException(
-                    "Element code is locked; unlock the code before binding a generated JSON model");
+                    "Element code is locked; unlock the code before binding a custom model");
     }
 
     private static java.nio.file.Path nearestExistingParent(java.nio.file.Path path) {
