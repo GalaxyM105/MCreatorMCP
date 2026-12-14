@@ -32,6 +32,8 @@ class JsonModelToolsTest {
 
         assertThrows(IllegalArgumentException.class, () -> BridgeJsonModel.normalizeModelName("nested/model"));
         assertThrows(IllegalArgumentException.class, () -> BridgeJsonModel.normalizeModelName("UpperCase"));
+        assertThrows(IllegalArgumentException.class, () -> BridgeJsonModel.normalizeModelName("shrine.geo"));
+        assertThrows(IllegalArgumentException.class, () -> BridgeJsonModel.normalizeModelName("shrine.geo.json"));
         assertThrows(IllegalArgumentException.class, () -> BridgeJsonModel.normalizeTextureName("block/gem"));
     }
 

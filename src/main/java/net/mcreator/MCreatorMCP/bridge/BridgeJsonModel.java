@@ -166,6 +166,8 @@ final class BridgeJsonModel {
         if (name.isEmpty() || name.length() > 128 || !MODEL_NAME.matcher(name).matches())
             throw new IllegalArgumentException(
                     "name must be a lowercase flat JSON model resource name without '/' or .json");
+        if (name.endsWith(".geo"))
+            throw new IllegalArgumentException("name must not end with .geo because MCreator treats .geo.json files as Bedrock models");
         return name;
     }
 
