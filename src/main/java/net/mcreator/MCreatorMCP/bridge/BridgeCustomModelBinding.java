@@ -46,7 +46,7 @@ final class BridgeCustomModelBinding {
         String modelType = normalizeModelType(input.modelType);
         boolean javaModel = "java".equals(modelType);
         String modelName = javaModel ? normalizeJavaModelName(input.modelName)
-                : normalizeResourceModelName(input.modelName, modelType);
+                : resolveResourceModelName(mcreator, input.modelName, modelType);
         String textureMapping = normalizeTextureMapping(input.textureMapping, javaModel);
         String coverageKey = "model_" + modelType;
         if (!mcreator.getGeneratorStats().hasBaseCoverage(coverageKey))
@@ -118,6 +118,16 @@ final class BridgeCustomModelBinding {
         if ("json".equals(modelType) && name.endsWith(".geo"))
             throw new IllegalArgumentException("modelName must not end with .geo because MCreator treats .geo.json files as Bedrock models");
         return name;
+    }
+
+    private static String resolveResourceModelName(MCreator mcreator, String rawName, String modelType) {
+        String normalized = normalizeResourceModelName(rawName, modelType);
+        String trimmed = rawName == null ? "" : rawName.trim();
+        String suffix = "." + modelType;
+        if (trimmed.endsWith(suffix) && RESOURCE_MODEL_NAME.matcher(trimmed).matches()
+                && new File(mcreator.getFolderManager().getModelsDir(), trimmed + suffix).isFile())
+            return trimmed;
+        return normalized;
     }
 
     static String normalizeJavaModelName(String rawName) {
