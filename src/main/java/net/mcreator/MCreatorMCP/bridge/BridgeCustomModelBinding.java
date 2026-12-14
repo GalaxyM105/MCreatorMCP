@@ -316,6 +316,9 @@ final class BridgeCustomModelBinding {
                 throw new IllegalArgumentException("JAVA model is incompatible with the current generator");
             }
         }
+        if (!code.contains("LAYER_LOCATION") || !code.contains("createBodyLayer"))
+            throw new IllegalArgumentException(
+                    "JAVA model must define LAYER_LOCATION and createBodyLayer for block/item rendering");
         if (code.contains("software.bernie.geckolib.animation.model.AnimatedEntityModel")
                 && !mcreator.getWorkspaceSettings().getMCreatorDependencies().contains("geckolib"))
             throw new IllegalArgumentException("JAVA model requires the geckolib mod API dependency");
