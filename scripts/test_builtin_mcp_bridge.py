@@ -105,6 +105,7 @@ def main():
         "mcpext_create_interactive_gui",
         "mcpext_create_particle_effect",
         "mcpext_create_sound_event",
+        "mcpext_create_texture_set",
         "mcpext_create_ai_behavior",
         "mcpext_update_ai_behavior",
         "mcpext_get_event_procedures",
@@ -372,6 +373,20 @@ def main():
         failures.append("mcpext_create_sound_event does not expose typed audioFiles array")
     if sound_schema.get("annotations", {}).get("destructiveHint") is not False:
         failures.append("mcpext_create_sound_event is not marked non-destructive")
+
+    texture_set_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_texture_set"), {})
+    texture_set_input = texture_set_schema.get("inputSchema", {})
+    if texture_set_input.get("required", []) != ["textures"]:
+        failures.append("mcpext_create_texture_set does not expose required textures array")
+    texture_items = texture_set_input.get("properties", {}).get("textures", {}).get("items", {})
+    texture_properties = texture_items.get("properties", {})
+    for property_name in ("name", "type", "sourcePath", "pngBase64", "width", "height", "animated", "frameTime", "frames", "interpolate"):
+        if property_name not in texture_properties:
+            failures.append(f"mcpext_create_texture_set does not expose typed {property_name} texture field")
+    if sorted(texture_items.get("required", [])) != ["name", "type"]:
+        failures.append("mcpext_create_texture_set entries do not require name/type")
+    if texture_set_schema.get("annotations", {}).get("destructiveHint") is not False:
+        failures.append("mcpext_create_texture_set is not marked non-destructive")
 
     create_ai_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_ai_behavior"), {})
     create_ai_input = create_ai_schema.get("inputSchema", {})

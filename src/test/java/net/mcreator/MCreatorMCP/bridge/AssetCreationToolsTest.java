@@ -52,6 +52,74 @@ class AssetCreationToolsTest {
                 () -> BridgeAssetCreation.validateSoundResourceName("a".repeat(65)));
     }
 
+    @Test
+    void createTextureSetExposesTypedNonDestructiveMetadata() {
+        CreateTextureSetTool tool = new CreateTextureSetTool(() -> null);
+
+        assertEquals("mcpext_create_texture_set", tool.getName());
+        assertTrue(tool.getDescription().contains("canonical texture folders"));
+        assertEquals(Boolean.FALSE, tool.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, tool.getAnnotations().destructiveHint());
+    }
+
+    @Test
+    void textureNameValidationRejectsTraversalAndAcceptsPngSuffix() throws Exception {
+        Method validateName = BridgeTextureSet.class.getDeclaredMethod("validateTextureName", String.class, int.class);
+        validateName.setAccessible(true);
+
+        assertEquals("test_texture", validateName.invoke(null, "test_texture.png", 0));
+        assertThrows(java.lang.reflect.InvocationTargetException.class,
+                () -> validateName.invoke(null, "../outside", 0));
+        assertThrows(java.lang.reflect.InvocationTargetException.class,
+                () -> validateName.invoke(null, "nested/texture", 0));
+        assertThrows(java.lang.reflect.InvocationTargetException.class,
+                () -> validateName.invoke(null, "nested/", 0));
+        assertThrows(java.lang.reflect.InvocationTargetException.class,
+                () -> validateName.invoke(null, "Uppercase", 0));
+    }
+
+
+    @Test
+    void textureRollbackDoesNotDeletePreExistingFiles() throws Exception {
+        java.nio.file.Path textureRoot = tempDir.resolve("textures");
+        java.nio.file.Files.createDirectories(textureRoot);
+        java.nio.file.Path conflictingFile = textureRoot.resolve("block");
+        java.nio.file.Files.writeString(conflictingFile, "pre-existing");
+
+        Method cleanup = BridgeTextureSet.class.getDeclaredMethod("removeEmptyDirectoriesUpTo", java.nio.file.Path.class,
+                java.nio.file.Path.class, Exception.class);
+        cleanup.setAccessible(true);
+        cleanup.invoke(null, conflictingFile, textureRoot, new Exception("probe"));
+
+        assertTrue(java.nio.file.Files.isRegularFile(conflictingFile));
+        assertEquals("pre-existing", java.nio.file.Files.readString(conflictingFile));
+    }
+
+    @Test
+    void animationMetadataUsesCanonicalVanillaShape() throws Exception {
+        Method animationJson = BridgeTextureSet.class.getDeclaredMethod("animationJson", int.class,
+                java.util.List.class, Boolean.class);
+        animationJson.setAccessible(true);
+
+        String json = (String) animationJson.invoke(null, 3, java.util.List.of(0, 2, 1), true);
+        assertTrue(json.contains("\"frametime\": 3"));
+        assertTrue(json.contains("\"interpolate\": true"));
+        assertTrue(json.contains("\"frames\": [0, 2, 1]"));
+    }
+
+    @Test
+    void animationFrameValidationRejectsMissingFrames() throws Exception {
+        Method validateFrames = BridgeTextureSet.class.getDeclaredMethod("validateFrames", java.util.List.class,
+                int.class, int.class);
+        validateFrames.setAccessible(true);
+
+        assertEquals(java.util.List.of(0, 1), validateFrames.invoke(null, java.util.List.of(0, 1), 2, 0));
+        assertThrows(java.lang.reflect.InvocationTargetException.class,
+                () -> validateFrames.invoke(null, java.util.List.of(0, 2), 2, 0));
+        assertThrows(java.lang.reflect.InvocationTargetException.class,
+                () -> validateFrames.invoke(null, java.util.List.of(), 2, 0));
+    }
+
     @TempDir
     Path tempDir;
 

@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 59 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle and generator switching, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, HUD/GUI creation, particle/sound asset creation, AI/procedure helpers, recipe-chain orchestration, project/runtime configuration, and export packaging tools)
+- **Built-in MCP extension tools:** 60 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle and generator switching, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, HUD/GUI creation, particle/sound asset creation, atomic texture-set creation, AI/procedure helpers, recipe-chain orchestration, project/runtime configuration, and export packaging tools)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -364,6 +364,25 @@ No parameters.
 **Result fields:** `created`, `soundName`, `files`, `category`, `subtitle`, `localizationKey`, `copiedFiles`
 
 **Verification:** **Test:** register generated Vorbis `.ogg` files as `bridge_tone` and `ambient/door`, inspect copied files/result metadata, submit duplicate/uppercase-sound-name/invalid-category/missing-audio inputs, attempt colliding `ambient.door` registration, recreate `preserved_tone` without a subtitle after seeding `Keep me`, create `cleared_tone` with an explicit empty subtitle after seeding `Clear me`, and regenerate the workspace — **Result:** valid sounds copied to the canonical sounds folder, category canonicalized to `master`, localization keys were canonical, invalid inputs failed before mutation or file copying where applicable, `collision_two.ogg` was not copied, `subtitles.preserved_tone` remained `Keep me`, `subtitles.cleared_tone` became empty, and regeneration succeeded (`/tmp/pr41-runtime-probe.log`). In a Bedrock addon workspace, both `ambient.door` and `ambient_door` were accepted and regenerated as distinct JSON sound keys because no Java sound registry is emitted (`/tmp/pr41-bedrock-sound-verification.log`)
+
+### `mcpext_create_texture_set`
+
+**Description:** Create a batch of workspace textures atomically using MCreator's canonical texture folders and image handling. This is the typed built-in replacement for the loose legacy texture-set helper rather than a duplicate of upstream's single-texture primitive. Every entry is validated, decoded, resized, collision-checked, and encoded before any file is written. If any write fails, all files created by the batch are removed in reverse order and newly created empty parent directories are cleaned up. Existing `.png` or `.png.mcmeta` outputs are never overwritten.
+
+**Parameters:**
+- `textures` (`array`, required) — 1 to 64 texture definitions. Each entry requires:
+  - `name` (`string`) — lowercase texture resource name without `/`, using letters, digits, `_`, `.`, or `-`; nested paths are rejected because MCreator's canonical texture lists scan only direct children of each texture-type folder. A single trailing `.png` suffix is accepted and removed
+  - `type` (`string`) — `block`, `item`, `entity`, `effect`, `particle`, `screen`, or `other`, case-insensitive. `armor` is rejected because canonical armor textures use separate layer files; generator-unsupported types are rejected
+  - exactly one of `sourcePath` (`string`) or `pngBase64` (`string`) — existing PNG file, base64 PNG bytes, or PNG data URI; input must have the PNG signature, decode successfully, and be at most 16 MiB
+  - `width` / `height` (`integer`, optional) — output dimensions from 1 to 4096 pixels and at most 16,777,216 pixels per texture; the whole batch is also capped at 16,777,216 output pixels. Missing dimensions preserve the source dimensions; resizing uses MCreator's canonical `ImageUtils.resize` path
+  - `animated` (`boolean`, optional) — write a canonical `.png.mcmeta` beside the PNG. Animated outputs must be vertical strips whose height is an exact multiple of their width and contain at least two frames
+  - `frameTime` (`integer`, optional) — 1 to 10000 game ticks, default 1; valid only with `animated=true`
+  - `frames` (`array[integer]`, optional) — explicit zero-based frame order with 1 to 256 entries, each within the strip frame count; valid only with `animated=true`
+  - `interpolate` (`boolean`, optional) — vanilla animation interpolation flag; valid only with `animated=true`
+
+**Result fields:** `created`, `createdCount`, `atomicRollback`, and `textures[]` entries containing canonical `name`, `type`, absolute `textureFile`, output `width`/`height`, `animated`, PNG `sha256`, and for animated entries `mcmetaFile`, `frameCount`, `frameTime`, optional `frames`, and optional `interpolate`
+
+**Verification:** **Test:** create static item, animated block, and flat screen textures through built-in MCP; inspect generated PNG dimensions, canonical `.mcmeta` JSON, SHA-256 metadata, canonical type IDs, and generated JAR packaging; submit invalid names/types/source combinations/dimensions/animation metadata/collision inputs including nested names; force a second-file write failure after an earlier file was written — **Result:** positive batch creation succeeded, response type IDs were canonical (`item`, `block`, `screen`), the built JAR packaged both PNG and `.mcmeta`, all 27 final validation probes failed before mutation, normalized `.png`-suffix output collisions were rejected, and the forced write failure removed the earlier texture without filesystem drift (`/home/ubuntu/devin-evidence/texture-set/texture-probes-reviewfix.log`, `/home/ubuntu/devin-evidence/texture-set/texture-probes-reviewfix.json`, `/home/ubuntu/devin-evidence/texture-set/canonical-generated-inspection-reviewfix.json`, `/home/ubuntu/devin-evidence/texture-set/workspace-build-reviewfix.log`)
 
 ### `mcpext_create_ai_behavior`
 
