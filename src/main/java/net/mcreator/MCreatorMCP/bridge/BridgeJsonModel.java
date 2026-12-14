@@ -94,6 +94,7 @@ final class BridgeJsonModel {
         String modelResourceName = modelName + ":default";
         List<java.nio.file.Path> directoriesCreatedByCopy = missingDirectoriesUpTo(
                 copiedModelFile.getParentFile().toPath(), mcreator.getGenerator().getResourceRoot().toPath());
+        boolean modelsDirMissing = !modelsDir.isDirectory();
 
         boolean importAttempted = false;
         try {
@@ -151,6 +152,8 @@ final class BridgeJsonModel {
                     Files.deleteIfExists(copiedModelFile.toPath());
                     for (java.nio.file.Path directory : directoriesCreatedByCopy)
                         Files.deleteIfExists(directory);
+                    if (modelsDirMissing)
+                        Files.deleteIfExists(modelsDir.toPath());
                     mcreator.getWorkspace().getModelManager().invalidateCache(modelFile);
                 } catch (Exception rollbackFailure) {
                     e.addSuppressed(rollbackFailure);
