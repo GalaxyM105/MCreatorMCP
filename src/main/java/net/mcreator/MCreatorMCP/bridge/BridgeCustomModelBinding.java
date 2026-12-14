@@ -265,6 +265,8 @@ final class BridgeCustomModelBinding {
         JsonNode root = OBJECT_MAPPER.readTree(modelFile);
         Set<String> references = new HashSet<>();
         collectTextureReferences(root, references);
+        if (!root.path("elements").isArray() || root.path("elements").isEmpty())
+            validateInheritedParentTextureCoverage(root.path("parent").asText(""), mapping, mappingName, blockTarget);
         for (String key : references) {
             if ("particle".equals(key) || (blockTarget && "all".equals(key)))
                 continue;
@@ -272,6 +274,26 @@ final class BridgeCustomModelBinding {
                 throw new IllegalArgumentException("JSON model texture variable '" + key
                         + "' is not assigned in texture mapping '" + mappingName + "'");
         }
+    }
+
+    private static void validateInheritedParentTextureCoverage(String parent, TexturedModel.TextureMapping mapping,
+            String mappingName, boolean blockTarget) {
+        String path = parent.contains(":") ? parent.substring(parent.indexOf(':') + 1) : parent;
+        if (path.endsWith("generated"))
+            requireInheritedTextureKey(path, "layer0", mapping, mappingName);
+        if (path.endsWith("cube_all") && !blockTarget)
+            requireInheritedTextureKey(path, "all", mapping, mappingName);
+        if (path.endsWith("/cube") || path.equals("cube")) {
+            for (String key : List.of("down", "up", "north", "south", "east", "west"))
+                requireInheritedTextureKey(path, key, mapping, mappingName);
+        }
+    }
+
+    private static void requireInheritedTextureKey(String parentPath, String key, TexturedModel.TextureMapping mapping,
+            String mappingName) {
+        if (!mapping.getTextureMap().containsKey(key))
+            throw new IllegalArgumentException("JSON model parent '" + parentPath + "' requires texture variable '" + key
+                    + "' to be assigned in texture mapping '" + mappingName + "'");
     }
 
     private static void collectTextureReferences(JsonNode node, Set<String> references) {
