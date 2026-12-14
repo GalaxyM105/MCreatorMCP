@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class BridgeCustomModelBinding {
@@ -28,6 +29,9 @@ final class BridgeCustomModelBinding {
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
     private static final Pattern RESOURCE_MODEL_NAME = Pattern.compile("[a-z0-9_][a-z0-9_.-]*");
     private static final Pattern TEXTURE_MAPPING_NAME = Pattern.compile("[a-z0-9_]+");
+    private static final Pattern OBJ_VERTEX = Pattern.compile("v\\s+.+");
+    private static final Pattern OBJ_FACE = Pattern.compile("f\\s+.+");
+    private static final Pattern OBJ_MATERIAL = Pattern.compile("usemtl\\s+(.+)");
 
     private BridgeCustomModelBinding() {
     }
@@ -247,9 +251,9 @@ final class BridgeCustomModelBinding {
         int faces = 0;
         for (String line : Files.readAllLines(objFile.toPath())) {
             String trimmed = line.trim();
-            if (trimmed.startsWith("v "))
+            if (OBJ_VERTEX.matcher(trimmed).matches())
                 vertices++;
-            else if (trimmed.startsWith("f "))
+            else if (OBJ_FACE.matcher(trimmed).matches())
                 faces++;
         }
         if (vertices == 0 || faces == 0)
@@ -280,9 +284,9 @@ final class BridgeCustomModelBinding {
     private static void validateObjMaterialCoverage(File objFile, TexturedModel.TextureMapping mapping, String mappingName) throws Exception {
         Set<String> materials = new HashSet<>();
         for (String line : Files.readAllLines(objFile.toPath())) {
-            String trimmed = line.trim();
-            if (trimmed.startsWith("usemtl ")) {
-                String material = trimmed.substring("usemtl ".length()).trim();
+            Matcher materialMatcher = OBJ_MATERIAL.matcher(line.trim());
+            if (materialMatcher.matches()) {
+                String material = materialMatcher.group(1).trim();
                 if (!material.isEmpty())
                     materials.add(material);
             }
