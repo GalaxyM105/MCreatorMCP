@@ -76,7 +76,7 @@ final class BridgeJsonModel {
                     "Generated custom model output already exists for " + modelName + "; remove the stale generated file or regenerate the workspace");
         if (!mcreator.getGeneratorStats().hasBaseCoverage("model_json"))
             throw new IllegalArgumentException("JSON models are not supported by the current generator");
-        if (!Files.isWritable(modelsDir.toPath()))
+        if (!Files.isWritable(nearestExistingParent(modelFile.toPath())))
             throw new IllegalArgumentException("The workspace models folder is not writable");
         if (!Files.isWritable(nearestExistingParent(copiedModelFile.toPath())))
             throw new IllegalArgumentException("The generated custom model folder is not writable");
