@@ -56,6 +56,9 @@ final class BridgeJsonModel {
         if (input.bindElementName != null && !input.bindElementName.isBlank()) {
             bindTarget = BridgeElementLifecycle.requireElement(mcreator, input.bindElementName.trim());
             validateBindTarget(bindTarget);
+            if (bindTarget.getType() == ModElementType.ITEM && textures.containsKey("particle"))
+                throw new IllegalArgumentException(
+                        "texture key 'particle' is reserved by generated item model wrappers and cannot be overridden when binding an item");
         }
 
         String modelJson = generateModelJson(parent, textures.keySet(), input.elements);
