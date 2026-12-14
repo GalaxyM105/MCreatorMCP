@@ -286,8 +286,15 @@ final class BridgeCustomModelBinding {
         }
     }
 
+    static boolean isVanillaModelParent(String parent) {
+        int separator = parent.indexOf(':');
+        return separator < 0 || "minecraft".equals(parent.substring(0, separator));
+    }
+
     private static void validateInheritedParentTextureCoverage(String parent, TexturedModel.TextureMapping mapping,
             String mappingName, boolean blockTarget) {
+        if (!isVanillaModelParent(parent))
+            return;
         String path = parent.contains(":") ? parent.substring(parent.indexOf(':') + 1) : parent;
         if ("item/generated".equals(path) || "builtin/generated".equals(path))
             requireInheritedTextureKey(path, "layer0", mapping, mappingName);
