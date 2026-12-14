@@ -15,7 +15,7 @@ public class BindCustomModelTool extends MCreatorMcpTool<BindCustomModelTool.Arg
     public static class Args {
         @SchemaDescription("Existing Block or Item mod element to bind to the model. The element must be unlocked; generator-owned block bases that ignore custom render types are rejected")
         public String elementName;
-        @SchemaDescription("Existing canonical model name in the workspace models folder. JSON/OBJ names are lowercase flat resource names without '/' or their file extension; JAVA names are canonical imported Java model class names without .java")
+        @SchemaDescription("Existing canonical model name in the workspace models folder. JSON/OBJ names are lowercase flat resource names without '/' and may omit or include the matching file extension; JAVA names are canonical imported Java model class names and may omit or include .java")
         public String modelName;
         @SchemaDescription("Model type: json, obj, or java. Defaults to json")
         @Nullable public String modelType;
