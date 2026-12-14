@@ -49,6 +49,7 @@ class CustomModelBindingToolsTest {
     void onlyVanillaParentsUseBuiltinInheritedTextureContracts() {
         assertTrue(BridgeCustomModelBinding.isVanillaModelParent("block/cube"));
         assertTrue(BridgeCustomModelBinding.isVanillaModelParent("minecraft:block/cube"));
+        assertTrue(BridgeCustomModelBinding.isVanillaModelParent(":block/cube"));
         assertFalse(BridgeCustomModelBinding.isVanillaModelParent("examplemod:block/cube"));
         assertFalse(BridgeCustomModelBinding.isVanillaModelParent("compat20263:custom/cube"));
     }

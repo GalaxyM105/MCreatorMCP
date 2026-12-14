@@ -288,7 +288,7 @@ final class BridgeCustomModelBinding {
 
     static boolean isVanillaModelParent(String parent) {
         int separator = parent.indexOf(':');
-        return separator < 0 || "minecraft".equals(parent.substring(0, separator));
+        return separator <= 0 || "minecraft".equals(parent.substring(0, separator));
     }
 
     private static void validateInheritedParentTextureCoverage(String parent, TexturedModel.TextureMapping mapping,
