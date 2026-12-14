@@ -279,11 +279,11 @@ final class BridgeCustomModelBinding {
     private static void validateInheritedParentTextureCoverage(String parent, TexturedModel.TextureMapping mapping,
             String mappingName, boolean blockTarget) {
         String path = parent.contains(":") ? parent.substring(parent.indexOf(':') + 1) : parent;
-        if (path.endsWith("generated"))
+        if ("item/generated".equals(path) || "builtin/generated".equals(path))
             requireInheritedTextureKey(path, "layer0", mapping, mappingName);
-        if (path.endsWith("cube_all") && !blockTarget)
+        if ("block/cube_all".equals(path) && !blockTarget)
             requireInheritedTextureKey(path, "all", mapping, mappingName);
-        if (path.endsWith("/cube") || path.equals("cube")) {
+        if ("block/cube".equals(path)) {
             for (String key : List.of("down", "up", "north", "south", "east", "west"))
                 requireInheritedTextureKey(path, key, mapping, mappingName);
         }
