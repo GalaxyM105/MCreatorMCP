@@ -241,8 +241,8 @@ final class BridgeAnimation {
             result.put("walking", snapshot.walking());
             result.put("amplitude", snapshot.amplitude());
         }
-        result.put("conditionSource", snapshot.conditionProcedure() != null ? "procedure"
-                : snapshot.syncedDataCondition() != null ? "syncedData" : "none");
+        result.put("conditionSource", snapshot.syncedDataCondition() != null ? "syncedData"
+                : snapshot.conditionProcedure() != null ? "procedure" : "none");
         if (snapshot.conditionProcedure() != null)
             result.put("conditionProcedure", snapshot.conditionProcedure());
         if (snapshot.syncedDataCondition() != null)
