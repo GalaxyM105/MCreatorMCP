@@ -285,7 +285,21 @@ final class BridgeStructure {
             if (!entry.getName().startsWith("CUSTOM:") && entry.getName().equals(candidate))
                 return candidate;
         }
+        String reverseMapped = reverseMapVanillaBiome(workspace, candidate);
+        if (reverseMapped != null)
+            return reverseMapped;
         throw new IllegalArgumentException(field + " biome not found or unsupported in the active generator: " + raw);
+    }
+
+    private static @Nullable String reverseMapVanillaBiome(Workspace workspace, String candidate) {
+        Map<?, ?> biomeMappings = workspace.getGenerator().getMappings().getMapping("biomes");
+        if (biomeMappings == null)
+            return null;
+        for (DataListEntry entry : ElementUtil.loadAllBiomes(workspace)) {
+            if (!entry.getName().startsWith("CUSTOM:") && candidate.equals(biomeMappings.get(entry.getName())))
+                return entry.getName();
+        }
+        return null;
     }
 
     private static @Nullable ModElement findBiomeElement(Workspace workspace, String name) {
