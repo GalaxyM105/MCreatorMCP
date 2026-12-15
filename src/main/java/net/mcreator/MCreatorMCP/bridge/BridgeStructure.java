@@ -259,6 +259,7 @@ final class BridgeStructure {
                 throw new IllegalArgumentException(field + " references missing custom biome element: " + raw);
             return "CUSTOM:" + biome.getName();
         }
+        boolean explicitVanillaNamespace = false;
         int separator = candidate.indexOf(':');
         if (separator >= 0) {
             String namespace = candidate.substring(0, separator);
@@ -271,12 +272,15 @@ final class BridgeStructure {
             }
             if (!"minecraft".equalsIgnoreCase(namespace))
                 throw new IllegalArgumentException(field + " does not support external biome references: " + raw);
+            explicitVanillaNamespace = true;
             candidate = path;
         }
 
-        ModElement customBiome = findBiomeElement(workspace, candidate);
-        if (customBiome != null)
-            return "CUSTOM:" + customBiome.getName();
+        if (!explicitVanillaNamespace) {
+            ModElement customBiome = findBiomeElement(workspace, candidate);
+            if (customBiome != null)
+                return "CUSTOM:" + customBiome.getName();
+        }
         for (DataListEntry entry : ElementUtil.loadAllBiomes(workspace)) {
             if (!entry.getName().startsWith("CUSTOM:") && entry.getName().equals(candidate))
                 return candidate;
