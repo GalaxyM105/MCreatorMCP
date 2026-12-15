@@ -126,11 +126,17 @@ final class BridgeAnimation {
                         if (livingEntity.animations == null)
                             livingEntity.animations = new ArrayList<>();
                         net.mcreator.element.types.LivingEntity.AnimationEntry existing = null;
+                        int matchingEntries = 0;
                         for (net.mcreator.element.types.LivingEntity.AnimationEntry candidate : livingEntity.animations) {
-                            if (hasAnimationReference(candidate.animation, animationReference))
+                            if (hasAnimationReference(candidate.animation, animationReference)) {
                                 existing = candidate;
+                                matchingEntries++;
+                            }
                         }
                         if (updateExisting) {
+                            if (matchingEntries > 1)
+                                throw new IllegalArgumentException("Element binds animation " + animationReference
+                                        + " multiple times; updateExisting is ambiguous");
                             if (existing == null)
                                 throw new IllegalArgumentException("Element does not bind animation " + animationReference
                                         + "; cannot update it");
@@ -154,11 +160,17 @@ final class BridgeAnimation {
                         if (block.animations == null)
                             block.animations = new ArrayList<>();
                         net.mcreator.element.types.Block.AnimationEntry existing = null;
+                        int matchingEntries = 0;
                         for (net.mcreator.element.types.Block.AnimationEntry candidate : block.animations) {
-                            if (hasAnimationReference(candidate.animation, animationReference))
+                            if (hasAnimationReference(candidate.animation, animationReference)) {
                                 existing = candidate;
+                                matchingEntries++;
+                            }
                         }
                         if (updateExisting) {
+                            if (matchingEntries > 1)
+                                throw new IllegalArgumentException("Element binds animation " + animationReference
+                                        + " multiple times; updateExisting is ambiguous");
                             if (existing == null)
                                 throw new IllegalArgumentException("Element does not bind animation " + animationReference
                                         + "; cannot update it");
@@ -180,11 +192,17 @@ final class BridgeAnimation {
                         if (item.animations == null)
                             item.animations = new ArrayList<>();
                         net.mcreator.element.types.Item.AnimationEntry existing = null;
+                        int matchingEntries = 0;
                         for (net.mcreator.element.types.Item.AnimationEntry candidate : item.animations) {
-                            if (hasAnimationReference(candidate.animation, animationReference))
+                            if (hasAnimationReference(candidate.animation, animationReference)) {
                                 existing = candidate;
+                                matchingEntries++;
+                            }
                         }
                         if (updateExisting) {
+                            if (matchingEntries > 1)
+                                throw new IllegalArgumentException("Element binds animation " + animationReference
+                                        + " multiple times; updateExisting is ambiguous");
                             if (existing == null)
                                 throw new IllegalArgumentException("Element does not bind animation " + animationReference
                                         + "; cannot update it");
