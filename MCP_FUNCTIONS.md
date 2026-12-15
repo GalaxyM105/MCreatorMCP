@@ -452,7 +452,7 @@ No parameters.
 - `elementName` (`string`, required) — CamelCase name for the new biome element
 - `displayName` (`string`, optional) — human-readable biome name; defaults to a readable form of `elementName`
 - `groundBlock` / `undergroundBlock` / `underwaterBlock` (`string`, optional) — concrete block references using `Blocks.*` datalist keys, vanilla `minecraft:` IDs, or block-providing custom elements; tags, items, air, missing customs, and external namespaces are rejected. Defaults are grass/dirt, and omitted underwater blocks follow canonical behavior
-- `skyColor`, `fogColor`, `grassColor`, `foliageColor`, `dryFoliageColor`, `waterColor`, `waterFogColor` (`string`, optional) — `#RRGGBB`, `#AARRGGBB`, `0xRRGGBB`, or integer RGB values
+- `skyColor`, `fogColor`, `grassColor`, `foliageColor`, `dryFoliageColor`, `waterColor`, `waterFogColor` (`string`, optional) — `#RRGGBB`, `#AARRGGBB` with ignored alpha, `0xRRGGBB`, or integer RGB values
 - `rainingPossibility` (`number`, optional) — rain/downfall probability 0-1, default 0.5
 - `temperature` (`number`, optional) — biome temperature -1 to 2, default 0.5
 - `spawnBiome` / `spawnInCaves` / `spawnBiomeNether` (`boolean`, optional) — overworld surface, cave, and Nether generation toggles; defaults true/false/false

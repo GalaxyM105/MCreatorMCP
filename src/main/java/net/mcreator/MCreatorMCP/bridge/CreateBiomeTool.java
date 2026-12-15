@@ -25,19 +25,19 @@ public class CreateBiomeTool extends MCreatorMcpTool<CreateBiomeTool.Args> {
         @SchemaDescription("Optional underwater block; defaults to undergroundBlock when omitted")
         @Nullable public String underwaterBlock;
 
-        @SchemaDescription("Optional sky color as #RRGGBB, #AARRGGBB, 0xRRGGBB, or integer RGB")
+        @SchemaDescription("Optional sky color as #RRGGBB, #AARRGGBB with ignored alpha, 0xRRGGBB, or integer RGB")
         @Nullable public String skyColor;
-        @SchemaDescription("Optional fog color as #RRGGBB, #AARRGGBB, 0xRRGGBB, or integer RGB")
+        @SchemaDescription("Optional fog color as #RRGGBB, #AARRGGBB with ignored alpha, 0xRRGGBB, or integer RGB")
         @Nullable public String fogColor;
-        @SchemaDescription("Optional grass color as #RRGGBB, #AARRGGBB, 0xRRGGBB, or integer RGB")
+        @SchemaDescription("Optional grass color as #RRGGBB, #AARRGGBB with ignored alpha, 0xRRGGBB, or integer RGB")
         @Nullable public String grassColor;
-        @SchemaDescription("Optional foliage color as #RRGGBB, #AARRGGBB, 0xRRGGBB, or integer RGB")
+        @SchemaDescription("Optional foliage color as #RRGGBB, #AARRGGBB with ignored alpha, 0xRRGGBB, or integer RGB")
         @Nullable public String foliageColor;
-        @SchemaDescription("Optional dry foliage color as #RRGGBB, #AARRGGBB, 0xRRGGBB, or integer RGB")
+        @SchemaDescription("Optional dry foliage color as #RRGGBB, #AARRGGBB with ignored alpha, 0xRRGGBB, or integer RGB")
         @Nullable public String dryFoliageColor;
-        @SchemaDescription("Optional water color as #RRGGBB, #AARRGGBB, 0xRRGGBB, or integer RGB")
+        @SchemaDescription("Optional water color as #RRGGBB, #AARRGGBB with ignored alpha, 0xRRGGBB, or integer RGB")
         @Nullable public String waterColor;
-        @SchemaDescription("Optional water fog color as #RRGGBB, #AARRGGBB, 0xRRGGBB, or integer RGB")
+        @SchemaDescription("Optional water fog color as #RRGGBB, #AARRGGBB with ignored alpha, 0xRRGGBB, or integer RGB")
         @Nullable public String waterFogColor;
 
         @SchemaDescription("Rain/downfall probability from 0 to 1. Defaults to 0.5")

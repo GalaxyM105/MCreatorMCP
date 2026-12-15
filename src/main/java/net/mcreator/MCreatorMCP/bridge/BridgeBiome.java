@@ -532,6 +532,10 @@ final class BridgeBiome {
         return value;
     }
 
+    private static Color opaqueBiomeColor(int bits) {
+        return new Color(bits & 0xffffff);
+    }
+
     private static Color parseColorOrNull(@Nullable String raw, String field) {
         if (raw == null || raw.isBlank())
             return null;
@@ -539,15 +543,15 @@ final class BridgeBiome {
         try {
             if (value.startsWith("#")) {
                 if (value.length() == 7)
-                    return new Color(Integer.parseInt(value.substring(1), 16));
+                    return opaqueBiomeColor(Integer.parseInt(value.substring(1), 16));
                 if (value.length() == 9)
-                    return new Color((int) Long.parseLong(value.substring(1), 16), true);
+                    return opaqueBiomeColor((int) Long.parseLong(value.substring(1), 16));
             } else if (value.startsWith("0x")) {
                 String hex = value.substring(2);
-                return hex.length() <= 6 ? new Color(Integer.parseInt(hex, 16))
-                        : new Color((int) Long.parseLong(hex, 16), true);
+                return hex.length() <= 6 ? opaqueBiomeColor(Integer.parseInt(hex, 16))
+                        : opaqueBiomeColor((int) Long.parseLong(hex, 16));
             } else {
-                return new Color(Integer.parseInt(value), false);
+                return opaqueBiomeColor(Integer.parseInt(value));
             }
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("Invalid " + field + ": " + raw);
