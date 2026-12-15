@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 final class BridgeAnimation {
 
@@ -102,22 +103,21 @@ final class BridgeAnimation {
                 animationName);
         String subanimation = normalizeSubanimation(input.subanimation, animationName, resource.getSubanimations());
         String animationReference = "CUSTOM:" + animationName + "." + subanimation;
-        double speed = validateSpeed(input.speed);
-        boolean walking = input.walking != null && input.walking;
-        double amplitude = validateAmplitude(input.amplitude);
+        boolean updateExisting = Boolean.TRUE.equals(input.updateExisting);
 
         boolean livingEntityTarget = target.getType() == ModElementType.LIVINGENTITY;
         if (!livingEntityTarget && Boolean.TRUE.equals(input.walking))
             throw new IllegalArgumentException("walking is only valid for LivingEntity animation targets");
         if (!livingEntityTarget && input.amplitude != null)
             throw new IllegalArgumentException("amplitude is only valid for LivingEntity animation targets");
-        if (livingEntityTarget && !walking && input.amplitude != null && amplitude != 1.0)
-            throw new IllegalArgumentException("amplitude is only meaningful when walking=true");
+        if (!updateExisting && Boolean.TRUE.equals(input.clearCondition))
+            throw new IllegalArgumentException("clearCondition is only meaningful when updateExisting=true");
 
         GeneratableElement current = target.getGeneratableElement();
         if (current == null)
             throw new IllegalArgumentException("Element has no generatable data: " + target.getName());
         validateAnimatableTarget(mcreator, target, current);
+        AnimationConditionSelection condition = validateConditionSelection(mcreator.getWorkspace(), target, current, input);
 
         BridgeElementLifecycle.GEResult validationResult = BridgeElementLifecycle.updateExistingElement(mcreator, target,
                 element -> {
@@ -125,69 +125,286 @@ final class BridgeAnimation {
                     if (element instanceof net.mcreator.element.types.LivingEntity livingEntity) {
                         if (livingEntity.animations == null)
                             livingEntity.animations = new ArrayList<>();
-                        for (net.mcreator.element.types.LivingEntity.AnimationEntry existing : livingEntity.animations) {
-                            if (hasAnimationReference(existing.animation, animationReference))
-                                throw new IllegalArgumentException(
-                                        "Element already binds animation " + animationReference);
+                        net.mcreator.element.types.LivingEntity.AnimationEntry existing = null;
+                        int matchingEntries = 0;
+                        for (net.mcreator.element.types.LivingEntity.AnimationEntry candidate : livingEntity.animations) {
+                            if (hasAnimationReference(candidate.animation, animationReference)) {
+                                existing = candidate;
+                                matchingEntries++;
+                            }
                         }
-                        net.mcreator.element.types.LivingEntity.AnimationEntry entry =
-                                new net.mcreator.element.types.LivingEntity.AnimationEntry();
-                        entry.animation = new net.mcreator.element.parts.Animation(mcreator.getWorkspace(),
-                                animationReference);
-                        entry.speed = speed;
-                        entry.walking = walking;
-                        entry.amplitude = amplitude;
-                        livingEntity.animations.add(entry);
+                        if (updateExisting) {
+                            if (matchingEntries > 1)
+                                throw new IllegalArgumentException("Element binds animation " + animationReference
+                                        + " multiple times; updateExisting is ambiguous");
+                            if (existing == null)
+                                throw new IllegalArgumentException("Element does not bind animation " + animationReference
+                                        + "; cannot update it");
+                            updateLivingAnimationEntry(existing, input, condition);
+                        } else {
+                            if (existing != null)
+                                throw new IllegalArgumentException("Element already binds animation " + animationReference);
+                            net.mcreator.element.types.LivingEntity.AnimationEntry entry =
+                                    new net.mcreator.element.types.LivingEntity.AnimationEntry();
+                            entry.animation = new net.mcreator.element.parts.Animation(mcreator.getWorkspace(),
+                                    animationReference);
+                            entry.speed = validateSpeed(input.speed);
+                            entry.walking = input.walking != null && input.walking;
+                            entry.amplitude = validateAmplitude(input.amplitude);
+                            if (!entry.walking && input.amplitude != null && entry.amplitude != 1.0)
+                                throw new IllegalArgumentException("amplitude is only meaningful when walking=true");
+                            applyCondition(entry, condition);
+                            livingEntity.animations.add(entry);
+                        }
                     } else if (element instanceof net.mcreator.element.types.Block block) {
                         if (block.animations == null)
                             block.animations = new ArrayList<>();
-                        for (net.mcreator.element.types.Block.AnimationEntry existing : block.animations) {
-                            if (hasAnimationReference(existing.animation, animationReference))
-                                throw new IllegalArgumentException(
-                                        "Element already binds animation " + animationReference);
+                        net.mcreator.element.types.Block.AnimationEntry existing = null;
+                        int matchingEntries = 0;
+                        for (net.mcreator.element.types.Block.AnimationEntry candidate : block.animations) {
+                            if (hasAnimationReference(candidate.animation, animationReference)) {
+                                existing = candidate;
+                                matchingEntries++;
+                            }
                         }
-                        net.mcreator.element.types.Block.AnimationEntry entry =
-                                new net.mcreator.element.types.Block.AnimationEntry();
-                        entry.animation = new net.mcreator.element.parts.Animation(mcreator.getWorkspace(),
-                                animationReference);
-                        entry.speed = speed;
-                        block.animations.add(entry);
+                        if (updateExisting) {
+                            if (matchingEntries > 1)
+                                throw new IllegalArgumentException("Element binds animation " + animationReference
+                                        + " multiple times; updateExisting is ambiguous");
+                            if (existing == null)
+                                throw new IllegalArgumentException("Element does not bind animation " + animationReference
+                                        + "; cannot update it");
+                            if (input.speed != null)
+                                existing.speed = validateSpeed(input.speed);
+                            applyCondition(existing, condition);
+                        } else {
+                            if (existing != null)
+                                throw new IllegalArgumentException("Element already binds animation " + animationReference);
+                            net.mcreator.element.types.Block.AnimationEntry entry =
+                                    new net.mcreator.element.types.Block.AnimationEntry();
+                            entry.animation = new net.mcreator.element.parts.Animation(mcreator.getWorkspace(),
+                                    animationReference);
+                            entry.speed = validateSpeed(input.speed);
+                            applyCondition(entry, condition);
+                            block.animations.add(entry);
+                        }
                     } else if (element instanceof net.mcreator.element.types.Item item) {
                         if (item.animations == null)
                             item.animations = new ArrayList<>();
-                        for (net.mcreator.element.types.Item.AnimationEntry existing : item.animations) {
-                            if (hasAnimationReference(existing.animation, animationReference))
-                                throw new IllegalArgumentException(
-                                        "Element already binds animation " + animationReference);
+                        net.mcreator.element.types.Item.AnimationEntry existing = null;
+                        int matchingEntries = 0;
+                        for (net.mcreator.element.types.Item.AnimationEntry candidate : item.animations) {
+                            if (hasAnimationReference(candidate.animation, animationReference)) {
+                                existing = candidate;
+                                matchingEntries++;
+                            }
                         }
-                        net.mcreator.element.types.Item.AnimationEntry entry =
-                                new net.mcreator.element.types.Item.AnimationEntry();
-                        entry.animation = new net.mcreator.element.parts.Animation(mcreator.getWorkspace(),
-                                animationReference);
-                        entry.speed = speed;
-                        item.animations.add(entry);
+                        if (updateExisting) {
+                            if (matchingEntries > 1)
+                                throw new IllegalArgumentException("Element binds animation " + animationReference
+                                        + " multiple times; updateExisting is ambiguous");
+                            if (existing == null)
+                                throw new IllegalArgumentException("Element does not bind animation " + animationReference
+                                        + "; cannot update it");
+                            if (input.speed != null)
+                                existing.speed = validateSpeed(input.speed);
+                            applyCondition(existing, condition);
+                        } else {
+                            if (existing != null)
+                                throw new IllegalArgumentException("Element already binds animation " + animationReference);
+                            net.mcreator.element.types.Item.AnimationEntry entry =
+                                    new net.mcreator.element.types.Item.AnimationEntry();
+                            entry.animation = new net.mcreator.element.parts.Animation(mcreator.getWorkspace(),
+                                    animationReference);
+                            entry.speed = validateSpeed(input.speed);
+                            applyCondition(entry, condition);
+                            item.animations.add(entry);
+                        }
                     } else {
                         throw new IllegalArgumentException("elementName must reference a LivingEntity, Block, or Item element");
                     }
                 }, null);
 
         int entryCount = animationEntryCount(validationResult.generatableElement());
+        AnimationEntrySnapshot snapshot = animationEntrySnapshot(validationResult.generatableElement(), animationReference);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("bound", true);
+        result.put("updatedExisting", updateExisting);
         result.put("elementName", target.getName());
         result.put("elementType", target.getType().getRegistryName());
         result.put("animationName", animationName);
         result.put("subanimation", subanimation);
         result.put("animationReference", animationReference);
         result.put("animationPath", resource.getFile().getAbsolutePath());
-        result.put("speed", speed);
+        result.put("speed", snapshot.speed());
         if (livingEntityTarget) {
-            result.put("walking", walking);
-            result.put("amplitude", amplitude);
+            result.put("walking", snapshot.walking());
+            result.put("amplitude", snapshot.amplitude());
         }
+        result.put("conditionSource", snapshot.syncedDataCondition() != null ? "syncedData"
+                : snapshot.conditionProcedure() != null ? "procedure" : "none");
+        if (snapshot.conditionProcedure() != null)
+            result.put("conditionProcedure", snapshot.conditionProcedure());
+        if (snapshot.syncedDataCondition() != null)
+            result.put("syncedDataCondition", snapshot.syncedDataCondition());
+        if (condition.procedureName() != null) {
+            result.put("conditionProcedureReturnType", condition.returnType());
+            result.put("conditionProcedureDependencies", condition.dependencies());
+            if (!condition.warnings().isEmpty())
+                result.put("conditionProcedureWarnings", condition.warnings());
+        }
+        if (condition.clear())
+            result.put("clearedCondition", true);
         result.put("animationEntryCount", entryCount);
         result.put("validationResults", BridgeElementLifecycle.validationSummary(validationResult.validationResults()));
         return result;
+    }
+
+    private static void updateLivingAnimationEntry(
+            net.mcreator.element.types.LivingEntity.AnimationEntry entry, BindAnimationTool.Args input,
+            AnimationConditionSelection condition) {
+        if (input.speed != null)
+            entry.speed = validateSpeed(input.speed);
+        if (input.walking != null)
+            entry.walking = input.walking;
+        if (input.amplitude != null) {
+            if (!entry.walking)
+                throw new IllegalArgumentException("amplitude is only meaningful when walking=true");
+            entry.amplitude = validateAmplitude(input.amplitude);
+        }
+        applyCondition(entry, condition);
+    }
+
+    private static void applyCondition(net.mcreator.element.types.LivingEntity.AnimationEntry entry,
+            AnimationConditionSelection condition) {
+        if (condition.clear()) {
+            entry.condition = null;
+            entry.syncedDataCondition = null;
+        } else if (condition.procedureName() != null) {
+            entry.condition = new net.mcreator.element.parts.procedure.Procedure(condition.procedureName());
+            entry.syncedDataCondition = null;
+        } else if (condition.syncedDataCondition() != null) {
+            entry.condition = null;
+            entry.syncedDataCondition = condition.syncedDataCondition();
+        }
+    }
+
+    private static void applyCondition(net.mcreator.element.types.Block.AnimationEntry entry,
+            AnimationConditionSelection condition) {
+        if (condition.clear()) {
+            entry.condition = null;
+        } else if (condition.procedureName() != null) {
+            entry.condition = new net.mcreator.element.parts.procedure.Procedure(condition.procedureName());
+        }
+    }
+
+    private static void applyCondition(net.mcreator.element.types.Item.AnimationEntry entry,
+            AnimationConditionSelection condition) {
+        if (condition.clear()) {
+            entry.condition = null;
+        } else if (condition.procedureName() != null) {
+            entry.condition = new net.mcreator.element.parts.procedure.Procedure(condition.procedureName());
+        }
+    }
+
+    private static AnimationConditionSelection validateConditionSelection(Workspace workspace, ModElement target,
+            GeneratableElement current, BindAnimationTool.Args input) {
+        String procedureInput = input.conditionProcedure;
+        String syncedInput = input.syncedDataCondition;
+        if (procedureInput != null && procedureInput.isBlank())
+            throw new IllegalArgumentException("conditionProcedure must not be blank");
+        if (syncedInput != null && syncedInput.isBlank())
+            throw new IllegalArgumentException("syncedDataCondition must not be blank");
+        boolean clear = Boolean.TRUE.equals(input.clearCondition);
+        boolean hasProcedure = procedureInput != null;
+        boolean hasSyncedData = syncedInput != null;
+        if (hasProcedure && hasSyncedData)
+            throw new IllegalArgumentException("conditionProcedure and syncedDataCondition are mutually exclusive");
+        if (clear && (hasProcedure || hasSyncedData))
+            throw new IllegalArgumentException("clearCondition cannot be combined with a new animation condition");
+
+        String syncedDataCondition = null;
+        if (hasSyncedData) {
+            if (!(current instanceof net.mcreator.element.types.LivingEntity livingEntity))
+                throw new IllegalArgumentException("syncedDataCondition is only valid for LivingEntity animation targets");
+            syncedDataCondition = syncedInput.trim();
+            validateSyncedDataCondition(livingEntity, syncedDataCondition);
+        }
+
+        if (!hasProcedure)
+            return new AnimationConditionSelection(null, syncedDataCondition, clear, null, List.of(), List.of());
+
+        String procedureName = procedureInput.trim();
+        if (procedureName.startsWith("CUSTOM:"))
+            procedureName = procedureName.substring("CUSTOM:".length());
+        ModElement procedureElement = workspace.getModElementByName(procedureName);
+        if (procedureElement == null)
+            throw new IllegalArgumentException("Animation condition procedure not found: " + procedureName);
+        BridgeProcedureAutomation.ProcedureAnalysis analysis = BridgeProcedureAutomation.analyzeExistingProcedure(workspace,
+                procedureElement);
+        if (!"logic".equals(analysis.returnType()))
+            throw new IllegalArgumentException("Animation condition procedure " + procedureName + " must return logic, but returns "
+                    + analysis.returnType());
+        validateConditionDependencies(target, procedureName, analysis.dependencies());
+        return new AnimationConditionSelection(procedureName, null, false, analysis.returnType(), analysis.dependencies(),
+                analysis.warnings());
+    }
+
+    private static void validateSyncedDataCondition(net.mcreator.element.types.LivingEntity livingEntity, String name) {
+        if (livingEntity.entityDataEntries != null) {
+            for (net.mcreator.ui.minecraft.states.PropertyDataWithValue<?> entry : livingEntity.entityDataEntries) {
+                if (entry != null && entry.property() instanceof net.mcreator.ui.minecraft.states.PropertyData.LogicType
+                        && name.equals(entry.property().getName()))
+                    return;
+            }
+        }
+        throw new IllegalArgumentException("syncedDataCondition must reference an existing boolean entity data property; not found: "
+                + name);
+    }
+
+    private static void validateConditionDependencies(ModElement target, String procedureName, List<String> dependencies) {
+        Set<String> allowed;
+        String targetKind;
+        if (target.getType() == ModElementType.LIVINGENTITY) {
+            allowed = Set.of("x:number", "y:number", "z:number", "world:world", "entity:entity");
+            targetKind = "LivingEntity";
+        } else if (target.getType() == ModElementType.BLOCK) {
+            allowed = Set.of("x:number", "y:number", "z:number", "world:world", "blockstate:blockstate", "entity:entity");
+            targetKind = "Block";
+        } else if (target.getType() == ModElementType.ITEM) {
+            allowed = Set.of("x:number", "y:number", "z:number", "world:world", "itemstack:itemstack", "entity:entity");
+            targetKind = "Item";
+        } else {
+            throw new IllegalArgumentException("elementName must reference a LivingEntity, Block, or Item element");
+        }
+        for (String dependency : dependencies) {
+            if (!allowed.contains(dependency))
+                throw new IllegalArgumentException("Animation condition procedure " + procedureName + " uses dependency "
+                        + dependency + ", which is not available to " + targetKind + " animation conditions");
+        }
+    }
+
+    private static AnimationEntrySnapshot animationEntrySnapshot(GeneratableElement element, String animationReference) {
+        if (element instanceof net.mcreator.element.types.LivingEntity livingEntity && livingEntity.animations != null) {
+            for (net.mcreator.element.types.LivingEntity.AnimationEntry entry : livingEntity.animations) {
+                if (hasAnimationReference(entry.animation, animationReference))
+                    return new AnimationEntrySnapshot(entry.speed, entry.walking, entry.amplitude,
+                            entry.condition == null ? null : entry.condition.getName(), entry.syncedDataCondition);
+            }
+        } else if (element instanceof net.mcreator.element.types.Block block && block.animations != null) {
+            for (net.mcreator.element.types.Block.AnimationEntry entry : block.animations) {
+                if (hasAnimationReference(entry.animation, animationReference))
+                    return new AnimationEntrySnapshot(entry.speed, null, null,
+                            entry.condition == null ? null : entry.condition.getName(), null);
+            }
+        } else if (element instanceof net.mcreator.element.types.Item item && item.animations != null) {
+            for (net.mcreator.element.types.Item.AnimationEntry entry : item.animations) {
+                if (hasAnimationReference(entry.animation, animationReference))
+                    return new AnimationEntrySnapshot(entry.speed, null, null,
+                            entry.condition == null ? null : entry.condition.getName(), null);
+            }
+        }
+        throw new IllegalStateException("Animation entry missing after validated mutation: " + animationReference);
     }
 
     private static File requireSourceFile(String rawPath) {
@@ -366,6 +583,14 @@ final class BridgeAnimation {
         while (current != null && !Files.exists(current, LinkOption.NOFOLLOW_LINKS))
             current = current.getParent();
         return current == null ? path.getRoot() : current;
+    }
+
+    private record AnimationConditionSelection(String procedureName, String syncedDataCondition, boolean clear,
+            String returnType, List<String> dependencies, List<String> warnings) {
+    }
+
+    private record AnimationEntrySnapshot(double speed, Boolean walking, Double amplitude, String conditionProcedure,
+            String syncedDataCondition) {
     }
 
     private record ParsedAnimation(String className, List<String> definitionFields, String normalizedSource) {

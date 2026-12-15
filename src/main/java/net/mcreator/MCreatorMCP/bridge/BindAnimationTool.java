@@ -25,6 +25,14 @@ public class BindAnimationTool extends MCreatorMcpTool<BindAnimationTool.Args> {
         @Nullable public Boolean walking;
         @SchemaDescription("Walking animation amplitude from 0 to 1000, matching MCreator's animation editor. Only meaningful for LivingEntity walking animations; defaults to 1")
         @Nullable public Double amplitude;
+        @SchemaDescription("Existing logic-returning procedure element controlling this animation. Mutually exclusive with syncedDataCondition")
+        @Nullable public String conditionProcedure;
+        @SchemaDescription("Existing boolean entity data property controlling this LivingEntity animation. Mutually exclusive with conditionProcedure and only valid for LivingEntity targets")
+        @Nullable public String syncedDataCondition;
+        @SchemaDescription("When updating an existing binding, clear both procedure and synced-data conditions")
+        @Nullable public Boolean clearCondition;
+        @SchemaDescription("Update the existing binding for the same animation/subanimation instead of creating a new one. Defaults to false, preserving duplicate rejection")
+        @Nullable public Boolean updateExisting;
     }
 
     public BindAnimationTool(Supplier<MCreator> currentMCreator) {
@@ -36,7 +44,7 @@ public class BindAnimationTool extends MCreatorMcpTool<BindAnimationTool.Args> {
     }
 
     @Override public String getDescription() {
-        return "Binds an existing canonical Java workspace animation subanimation to an unlocked living entity, block, or item through the generated-JSON validation/update pipeline. It validates generator animation support, resource/subanimation existence, canonical references, target type and JAVA custom-model render prerequisites, duplicate entries, speed/amplitude ranges, and walking semantics before mutation, then uses checkpointed rollback. Initial bindings are unconditional; procedure-controlled conditions remain a separate migration area.";
+        return "Binds an existing canonical Java workspace animation subanimation to an unlocked living entity, block, or item through the generated-JSON validation/update pipeline. It validates generator animation support, resource/subanimation existence, canonical references, target type and JAVA custom-model render prerequisites, duplicate entries or updateExisting mode, speed/amplitude ranges, walking semantics, logic-returning procedure conditions and dependencies, and living-entity synced-data conditions before mutation, then uses checkpointed rollback. updateExisting=true updates the matching entry in place; otherwise duplicates remain rejected.";
     }
 
     @Override protected Boolean getReadOnlyHint() {

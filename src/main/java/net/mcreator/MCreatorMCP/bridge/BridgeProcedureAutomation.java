@@ -535,7 +535,7 @@ final class BridgeProcedureAutomation {
                     + "-returning procedure, but " + procedureName + " returns " + analysis.returnType());
     }
 
-    private static ProcedureAnalysis analyzeExistingProcedure(Workspace workspace, ModElement procedureElement) {
+    static ProcedureAnalysis analyzeExistingProcedure(Workspace workspace, ModElement procedureElement) {
         net.mcreator.element.types.Procedure procedure = requireProcedureData(procedureElement);
         return analyzeProcedureXml(workspace, procedureElement, procedure.procedurexml);
     }
@@ -791,7 +791,7 @@ final class BridgeProcedureAutomation {
         }
     }
 
-    private record ProcedureAnalysis(String returnType, List<String> dependencies, List<String> warnings) {
+    record ProcedureAnalysis(String returnType, List<String> dependencies, List<String> warnings) {
     }
 
     private static String defaultProcedureXml() {
