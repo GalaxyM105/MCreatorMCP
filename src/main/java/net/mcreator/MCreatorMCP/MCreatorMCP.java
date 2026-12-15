@@ -23,6 +23,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateParticleEffectTool;
 import net.mcreator.MCreatorMCP.bridge.CreateProcedureAndAttachTool;
 import net.mcreator.MCreatorMCP.bridge.CreateRecipeChainTool;
 import net.mcreator.MCreatorMCP.bridge.CreateSoundEventTool;
+import net.mcreator.MCreatorMCP.bridge.CreateStructureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateTextureSetTool;
 import net.mcreator.MCreatorMCP.bridge.CreateWorkspaceTool;
 import net.mcreator.MCreatorMCP.bridge.DeleteElementsTool;
@@ -146,6 +147,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateInteractiveGuiTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateParticleEffectTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateSoundEventTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateStructureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateTextureSetTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateJsonModelTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new BindCustomModelTool(event.getMCreatorMcp().currentMCreator()));
