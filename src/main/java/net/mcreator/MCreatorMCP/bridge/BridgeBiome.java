@@ -308,7 +308,26 @@ final class BridgeBiome {
         }
         if (!normalized.startsWith("Blocks."))
             throw new IllegalArgumentException(field + " must reference a block, not an item: " + input);
+        String registryName = mappedBlockRegistryName(workspace, normalized);
+        if (registryName == null || registryName.isBlank())
+            throw new IllegalArgumentException(field + " must reference a block supported by the active generator: "
+                    + input + " (" + normalized + ")");
+        if (registryName.startsWith("#"))
+            throw new IllegalArgumentException(field + " must reference a concrete block, not wildcard/tag-mapped block: "
+                    + input + " (" + normalized + ")");
         return new MItemBlock(workspace, normalized);
+    }
+
+    private static @Nullable String mappedBlockRegistryName(Workspace workspace, String datalistKey) {
+        Map<?, ?> mapping = workspace.getGenerator().getMappings().getMapping("blocksitems");
+        if (mapping == null)
+            return null;
+        Object value = mapping.get(datalistKey);
+        if (value instanceof List<?> values && values.size() > 1 && values.get(1) instanceof String listValue)
+            return listValue;
+        if (value instanceof String stringValue)
+            return stringValue;
+        return null;
     }
 
     private static @Nullable Sound optionalSound(Workspace workspace, @Nullable String input, String field) {
