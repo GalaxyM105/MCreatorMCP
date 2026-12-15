@@ -106,6 +106,7 @@ final class BridgeBiome {
         biome.spawnEntries = parseSpawnEntries(workspace, input.spawnEntries);
 
         List<GeneratorFile> previewFiles = dryRunBiomeGeneration(mcreator, biome);
+        validateCustomTreeDecoratorSupport(modElement, biome, previewFiles);
         validateGeneratedBiomeOutputs(mcreator, workspace, previewFiles);
 
         Map<String, Object> extra = new LinkedHashMap<>();
@@ -442,6 +443,22 @@ final class BridgeBiome {
         } catch (Exception e) {
             throw new IllegalArgumentException("Biome failed canonical generation preflight: " + e.getMessage(), e);
         }
+    }
+
+    private static void validateCustomTreeDecoratorSupport(ModElement modElement, Biome biome,
+            List<GeneratorFile> previewFiles) {
+        if (!biome.hasFruits() && !biome.hasVines())
+            return;
+        Set<String> fileNames = new HashSet<>();
+        for (GeneratorFile file : previewFiles)
+            fileNames.add(file.getFile().getName());
+        if (biome.hasFruits() && !fileNames.contains(modElement.getName() + "FruitDecorator.java"))
+            throw new IllegalArgumentException("treeFruits requires a generator that emits and registers custom tree "
+                    + "decorator types; the active generator output would reference an unregistered decorator");
+        if (biome.hasVines() && (!fileNames.contains(modElement.getName() + "TrunkDecorator.java")
+                || !fileNames.contains(modElement.getName() + "LeaveDecorator.java")))
+            throw new IllegalArgumentException("treeVines requires a generator that emits and registers custom tree "
+                    + "decorator types; the active generator output would reference unregistered decorators");
     }
 
     private static void validateGeneratedBiomeOutputs(MCreator mcreator, Workspace workspace,

@@ -461,7 +461,7 @@ No parameters.
 - `treeType` (`string`, optional) — `vanilla` or `custom`, default `vanilla`
 - `vanillaTreeType` (`string`, optional) — `Default`, `Big trees`, `Birch trees`, `Savanna trees`, `Mega pine trees`, or `Mega spruce trees`
 - `minHeight` (`integer`, optional) — custom tree minimum height 0-32, default 7
-- `treeStem` / `treeBranch` / `treeVines` / `treeFruits` (`string`, optional) — concrete custom-tree blocks; stem/branch are required for custom trees, vanilla trees reject these inputs, and custom trees require a positive tree count
+- `treeStem` / `treeBranch` / `treeVines` / `treeFruits` (`string`, optional) — concrete custom-tree blocks; stem/branch are required for custom trees, vanilla trees reject these inputs, custom trees require a positive tree count, and vines/fruits also require a generator that emits and registers custom tree decorator types
 - `defaultFeatures` (`array[string]`, optional) — generator-supported vanilla default feature names such as `Caves`, `Ores`, and `FrozenTopLayer`; omit for canonical defaults or pass an empty list for none. Duplicates and unsupported names are rejected
 - `ambientSound`, `moodSound`, `additionsSound`, `music` (`string`, optional) — vanilla sound keys/IDs or existing custom sound elements; `moodSoundDelay` is 1-30000 ticks, default 6000
 - `spawnParticles` (`boolean`, optional) — enable ambient particles, default false

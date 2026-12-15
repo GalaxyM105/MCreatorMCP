@@ -75,9 +75,9 @@ public class CreateBiomeTool extends MCreatorMcpTool<CreateBiomeTool.Args> {
         @Nullable public String treeStem;
         @SchemaDescription("Custom tree branch/leaf block; required when treeType is custom and treesPerChunk is positive")
         @Nullable public String treeBranch;
-        @SchemaDescription("Optional custom tree vine block")
+        @SchemaDescription("Optional custom tree vine block; requires a generator that emits and registers custom tree decorator types")
         @Nullable public String treeVines;
-        @SchemaDescription("Optional custom tree fruit block")
+        @SchemaDescription("Optional custom tree fruit block; requires a generator that emits and registers custom tree decorator types")
         @Nullable public String treeFruits;
         @SchemaDescription("Optional vanilla default feature names such as Caves, Ores, and FrozenTopLayer. Omit for the canonical defaults; pass an empty list for none")
         @Nullable public List<String> defaultFeatures;
