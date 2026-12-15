@@ -9,6 +9,7 @@ import net.mcreator.element.parts.ParticleEntry;
 import net.mcreator.element.parts.Sound;
 import net.mcreator.element.types.Biome;
 import net.mcreator.generator.GeneratorFile;
+import net.mcreator.generator.GeneratorFlavor;
 import net.mcreator.minecraft.DataListEntry;
 import net.mcreator.minecraft.DataListLoader;
 import net.mcreator.minecraft.ElementUtil;
@@ -73,9 +74,15 @@ final class BridgeBiome {
 
         biome.rainingPossibility = validateDouble("rainingPossibility", input.rainingPossibility, 0.5, 0.0, 1.0);
         biome.temperature = validateDouble("temperature", input.temperature, 0.5, -1.0, 2.0);
-        biome.spawnBiome = input.spawnBiome == null || input.spawnBiome;
-        biome.spawnInCaves = Boolean.TRUE.equals(input.spawnInCaves);
-        biome.spawnBiomeNether = Boolean.TRUE.equals(input.spawnBiomeNether);
+        boolean standaloneDatapack = workspace.getGeneratorConfiguration().getGeneratorFlavor() == GeneratorFlavor.DATAPACK;
+        if (standaloneDatapack && (Boolean.TRUE.equals(input.spawnBiome) || Boolean.TRUE.equals(input.spawnInCaves)
+                || Boolean.TRUE.equals(input.spawnBiomeNether)))
+            throw new IllegalArgumentException("spawnBiome/spawnInCaves/spawnBiomeNether cannot be true in standalone "
+                    + "datapack generators because biome elements are not injected into vanilla dimensions; omit them or "
+                    + "set them false and reference the biome from a dimension");
+        biome.spawnBiome = !standaloneDatapack && (input.spawnBiome == null || input.spawnBiome);
+        biome.spawnInCaves = !standaloneDatapack && Boolean.TRUE.equals(input.spawnInCaves);
+        biome.spawnBiomeNether = !standaloneDatapack && Boolean.TRUE.equals(input.spawnBiomeNether);
         biome.genTemperature = climatePoint(input.genTemperature, biome.genTemperature, -2.0, 2.0, "genTemperature");
         biome.genHumidity = climatePoint(input.genHumidity, biome.genHumidity, -2.0, 2.0, "genHumidity");
         biome.genContinentalness = climatePoint(input.genContinentalness, biome.genContinentalness, -2.0, 2.0,

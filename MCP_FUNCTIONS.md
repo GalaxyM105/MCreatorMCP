@@ -455,7 +455,7 @@ No parameters.
 - `skyColor`, `fogColor`, `grassColor`, `foliageColor`, `dryFoliageColor`, `waterColor`, `waterFogColor` (`string`, optional) — `#RRGGBB`, `#AARRGGBB` with ignored alpha, `0xRRGGBB`, or integer RGB values
 - `rainingPossibility` (`number`, optional) — rain/downfall probability 0-1, default 0.5
 - `temperature` (`number`, optional) — biome temperature -1 to 2, default 0.5
-- `spawnBiome` / `spawnInCaves` / `spawnBiomeNether` (`boolean`, optional) — overworld surface, cave, and Nether generation toggles; defaults true/false/false
+- `spawnBiome` / `spawnInCaves` / `spawnBiomeNether` (`boolean`, optional) — overworld surface, cave, and Nether generation toggles; defaults true/false/false on modded generators. Standalone datapack generators force these false because biome elements are not injected into vanilla dimensions, and explicit true values are rejected
 - `genTemperature`, `genHumidity`, `genContinentalness`, `genErosion`, `genWeirdness` (`object`, optional) — overworld climate `{min,max}` ranges from -2 to 2; `genDepth` uses 0 to 1.5. Both bounds are required and must be ordered
 - `treesPerChunk` (`integer`, optional) — 0-64, default 1; use 0 for no biome tree feature
 - `treeType` (`string`, optional) — `vanilla` or `custom`, default `vanilla`

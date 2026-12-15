@@ -44,11 +44,11 @@ public class CreateBiomeTool extends MCreatorMcpTool<CreateBiomeTool.Args> {
         @Nullable public Double rainingPossibility;
         @SchemaDescription("Biome temperature from -1 to 2. Defaults to 0.5")
         @Nullable public Double temperature;
-        @SchemaDescription("Add this biome to normal overworld surface generation. Defaults to true")
+        @SchemaDescription("Add this biome to normal overworld surface generation. Defaults to true on modded generators; forced false on standalone datapack generators, where true spawn flags are rejected")
         @Nullable public Boolean spawnBiome;
-        @SchemaDescription("Add this biome to cave generation. Defaults to false")
+        @SchemaDescription("Add this biome to cave generation. Defaults to false; true is rejected on standalone datapack generators")
         @Nullable public Boolean spawnInCaves;
-        @SchemaDescription("Add this biome to Nether generation. Defaults to false")
+        @SchemaDescription("Add this biome to Nether generation. Defaults to false; true is rejected on standalone datapack generators")
         @Nullable public Boolean spawnBiomeNether;
         @SchemaDescription("Optional overworld temperature climate range, min/max from -2 to 2")
         @Nullable public ClimatePointSpec genTemperature;
