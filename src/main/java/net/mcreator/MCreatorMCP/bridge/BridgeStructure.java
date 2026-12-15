@@ -175,7 +175,19 @@ final class BridgeStructure {
             Files.createDirectory(directory);
             createdDirectories.add(directory);
         }
-        Files.copy(fileImport.source().toPath(), fileImport.target().toPath(), StandardCopyOption.REPLACE_EXISTING);
+        try {
+            Files.copy(fileImport.source().toPath(), fileImport.target().toPath(), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException copyFailure) {
+            try {
+                if (overwrittenBytes != null)
+                    Files.write(fileImport.target().toPath(), overwrittenBytes);
+                else
+                    Files.deleteIfExists(fileImport.target().toPath());
+            } catch (IOException restoreFailure) {
+                copyFailure.addSuppressed(restoreFailure);
+            }
+            throw copyFailure;
+        }
         return overwrittenBytes;
     }
 
