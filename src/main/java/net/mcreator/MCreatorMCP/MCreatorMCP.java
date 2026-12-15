@@ -16,6 +16,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateAIBehaviorTool;
 import net.mcreator.MCreatorMCP.bridge.BindAnimationTool;
 import net.mcreator.MCreatorMCP.bridge.BindCustomModelTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBackupTool;
+import net.mcreator.MCreatorMCP.bridge.CreateBiomeTool;
 import net.mcreator.MCreatorMCP.bridge.CreateHudOverlayTool;
 import net.mcreator.MCreatorMCP.bridge.CreateInteractiveGuiTool;
 import net.mcreator.MCreatorMCP.bridge.CreateJsonModelTool;
@@ -147,6 +148,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateInteractiveGuiTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateParticleEffectTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateSoundEventTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateBiomeTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateStructureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateTextureSetTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateJsonModelTool(event.getMCreatorMcp().currentMCreator()));
