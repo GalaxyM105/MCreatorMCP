@@ -30,6 +30,15 @@ class AnimationToolsTest {
         assertEquals(Boolean.FALSE, tool.getAnnotations().destructiveHint());
     }
 
+
+    @Test
+    void bindAnimationSchemaExposesConditionAndUpdateControls() throws Exception {
+        assertNotNull(BindAnimationTool.Args.class.getField("conditionProcedure"));
+        assertNotNull(BindAnimationTool.Args.class.getField("syncedDataCondition"));
+        assertNotNull(BindAnimationTool.Args.class.getField("clearCondition"));
+        assertNotNull(BindAnimationTool.Args.class.getField("updateExisting"));
+    }
+
     @Test
     void animationNamesUseCanonicalJavaIdentifiers() {
         assertEquals("ShrineAnimations", BridgeAnimation.normalizeAnimationName("ShrineAnimations"));
