@@ -332,7 +332,7 @@ final class BridgeDimension {
         return value;
     }
 
-    private static List<BiomeEntry> parseBiomes(Workspace workspace, @Nullable List<String> rawBiomes,
+    static List<BiomeEntry> parseBiomes(Workspace workspace, @Nullable List<String> rawBiomes,
             String field, boolean required) {
         if (rawBiomes == null || rawBiomes.isEmpty()) {
             if (required)
@@ -416,7 +416,7 @@ final class BridgeDimension {
         return null;
     }
 
-    private static MItemBlock requiredBlock(Workspace workspace, @Nullable String input, @Nullable String defaultValue,
+    static MItemBlock requiredBlock(Workspace workspace, @Nullable String input, @Nullable String defaultValue,
             String field) {
         String value = input == null || input.isBlank() ? defaultValue : input;
         if (value == null)
