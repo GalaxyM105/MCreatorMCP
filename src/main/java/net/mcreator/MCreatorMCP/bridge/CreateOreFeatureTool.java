@@ -26,9 +26,9 @@ public class CreateOreFeatureTool extends MCreatorMcpTool<CreateOreFeatureTool.A
         @Nullable public Double discardChanceOnAirExposure;
         @SchemaDescription("Ore vein placement attempts per chunk from 1 to 64. Defaults to 10")
         @Nullable public Integer countPerChunk;
-        @SchemaDescription("Minimum absolute Y level from -2048 to 2047. Defaults to 0")
+        @SchemaDescription("Minimum absolute Y level from -2032 to 2031. Defaults to 0")
         @Nullable public Integer minY;
-        @SchemaDescription("Maximum absolute Y level from -2048 to 2047. Defaults to 64")
+        @SchemaDescription("Maximum absolute Y level from -2032 to 2031. Defaults to 64")
         @Nullable public Integer maxY;
         @SchemaDescription("Height distribution: uniform or triangular. Defaults to uniform")
         @Nullable public String heightDistribution;

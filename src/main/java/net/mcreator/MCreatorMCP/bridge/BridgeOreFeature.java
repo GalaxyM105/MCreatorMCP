@@ -52,8 +52,8 @@ final class BridgeOreFeature {
         int veinSize = validateInt("veinSize", input.veinSize, 9, 1, 64);
         double discardChance = validateDouble("discardChanceOnAirExposure", input.discardChanceOnAirExposure, 0.0, 0.0, 1.0);
         int count = validateInt("countPerChunk", input.countPerChunk, 10, 1, 64);
-        int minY = validateInt("minY", input.minY, 0, -2048, 2047);
-        int maxY = validateInt("maxY", input.maxY, 64, -2048, 2047);
+        int minY = validateInt("minY", input.minY, 0, -2032, 2031);
+        int maxY = validateInt("maxY", input.maxY, 64, -2032, 2031);
         if (minY > maxY)
             throw new IllegalArgumentException("minY must be less than or equal to maxY");
         String distribution = validateChoice("heightDistribution", input.heightDistribution, "uniform",
