@@ -56,8 +56,8 @@ final class BridgeDimension {
         dimension.seaLevel = validateInt("seaLevel", input.seaLevel, 63, -1024, 1024);
         dimension.generateOreVeins = input.generateOreVeins == null || input.generateOreVeins;
         dimension.generateAquifers = input.generateAquifers == null || input.generateAquifers;
-        dimension.horizontalNoiseSize = validateInt("horizontalNoiseSize", input.horizontalNoiseSize, 1, 1, 64);
-        dimension.verticalNoiseSize = validateInt("verticalNoiseSize", input.verticalNoiseSize, 2, 1, 64);
+        dimension.horizontalNoiseSize = validateNoiseSize("horizontalNoiseSize", input.horizontalNoiseSize, 1);
+        dimension.verticalNoiseSize = validateNoiseSize("verticalNoiseSize", input.verticalNoiseSize, 2);
 
         dimension.useCustomEffects = Boolean.TRUE.equals(input.useCustomEffects);
         dimension.defaultEffects = parseDefaultEffects(input.defaultEffects);
@@ -378,6 +378,13 @@ final class BridgeDimension {
             }
         }
         return result.toString();
+    }
+
+    private static int validateNoiseSize(String field, @Nullable Integer value, int defaultValue) {
+        int result = value == null ? defaultValue : value;
+        if (result != 1 && result != 2 && result != 4)
+            throw new IllegalArgumentException(field + " must be one of 1, 2, or 4 to match MCreator dimension generation");
+        return result;
     }
 
     private static @Nullable String mappedBlockRegistryName(Workspace workspace, String datalistKey) {
