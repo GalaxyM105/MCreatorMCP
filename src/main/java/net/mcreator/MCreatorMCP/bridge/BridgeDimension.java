@@ -344,14 +344,18 @@ final class BridgeDimension {
             String raw) {
         String elementPart = elementName;
         String suffix = null;
-        int suffixSeparator = elementName.indexOf('.');
-        if (suffixSeparator >= 0) {
-            elementPart = elementName.substring(0, suffixSeparator);
-            suffix = elementName.substring(suffixSeparator + 1);
-            if (suffix.isEmpty())
-                throw new IllegalArgumentException(field + " has an empty custom block suffix: " + raw);
+        ModElement modElement = findModElementAlias(workspace, elementName);
+        if (modElement == null) {
+            int suffixSeparator = elementName.lastIndexOf('.');
+            while (suffixSeparator >= 0 && modElement == null) {
+                elementPart = elementName.substring(0, suffixSeparator);
+                suffix = elementName.substring(suffixSeparator + 1);
+                if (suffix.isEmpty())
+                    throw new IllegalArgumentException(field + " has an empty custom block suffix: " + raw);
+                modElement = findModElementAlias(workspace, elementPart);
+                suffixSeparator = elementName.lastIndexOf('.', suffixSeparator - 1);
+            }
         }
-        ModElement modElement = findModElementAlias(workspace, elementPart);
         if (modElement == null)
             throw new IllegalArgumentException(field + " references missing custom element: " + raw);
         String wanted = "CUSTOM:" + modElement.getName() + (suffix == null ? "" : "." + suffix);
