@@ -307,6 +307,7 @@ final class BridgeDimension {
         }
         if (namespace != null && !"minecraft".equalsIgnoreCase(namespace))
             throw new IllegalArgumentException(field + " does not support external block references: " + raw);
+        boolean explicitVanillaNamespace = "minecraft".equalsIgnoreCase(namespace);
 
         String path = nameOnly;
         String upper = path.toUpperCase(Locale.ROOT).replace('.', '_');
@@ -320,18 +321,20 @@ final class BridgeDimension {
                         || ("minecraft:" + path).equalsIgnoreCase(mappedId)))
                     return key;
             }
-            if (blocksitems.containsKey("Blocks." + upper))
-                return "Blocks." + upper;
-            for (Map.Entry<String, DataListEntry> entry : blocksitems.entrySet()) {
-                String key = entry.getKey();
-                if (!key.startsWith("Blocks."))
-                    continue;
-                DataListEntry dataListEntry = entry.getValue();
-                String readable = dataListEntry.getReadableName() == null ? ""
-                        : dataListEntry.getReadableName().toLowerCase(Locale.ROOT).replace(' ', '_');
-                if (path.equalsIgnoreCase(dataListEntry.getName()) || path.equalsIgnoreCase(readable)
-                        || path.equalsIgnoreCase(key.substring("Blocks.".length())))
-                    return key;
+            if (!explicitVanillaNamespace) {
+                if (blocksitems.containsKey("Blocks." + upper))
+                    return "Blocks." + upper;
+                for (Map.Entry<String, DataListEntry> entry : blocksitems.entrySet()) {
+                    String key = entry.getKey();
+                    if (!key.startsWith("Blocks."))
+                        continue;
+                    DataListEntry dataListEntry = entry.getValue();
+                    String readable = dataListEntry.getReadableName() == null ? ""
+                            : dataListEntry.getReadableName().toLowerCase(Locale.ROOT).replace(' ', '_');
+                    if (path.equalsIgnoreCase(dataListEntry.getName()) || path.equalsIgnoreCase(readable)
+                            || path.equalsIgnoreCase(key.substring("Blocks.".length())))
+                        return key;
+                }
             }
         }
         try {
