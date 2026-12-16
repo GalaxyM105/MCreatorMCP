@@ -89,7 +89,7 @@ final class BridgeMcfunction {
                 throw new IllegalArgumentException("commands[" + i + "] must not be null");
             if (line.indexOf('\r') >= 0 || line.indexOf('\n') >= 0)
                 throw new IllegalArgumentException("commands[" + i + "] must be a single command line without embedded newlines");
-            if (line.startsWith("/"))
+            if (line.trim().startsWith("/"))
                 throw new IllegalArgumentException("commands[" + i + "] must not start with '/'; omit the command prefix");
             for (int c = 0; c < line.length(); c++) {
                 char ch = line.charAt(c);
