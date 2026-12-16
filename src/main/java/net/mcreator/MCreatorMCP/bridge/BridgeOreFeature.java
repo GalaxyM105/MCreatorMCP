@@ -154,8 +154,10 @@ final class BridgeOreFeature {
         if (!"minecraft".equals(namespace) && !modId.equals(namespace))
             throw new IllegalArgumentException(field + " does not support external tag namespaces: " + raw);
         if (modId.equals(namespace)) {
-            TagElement blockTag = new TagElement(TagType.BLOCKS, "mod:" + path);
-            if (!workspace.getTagElements().containsKey(blockTag))
+            TagElement modAliasTag = new TagElement(TagType.BLOCKS, "mod:" + path);
+            TagElement explicitNamespaceTag = new TagElement(TagType.BLOCKS, modId + ":" + path);
+            if (!workspace.getTagElements().containsKey(modAliasTag)
+                    && !workspace.getTagElements().containsKey(explicitNamespaceTag))
                 throw new IllegalArgumentException(field + " references missing workspace block tag: " + raw);
         }
         return "minecraft".equals(namespace) ? path : namespace + ":" + path;
