@@ -248,18 +248,8 @@ final class BridgeDimension {
         String normalized = normalizeBlockReference(workspace, input, field);
         if (normalized.isBlank())
             throw new IllegalArgumentException(field + " must not reference air");
-        if (normalized.startsWith("CUSTOM:")) {
-            String name = normalized.substring("CUSTOM:".length());
-            ModElement element = findModElementAlias(workspace, name);
-            if (element != null) {
-                try {
-                    if (element.getBaseTypesProvided().contains(net.mcreator.element.BaseType.BLOCK))
-                        return new MItemBlock(workspace, normalized);
-                } catch (Exception ignored) {
-                }
-            }
-            throw new IllegalArgumentException(field + " must reference a block-providing custom element: " + input);
-        }
+        if (normalized.startsWith("CUSTOM:"))
+            return new MItemBlock(workspace, normalized);
         if (!normalized.startsWith("Blocks."))
             throw new IllegalArgumentException(field + " must reference a block, not an item: " + input);
         String registryName = mappedBlockRegistryName(workspace, normalized);
