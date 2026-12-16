@@ -179,22 +179,22 @@ final class BridgeOreFeature {
 
     @Nullable private static Set<String> loadVanillaBlockTags(Workspace workspace) {
         try {
-            if (workspace.getGenerator().getProjectJarManager() == null)
-                return null;
             String gradleHome = null;
-            for (GeneratorGradleCache.ClasspathEntry entry : workspace.getGenerator().getProjectJarManager().getClasspath()) {
-                String lib = entry.getLib(workspace);
-                if (lib == null)
-                    continue;
-                File jar = new File(lib);
-                if (jar.isFile() && jar.getName().matches("minecraft-patched-.*\\.jar")) {
-                    Set<String> tags = readVanillaBlockTags(jar);
-                    if (tags != null)
-                        return tags;
+            if (workspace.getGenerator().getProjectJarManager() != null) {
+                for (GeneratorGradleCache.ClasspathEntry entry : workspace.getGenerator().getProjectJarManager().getClasspath()) {
+                    String lib = entry.getLib(workspace);
+                    if (lib == null)
+                        continue;
+                    File jar = new File(lib);
+                    if (jar.isFile() && jar.getName().matches("minecraft-patched-.*\\.jar")) {
+                        Set<String> tags = readVanillaBlockTags(jar);
+                        if (tags != null)
+                            return tags;
+                    }
+                    int cacheIndex = lib.replace(File.separatorChar, '/').indexOf("/caches/modules-2/");
+                    if (cacheIndex > 0)
+                        gradleHome = lib.replace(File.separatorChar, '/').substring(0, cacheIndex);
                 }
-                int cacheIndex = lib.replace(File.separatorChar, '/').indexOf("/caches/modules-2/");
-                if (cacheIndex > 0)
-                    gradleHome = lib.replace(File.separatorChar, '/').substring(0, cacheIndex);
             }
             if (gradleHome == null)
                 gradleHome = System.getProperty("user.home") + "/.mcreator/gradle";
