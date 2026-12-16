@@ -6,6 +6,7 @@ import net.mcreator.element.parts.BiomeEntry;
 import net.mcreator.element.parts.MItemBlock;
 import net.mcreator.element.parts.ParticleEntry;
 import net.mcreator.element.parts.Sound;
+import net.mcreator.element.parts.TabEntry;
 import net.mcreator.element.parts.TextureHolder;
 import net.mcreator.element.types.Dimension;
 import net.mcreator.element.types.interfaces.IMCItemProvider;
@@ -168,6 +169,7 @@ final class BridgeDimension {
                 throw new IllegalArgumentException("igniterName must be at most 256 characters");
             dimension.igniterName = igniterName;
             dimension.texture = requiredTexture(workspace, input.igniterTexture, TextureType.ITEM, "igniterTexture");
+            dimension.creativeTabs = new ArrayList<>(List.of(new TabEntry(workspace, "TOOLS")));
         } else if (input.igniterName != null || input.igniterTexture != null || input.igniterRarity != null) {
             throw new IllegalArgumentException("igniterName/igniterTexture/igniterRarity require enableIgniter=true");
         }
