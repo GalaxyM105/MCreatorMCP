@@ -95,6 +95,7 @@ final class BridgeDimension {
 
         List<GeneratorFile> previewFiles = dryRunDimensionGeneration(mcreator, dimension);
         validateCustomEffectsSupport(modElement, dimension, previewFiles);
+        validateWorldgenOptionsSupported(dimension, previewFiles);
         validateGeneratedDimensionOutputs(mcreator, workspace, previewFiles);
 
         Map<String, Object> extra = new LinkedHashMap<>();
@@ -431,6 +432,16 @@ final class BridgeDimension {
                     + "dimension effect Java output; the active generator output would reference unregistered effects");
     }
 
+
+    private static void validateWorldgenOptionsSupported(Dimension dimension, List<GeneratorFile> previewFiles) {
+        if (dimension.generateAquifers || !"Normal world gen".equals(dimension.worldGenType))
+            return;
+        for (GeneratorFile file : previewFiles) {
+            if (file.contents().contains("\"aquifers_enabled\": true"))
+                throw new IllegalArgumentException("generateAquifers=false is not supported by the active generator: "
+                        + "its normal-world template always emits aquifers_enabled=true");
+        }
+    }
 
     private static void validateGeneratedDimensionOutputs(MCreator mcreator, Workspace workspace,
             List<GeneratorFile> previewFiles) {
