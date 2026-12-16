@@ -120,6 +120,7 @@ def main():
         "mcpext_create_recipe_chain",
         "mcpext_create_dimension",
         "mcpext_create_ore_feature",
+        "mcpext_create_block_feature",
         "mcpext_add_gradle_dependency",
         "mcpext_edit_access_transformer",
         "mcpext_edit_server_properties",
@@ -158,6 +159,20 @@ def main():
     biome_array_type = ore_properties.get("restrictionBiomes", {}).get("type")
     if biome_array_type != "array" and "array" not in (biome_array_type if isinstance(biome_array_type, list) else []):
         failures.append("mcpext_create_ore_feature does not expose typed restrictionBiomes array")
+
+    block_feature_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_block_feature"), {})
+    block_feature_input = block_feature_schema.get("inputSchema", {})
+    block_feature_properties = block_feature_input.get("properties", {})
+    for block_feature_property in ("elementName", "featureType", "block", "countPerChunk", "minY", "maxY",
+                                   "heightDistribution", "generationStep", "restrictionBiomes", "scheduleTick",
+                                   "columnHeight", "direction", "prioritizeTip"):
+        if block_feature_property not in block_feature_properties:
+            failures.append(f"mcpext_create_block_feature does not expose typed {block_feature_property}")
+    if "elementName" not in block_feature_input.get("required", []):
+        failures.append("mcpext_create_block_feature does not expose required elementName")
+    block_biome_array_type = block_feature_properties.get("restrictionBiomes", {}).get("type")
+    if block_biome_array_type != "array" and "array" not in (block_biome_array_type if isinstance(block_biome_array_type, list) else []):
+        failures.append("mcpext_create_block_feature does not expose typed restrictionBiomes array")
 
     move_schema = next((tool for tool in tools if tool.get("name") == "mcpext_move_elements_to_folder"), {})
     input_schema = move_schema.get("inputSchema", {})
