@@ -44,12 +44,12 @@ final class BridgeMcfunction {
 
         validateFunctionResourceAvailable(workspace, functionName);
         List<GeneratorFile> previewFiles = dryRunFunctionGeneration(mcreator, function);
-        validateFunctionOutput(workspace, modElement, function, previewFiles);
+        boolean bedrockOutput = validateFunctionOutput(workspace, modElement, function, previewFiles);
         ensureOutputTargetsAvailable(previewFiles);
 
         Map<String, Object> extra = new LinkedHashMap<>();
         extra.put("functionName", functionName);
-        extra.put("resourceLocation", function.getResourceLocation());
+        extra.put("resourceLocation", bedrockOutput ? functionName : function.getResourceLocation());
         extra.put("commandCount", input.commands.size());
         extra.put("generatedOutputs", workspaceRelativePaths(workspace, previewFiles));
 
@@ -132,7 +132,7 @@ final class BridgeMcfunction {
         }
     }
 
-    private static void validateFunctionOutput(Workspace workspace, ModElement modElement, Function function,
+    private static boolean validateFunctionOutput(Workspace workspace, ModElement modElement, Function function,
             List<GeneratorFile> previewFiles) {
         if (previewFiles.size() != 1)
             throw new IllegalArgumentException("The active generator does not emit exactly one canonical .mcfunction output");
@@ -148,10 +148,13 @@ final class BridgeMcfunction {
         String javaSuffix = "/data/" + workspace.getWorkspaceSettings().getModID().toLowerCase(Locale.ENGLISH)
                 + "/function/" + functionPath;
         String bedrockSuffix = "/functions/" + functionPath;
-        if (!normalizedPath.endsWith(javaSuffix) && !normalizedPath.endsWith(bedrockSuffix)) {
+        boolean javaOutput = normalizedPath.endsWith(javaSuffix);
+        boolean bedrockOutput = normalizedPath.endsWith(bedrockSuffix);
+        if (!javaOutput && !bedrockOutput) {
             throw new IllegalArgumentException("Generated .mcfunction output path is not the expected canonical function path for element "
                     + modElement.getName() + ": " + target.getPath());
         }
+        return bedrockOutput && !javaOutput;
     }
 
     private static void ensureOutputTargetsAvailable(List<GeneratorFile> previewFiles) {
