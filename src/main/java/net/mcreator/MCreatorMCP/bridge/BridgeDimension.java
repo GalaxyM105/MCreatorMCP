@@ -439,6 +439,11 @@ final class BridgeDimension {
         if (registryName == null || registryName.isBlank())
             throw new IllegalArgumentException(field + " must reference a block supported by the active generator: "
                     + input + " (" + normalized + ")");
+        String registryPath = registryName.toLowerCase(Locale.ROOT);
+        if (registryPath.indexOf(':') >= 0)
+            registryPath = registryPath.substring(registryPath.indexOf(':') + 1);
+        if (Set.of("air", "cave_air", "void_air").contains(registryPath))
+            throw new IllegalArgumentException(field + " must not reference air: " + input);
         if (registryName.startsWith("#"))
             throw new IllegalArgumentException(field + " must reference a concrete block, not wildcard/tag-mapped block: "
                     + input + " (" + normalized + ")");
