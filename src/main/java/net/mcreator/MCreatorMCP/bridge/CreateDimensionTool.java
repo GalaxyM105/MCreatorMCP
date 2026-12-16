@@ -86,6 +86,27 @@ public class CreateDimensionTool extends MCreatorMcpTool<CreateDimensionTool.Arg
         @Nullable public Integer maxMonsterSpawnLightLimit;
         @SchemaDescription("Monster spawn block-light limit from 0 to 15. Defaults to 0")
         @Nullable public Integer monsterSpawnBlockLightLimit;
+
+        @SchemaDescription("Enable a Java-generator portal block and teleporter for this dimension. Defaults to false to preserve the original datapack-oriented helper behavior")
+        @Nullable public Boolean enablePortal;
+        @SchemaDescription("Generate the portal igniter item when enablePortal is true. Defaults to true when portal generation is enabled")
+        @Nullable public Boolean enableIgniter;
+        @SchemaDescription("Portal frame block. Use a Blocks.* datalist key, vanilla minecraft: block ID, or custom block element. Defaults to obsidian when portal generation is enabled")
+        @Nullable public String portalFrame;
+        @SchemaDescription("Portal igniter display name. Defaults to the dimension element name when the igniter is generated")
+        @Nullable public String igniterName;
+        @SchemaDescription("Portal igniter rarity: COMMON, UNCOMMON, RARE, or EPIC. Defaults to COMMON")
+        @Nullable public String igniterRarity;
+        @SchemaDescription("Portal light emission from 0 to 15. Defaults to 11")
+        @Nullable public Integer portalLuminance;
+        @SchemaDescription("Portal ambient particle. Use a generator particle key or vanilla minecraft: particle ID. Defaults to portal")
+        @Nullable public String portalParticle;
+        @SchemaDescription("Optional portal ambient sound. Use a generator sound key or vanilla minecraft: sound ID. Defaults to block.portal.ambient")
+        @Nullable public String portalSound;
+        @SchemaDescription("Existing workspace block texture name for the portal block. Required when enablePortal is true; do not include .png")
+        @Nullable public String portalTexture;
+        @SchemaDescription("Existing workspace item texture name for the igniter item. Required when the igniter is generated; do not include .png")
+        @Nullable public String igniterTexture;
     }
 
     public CreateDimensionTool(Supplier<MCreator> currentMCreator) {
@@ -97,7 +118,7 @@ public class CreateDimensionTool extends MCreatorMcpTool<CreateDimensionTool.Arg
     }
 
     @Override public String getDescription() {
-        return "Creates a validated canonical dimension element through MCreator's schema-driven validation and generation pipeline. It validates generator support, biome/block references, world generation type, dimension-effect requirements, colors, numeric ranges, spawn-light consistency, and generated-output collisions before mutation; failed creation rolls back generated element state. Portal creation is intentionally outside this datapack-dimension migration slice.";
+        return "Creates a validated canonical dimension element through MCreator's schema-driven validation and generation pipeline. It validates generator support, biome/block references, world generation type, dimension-effect requirements, colors, numeric ranges, spawn-light consistency, and generated-output collisions before mutation; failed creation rolls back generated element state. Optional portal generation is validated for complete Java-generator portal block, teleporter, igniter, model, texture, particle, sound, and collision behavior before mutation; generators without complete portal output are rejected.";
     }
 
     @Override protected Boolean getReadOnlyHint() {
