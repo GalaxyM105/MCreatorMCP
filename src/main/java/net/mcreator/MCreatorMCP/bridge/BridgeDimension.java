@@ -274,13 +274,14 @@ final class BridgeDimension {
         boolean igniterModel = false;
         for (GeneratorFile file : previewFiles) {
             String name = file.getFile().getName();
+            String path = file.getFile().getPath().replace(File.separatorChar, '/');
             if ((modElement.getName() + "PortalBlock.java").equals(name))
                 portalBlock = true;
             else if ((modElement.getName() + "Teleporter.java").equals(name))
                 teleporter = true;
             else if ((modElement.getName() + "PortalShape.java").equals(name))
                 portalShape = true;
-            else if ((modElement.getRegistryName() + "_portal.json").equals(name) && file.getFile().getPath().contains("blockstates"))
+            else if ((modElement.getRegistryName() + "_portal.json").equals(name) && path.contains("blockstates"))
                 blockstate = true;
             else if ((modElement.getRegistryName() + "_portal_ew.json").equals(name))
                 ewModel = true;
@@ -288,7 +289,7 @@ final class BridgeDimension {
                 nsModel = true;
             else if ((modElement.getName() + "Item.java").equals(name))
                 igniterItem = true;
-            else if ((modElement.getRegistryName() + ".json").equals(name) && file.getFile().getPath().contains("models/item"))
+            else if ((modElement.getRegistryName() + ".json").equals(name) && path.contains("models/item"))
                 igniterModel = true;
         }
         if (!portalBlock || !teleporter || !portalShape || !blockstate || !ewModel || !nsModel)
