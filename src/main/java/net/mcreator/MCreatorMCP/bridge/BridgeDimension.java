@@ -333,6 +333,14 @@ final class BridgeDimension {
                     return key;
             }
         }
+        try {
+            String itemNormalized = BridgeGuiCreation.normalizeItemBlockReference(workspace, raw, field, true);
+            if (itemNormalized.startsWith("Items."))
+                throw new IllegalArgumentException(field + " must reference a block, not an item: " + raw);
+        } catch (IllegalArgumentException e) {
+            if (e.getMessage() != null && e.getMessage().contains("must reference a block, not an item"))
+                throw e;
+        }
         throw new IllegalArgumentException(field + " block reference not found: " + raw
                 + "; use a Blocks.* datalist key, workspace block/fluid element name, or vanilla minecraft: block ID");
     }
