@@ -358,6 +358,9 @@ final class BridgeDimension {
         }
         if (modElement == null)
             throw new IllegalArgumentException(field + " references missing custom element: " + raw);
+        if (modElement.getName().contains("."))
+            throw new IllegalArgumentException(field + " does not support custom block elements with dotted names: "
+                    + raw + "; MCreator's CUSTOM: reference mapping treats dots as block-variant separators");
         String wanted = "CUSTOM:" + modElement.getName() + (suffix == null ? "" : "." + suffix);
         boolean matchedWrongType = false;
         for (MCItem mcItem : providedMCItems(modElement)) {
