@@ -6,6 +6,7 @@ import net.mcreator.element.parts.GenerationStep;
 import net.mcreator.element.parts.MItemBlock;
 import net.mcreator.element.types.Feature;
 import net.mcreator.generator.GeneratorFile;
+import net.mcreator.generator.GeneratorGradleCache;
 import net.mcreator.minecraft.DataListLoader;
 import net.mcreator.minecraft.TagType;
 import net.mcreator.ui.MCreator;
@@ -24,6 +25,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 /**
  * Canonical schema-driven ore-feature creation helper exposed through MCreator's built-in MCP.
@@ -159,8 +162,70 @@ final class BridgeOreFeature {
             if (!workspace.getTagElements().containsKey(modAliasTag)
                     && !workspace.getTagElements().containsKey(explicitNamespaceTag))
                 throw new IllegalArgumentException(field + " references missing workspace block tag: " + raw);
+        } else {
+            validateVanillaBlockTag(workspace, path, raw, field);
         }
         return "minecraft".equals(namespace) ? path : namespace + ":" + path;
+    }
+
+    private static void validateVanillaBlockTag(Workspace workspace, String path, String raw, String field) {
+        Set<String> vanillaBlockTags = loadVanillaBlockTags(workspace);
+        if (vanillaBlockTags == null)
+            throw new IllegalArgumentException(field + " cannot be validated because the active generator's Minecraft resources "
+                    + "are unavailable; complete workspace setup or a workspace build first");
+        if (!vanillaBlockTags.contains(path))
+            throw new IllegalArgumentException(field + " references missing vanilla block tag: " + raw);
+    }
+
+    @Nullable private static Set<String> loadVanillaBlockTags(Workspace workspace) {
+        try {
+            if (workspace.getGenerator().getProjectJarManager() == null)
+                return null;
+            String gradleHome = null;
+            for (GeneratorGradleCache.ClasspathEntry entry : workspace.getGenerator().getProjectJarManager().getClasspath()) {
+                String lib = entry.getLib(workspace);
+                if (lib == null)
+                    continue;
+                File jar = new File(lib);
+                if (jar.isFile() && jar.getName().matches("minecraft-patched-.*\\.jar")) {
+                    Set<String> tags = readVanillaBlockTags(jar);
+                    if (tags != null)
+                        return tags;
+                }
+                int cacheIndex = lib.replace(File.separatorChar, '/').indexOf("/caches/modules-2/");
+                if (cacheIndex > 0)
+                    gradleHome = lib.replace(File.separatorChar, '/').substring(0, cacheIndex);
+            }
+            if (gradleHome == null)
+                gradleHome = System.getProperty("user.home") + "/.mcreator/gradle";
+            String minecraftVersion = workspace.getGenerator().getGeneratorMinecraftVersion();
+            File artifactsDir = new File(gradleHome + "/caches/neoformruntime/artifacts");
+            File clientJar = new File(artifactsDir, "minecraft_" + minecraftVersion + "_client.jar");
+            if (!clientJar.isFile() && minecraftVersion.endsWith(".x"))
+                clientJar = new File(artifactsDir, "minecraft_"
+                        + minecraftVersion.substring(0, minecraftVersion.length() - 2) + "_client.jar");
+            if (clientJar.isFile())
+                return readVanillaBlockTags(clientJar);
+        } catch (Exception ignored) {
+            return null;
+        }
+        return null;
+    }
+
+    @Nullable private static Set<String> readVanillaBlockTags(File jar) {
+        String prefix = "data/minecraft/tags/block/";
+        Set<String> tags = new HashSet<>();
+        try (ZipFile zipFile = new ZipFile(jar)) {
+            java.util.Enumeration<? extends ZipEntry> entries = zipFile.entries();
+            while (entries.hasMoreElements()) {
+                String name = entries.nextElement().getName();
+                if (name.startsWith(prefix) && name.endsWith(".json"))
+                    tags.add(name.substring(prefix.length(), name.length() - ".json".length()));
+            }
+        } catch (Exception e) {
+            return null;
+        }
+        return tags.isEmpty() ? null : tags;
     }
 
     private static String normalizeGenerationStep(Workspace workspace, @Nullable String input) {
