@@ -121,6 +121,7 @@ def main():
         "mcpext_create_dimension",
         "mcpext_create_ore_feature",
         "mcpext_create_block_feature",
+        "mcpext_create_mcfunction",
         "mcpext_add_gradle_dependency",
         "mcpext_edit_access_transformer",
         "mcpext_edit_server_properties",
@@ -173,6 +174,19 @@ def main():
     block_biome_array_type = block_feature_properties.get("restrictionBiomes", {}).get("type")
     if block_biome_array_type != "array" and "array" not in (block_biome_array_type if isinstance(block_biome_array_type, list) else []):
         failures.append("mcpext_create_block_feature does not expose typed restrictionBiomes array")
+
+    mcfunction_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_mcfunction"), {})
+    mcfunction_input = mcfunction_schema.get("inputSchema", {})
+    mcfunction_properties = mcfunction_input.get("properties", {})
+    for mcfunction_property in ("elementName", "functionName", "commands"):
+        if mcfunction_property not in mcfunction_properties:
+            failures.append(f"mcpext_create_mcfunction does not expose typed {mcfunction_property}")
+    for required_property in ("elementName", "commands"):
+        if required_property not in mcfunction_input.get("required", []):
+            failures.append(f"mcpext_create_mcfunction does not expose required {required_property}")
+    commands_type = mcfunction_properties.get("commands", {}).get("type")
+    if commands_type != "array" and "array" not in (commands_type if isinstance(commands_type, list) else []):
+        failures.append("mcpext_create_mcfunction does not expose typed commands array")
 
     move_schema = next((tool for tool in tools if tool.get("name") == "mcpext_move_elements_to_folder"), {})
     input_schema = move_schema.get("inputSchema", {})
