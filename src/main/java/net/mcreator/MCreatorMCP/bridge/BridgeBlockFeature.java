@@ -1,6 +1,7 @@
 package net.mcreator.MCreatorMCP.bridge;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.mcreator.element.ModElementType;
 import net.mcreator.element.parts.GenerationStep;
@@ -83,7 +84,7 @@ final class BridgeBlockFeature {
                 scheduleTick, columnHeight, direction, prioritizeTip);
 
         List<GeneratorFile> previewFiles = dryRunFeatureGeneration(mcreator, feature);
-        validateBlockFeatureOutputs(modElement, previewFiles, featureType);
+        validateBlockFeatureOutputs(modElement, previewFiles, featureType, scheduleTick);
         validateGeneratedFeatureOutputs(mcreator, workspace, previewFiles);
 
         Map<String, Object> extra = new LinkedHashMap<>();
@@ -203,12 +204,13 @@ final class BridgeBlockFeature {
     }
 
     private static void validateBlockFeatureOutputs(ModElement modElement, List<GeneratorFile> previewFiles,
-            String featureType) {
+            String featureType, boolean scheduleTick) {
         boolean configured = false;
         boolean placed = false;
         boolean blockConfiguration = false;
         boolean completePlacement = false;
         boolean biomeAttachment = false;
+        boolean scheduleTickOutput = false;
         for (GeneratorFile file : previewFiles) {
             String path = file.getFile().getPath().replace(File.separatorChar, '/');
             String contents = file.contents();
@@ -222,8 +224,11 @@ final class BridgeBlockFeature {
                     completePlacement = true;
             }
             if ("simple_block".equals(featureType)) {
-                if (contents.contains("\"minecraft:simple_block\"") && contents.contains("\"to_place\""))
+                if (contents.contains("\"minecraft:simple_block\"") && contents.contains("\"to_place\"")) {
                     blockConfiguration = true;
+                    if (simpleBlockOutputHasScheduleTick(contents))
+                        scheduleTickOutput = true;
+                }
             } else if (contents.contains("\"minecraft:block_column\"") && contents.contains("\"layers\"")
                     && contents.contains("\"allowed_placement\""))
                 blockConfiguration = true;
@@ -234,9 +239,21 @@ final class BridgeBlockFeature {
         if (!configured || !placed || !blockConfiguration || !completePlacement)
             throw new IllegalArgumentException("The active generator does not emit complete canonical block configured-feature, "
                     + "placed-feature, block configuration, count, square, height-range, and biome-filter output");
+        if ("simple_block".equals(featureType) && scheduleTick && !scheduleTickOutput)
+            throw new IllegalArgumentException("scheduleTick is not supported by the active generator: "
+                    + "generated simple_block output omits schedule_tick");
         if (!biomeAttachment)
             throw new IllegalArgumentException("The active generator does not attach feature elements to biomes; "
                     + "created block feature would never generate naturally. Use a Java mod generator with biome-modifier output");
+    }
+
+    private static boolean simpleBlockOutputHasScheduleTick(String contents) {
+        try {
+            JsonObject object = JsonParser.parseString(contents).getAsJsonObject();
+            return object.has("schedule_tick") && object.get("schedule_tick").getAsBoolean();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private static boolean referencesGeneratedFeature(String contents, String registryName) {
