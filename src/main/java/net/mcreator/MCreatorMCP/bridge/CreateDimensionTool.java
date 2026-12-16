@@ -20,7 +20,7 @@ public class CreateDimensionTool extends MCreatorMcpTool<CreateDimensionTool.Arg
         @Nullable public String worldGenType;
         @SchemaDescription("Main terrain filler block. Use a Blocks.* datalist key, vanilla minecraft: block ID, or custom block element. Defaults to stone")
         @Nullable public String mainFillerBlock;
-        @SchemaDescription("Default fluid block. Use a Blocks.* datalist key, vanilla minecraft: block/fluid ID, or custom block element. Defaults to water")
+        @SchemaDescription("Default fluid block. Use a Blocks.* datalist key, vanilla minecraft: block/fluid ID, or custom block/fluid element. Defaults to water")
         @Nullable public String fluidBlock;
         @SchemaDescription("Surface biome references. Use vanilla minecraft: biome IDs, generator biome keys, or custom biome element names; at least one is required")
         public List<String> biomes;
@@ -31,11 +31,11 @@ public class CreateDimensionTool extends MCreatorMcpTool<CreateDimensionTool.Arg
         @Nullable public Integer seaLevel;
         @SchemaDescription("Generate ore veins. Defaults to true")
         @Nullable public Boolean generateOreVeins;
-        @SchemaDescription("Generate aquifers where the active generator supports them. Defaults to true")
+        @SchemaDescription("Generate aquifers where the active generator supports them. Defaults to true; disabling is rejected on legacy generators whose templates always enable aquifers")
         @Nullable public Boolean generateAquifers;
-        @SchemaDescription("Horizontal noise size from 1 to 64. Defaults to 1")
+        @SchemaDescription("Horizontal noise size: 1, 2, or 4. Defaults to 1")
         @Nullable public Integer horizontalNoiseSize;
-        @SchemaDescription("Vertical noise size from 1 to 64. Defaults to 2")
+        @SchemaDescription("Vertical noise size: 1, 2, or 4. Defaults to 2")
         @Nullable public Integer verticalNoiseSize;
 
         @SchemaDescription("Use custom dimension effects. Modern data-driven generators support this directly; legacy formats that reference custom effect Java output require a generator that emits and registers it")

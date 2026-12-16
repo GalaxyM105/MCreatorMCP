@@ -451,7 +451,7 @@ No parameters.
 **Parameters:**
 - `elementName` (`string`, required) — CamelCase name for the new biome element
 - `displayName` (`string`, optional) — human-readable biome name; defaults to a readable form of `elementName`
-- `groundBlock` / `undergroundBlock` / `underwaterBlock` (`string`, optional) — concrete block references using `Blocks.*` datalist keys, vanilla `minecraft:` IDs, or block-providing custom elements; tags, items, air, missing customs, and external namespaces are rejected. Defaults are grass/dirt, and omitted underwater blocks follow canonical behavior
+- `groundBlock` / `undergroundBlock` / `underwaterBlock` (`string`, optional) — concrete block references using `Blocks.*` datalist keys, vanilla `minecraft:` IDs, or block-providing custom elements, including custom fluids for `fluidBlock`; tags, items, air, missing customs, and external namespaces are rejected. Defaults are grass/dirt, and omitted underwater blocks follow canonical behavior
 - `skyColor`, `fogColor`, `grassColor`, `foliageColor`, `dryFoliageColor`, `waterColor`, `waterFogColor` (`string`, optional) — `#RRGGBB`, `#AARRGGBB` with ignored alpha, `0xRRGGBB`, or integer RGB values
 - `rainingPossibility` (`number`, optional) — rain/downfall probability 0-1, default 0.5
 - `temperature` (`number`, optional) — biome temperature -1 to 2, default 0.5
@@ -507,12 +507,12 @@ No parameters.
 **Parameters:**
 - `elementName` (`string`, required) — CamelCase name for the new dimension element
 - `worldGenType` (`string`, optional) — `normal`, `nether`, `end`, or `void`, default `normal`; canonical labels such as `Normal world gen` are also accepted
-- `mainFillerBlock` / `fluidBlock` (`string`, optional) — concrete block references using `Blocks.*` datalist keys, vanilla `minecraft:` IDs, or block-providing custom elements; tags, wildcard/tag-mapped entries, items, air, missing customs, and external namespaces are rejected. Defaults are stone/water
+- `mainFillerBlock` / `fluidBlock` (`string`, optional) — concrete block references using `Blocks.*` datalist keys, vanilla `minecraft:` IDs, or block-providing custom elements, including custom fluids for `fluidBlock`; tags, wildcard/tag-mapped entries, items, air, missing customs, and external namespaces are rejected. Defaults are stone/water
 - `biomes` (`array[string]`, required) — individual vanilla biome names/`minecraft:` IDs or custom biome element references; tags, duplicates, missing references, and external namespaces are rejected
 - `caveBiomes` (`array[string]`, optional) — additional cave biome references using the same forms as `biomes`
 - `seaLevel` (`integer`, optional) — -1024 to 1024, default 63
-- `generateOreVeins` / `generateAquifers` (`boolean`, optional) — canonical noise-generation toggles, default true where supported
-- `horizontalNoiseSize` / `verticalNoiseSize` (`integer`, optional) — 1-64, defaults 1/2
+- `generateOreVeins` / `generateAquifers` (`boolean`, optional) — canonical noise-generation toggles, default true where supported. `generateAquifers=false` is rejected before mutation on legacy generators whose templates always emit `aquifers_enabled=true`
+- `horizontalNoiseSize` / `verticalNoiseSize` (`integer`, optional) — one of 1, 2, or 4, matching the canonical dimension editor; defaults 1/2
 - `useCustomEffects` (`boolean`, optional) — use custom visual effects. Modern data-driven generators emit dimension-type attributes/timelines directly; legacy formats that reference custom effect Java output require a generator that emits and registers that output, otherwise creation is rejected before mutation
 - `defaultEffects` (`string`, optional) — `overworld`, `the_nether`, or `the_end` when custom effects are disabled, default `overworld`; `nether`/`end` aliases are accepted
 - `hasClouds`, `cloudHeight`, `skyType`, `airColor`, `sunHeightAffectsFog`, `hasFog` (optional) — canonical custom visual-effect controls. `cloudHeight` is -2032 to 2031, `skyType` is `NORMAL`, `NONE`, or `END`, and `airColor` accepts `#RRGGBB`, `#AARRGGBB` with ignored alpha, `0xRRGGBB`, or integer RGB text
