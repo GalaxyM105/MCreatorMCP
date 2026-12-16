@@ -6,7 +6,9 @@ import net.mcreator.element.parts.BiomeEntry;
 import net.mcreator.element.parts.MItemBlock;
 import net.mcreator.element.types.Dimension;
 import net.mcreator.generator.GeneratorFile;
+import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.minecraft.DataListEntry;
+import net.mcreator.minecraft.DataListLoader;
 import net.mcreator.minecraft.ElementUtil;
 import net.mcreator.ui.MCreator;
 import net.mcreator.workspace.Workspace;
@@ -240,16 +242,12 @@ final class BridgeDimension {
     }
 
     private static @Nullable MItemBlock blockReference(Workspace workspace, String input, String field) {
-        if (input != null && input.trim().startsWith("#"))
-            throw new IllegalArgumentException(field + " must reference a concrete block, not a tag");
-        String normalized = BridgeGuiCreation.normalizeItemBlockReference(workspace, input, field, true);
+        String normalized = normalizeBlockReference(workspace, input, field);
         if (normalized.isBlank())
             throw new IllegalArgumentException(field + " must not reference air");
-        if (normalized.startsWith("TAG:"))
-            throw new IllegalArgumentException(field + " must reference a concrete block, not a tag");
         if (normalized.startsWith("CUSTOM:")) {
             String name = normalized.substring("CUSTOM:".length());
-            ModElement element = workspace.getModElementByName(name);
+            ModElement element = findModElementAlias(workspace, name);
             if (element != null) {
                 try {
                     if (element.getBaseTypesProvided().contains(net.mcreator.element.BaseType.BLOCK))
@@ -269,6 +267,117 @@ final class BridgeDimension {
             throw new IllegalArgumentException(field + " must reference a concrete block, not wildcard/tag-mapped block: "
                     + input + " (" + normalized + ")");
         return new MItemBlock(workspace, normalized);
+    }
+
+    private static String normalizeBlockReference(Workspace workspace, String input, String field) {
+        if (input == null || input.isBlank())
+            throw new IllegalArgumentException(field + " must reference a block");
+        String raw = input.trim();
+        if (raw.startsWith("#") || raw.startsWith("TAG:"))
+            throw new IllegalArgumentException(field + " must reference a concrete block, not a tag");
+        if (raw.startsWith("EXTERNAL:"))
+            throw new IllegalArgumentException(field + " does not support external block references: " + raw);
+        Map<String, DataListEntry> blocksitems = DataListLoader.loadDataMap("blocksitems");
+        if (raw.startsWith("CUSTOM:"))
+            return canonicalCustomBlockReference(workspace, raw.substring("CUSTOM:".length()), field, raw);
+        if (blocksitems != null && blocksitems.containsKey(raw)) {
+            if (!raw.startsWith("Blocks."))
+                throw new IllegalArgumentException(field + " must reference a block, not an item: " + input);
+            return raw;
+        }
+
+        int namespaceSeparator = raw.indexOf(':');
+        String namespace = namespaceSeparator >= 0 ? raw.substring(0, namespaceSeparator) : null;
+        String nameOnly = namespaceSeparator >= 0 ? raw.substring(namespaceSeparator + 1) : raw;
+        if ("custom".equalsIgnoreCase(namespace))
+            return canonicalCustomBlockReference(workspace, nameOnly, field, raw);
+        if (nameOnly.equalsIgnoreCase("air"))
+            return "";
+
+        boolean workspaceReferenceAllowed = namespace == null
+                || namespace.equalsIgnoreCase(workspace.getWorkspaceSettings().getModID());
+        if (workspaceReferenceAllowed) {
+            ModElement modElement = findModElementAlias(workspace, nameOnly);
+            if (modElement != null)
+                return canonicalCustomBlockReference(workspace, modElement.getName(), field, raw);
+            if (namespace != null)
+                throw new IllegalArgumentException(field + " references missing custom element: " + raw);
+        }
+        if (namespace != null && !"minecraft".equalsIgnoreCase(namespace))
+            throw new IllegalArgumentException(field + " does not support external block references: " + raw);
+
+        String path = nameOnly;
+        String upper = path.toUpperCase(Locale.ROOT).replace('.', '_');
+        if (blocksitems != null) {
+            NameMapper mapper = new NameMapper(workspace, "blocksitems");
+            for (String key : blocksitems.keySet()) {
+                if (!key.startsWith("Blocks."))
+                    continue;
+                String mappedId = mapper.getMapping(key, 1);
+                if (mappedId != null && !mappedId.startsWith("#") && (path.equalsIgnoreCase(mappedId)
+                        || ("minecraft:" + path).equalsIgnoreCase(mappedId)))
+                    return key;
+            }
+            if (blocksitems.containsKey("Blocks." + upper))
+                return "Blocks." + upper;
+            for (Map.Entry<String, DataListEntry> entry : blocksitems.entrySet()) {
+                String key = entry.getKey();
+                if (!key.startsWith("Blocks."))
+                    continue;
+                DataListEntry dataListEntry = entry.getValue();
+                String readable = dataListEntry.getReadableName() == null ? ""
+                        : dataListEntry.getReadableName().toLowerCase(Locale.ROOT).replace(' ', '_');
+                if (path.equalsIgnoreCase(dataListEntry.getName()) || path.equalsIgnoreCase(readable)
+                        || path.equalsIgnoreCase(key.substring("Blocks.".length())))
+                    return key;
+            }
+        }
+        throw new IllegalArgumentException(field + " block reference not found: " + raw
+                + "; use a Blocks.* datalist key, workspace block/fluid element name, or vanilla minecraft: block ID");
+    }
+
+    private static String canonicalCustomBlockReference(Workspace workspace, String elementName, String field,
+            String raw) {
+        ModElement modElement = findModElementAlias(workspace, elementName);
+        if (modElement == null)
+            throw new IllegalArgumentException(field + " references missing custom element: " + raw);
+        try {
+            if (modElement.getBaseTypesProvided().contains(net.mcreator.element.BaseType.BLOCK))
+                return "CUSTOM:" + modElement.getName();
+        } catch (Exception ignored) {
+        }
+        throw new IllegalArgumentException(field + " must reference a block-providing custom element: " + raw);
+    }
+
+    private static @Nullable ModElement findModElementAlias(Workspace workspace, String name) {
+        ModElement modElement = workspace.getModElementByName(name);
+        if (modElement == null)
+            modElement = workspace.getModElementByName(toCamelCase(name));
+        if (modElement == null) {
+            for (ModElement candidate : workspace.getModElements()) {
+                if (candidate.getRegistryName().equalsIgnoreCase(name)) {
+                    modElement = candidate;
+                    break;
+                }
+            }
+        }
+        return modElement;
+    }
+
+    private static String toCamelCase(String value) {
+        if (value == null || value.isEmpty())
+            return value;
+        StringBuilder result = new StringBuilder();
+        boolean capitalize = true;
+        for (char c : value.toCharArray()) {
+            if (c == '_' || c == ' ' || c == '-') {
+                capitalize = true;
+            } else {
+                result.append(capitalize ? Character.toUpperCase(c) : Character.toLowerCase(c));
+                capitalize = false;
+            }
+        }
+        return result.toString();
     }
 
     private static @Nullable String mappedBlockRegistryName(Workspace workspace, String datalistKey) {
@@ -314,6 +423,7 @@ final class BridgeDimension {
             throw new IllegalArgumentException("useCustomEffects requires a generator that emits and registers custom "
                     + "dimension effect Java output; the active generator output would reference unregistered effects");
     }
+
 
     private static void validateGeneratedDimensionOutputs(MCreator mcreator, Workspace workspace,
             List<GeneratorFile> previewFiles) {
