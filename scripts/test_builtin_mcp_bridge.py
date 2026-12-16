@@ -119,6 +119,7 @@ def main():
         "mcpext_apply_procedure_template",
         "mcpext_create_recipe_chain",
         "mcpext_create_dimension",
+        "mcpext_create_ore_feature",
         "mcpext_add_gradle_dependency",
         "mcpext_edit_access_transformer",
         "mcpext_edit_server_properties",
@@ -144,6 +145,19 @@ def main():
     for portal_property in ("enablePortal", "enableIgniter", "portalFrame", "portalLuminance", "portalTexture", "igniterTexture"):
         if portal_property not in dimension_properties:
             failures.append(f"mcpext_create_dimension does not expose typed {portal_property}")
+
+    ore_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_ore_feature"), {})
+    ore_input = ore_schema.get("inputSchema", {})
+    ore_properties = ore_input.get("properties", {})
+    for ore_property in ("elementName", "oreBlock", "targetTag", "veinSize", "discardChanceOnAirExposure",
+                         "countPerChunk", "minY", "maxY", "heightDistribution", "generationStep", "restrictionBiomes"):
+        if ore_property not in ore_properties:
+            failures.append(f"mcpext_create_ore_feature does not expose typed {ore_property}")
+    if "elementName" not in ore_input.get("required", []):
+        failures.append("mcpext_create_ore_feature does not expose required elementName")
+    biome_array_type = ore_properties.get("restrictionBiomes", {}).get("type")
+    if biome_array_type != "array" and "array" not in (biome_array_type if isinstance(biome_array_type, list) else []):
+        failures.append("mcpext_create_ore_feature does not expose typed restrictionBiomes array")
 
     move_schema = next((tool for tool in tools if tool.get("name") == "mcpext_move_elements_to_folder"), {})
     input_schema = move_schema.get("inputSchema", {})
