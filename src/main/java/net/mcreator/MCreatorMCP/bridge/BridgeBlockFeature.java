@@ -232,7 +232,7 @@ final class BridgeBlockFeature {
             } else if (contents.contains("\"minecraft:block_column\"") && contents.contains("\"layers\"")
                     && contents.contains("\"allowed_placement\""))
                 blockConfiguration = true;
-            if ((path.contains("biome_modifier") || path.contains("worldgen/biome"))
+            if ((path.contains("/biome_modifier/") || path.contains("/worldgen/biome/"))
                     && referencesGeneratedFeature(contents, modElement.getRegistryName()))
                 biomeAttachment = true;
         }
