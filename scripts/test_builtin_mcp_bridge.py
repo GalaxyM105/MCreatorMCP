@@ -118,6 +118,7 @@ def main():
         "mcpext_list_procedure_templates",
         "mcpext_apply_procedure_template",
         "mcpext_create_recipe_chain",
+        "mcpext_create_dimension",
         "mcpext_add_gradle_dependency",
         "mcpext_edit_access_transformer",
         "mcpext_edit_server_properties",
@@ -137,6 +138,12 @@ def main():
     enum_values = next((option.get("enum") for option in log_name_schema.get("anyOf", []) if "enum" in option), [])
     if sorted(enum_values) != ["CLIENT", "DEBUG", "GRADLE", "LATEST"]:
         failures.append("mcpext_diagnose_build_errors does not expose the expected typed logName enum")
+
+    dimension_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_dimension"), {})
+    dimension_properties = dimension_schema.get("inputSchema", {}).get("properties", {})
+    for portal_property in ("enablePortal", "enableIgniter", "portalFrame", "portalLuminance", "portalTexture", "igniterTexture"):
+        if portal_property not in dimension_properties:
+            failures.append(f"mcpext_create_dimension does not expose typed {portal_property}")
 
     move_schema = next((tool for tool in tools if tool.get("name") == "mcpext_move_elements_to_folder"), {})
     input_schema = move_schema.get("inputSchema", {})

@@ -44,5 +44,15 @@ class DimensionToolsTest {
         assertNotNull(CreateDimensionTool.Args.class.getField("minMonsterSpawnLightLimit"));
         assertNotNull(CreateDimensionTool.Args.class.getField("maxMonsterSpawnLightLimit"));
         assertNotNull(CreateDimensionTool.Args.class.getField("monsterSpawnBlockLightLimit"));
+        assertNotNull(CreateDimensionTool.Args.class.getField("enablePortal"));
+        assertNotNull(CreateDimensionTool.Args.class.getField("enableIgniter"));
+        assertNotNull(CreateDimensionTool.Args.class.getField("portalFrame"));
+        assertNotNull(CreateDimensionTool.Args.class.getField("igniterName"));
+        assertNotNull(CreateDimensionTool.Args.class.getField("igniterRarity"));
+        assertNotNull(CreateDimensionTool.Args.class.getField("portalLuminance"));
+        assertNotNull(CreateDimensionTool.Args.class.getField("portalParticle"));
+        assertNotNull(CreateDimensionTool.Args.class.getField("portalSound"));
+        assertNotNull(CreateDimensionTool.Args.class.getField("portalTexture"));
+        assertNotNull(CreateDimensionTool.Args.class.getField("igniterTexture"));
     }
 }

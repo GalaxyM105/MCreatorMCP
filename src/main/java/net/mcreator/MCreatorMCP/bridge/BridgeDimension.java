@@ -4,6 +4,10 @@ import com.google.gson.JsonParser;
 import net.mcreator.element.ModElementType;
 import net.mcreator.element.parts.BiomeEntry;
 import net.mcreator.element.parts.MItemBlock;
+import net.mcreator.element.parts.ParticleEntry;
+import net.mcreator.element.parts.Sound;
+import net.mcreator.element.parts.TabEntry;
+import net.mcreator.element.parts.TextureHolder;
 import net.mcreator.element.types.Dimension;
 import net.mcreator.element.types.interfaces.IMCItemProvider;
 import net.mcreator.generator.GeneratorFile;
@@ -15,6 +19,7 @@ import net.mcreator.minecraft.MCItem;
 import net.mcreator.ui.MCreator;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
+import net.mcreator.ui.workspace.resources.TextureType;
 
 import javax.annotation.Nullable;
 import java.awt.Color;
@@ -36,6 +41,7 @@ final class BridgeDimension {
 
     private static final Set<String> SKY_TYPES = Set.of("NORMAL", "NONE", "END");
     private static final Set<String> DEFAULT_EFFECTS = Set.of("overworld", "the_nether", "the_end");
+    private static final Set<String> IGNITER_RARITIES = Set.of("COMMON", "UNCOMMON", "RARE", "EPIC");
 
     private BridgeDimension() {
     }
@@ -92,12 +98,14 @@ final class BridgeDimension {
         dimension.monsterSpawnBlockLightLimit = validateInt("monsterSpawnBlockLightLimit",
                 input.monsterSpawnBlockLightLimit, 0, 0, 15);
 
-        dimension.enablePortal = false;
-        dimension.enableIgniter = false;
+        configurePortal(mcreator, workspace, dimension, input);
 
+        ensurePortalCodeModelAvailable(mcreator, dimension);
         List<GeneratorFile> previewFiles = dryRunDimensionGeneration(mcreator, dimension);
+        validateNoUnresolvedMinecraftCode(previewFiles);
         validateCustomEffectsSupport(modElement, dimension, previewFiles);
         validateWorldgenOptionsSupported(dimension, previewFiles);
+        validatePortalSupport(modElement, dimension, previewFiles);
         validateGeneratedDimensionOutputs(mcreator, workspace, previewFiles);
 
         Map<String, Object> extra = new LinkedHashMap<>();
@@ -105,6 +113,14 @@ final class BridgeDimension {
         extra.put("useCustomEffects", dimension.useCustomEffects);
         extra.put("biomeCount", dimension.biomesInDimension.size());
         extra.put("caveBiomeCount", dimension.biomesInDimensionCaves.size());
+        extra.put("enablePortal", dimension.enablePortal);
+        extra.put("enableIgniter", dimension.enableIgniter);
+        if (dimension.enablePortal) {
+            extra.put("portalFrame", dimension.portalFrame == null ? null : dimension.portalFrame.getUnmappedValue());
+            extra.put("portalLuminance", dimension.portalLuminance);
+        }
+        if (dimension.hasIgniter())
+            extra.put("igniterName", dimension.igniterName);
         extra.put("generatedOutputs", workspaceRelativePaths(workspace, previewFiles));
 
         Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, dimension, extra);
@@ -115,6 +131,173 @@ final class BridgeDimension {
             BridgeElementLifecycle.removeNewElementAndRestoreBase(mcreator, modElement, e);
             throw e;
         }
+    }
+
+    private static void configurePortal(MCreator mcreator, Workspace workspace, Dimension dimension,
+            CreateDimensionTool.Args input) {
+        dimension.enablePortal = Boolean.TRUE.equals(input.enablePortal);
+        if (dimension.enablePortal) {
+            String baseLanguage = String.valueOf(mcreator.getGeneratorConfiguration().getGeneratorFlavor().getBaseLanguage());
+            if (!"JAVA".equals(baseLanguage))
+                throw new IllegalArgumentException("enablePortal requires a Java mod generator with portal support; "
+                        + "the active generator base language is " + baseLanguage);
+        }
+        dimension.enableIgniter = input.enableIgniter == null ? dimension.enablePortal
+                : dimension.enablePortal && input.enableIgniter;
+        if (!dimension.enablePortal) {
+            if (input.portalFrame != null || input.igniterName != null || input.igniterRarity != null
+                    || input.portalLuminance != null || input.portalParticle != null || input.portalSound != null
+                    || input.portalTexture != null || input.igniterTexture != null || Boolean.TRUE.equals(input.enableIgniter))
+                throw new IllegalArgumentException("portalFrame/igniter/portal settings require enablePortal=true");
+            return;
+        }
+
+        dimension.portalFrame = requiredBlock(workspace, input.portalFrame, "Blocks.OBSIDIAN", "portalFrame");
+        dimension.portalLuminance = validateInt("portalLuminance", input.portalLuminance, 11, 0, 15);
+        dimension.portalParticles = new ParticleEntry(workspace,
+                normalizeMappedReference(workspace, input.portalParticle, "portal", "particles", ElementUtil.loadAllParticles(workspace),
+                        "portalParticle"));
+        dimension.portalSound = new Sound(workspace, normalizeMappedReference(workspace, input.portalSound,
+                "block.portal.ambient", "sounds", ElementUtil.loadAllSounds(workspace), "portalSound"));
+        dimension.portalTexture = requiredTexture(workspace, input.portalTexture, TextureType.BLOCK, "portalTexture");
+        dimension.igniterRarity = validateChoice("igniterRarity", input.igniterRarity, "COMMON", IGNITER_RARITIES, true);
+
+        if (dimension.enableIgniter) {
+            String igniterName = input.igniterName == null || input.igniterName.isBlank()
+                    ? dimension.getModElement().getName() : input.igniterName.trim();
+            if (igniterName.length() > 256)
+                throw new IllegalArgumentException("igniterName must be at most 256 characters");
+            dimension.igniterName = igniterName;
+            dimension.texture = requiredTexture(workspace, input.igniterTexture, TextureType.ITEM, "igniterTexture");
+            dimension.creativeTabs = new ArrayList<>(List.of(new TabEntry(workspace, "TOOLS")));
+        } else if (input.igniterName != null || input.igniterTexture != null || input.igniterRarity != null) {
+            throw new IllegalArgumentException("igniterName/igniterTexture/igniterRarity require enableIgniter=true");
+        }
+    }
+
+    private static String normalizeMappedReference(Workspace workspace, @Nullable String input,
+            @Nullable String defaultValue, String mappingName, List<DataListEntry> entries, String field) {
+        String raw = input == null || input.isBlank() ? defaultValue : input.trim();
+        if (raw == null || raw.isBlank())
+            throw new IllegalArgumentException(field + " must not be empty");
+        if (raw.startsWith("CUSTOM:")) {
+            for (DataListEntry entry : entries) {
+                if (entry.getName().equalsIgnoreCase(raw))
+                    return entry.getName();
+            }
+            throw new IllegalArgumentException(field + " references a missing custom element: " + raw);
+        }
+        String candidate = raw;
+        int separator = candidate.indexOf(':');
+        if (separator >= 0) {
+            String namespace = candidate.substring(0, separator);
+            if (!"minecraft".equalsIgnoreCase(namespace))
+                throw new IllegalArgumentException(field + " does not support external references: " + raw);
+            candidate = candidate.substring(separator + 1);
+        }
+        for (DataListEntry entry : entries) {
+            if (entry.getName().equalsIgnoreCase(candidate) || entry.getName().equalsIgnoreCase(candidate.replace('-', '_')))
+                return entry.getName();
+        }
+        Map<?, ?> mappings = workspace.getGenerator().getMappings().getMapping(mappingName);
+        if (mappings != null) {
+            for (DataListEntry entry : entries) {
+                Object mapped = mappings.get(entry.getName());
+                String modernId = null;
+                if (mapped instanceof List<?> values && values.size() > 1 && values.get(1) instanceof String stringValue)
+                    modernId = stringValue;
+                else if (mapped instanceof String stringValue)
+                    modernId = stringValue;
+                if (modernId != null && (candidate.equalsIgnoreCase(modernId)
+                        || ("minecraft:" + candidate).equalsIgnoreCase(modernId)))
+                    return entry.getName();
+            }
+        }
+        throw new IllegalArgumentException(field + " reference not found or unsupported in the active generator: " + raw);
+    }
+
+    private static TextureHolder requiredTexture(Workspace workspace, @Nullable String input, TextureType type,
+            String field) {
+        if (input == null || input.isBlank())
+            throw new IllegalArgumentException(field + " is required and must name an existing workspace " + type.getID()
+                    + " texture without .png");
+        String value = input.trim();
+        if (value.endsWith(".png"))
+            value = value.substring(0, value.length() - 4);
+        if (value.isEmpty() || value.contains("/") || value.contains("\\") || value.contains(":"))
+            throw new IllegalArgumentException(field + " must be a simple workspace texture name without .png: " + input);
+        TextureHolder texture = new TextureHolder(workspace, value);
+        try {
+            if (!texture.toFile(type).isFile())
+                throw new IllegalArgumentException(field + " texture does not exist in the workspace " + type.getID()
+                        + " textures: " + input);
+        } catch (IOException e) {
+            throw new IllegalArgumentException(field + " texture could not be resolved: " + input, e);
+        }
+        return texture;
+    }
+
+    private static void ensurePortalCodeModelAvailable(MCreator mcreator, Dimension dimension) {
+        if (!dimension.enablePortal)
+            return;
+        try {
+            if (mcreator.getGenerator().getProjectJarManager() == null)
+                mcreator.getGenerator().loadOrCreateGradleCaches();
+        } catch (Exception e) {
+            throw new IllegalArgumentException("enablePortal requires the workspace Gradle source cache needed for "
+                    + "canonical portal code generation, but loading it failed: " + e.getMessage(), e);
+        }
+        if (mcreator.getGenerator().getProjectJarManager() == null)
+            throw new IllegalArgumentException("enablePortal requires the workspace Gradle source cache needed for "
+                    + "canonical portal code generation; run workspace setup or regenerate code once, then retry");
+    }
+
+    private static void validateNoUnresolvedMinecraftCode(List<GeneratorFile> previewFiles) {
+        for (GeneratorFile file : previewFiles) {
+            if (file.contents().contains("failed to load code"))
+                throw new IllegalArgumentException("canonical generation could not resolve Minecraft source code for "
+                        + file.getFile().getName() + "; run workspace setup or regenerate code once, then retry");
+        }
+    }
+
+    private static void validatePortalSupport(ModElement modElement, Dimension dimension,
+            List<GeneratorFile> previewFiles) {
+        if (!dimension.enablePortal)
+            return;
+        boolean portalBlock = false;
+        boolean teleporter = false;
+        boolean portalShape = false;
+        boolean blockstate = false;
+        boolean ewModel = false;
+        boolean nsModel = false;
+        boolean igniterItem = false;
+        boolean igniterModel = false;
+        for (GeneratorFile file : previewFiles) {
+            String name = file.getFile().getName();
+            String path = file.getFile().getPath().replace(File.separatorChar, '/');
+            if ((modElement.getName() + "PortalBlock.java").equals(name))
+                portalBlock = true;
+            else if ((modElement.getName() + "Teleporter.java").equals(name))
+                teleporter = true;
+            else if ((modElement.getName() + "PortalShape.java").equals(name))
+                portalShape = true;
+            else if ((modElement.getRegistryName() + "_portal.json").equals(name) && path.contains("blockstates"))
+                blockstate = true;
+            else if ((modElement.getRegistryName() + "_portal_ew.json").equals(name))
+                ewModel = true;
+            else if ((modElement.getRegistryName() + "_portal_ns.json").equals(name))
+                nsModel = true;
+            else if ((modElement.getName() + "Item.java").equals(name))
+                igniterItem = true;
+            else if ((modElement.getRegistryName() + ".json").equals(name) && path.contains("models/item"))
+                igniterModel = true;
+        }
+        if (!portalBlock || !teleporter || !portalShape || !blockstate || !ewModel || !nsModel)
+            throw new IllegalArgumentException("enablePortal requires a generator that emits complete Java portal block, "
+                    + "teleporter, shape, blockstate, and portal-model output; the active generator does not");
+        if (dimension.enableIgniter && (!igniterItem || !igniterModel))
+            throw new IllegalArgumentException("enableIgniter requires a generator that emits complete portal igniter "
+                    + "item Java and model output; the active generator does not");
     }
 
     private static String parseWorldGenType(@Nullable String input) {
@@ -256,6 +439,11 @@ final class BridgeDimension {
         if (registryName == null || registryName.isBlank())
             throw new IllegalArgumentException(field + " must reference a block supported by the active generator: "
                     + input + " (" + normalized + ")");
+        String registryPath = registryName.toLowerCase(Locale.ROOT);
+        if (registryPath.indexOf(':') >= 0)
+            registryPath = registryPath.substring(registryPath.indexOf(':') + 1);
+        if (Set.of("air", "cave_air", "void_air").contains(registryPath))
+            throw new IllegalArgumentException(field + " must not reference air: " + input);
         if (registryName.startsWith("#"))
             throw new IllegalArgumentException(field + " must reference a concrete block, not wildcard/tag-mapped block: "
                     + input + " (" + normalized + ")");
