@@ -195,6 +195,7 @@ final class BridgeOreFeature {
         boolean placed = false;
         boolean oreConfiguration = false;
         boolean completePlacement = false;
+        boolean biomeAttachment = false;
         for (GeneratorFile file : previewFiles) {
             String path = file.getFile().getPath().replace(File.separatorChar, '/');
             String contents = file.contents();
@@ -210,10 +211,16 @@ final class BridgeOreFeature {
             if (contents.contains("\"minecraft:ore\"") && contents.contains("\"targets\"")
                     && contents.contains("discard_chance_on_air_exposure"))
                 oreConfiguration = true;
+            if ((path.contains("biome_modifier") || path.contains("worldgen/biome"))
+                    && contents.contains(modElement.getRegistryName()))
+                biomeAttachment = true;
         }
         if (!configured || !placed || !oreConfiguration || !completePlacement)
             throw new IllegalArgumentException("The active generator does not emit complete canonical ore configured-feature, "
                     + "placed-feature, ore-target, count, square, height-range, and biome-filter output");
+        if (!biomeAttachment)
+            throw new IllegalArgumentException("The active generator does not attach feature elements to biomes; "
+                    + "created ore would never generate naturally. Use a Java mod generator with biome-modifier output");
     }
 
     private static void validateGeneratedFeatureOutputs(MCreator mcreator, Workspace workspace,
