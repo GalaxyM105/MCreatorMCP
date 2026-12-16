@@ -165,6 +165,8 @@ final class BridgeBlockbenchModel {
             if (!TEXTURE_KEY.matcher(variable).matches() || !textureKeys.contains(variable))
                 throw new IllegalArgumentException("textureIdVariables value must reference a canonical texture variable: "
                         + entry.getValue());
+            if (result.containsKey(alias))
+                throw new IllegalArgumentException("textureIdVariables contains duplicate normalized alias: " + alias);
             result.put(alias, variable);
         }
         return result;
