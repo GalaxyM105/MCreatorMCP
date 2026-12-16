@@ -5,6 +5,7 @@ import net.mcreator.element.ModElementType;
 import net.mcreator.element.parts.BiomeEntry;
 import net.mcreator.element.parts.MItemBlock;
 import net.mcreator.element.types.Dimension;
+import net.mcreator.element.types.interfaces.IMCItemProvider;
 import net.mcreator.generator.GeneratorFile;
 import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.minecraft.DataListEntry;
@@ -365,7 +366,7 @@ final class BridgeDimension {
             throw new IllegalArgumentException(field + " references missing custom element: " + raw);
         String wanted = "CUSTOM:" + modElement.getName() + (suffix == null ? "" : "." + suffix);
         boolean matchedWrongType = false;
-        for (MCItem mcItem : modElement.getMCItems()) {
+        for (MCItem mcItem : providedMCItems(modElement)) {
             if (!wanted.equalsIgnoreCase(mcItem.getName()))
                 continue;
             if ("block".equals(mcItem.getType()) || "block_without_item".equals(mcItem.getType()))
@@ -377,6 +378,12 @@ final class BridgeDimension {
         if (suffix != null)
             throw new IllegalArgumentException(field + " references missing custom block suffix: " + raw);
         throw new IllegalArgumentException(field + " must reference a block-providing custom element: " + raw);
+    }
+
+    private static List<MCItem> providedMCItems(ModElement modElement) {
+        if (modElement.getGeneratableElement() instanceof IMCItemProvider provider)
+            return provider.providedMCItems();
+        return modElement.getMCItems();
     }
 
     private static @Nullable ModElement findModElementAlias(Workspace workspace, String name) {
