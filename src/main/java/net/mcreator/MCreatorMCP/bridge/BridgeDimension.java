@@ -10,6 +10,7 @@ import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.minecraft.DataListEntry;
 import net.mcreator.minecraft.DataListLoader;
 import net.mcreator.minecraft.ElementUtil;
+import net.mcreator.minecraft.MCItem;
 import net.mcreator.ui.MCreator;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
@@ -347,14 +348,31 @@ final class BridgeDimension {
 
     private static String canonicalCustomBlockReference(Workspace workspace, String elementName, String field,
             String raw) {
-        ModElement modElement = findModElementAlias(workspace, elementName);
+        String elementPart = elementName;
+        String suffix = null;
+        int suffixSeparator = elementName.indexOf('.');
+        if (suffixSeparator >= 0) {
+            elementPart = elementName.substring(0, suffixSeparator);
+            suffix = elementName.substring(suffixSeparator + 1);
+            if (suffix.isEmpty())
+                throw new IllegalArgumentException(field + " has an empty custom block suffix: " + raw);
+        }
+        ModElement modElement = findModElementAlias(workspace, elementPart);
         if (modElement == null)
             throw new IllegalArgumentException(field + " references missing custom element: " + raw);
-        try {
-            if (modElement.getBaseTypesProvided().contains(net.mcreator.element.BaseType.BLOCK))
-                return "CUSTOM:" + modElement.getName();
-        } catch (Exception ignored) {
+        String wanted = "CUSTOM:" + modElement.getName() + (suffix == null ? "" : "." + suffix);
+        boolean matchedWrongType = false;
+        for (MCItem mcItem : modElement.getMCItems()) {
+            if (!wanted.equalsIgnoreCase(mcItem.getName()))
+                continue;
+            if ("block".equals(mcItem.getType()) || "block_without_item".equals(mcItem.getType()))
+                return mcItem.getName();
+            matchedWrongType = true;
         }
+        if (matchedWrongType)
+            throw new IllegalArgumentException(field + " custom reference has no block form: " + raw);
+        if (suffix != null)
+            throw new IllegalArgumentException(field + " references missing custom block suffix: " + raw);
         throw new IllegalArgumentException(field + " must reference a block-providing custom element: " + raw);
     }
 
