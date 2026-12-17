@@ -117,6 +117,7 @@ def main():
         "mcpext_create_texture_set",
         "mcpext_create_json_model",
         "mcpext_convert_blockbench_model",
+        "mcpext_convert_obj_model",
         "mcpext_bind_custom_model",
         "mcpext_import_animation",
         "mcpext_bind_animation",
@@ -214,6 +215,19 @@ def main():
     texture_id_options = texture_id_schema.get("anyOf", [texture_id_schema])
     if not any(resolve_schema(option, blockbench_input).get("type") == "object" for option in texture_id_options):
         failures.append("mcpext_convert_blockbench_model does not expose typed textureIdVariables object")
+
+    obj_schema = next((tool for tool in tools if tool.get("name") == "mcpext_convert_obj_model"), {})
+    obj_input = obj_schema.get("inputSchema", {})
+    obj_properties = obj_input.get("properties", {})
+    for obj_property in ("sourcePath", "name", "textures", "textureVariable", "parent", "bindElementName"):
+        if obj_property not in obj_properties:
+            failures.append(f"mcpext_convert_obj_model does not expose typed {obj_property}")
+    for required_property in ("sourcePath", "name", "textures"):
+        if required_property not in obj_input.get("required", []):
+            failures.append(f"mcpext_convert_obj_model does not expose required {required_property}")
+    obj_textures_type = resolve_schema(obj_properties.get("textures", {}), obj_input).get("type")
+    if obj_textures_type != "object" and "object" not in (obj_textures_type if isinstance(obj_textures_type, list) else []):
+        failures.append("mcpext_convert_obj_model does not expose typed textures object")
 
     move_schema = next((tool for tool in tools if tool.get("name") == "mcpext_move_elements_to_folder"), {})
     input_schema = move_schema.get("inputSchema", {})
