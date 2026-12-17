@@ -43,6 +43,7 @@ final class BridgeBlockbenchModel {
         File source = resolveSourceFile(mcreator, input.sourcePath);
         JsonNode root = readSource(source);
         boolean nativeProject = isNativeBlockbenchProject(source, root);
+        double[] uvResolution = nativeProject ? uvResolution(root) : new double[] { 16.0, 16.0 };
         JsonNode elementsNode = findElements(root);
         if (elementsNode.size() > MAX_ELEMENTS)
             throw new IllegalArgumentException("Blockbench source must not contain more than 128 elements");
@@ -69,7 +70,7 @@ final class BridgeBlockbenchModel {
             if (elementNode.path("shade").isBoolean())
                 element.shade = elementNode.path("shade").asBoolean();
             element.faces = convertFaces(elementNode.path("faces"), label, textureGroups, textureIdVariables,
-                    input.textures.keySet());
+                    input.textures.keySet(), nativeProject, uvResolution[0], uvResolution[1]);
             faceCount += element.faces.size();
             elements.add(element);
         }
@@ -139,6 +140,27 @@ final class BridgeBlockbenchModel {
     private static boolean isNativeBlockbenchProject(File source, JsonNode root) {
         return source.getName().toLowerCase(Locale.ROOT).endsWith(".bbmodel") || root.path("meta").isObject()
                 || root.path("resolution").isObject();
+    }
+
+    private static double[] uvResolution(JsonNode root) {
+        double width = 16.0;
+        double height = 16.0;
+        JsonNode resolution = root.path("resolution");
+        if (resolution.isObject()) {
+            if (resolution.has("width")) {
+                if (!resolution.path("width").isNumber() || !Double.isFinite(resolution.path("width").asDouble())
+                        || resolution.path("width").asDouble() <= 0)
+                    throw new IllegalArgumentException("Blockbench resolution.width must be a positive finite number");
+                width = resolution.path("width").asDouble();
+            }
+            if (resolution.has("height")) {
+                if (!resolution.path("height").isNumber() || !Double.isFinite(resolution.path("height").asDouble())
+                        || resolution.path("height").asDouble() <= 0)
+                    throw new IllegalArgumentException("Blockbench resolution.height must be a positive finite number");
+                height = resolution.path("height").asDouble();
+            }
+        }
+        return new double[] { width, height };
     }
 
     private static void validateCanonicalTextureVariables(Map<String, String> textures) {
@@ -257,7 +279,8 @@ final class BridgeBlockbenchModel {
     }
 
     private static List<CreateJsonModelTool.FaceDefinition> convertFaces(JsonNode facesNode, String label,
-            List<Set<String>> textureGroups, Map<String, String> textureIdVariables, Set<String> textureKeys) {
+            List<Set<String>> textureGroups, Map<String, String> textureIdVariables, Set<String> textureKeys,
+            boolean nativeProject, double uvWidth, double uvHeight) {
         if (!facesNode.isObject() || facesNode.isEmpty())
             throw new IllegalArgumentException("Blockbench " + label + ".faces must define at least one face");
         List<CreateJsonModelTool.FaceDefinition> faces = new ArrayList<>();
@@ -277,8 +300,15 @@ final class BridgeBlockbenchModel {
             face.direction = direction;
             face.texture = resolveTextureKey(faceNode.path("texture"), faceLabel, textureGroups, textureIdVariables,
                     textureKeys);
-            if (faceNode.has("uv"))
+            if (faceNode.has("uv")) {
                 face.uv = vector4(faceNode.path("uv"), "Blockbench " + faceLabel + ".uv");
+                if (nativeProject) {
+                    face.uv.set(0, face.uv.get(0) * 16.0 / uvWidth);
+                    face.uv.set(1, face.uv.get(1) * 16.0 / uvHeight);
+                    face.uv.set(2, face.uv.get(2) * 16.0 / uvWidth);
+                    face.uv.set(3, face.uv.get(3) * 16.0 / uvHeight);
+                }
+            }
             if (faceNode.has("rotation")) {
                 if (!faceNode.path("rotation").canConvertToInt() || faceNode.path("rotation").asDouble() % 1 != 0)
                     throw new IllegalArgumentException("Blockbench " + faceLabel + ".rotation must be an integer");
