@@ -323,8 +323,8 @@ final class BridgeTextureProcessing {
         int frameHeight = input.height == null ? textureWidth : input.height;
         if (frameWidth < 1 || frameWidth > MAX_DIMENSION || frameHeight < 1 || frameHeight > MAX_DIMENSION)
             throw new IllegalArgumentException("animation frame dimensions must be between 1 and " + MAX_DIMENSION + " pixels");
-        if (frameWidth > textureWidth)
-            throw new IllegalArgumentException("animation frame width must fit inside the texture width");
+        if (frameWidth > textureWidth || textureWidth % frameWidth != 0)
+            throw new IllegalArgumentException("texture width must be an exact multiple of the animation frame width");
         if (frameHeight > textureHeight || textureHeight % frameHeight != 0)
             throw new IllegalArgumentException("texture height must be an exact multiple of the animation frame height");
         int frameCount = textureHeight / frameHeight;
@@ -370,8 +370,8 @@ final class BridgeTextureProcessing {
         int frameWidth = readPositiveInt(animation, "width", textureWidth);
         int frameHeight = readPositiveInt(animation, "height", textureWidth);
         readPositiveInt(animation, "frametime", 1);
-        if (frameWidth > textureWidth)
-            throw new IllegalArgumentException("Existing animation metadata frame width does not fit the processed texture");
+        if (frameWidth > textureWidth || textureWidth % frameWidth != 0)
+            throw new IllegalArgumentException("Processed texture width is incompatible with existing animation frame width");
         if (frameHeight > textureHeight || textureHeight % frameHeight != 0)
             throw new IllegalArgumentException("Processed texture height is incompatible with existing animation frame height");
         int frameCount = textureHeight / frameHeight;
