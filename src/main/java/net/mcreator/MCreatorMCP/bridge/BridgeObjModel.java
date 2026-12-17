@@ -307,12 +307,14 @@ final class BridgeObjModel {
     }
 
     private static double[] geometricNormal(List<FaceVertex> face, List<double[]> vertices, int faceIndex) {
-        double[] a = vertices.get(face.get(0).vertex);
-        double[] b = vertices.get(face.get(1).vertex);
-        double[] c = vertices.get(face.get(2).vertex);
-        double abx = b[0] - a[0], aby = b[1] - a[1], abz = b[2] - a[2];
-        double acx = c[0] - a[0], acy = c[1] - a[1], acz = c[2] - a[2];
-        double[] normal = new double[] { aby * acz - abz * acy, abz * acx - abx * acz, abx * acy - aby * acx };
+        double[] normal = new double[3];
+        for (int i = 0; i < face.size(); i++) {
+            double[] current = vertices.get(face.get(i).vertex);
+            double[] next = vertices.get(face.get((i + 1) % face.size()).vertex);
+            normal[0] += (current[1] - next[1]) * (current[2] + next[2]);
+            normal[1] += (current[2] - next[2]) * (current[0] + next[0]);
+            normal[2] += (current[0] - next[0]) * (current[1] + next[1]);
+        }
         double length = Math.sqrt(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
         if (!Double.isFinite(length) || length < 1.0e-8)
             throw new IllegalArgumentException("OBJ face " + (faceIndex + 1) + " is degenerate");
