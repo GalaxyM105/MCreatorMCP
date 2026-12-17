@@ -61,6 +61,8 @@ final class BridgeBlockbenchModel {
                 skippedElements++;
                 continue;
             }
+            validateElementType(elementNode, label);
+            validateFaceDirections(elementNode.path("faces"), label);
             if (nativeProject && !hasEnabledNativeFaces(elementNode)) {
                 skippedElements++;
                 continue;
@@ -220,11 +222,27 @@ final class BridgeBlockbenchModel {
         return false;
     }
 
-    private static void validateSupportedCuboid(JsonNode node, String label) {
+    private static void validateElementType(JsonNode node, String label) {
         String type = node.path("type").asText("cube");
         if (!"cube".equals(type))
             throw new IllegalArgumentException("Blockbench " + label + " uses unsupported element type " + type
                     + "; only cube elements can be converted to vanilla JSON models");
+    }
+
+    private static void validateFaceDirections(JsonNode faces, String label) {
+        if (!faces.isObject())
+            return;
+        Iterator<String> directions = faces.fieldNames();
+        while (directions.hasNext()) {
+            String rawDirection = directions.next();
+            String direction = rawDirection.trim().toLowerCase(Locale.ROOT);
+            if (!DIRECTIONS.contains(direction))
+                throw new IllegalArgumentException("Blockbench " + label + ".faces contains unsupported direction "
+                        + rawDirection);
+        }
+    }
+
+    private static void validateSupportedCuboid(JsonNode node, String label) {
         if (node.path("mirror").isBoolean() && node.path("mirror").asBoolean())
             throw new IllegalArgumentException("Blockbench " + label + " uses mirrored UVs, which are not supported");
         if (node.path("inflate").isNumber() && node.path("inflate").asDouble() != 0.0)
