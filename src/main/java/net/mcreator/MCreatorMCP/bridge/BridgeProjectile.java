@@ -33,6 +33,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Canonical high-level projectile creation helper.
@@ -43,6 +45,12 @@ final class BridgeProjectile {
     private static final String HITS_PLAYER_DEPENDENCIES = "x:number/y:number/z:number/world:world/entity:entity/sourceentity:entity/immediatesourceentity:entity";
     private static final String HITS_ENTITY_DEPENDENCIES = HITS_PLAYER_DEPENDENCIES;
     private static final String FLYING_TICK_DEPENDENCIES = HITS_BLOCK_DEPENDENCIES;
+    private static final Pattern MODERN_ENTITY_MODEL = Pattern.compile(
+            "extends\\s+(?:net\\.minecraft\\.client\\.model\\.)?EntityModel\\s*<\\s*(?:net\\.minecraft\\.client\\.renderer\\.entity\\.state\\.)?(?:LivingEntityRenderState|EntityRenderState)\\s*>");
+    private static final Pattern LEGACY_SETUP_ANIM = Pattern.compile(
+            "(?:public|protected)\\s+void\\s+setupAnim\\s*\\(\\s*([A-Za-z0-9_.$]+)\\s+[A-Za-z0-9_$]+\\s*,");
+    private static final Pattern TYPE_PARAMETER_BOUND = Pattern.compile(
+            "class\\s+[A-Za-z0-9_$]+\\s*<\\s*([A-Za-z0-9_$]+)\\s+extends\\s+([^>]+?)\\s*>\\s*extends\\s+(?:net\\.minecraft\\.client\\.model\\.)?EntityModel");
 
     private BridgeProjectile() {
     }
@@ -86,6 +94,7 @@ final class BridgeProjectile {
         validateEntityRegistrationCollisions(workspace, modElement);
         List<GeneratorFile> previewFiles = dryRunProjectileGeneration(mcreator, projectile);
         validateGeneratedProjectileOutputs(workspace, modElement, projectile, previewFiles);
+        validateProjectileModelRendererCompatibility(mcreator, modElement, projectile, previewFiles);
 
         Map<String, Object> extra = new LinkedHashMap<>();
         extra.put("projectileItem", projectile.projectileItem.getUnmappedValue());
@@ -150,6 +159,57 @@ final class BridgeProjectile {
             throw new IllegalArgumentException("The active generator does not emit the expected projectile entity output");
         if (projectile.isCustomModel() && !customRendererOutput)
             throw new IllegalArgumentException("The active generator does not emit the expected custom projectile renderer output");
+    }
+
+    private static void validateProjectileModelRendererCompatibility(MCreator mcreator, ModElement modElement,
+            Projectile projectile, List<GeneratorFile> previewFiles) throws IOException {
+        if (!projectile.isCustomModel())
+            return;
+        String rendererName = modElement.getName() + "Renderer.java";
+        String renderer = null;
+        for (GeneratorFile file : previewFiles) {
+            if (rendererName.equals(file.getFile().getName())) {
+                renderer = file.contents();
+                break;
+            }
+        }
+        if (renderer == null)
+            return;
+
+        Model model = Model.getModelByParams(mcreator.getWorkspace(), projectile.entityModel, Model.Type.JAVA);
+        if (model == null)
+            throw new IllegalArgumentException("JAVA model not found in a generator-compatible models folder: "
+                    + projectile.entityModel);
+        String modelCode = Files.readString(model.getFile().toPath());
+        if (renderer.contains("model.setupAnim(state)")) {
+            if (!MODERN_ENTITY_MODEL.matcher(modelCode).find())
+                throw new IllegalArgumentException("entityModel " + projectile.entityModel
+                        + " is incompatible with this generator's projectile renderer; use a JAVA model extending EntityModel<LivingEntityRenderState>");
+        } else if (renderer.contains("model.setupAnim(entityIn,")) {
+            validateLegacyProjectileModel(projectile.entityModel, modelCode);
+        } else {
+            throw new IllegalArgumentException("The active generator emits an unrecognized custom projectile renderer animation contract");
+        }
+    }
+
+    private static void validateLegacyProjectileModel(String modelName, String modelCode) {
+        Matcher setupAnim = LEGACY_SETUP_ANIM.matcher(modelCode);
+        if (!setupAnim.find())
+            throw new IllegalArgumentException("entityModel " + modelName
+                    + " is incompatible with this generator's projectile renderer; use a setupAnim variant accepting Entity or AbstractArrow");
+        String firstType = setupAnim.group(1);
+        if ("net.minecraft.world.entity.Entity".equals(firstType) || "Entity".equals(firstType)
+                || "net.minecraft.world.entity.projectile.AbstractArrow".equals(firstType) || "AbstractArrow".equals(firstType))
+            return;
+
+        Matcher typeParameter = TYPE_PARAMETER_BOUND.matcher(modelCode);
+        if (typeParameter.find() && typeParameter.group(1).equals(firstType)
+                && typeParameter.group(2).replaceAll("\\s+", "").matches(
+                        "(?:net\\.minecraft\\.world\\.entity\\.)?Entity"))
+            return;
+        throw new IllegalArgumentException("entityModel " + modelName
+                + " is incompatible with this generator's projectile renderer; setupAnim accepts " + firstType
+                + ", which is not compatible with AbstractArrow projectile entities");
     }
 
     private static void verifyGeneratedOutputs(List<GeneratorFile> previewFiles) throws IOException {
