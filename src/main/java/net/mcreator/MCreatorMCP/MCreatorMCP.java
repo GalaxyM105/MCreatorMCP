@@ -23,6 +23,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateHudOverlayTool;
 import net.mcreator.MCreatorMCP.bridge.CreateInteractiveGuiTool;
 import net.mcreator.MCreatorMCP.bridge.CreateJsonModelTool;
 import net.mcreator.MCreatorMCP.bridge.CreateMcfunctionTool;
+import net.mcreator.MCreatorMCP.bridge.ConvertBlockbenchModelTool;
 import net.mcreator.MCreatorMCP.bridge.CreateOreFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateParticleEffectTool;
 import net.mcreator.MCreatorMCP.bridge.CreateProcedureAndAttachTool;
@@ -159,6 +160,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateStructureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateTextureSetTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateJsonModelTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new ConvertBlockbenchModelTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateMcfunctionTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new BindCustomModelTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ImportAnimationTool(event.getMCreatorMcp().currentMCreator()));

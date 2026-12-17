@@ -23,6 +23,15 @@ def rpc(port, method, params=None, timeout=10):
     return data.get("result", {})
 
 
+def resolve_schema(schema, root):
+    while isinstance(schema, dict) and "$ref" in schema:
+        ref = schema["$ref"]
+        if not ref.startswith("#/$defs/"):
+            return schema
+        schema = root.get("$defs", {}).get(ref.removeprefix("#/$defs/"), {})
+    return schema
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=3025)
@@ -107,6 +116,7 @@ def main():
         "mcpext_create_sound_event",
         "mcpext_create_texture_set",
         "mcpext_create_json_model",
+        "mcpext_convert_blockbench_model",
         "mcpext_bind_custom_model",
         "mcpext_import_animation",
         "mcpext_bind_animation",
@@ -187,6 +197,23 @@ def main():
     commands_type = mcfunction_properties.get("commands", {}).get("type")
     if commands_type != "array" and "array" not in (commands_type if isinstance(commands_type, list) else []):
         failures.append("mcpext_create_mcfunction does not expose typed commands array")
+
+    blockbench_schema = next((tool for tool in tools if tool.get("name") == "mcpext_convert_blockbench_model"), {})
+    blockbench_input = blockbench_schema.get("inputSchema", {})
+    blockbench_properties = blockbench_input.get("properties", {})
+    for blockbench_property in ("sourcePath", "name", "textures", "textureIdVariables", "bindElementName"):
+        if blockbench_property not in blockbench_properties:
+            failures.append(f"mcpext_convert_blockbench_model does not expose typed {blockbench_property}")
+    for required_property in ("sourcePath", "name", "textures"):
+        if required_property not in blockbench_input.get("required", []):
+            failures.append(f"mcpext_convert_blockbench_model does not expose required {required_property}")
+    textures_type = resolve_schema(blockbench_properties.get("textures", {}), blockbench_input).get("type")
+    if textures_type != "object" and "object" not in (textures_type if isinstance(textures_type, list) else []):
+        failures.append("mcpext_convert_blockbench_model does not expose typed textures object")
+    texture_id_schema = blockbench_properties.get("textureIdVariables", {})
+    texture_id_options = texture_id_schema.get("anyOf", [texture_id_schema])
+    if not any(resolve_schema(option, blockbench_input).get("type") == "object" for option in texture_id_options):
+        failures.append("mcpext_convert_blockbench_model does not expose typed textureIdVariables object")
 
     move_schema = next((tool for tool in tools if tool.get("name") == "mcpext_move_elements_to_folder"), {})
     input_schema = move_schema.get("inputSchema", {})
