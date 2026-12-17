@@ -153,6 +153,7 @@ final class BridgeTextureProcessing {
         if (pngBytes.length > MAX_SOURCE_BYTES)
             throw new IllegalArgumentException("Texture PNG exceeds the 16 MiB input limit");
         requirePngSignature(pngBytes);
+        validateEmbeddedPngDimensions(pngBytes);
         BufferedImage image = decodePng(pngBytes);
         validateDimensions(image.getWidth(), image.getHeight(), "source texture");
 
@@ -438,6 +439,19 @@ final class BridgeTextureProcessing {
             if (bytes[i] != PNG_SIGNATURE[i])
                 throw new IllegalArgumentException("Texture input is not a PNG image");
         }
+    }
+
+    private static void validateEmbeddedPngDimensions(byte[] bytes) {
+        if (bytes.length < 24 || bytes[12] != 'I' || bytes[13] != 'H' || bytes[14] != 'D' || bytes[15] != 'R')
+            throw new IllegalArgumentException("Texture PNG data could not be decoded");
+        long width = ((long) (bytes[16] & 0xff) << 24) | ((long) (bytes[17] & 0xff) << 16)
+                | ((long) (bytes[18] & 0xff) << 8) | (bytes[19] & 0xff);
+        long height = ((long) (bytes[20] & 0xff) << 24) | ((long) (bytes[21] & 0xff) << 16)
+                | ((long) (bytes[22] & 0xff) << 8) | (bytes[23] & 0xff);
+        if (width < 1 || height < 1 || width > MAX_DIMENSION || height > MAX_DIMENSION)
+            throw new IllegalArgumentException("source texture dimensions must be between 1 and " + MAX_DIMENSION + " pixels");
+        if (width * height > MAX_PIXELS)
+            throw new IllegalArgumentException("source texture dimensions exceed the 16,777,216 pixel limit");
     }
 
     private static BufferedImage decodePng(byte[] pngInput) {
