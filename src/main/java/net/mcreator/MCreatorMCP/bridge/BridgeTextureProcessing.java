@@ -418,7 +418,7 @@ final class BridgeTextureProcessing {
             json.append(",\n    \"interpolate\": ").append(plan.interpolate());
         if (plan.explicitWidth())
             json.append(",\n    \"width\": ").append(plan.frameWidth());
-        if (plan.explicitHeight())
+        if (plan.explicitHeight() || plan.explicitWidth())
             json.append(",\n    \"height\": ").append(plan.frameHeight());
         if (plan.frames() != null) {
             json.append(",\n    \"frames\": [");
