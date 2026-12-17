@@ -71,6 +71,10 @@ final class BridgeBlockbenchModel {
                 element.shade = elementNode.path("shade").asBoolean();
             element.faces = convertFaces(elementNode.path("faces"), label, textureGroups, textureIdVariables,
                     input.textures.keySet(), nativeProject, uvResolution[0], uvResolution[1]);
+            if (element.faces.isEmpty()) {
+                skippedElements++;
+                continue;
+            }
             faceCount += element.faces.size();
             elements.add(element);
         }
@@ -295,12 +299,16 @@ final class BridgeBlockbenchModel {
             String faceLabel = label + ".faces." + direction;
             if (!faceNode.isObject())
                 throw new IllegalArgumentException("Blockbench " + faceLabel + " must be an object");
+            if (nativeProject && faceNode.path("texture").isNull())
+                continue;
 
             CreateJsonModelTool.FaceDefinition face = new CreateJsonModelTool.FaceDefinition();
             face.direction = direction;
             face.texture = resolveTextureKey(faceNode.path("texture"), faceLabel, textureGroups, textureIdVariables,
                     textureKeys);
-            if (faceNode.has("uv")) {
+            boolean faceEnabled = !nativeProject || !faceNode.path("enabled").isBoolean()
+                    || faceNode.path("enabled").asBoolean();
+            if (faceNode.has("uv") && faceEnabled) {
                 face.uv = vector4(faceNode.path("uv"), "Blockbench " + faceLabel + ".uv");
                 if (nativeProject) {
                     face.uv.set(0, face.uv.get(0) * 16.0 / uvWidth);
