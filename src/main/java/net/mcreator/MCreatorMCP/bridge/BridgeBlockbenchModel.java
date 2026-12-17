@@ -61,6 +61,10 @@ final class BridgeBlockbenchModel {
                 skippedElements++;
                 continue;
             }
+            if (nativeProject && !hasEnabledNativeFaces(elementNode)) {
+                skippedElements++;
+                continue;
+            }
             validateSupportedCuboid(elementNode, label);
 
             CreateJsonModelTool.CuboidDefinition element = new CreateJsonModelTool.CuboidDefinition();
@@ -202,6 +206,19 @@ final class BridgeBlockbenchModel {
             result.put(alias, variable);
         }
         return result;
+    }
+
+    private static boolean hasEnabledNativeFaces(JsonNode node) {
+        JsonNode faces = node.path("faces");
+        if (!faces.isObject() || faces.isEmpty())
+            return true;
+        Iterator<Map.Entry<String, JsonNode>> entries = faces.fields();
+        while (entries.hasNext()) {
+            JsonNode face = entries.next().getValue();
+            if (!face.isObject() || !face.path("texture").isNull())
+                return true;
+        }
+        return false;
     }
 
     private static void validateSupportedCuboid(JsonNode node, String label) {
