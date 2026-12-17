@@ -203,8 +203,9 @@ final class BridgeProjectile {
                 || "EntityRenderState".equals(bound);
     }
 
-    private static boolean isEntityOrAbstractArrow(String type) {
+    private static boolean isProjectileAssignableEntityType(String type) {
         return "net.minecraft.world.entity.Entity".equals(type) || "Entity".equals(type)
+                || "net.minecraft.world.entity.projectile.Projectile".equals(type) || "Projectile".equals(type)
                 || "net.minecraft.world.entity.projectile.AbstractArrow".equals(type) || "AbstractArrow".equals(type);
     }
 
@@ -212,14 +213,14 @@ final class BridgeProjectile {
         Matcher setupAnim = LEGACY_SETUP_ANIM.matcher(modelCode);
         if (!setupAnim.find())
             throw new IllegalArgumentException("entityModel " + modelName
-                    + " is incompatible with this generator's projectile renderer; use a setupAnim variant accepting Entity or AbstractArrow");
+                    + " is incompatible with this generator's projectile renderer; use a setupAnim variant accepting Entity, Projectile, or AbstractArrow");
         String firstType = setupAnim.group(1);
-        if (isEntityOrAbstractArrow(firstType))
+        if (isProjectileAssignableEntityType(firstType))
             return;
 
         Matcher typeParameter = TYPE_PARAMETER_BOUND.matcher(modelCode);
         if (typeParameter.find() && typeParameter.group(1).equals(firstType)
-                && isEntityOrAbstractArrow(typeParameter.group(2).replaceAll("\\s+", "")))
+                && isProjectileAssignableEntityType(typeParameter.group(2).replaceAll("\\s+", "")))
             return;
         throw new IllegalArgumentException("entityModel " + modelName
                 + " is incompatible with this generator's projectile renderer; setupAnim accepts " + firstType
