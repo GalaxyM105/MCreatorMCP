@@ -270,16 +270,21 @@ final class BridgeObjModel {
             double[] normal = geometricNormal(face, obj.vertices, faceIndex);
             String direction = classifyNormal(normal);
             UvAccumulator accumulator = directionUv.computeIfAbsent(direction, key -> new UvAccumulator());
-            boolean textured = false;
+            int texturedVertices = 0;
             for (FaceVertex vertex : face) {
-                if (vertex.texture >= 0) {
+                if (vertex.texture >= 0)
+                    texturedVertices++;
+            }
+            if (texturedVertices > 0 && texturedVertices < face.size())
+                throw new IllegalArgumentException("OBJ face " + (faceIndex + 1)
+                        + " mixes texture-coordinate and untextured vertex references");
+            if (texturedVertices == face.size()) {
+                for (FaceVertex vertex : face) {
                     double[] uv = obj.textureCoords.get(vertex.texture);
                     accumulator.add(uv[0], uv[1]);
-                    textured = true;
                 }
-            }
-            if (textured)
                 texturedFaceCount++;
+            }
         }
         if (directionUv.isEmpty())
             throw new IllegalArgumentException("OBJ source does not contain any convertible directional faces");
