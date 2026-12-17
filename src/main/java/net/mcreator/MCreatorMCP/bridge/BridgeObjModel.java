@@ -2,7 +2,6 @@ package net.mcreator.MCreatorMCP.bridge;
 
 import net.mcreator.ui.MCreator;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -117,57 +116,54 @@ final class BridgeObjModel {
 
     private static ObjData parseObj(File source) throws Exception {
         ObjData obj = new ObjData();
-        int lineNumber = 0;
-        try (BufferedReader reader = Files.newBufferedReader(source.toPath(), StandardCharsets.UTF_8)) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                lineNumber++;
-                if (lineNumber > MAX_LINES)
-                    throw new IllegalArgumentException("OBJ source must not contain more than 65536 lines");
-                line = line.trim();
-                if (line.isEmpty() || line.startsWith("#"))
-                    continue;
-                String[] parts = line.split("\\s+");
-                switch (parts[0]) {
-                case "v" -> {
-                    requireCount(obj.vertices, MAX_VERTICES, "vertices", lineNumber);
-                    if (parts.length < 4 || parts.length > 5)
-                        throw malformed(lineNumber, "v requires exactly three coordinates with optional homogeneous w");
-                    if (parts.length == 5 && finite(parts[4], lineNumber, "v.w") != 1.0)
-                        throw malformed(lineNumber, "v homogeneous w values other than 1.0 are not supported");
-                    obj.vertices.add(new double[] { finite(parts[1], lineNumber, "v.x"),
-                            finite(parts[2], lineNumber, "v.y"), finite(parts[3], lineNumber, "v.z") });
-                }
-                case "vt" -> {
-                    requireCount(obj.textureCoords, MAX_TEXTURE_COORDS, "texture coordinates", lineNumber);
-                    if (parts.length < 3 || parts.length > 4)
-                        throw malformed(lineNumber, "vt requires exactly two coordinates with optional w");
-                    if (parts.length == 4)
-                        finite(parts[3], lineNumber, "vt.w");
-                    obj.textureCoords.add(new double[] { finite(parts[1], lineNumber, "vt.u"),
-                            finite(parts[2], lineNumber, "vt.v") });
-                }
-                case "vn" -> {
-                    requireCount(obj.normals, MAX_NORMALS, "normals", lineNumber);
-                    if (parts.length != 4)
-                        throw malformed(lineNumber, "vn requires exactly three coordinates");
-                    obj.normals.add(new double[] { finite(parts[1], lineNumber, "vn.x"),
-                            finite(parts[2], lineNumber, "vn.y"), finite(parts[3], lineNumber, "vn.z") });
-                }
-                case "f" -> {
-                    requireCount(obj.faces, MAX_FACES, "faces", lineNumber);
-                    int vertexCount = parts.length - 1;
-                    if (vertexCount < 3 || vertexCount > MAX_FACE_VERTICES)
-                        throw malformed(lineNumber, "f requires between 3 and 8 vertex references");
-                    List<FaceVertex> face = new ArrayList<>();
-                    for (int i = 1; i < parts.length; i++)
-                        face.add(parseFaceVertex(parts[i], obj, lineNumber));
-                    obj.faces.add(face);
-                }
-                default -> {
-                    // Object/group/material and other Wavefront directives do not affect cuboid conversion.
-                }
-                }
+        List<String> lines = Files.readAllLines(source.toPath(), StandardCharsets.UTF_8);
+        if (lines.size() > MAX_LINES)
+            throw new IllegalArgumentException("OBJ source must not contain more than 65536 lines");
+        IndexTotals totals = countIndexTotals(lines);
+        for (int lineNumber = 1; lineNumber <= lines.size(); lineNumber++) {
+            String line = lines.get(lineNumber - 1).trim();
+            if (line.isEmpty() || line.startsWith("#"))
+                continue;
+            String[] parts = line.split("\\s+");
+            switch (parts[0]) {
+            case "v" -> {
+                requireCount(obj.vertices, MAX_VERTICES, "vertices", lineNumber);
+                if (parts.length < 4 || parts.length > 5)
+                    throw malformed(lineNumber, "v requires exactly three coordinates with optional homogeneous w");
+                if (parts.length == 5 && finite(parts[4], lineNumber, "v.w") != 1.0)
+                    throw malformed(lineNumber, "v homogeneous w values other than 1.0 are not supported");
+                obj.vertices.add(new double[] { finite(parts[1], lineNumber, "v.x"),
+                        finite(parts[2], lineNumber, "v.y"), finite(parts[3], lineNumber, "v.z") });
+            }
+            case "vt" -> {
+                requireCount(obj.textureCoords, MAX_TEXTURE_COORDS, "texture coordinates", lineNumber);
+                if (parts.length < 3 || parts.length > 4)
+                    throw malformed(lineNumber, "vt requires exactly two coordinates with optional w");
+                if (parts.length == 4)
+                    finite(parts[3], lineNumber, "vt.w");
+                obj.textureCoords.add(new double[] { finite(parts[1], lineNumber, "vt.u"),
+                        finite(parts[2], lineNumber, "vt.v") });
+            }
+            case "vn" -> {
+                requireCount(obj.normals, MAX_NORMALS, "normals", lineNumber);
+                if (parts.length != 4)
+                    throw malformed(lineNumber, "vn requires exactly three coordinates");
+                obj.normals.add(new double[] { finite(parts[1], lineNumber, "vn.x"),
+                        finite(parts[2], lineNumber, "vn.y"), finite(parts[3], lineNumber, "vn.z") });
+            }
+            case "f" -> {
+                requireCount(obj.faces, MAX_FACES, "faces", lineNumber);
+                int vertexCount = parts.length - 1;
+                if (vertexCount < 3 || vertexCount > MAX_FACE_VERTICES)
+                    throw malformed(lineNumber, "f requires between 3 and 8 vertex references");
+                List<FaceVertex> face = new ArrayList<>();
+                for (int i = 1; i < parts.length; i++)
+                    face.add(parseFaceVertex(parts[i], obj, totals, lineNumber));
+                obj.faces.add(face);
+            }
+            default -> {
+                // Object/group/material and other Wavefront directives do not affect cuboid conversion.
+            }
             }
         }
         if (obj.vertices.isEmpty())
@@ -175,6 +171,25 @@ final class BridgeObjModel {
         if (obj.faces.isEmpty())
             throw new IllegalArgumentException("OBJ source contains no faces");
         return obj;
+    }
+
+    private static IndexTotals countIndexTotals(List<String> lines) {
+        int vertices = 0;
+        int textureCoords = 0;
+        int normals = 0;
+        for (String rawLine : lines) {
+            String line = rawLine.trim();
+            if (line.isEmpty() || line.startsWith("#"))
+                continue;
+            String command = line.split("\\s+", 2)[0];
+            if ("v".equals(command))
+                vertices++;
+            else if ("vt".equals(command))
+                textureCoords++;
+            else if ("vn".equals(command))
+                normals++;
+        }
+        return new IndexTotals(vertices, textureCoords, normals);
     }
 
     private static void requireCount(List<?> list, int max, String label, int lineNumber) {
@@ -198,19 +213,19 @@ final class BridgeObjModel {
         return value;
     }
 
-    private static FaceVertex parseFaceVertex(String token, ObjData obj, int lineNumber) {
+    private static FaceVertex parseFaceVertex(String token, ObjData obj, IndexTotals totals, int lineNumber) {
         String[] references = token.split("/", -1);
         if (references.length > 3 || references[0].isEmpty())
             throw malformed(lineNumber, "face vertex reference must use v, v/vt, v//vn, or v/vt/vn syntax");
-        int vertex = resolveIndex(references[0], obj.vertices.size(), "vertex", lineNumber);
+        int vertex = resolveIndex(references[0], obj.vertices.size(), totals.vertices(), "vertex", lineNumber);
         int texture = references.length > 1 && !references[1].isEmpty()
-                ? resolveIndex(references[1], obj.textureCoords.size(), "texture coordinate", lineNumber) : -1;
+                ? resolveIndex(references[1], obj.textureCoords.size(), totals.textureCoords(), "texture coordinate", lineNumber) : -1;
         int normal = references.length > 2 && !references[2].isEmpty()
-                ? resolveIndex(references[2], obj.normals.size(), "normal", lineNumber) : -1;
+                ? resolveIndex(references[2], obj.normals.size(), totals.normals(), "normal", lineNumber) : -1;
         return new FaceVertex(vertex, texture, normal);
     }
 
-    private static int resolveIndex(String raw, int count, String label, int lineNumber) {
+    private static int resolveIndex(String raw, int currentCount, int totalCount, String label, int lineNumber) {
         final int parsed;
         try {
             parsed = Integer.parseInt(raw);
@@ -219,8 +234,9 @@ final class BridgeObjModel {
         }
         if (parsed == 0)
             throw malformed(lineNumber, label + " index must not be zero");
-        int resolved = parsed > 0 ? parsed - 1 : count + parsed;
-        if (resolved < 0 || resolved >= count)
+        int resolved = parsed > 0 ? parsed - 1 : currentCount + parsed;
+        int limit = parsed > 0 ? totalCount : currentCount;
+        if (resolved < 0 || resolved >= limit)
             throw malformed(lineNumber, label + " index is out of range");
         return resolved;
     }
@@ -315,6 +331,9 @@ final class BridgeObjModel {
     }
 
     private record FaceVertex(int vertex, int texture, int normal) {
+    }
+
+    private record IndexTotals(int vertices, int textureCoords, int normals) {
     }
 
     private record CuboidConversion(CreateJsonModelTool.CuboidDefinition element, int texturedFaceCount) {
