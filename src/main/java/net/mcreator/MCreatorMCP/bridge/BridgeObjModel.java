@@ -181,7 +181,8 @@ final class BridgeObjModel {
         for (int i = 0; i < physicalLines.size(); i++) {
             String raw = physicalLines.get(i);
             String trailingTrimmed = raw.stripTrailing();
-            boolean continued = trailingTrimmed.endsWith("\\");
+            boolean comment = trailingTrimmed.stripLeading().startsWith("#");
+            boolean continued = !comment && trailingTrimmed.endsWith("\\");
             String piece = continued ? trailingTrimmed.substring(0, trailingTrimmed.length() - 1) : raw;
             if (current == null)
                 current = new StringBuilder();
