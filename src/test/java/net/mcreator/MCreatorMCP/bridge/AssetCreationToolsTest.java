@@ -53,6 +53,21 @@ class AssetCreationToolsTest {
     }
 
     @Test
+    void createProjectileExposesTypedNonDestructiveMetadata() throws Exception {
+        CreateProjectileTool tool = new CreateProjectileTool(() -> null);
+
+        assertEquals("mcpext_create_projectile", tool.getName());
+        assertTrue(tool.getDescription().contains("canonical schema-driven element pipeline"));
+        assertEquals(Boolean.FALSE, tool.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, tool.getAnnotations().destructiveHint());
+        assertNotNull(CreateProjectileTool.Args.class.getField("elementName"));
+        assertNotNull(CreateProjectileTool.Args.class.getField("projectileItem"));
+        assertNotNull(CreateProjectileTool.Args.class.getField("entityModel"));
+        assertNotNull(CreateProjectileTool.Args.class.getField("customModelTexture"));
+        assertNotNull(CreateProjectileTool.Args.class.getField("onFlyingTick"));
+    }
+
+    @Test
     void createTextureSetExposesTypedNonDestructiveMetadata() {
         CreateTextureSetTool tool = new CreateTextureSetTool(() -> null);
 

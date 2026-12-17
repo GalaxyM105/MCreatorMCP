@@ -114,6 +114,7 @@ def main():
         "mcpext_create_interactive_gui",
         "mcpext_create_particle_effect",
         "mcpext_create_sound_event",
+        "mcpext_create_projectile",
         "mcpext_create_texture_set",
         "mcpext_process_texture",
         "mcpext_generate_mcmeta",
@@ -470,6 +471,20 @@ def main():
         failures.append("mcpext_create_sound_event does not expose typed audioFiles array")
     if sound_schema.get("annotations", {}).get("destructiveHint") is not False:
         failures.append("mcpext_create_sound_event is not marked non-destructive")
+
+    projectile_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_projectile"), {})
+    projectile_input = projectile_schema.get("inputSchema", {})
+    projectile_properties = projectile_input.get("properties", {})
+    for required_property in ("elementName", "projectileItem"):
+        if required_property not in projectile_input.get("required", []):
+            failures.append(f"mcpext_create_projectile does not expose required {required_property}")
+    for property_name in ("showParticles", "actionSound", "igniteFire", "disableGravity", "disableDiscarding",
+                          "power", "damage", "knockback", "entityModel", "customModelTexture", "modelWidth",
+                          "modelHeight", "onHitsBlock", "onHitsPlayer", "onHitsEntity", "onFlyingTick"):
+        if property_name not in projectile_properties:
+            failures.append(f"mcpext_create_projectile does not expose typed {property_name}")
+    if projectile_schema.get("annotations", {}).get("destructiveHint") is not False:
+        failures.append("mcpext_create_projectile is not marked non-destructive")
 
     texture_set_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_texture_set"), {})
     texture_set_input = texture_set_schema.get("inputSchema", {})
