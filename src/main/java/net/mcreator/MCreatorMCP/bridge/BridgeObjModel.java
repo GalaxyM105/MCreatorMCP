@@ -49,7 +49,8 @@ final class BridgeObjModel {
 
         CreateJsonModelTool.Args conversion = new CreateJsonModelTool.Args();
         conversion.name = modelName;
-        conversion.parent = input.parent == null || input.parent.isBlank() ? "block/block" : input.parent;
+        conversion.parent = input.parent == null || input.parent.isBlank() ? "block/block"
+                : BridgeJsonModel.normalizeParent(input.parent);
         conversion.textures = input.textures;
         conversion.elements = List.of(cuboid.element);
         conversion.bindElementName = input.bindElementName;
@@ -132,6 +133,8 @@ final class BridgeObjModel {
                     requireCount(obj.vertices, MAX_VERTICES, "vertices", lineNumber);
                     if (parts.length < 4 || parts.length > 5)
                         throw malformed(lineNumber, "v requires exactly three coordinates with optional homogeneous w");
+                    if (parts.length == 5 && finite(parts[4], lineNumber, "v.w") != 1.0)
+                        throw malformed(lineNumber, "v homogeneous w values other than 1.0 are not supported");
                     obj.vertices.add(new double[] { finite(parts[1], lineNumber, "v.x"),
                             finite(parts[2], lineNumber, "v.y"), finite(parts[3], lineNumber, "v.z") });
                 }
@@ -139,6 +142,8 @@ final class BridgeObjModel {
                     requireCount(obj.textureCoords, MAX_TEXTURE_COORDS, "texture coordinates", lineNumber);
                     if (parts.length < 3 || parts.length > 4)
                         throw malformed(lineNumber, "vt requires exactly two coordinates with optional w");
+                    if (parts.length == 4)
+                        finite(parts[3], lineNumber, "vt.w");
                     obj.textureCoords.add(new double[] { finite(parts[1], lineNumber, "vt.u"),
                             finite(parts[2], lineNumber, "vt.v") });
                 }
