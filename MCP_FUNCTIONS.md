@@ -384,6 +384,37 @@ No parameters.
 
 **Verification:** **Test:** create static item, animated block, and flat screen textures through built-in MCP; inspect generated PNG dimensions, canonical `.mcmeta` JSON, SHA-256 metadata, canonical type IDs, and generated JAR packaging; submit invalid names/types/source combinations/dimensions/animation metadata/collision inputs including nested names; force a second-file write failure after an earlier file was written — **Result:** positive batch creation succeeded, response type IDs were canonical (`item`, `block`, `screen`), the built JAR packaged both PNG and `.mcmeta`, all 27 final validation probes failed before mutation, normalized `.png`-suffix output collisions were rejected, and the forced write failure removed the earlier texture without filesystem drift (`/home/ubuntu/devin-evidence/texture-set/texture-probes-reviewfix.log`, `/home/ubuntu/devin-evidence/texture-set/texture-probes-reviewfix.json`, `/home/ubuntu/devin-evidence/texture-set/canonical-generated-inspection-reviewfix.json`, `/home/ubuntu/devin-evidence/texture-set/workspace-build-reviewfix2.log`)
 
+### `mcpext_process_texture`
+
+**Description:** Process an existing workspace texture in place through MCreator's canonical texture folders and image handling. This is the typed built-in replacement for loose `processTexture` automation, not a legacy duplicate registered into built-in MCP. It validates the existing PNG, strict flat resource name, generator-supported texture type, output dimensions and input limits before mutation, applies operations in legacy-compatible canonical order (`resize`, then `pad`, then `recolor`, then `rotate`), validates compatibility of any existing Java-style animation metadata when the output dimensions change, writes through verified temporary-file replacement, and restores the original texture on failure.
+
+**Parameters:**
+- `textureName` (`string`, required) — existing lowercase flat texture resource name without `/`, using letters, digits, `_`, `.`, or `-`; a single trailing `.png` suffix is accepted and removed
+- `textureType` (`string`, required) — `block`, `item`, `entity`, `effect`, `particle`, `screen`, or `other`, case-insensitive. `armor` and generator-unsupported types are rejected
+- `operations` (`object`, required) — at least one of:
+  - `resize` (`object`) — `width` and/or `height` from 1 to 4096 pixels; omitted dimensions preserve the current dimension, and output remains capped at 16,777,216 pixels
+  - `pad` (`object`) — nonnegative `top`/`bottom`/`left`/`right` transparent padding, with at least one positive side and output within the same dimension/pixel limits
+  - `recolor` (`object`) — `color` as `#RRGGBB` or `#AARRGGBB` plus `opacity` from 0 to 1; defaults match the legacy helper (`#FFFFFF`, `0.5`)
+  - `rotate` (`number`) — finite degrees from -360 to 360 around the image center while preserving dimensions
+
+**Result fields:** `processed`, `changed`, `atomicRollback`, canonical `textureName`/`textureType`, absolute `textureFile`, original/output dimensions, applied `operations`, `mcmetaPreserved`, and output PNG `sha256`
+
+### `mcpext_generate_mcmeta`
+
+**Description:** Generate or update canonical `.png.mcmeta` animation metadata for an existing workspace texture. This is the typed built-in replacement for loose `generateMcmeta` automation. It validates the existing PNG, strict flat resource name, generator-supported texture type, vanilla vertical-strip frame geometry, frame dimensions/count/order, and frame time before mutation, writes through verified temporary-file replacement, and restores the prior metadata state on failure. Bedrock addon generators reject this Java-specific metadata format even though generic image processing remains available.
+
+**Parameters:**
+- `textureName` (`string`, required) — existing lowercase flat texture resource name without `/`; a single trailing `.png` suffix is accepted and removed
+- `textureType` (`string`, required) — `block`, `item`, `entity`, `effect`, `particle`, `screen`, or `other`, case-insensitive
+- `frameTime` (`integer`, optional) — 1 to 10000 game ticks, default 1
+- `interpolate` (`boolean`, optional) — vanilla animation interpolation flag
+- `width` / `height` (`integer`, optional) — frame dimensions; each defaults to the texture width. Width must fit inside the texture, and texture height must be an exact multiple of frame height producing at least two frames
+- `frames` (`array[integer]`, optional) — explicit zero-based frame order with 1 to 256 entries, each within the strip frame count
+
+**Result fields:** `generated`, `created`, `updated`, `changed`, `atomicRollback`, canonical texture metadata paths/names, texture and frame dimensions, `frameCount`, `frameTime`, optional `frames`/`interpolate`, and output metadata `sha256`
+
+**Verification:** **Test:** resize/pad/recolor/rotate workspace textures in positive and combined-order cases; generate explicit/default/overwritten item and block `.png.mcmeta` files; process a strip with compatible existing metadata; submit missing/malformed PNGs, invalid names/types/armor, missing/empty/invalid operations, invalid resize/pad/recolor/rotate ranges, invalid frame times/indexes/geometry, incompatible or malformed existing metadata, schema omissions, and read-only files — **Result:** all 41 final probes passed, positive outputs had canonical dimensions/pixels/metadata, invalid inputs failed before mutation, incompatible-metadata cases left PNG and `.mcmeta` bytes unchanged, cross-generator probes covered NeoForge positive processing/metadata, datapack texture-type rejection, addon image processing support, and addon `.mcmeta` rejection (`/home/ubuntu/devin-evidence/texture-processing/texture-processing-probes.json`, `/home/ubuntu/devin-evidence/texture-processing/probes-finalbuild.log`, `/home/ubuntu/devin-evidence/texture-processing/cross-generator-probes.json`, `/home/ubuntu/devin-evidence/texture-processing/crossgen-final.log`)
+
 ### `mcpext_create_json_model`
 
 **Description:** Create a validated custom JSON cuboid model in MCreator's canonical model storage and optionally bind it atomically to an existing block or item. This is the typed built-in replacement for high-level custom-model creation/binding automation rather than a duplicate of upstream's primitive `import_model`: it generates schema-validated cuboid JSON, validates texture mappings and render targets before mutation, imports through MCreator's canonical JSON model path, writes the generator's canonical no-inline-textures resource output, verifies exact source/generated bytes, and rolls back created model files if import, resource generation, or binding fails.

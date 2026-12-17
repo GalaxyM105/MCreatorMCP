@@ -120,6 +120,71 @@ class AssetCreationToolsTest {
                 () -> validateFrames.invoke(null, java.util.List.of(), 2, 0));
     }
 
+
+    @Test
+    void processTextureExposesTypedDestructiveMetadata() throws Exception {
+        ProcessTextureTool tool = new ProcessTextureTool(() -> null);
+
+        assertEquals("mcpext_process_texture", tool.getName());
+        assertTrue(tool.getDescription().contains("canonical texture folders"));
+        assertTrue(tool.getDescription().contains("restores the original texture"));
+        assertEquals(Boolean.FALSE, tool.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.TRUE, tool.getAnnotations().destructiveHint());
+        assertNotNull(ProcessTextureTool.Args.class.getField("textureName"));
+        assertNotNull(ProcessTextureTool.Args.class.getField("textureType"));
+        assertNotNull(ProcessTextureTool.Args.class.getField("operations"));
+    }
+
+    @Test
+    void generateMcmetaExposesTypedDestructiveMetadata() throws Exception {
+        GenerateMcmetaTool tool = new GenerateMcmetaTool(() -> null);
+
+        assertEquals("mcpext_generate_mcmeta", tool.getName());
+        assertTrue(tool.getDescription().contains("canonical .png.mcmeta"));
+        assertTrue(tool.getDescription().contains("restores the prior metadata"));
+        assertEquals(Boolean.FALSE, tool.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.TRUE, tool.getAnnotations().destructiveHint());
+        assertNotNull(GenerateMcmetaTool.Args.class.getField("textureName"));
+        assertNotNull(GenerateMcmetaTool.Args.class.getField("textureType"));
+        assertNotNull(GenerateMcmetaTool.Args.class.getField("frameTime"));
+        assertNotNull(GenerateMcmetaTool.Args.class.getField("frames"));
+    }
+
+    @Test
+    void textureProcessingColorValidationIsStrict() throws Exception {
+        Method parseColor = BridgeTextureProcessing.class.getDeclaredMethod("parseColor", String.class);
+        parseColor.setAccessible(true);
+
+        assertEquals(0x112233, ((java.awt.Color) parseColor.invoke(null, "#112233")).getRGB() & 0xffffff);
+        assertThrows(java.lang.reflect.InvocationTargetException.class,
+                () -> parseColor.invoke(null, "not-a-color"));
+        assertThrows(java.lang.reflect.InvocationTargetException.class,
+                () -> parseColor.invoke(null, "#12345"));
+    }
+
+    @Test
+    void generatedMcmetaUsesCanonicalVanillaShape() throws Exception {
+        Method prepareAnimation = BridgeTextureProcessing.class.getDeclaredMethod("prepareAnimation", int.class,
+                int.class, GenerateMcmetaTool.Args.class);
+        prepareAnimation.setAccessible(true);
+        GenerateMcmetaTool.Args args = new GenerateMcmetaTool.Args();
+        args.frameTime = 3;
+        args.interpolate = true;
+        args.width = 16;
+        args.height = 32;
+        args.frames = java.util.List.of(0, 1, 0);
+        Object plan = prepareAnimation.invoke(null, 16, 64, args);
+        Method animationJson = BridgeTextureProcessing.class.getDeclaredMethod("animationJson", plan.getClass());
+        animationJson.setAccessible(true);
+
+        String json = (String) animationJson.invoke(null, plan);
+        assertTrue(json.contains("\"frametime\": 3"));
+        assertTrue(json.contains("\"interpolate\": true"));
+        assertTrue(json.contains("\"width\": 16"));
+        assertTrue(json.contains("\"height\": 32"));
+        assertTrue(json.contains("\"frames\": [0, 1, 0]"));
+    }
+
     @TempDir
     Path tempDir;
 
