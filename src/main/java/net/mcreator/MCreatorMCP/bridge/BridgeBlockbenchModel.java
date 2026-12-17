@@ -349,11 +349,14 @@ final class BridgeBlockbenchModel {
             throw new IllegalArgumentException("Blockbench " + faceLabel + ".texture must be a string or number");
         if (raw != null && raw.startsWith("#"))
             raw = raw.substring(1);
+
+        String mapped = raw == null || raw.isEmpty() ? null : textureIdVariables.get(raw);
+        if (mapped != null)
+            return mapped;
         if (raw != null && textureKeys.contains(raw))
             return raw;
 
-        String mapped = raw == null || raw.isEmpty() ? null : textureIdVariables.get(raw);
-        if (mapped == null && raw != null && !raw.isEmpty()) {
+        if (raw != null && !raw.isEmpty()) {
             String found = null;
             for (Set<String> group : textureGroups) {
                 if (!group.contains(raw))
@@ -393,6 +396,7 @@ final class BridgeBlockbenchModel {
             LinkedHashSet<String> aliases = new LinkedHashSet<>();
             addAlias(aliases, String.valueOf(i));
             addAlias(aliases, texture.path("id").asText(null));
+            addAlias(aliases, texture.path("uuid").asText(null));
             addAlias(aliases, texture.path("name").asText(null));
             addPathAliases(aliases, texture.path("path").asText(null));
             addPathAliases(aliases, texture.path("relative_path").asText(null));
