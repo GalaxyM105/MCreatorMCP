@@ -116,12 +116,14 @@ final class BridgeObjModel {
 
     private static ObjData parseObj(File source) throws Exception {
         ObjData obj = new ObjData();
-        List<String> lines = Files.readAllLines(source.toPath(), StandardCharsets.UTF_8);
-        if (lines.size() > MAX_LINES)
+        List<String> physicalLines = Files.readAllLines(source.toPath(), StandardCharsets.UTF_8);
+        if (physicalLines.size() > MAX_LINES)
             throw new IllegalArgumentException("OBJ source must not contain more than 65536 lines");
+        List<LogicalLine> lines = joinContinuedLines(physicalLines);
         IndexTotals totals = countIndexTotals(lines);
-        for (int lineNumber = 1; lineNumber <= lines.size(); lineNumber++) {
-            String line = lines.get(lineNumber - 1).trim();
+        for (LogicalLine logicalLine : lines) {
+            int lineNumber = logicalLine.lineNumber();
+            String line = logicalLine.text().trim();
             if (line.isEmpty() || line.startsWith("#"))
                 continue;
             String[] parts = line.split("\\s+");
@@ -173,12 +175,33 @@ final class BridgeObjModel {
         return obj;
     }
 
-    private static IndexTotals countIndexTotals(List<String> lines) {
+    private static List<LogicalLine> joinContinuedLines(List<String> physicalLines) {
+        List<LogicalLine> logicalLines = new ArrayList<>();
+        StringBuilder current = null;
+        for (int i = 0; i < physicalLines.size(); i++) {
+            String raw = physicalLines.get(i);
+            String trailingTrimmed = raw.stripTrailing();
+            boolean continued = trailingTrimmed.endsWith("\\");
+            String piece = continued ? trailingTrimmed.substring(0, trailingTrimmed.length() - 1) : raw;
+            if (current == null)
+                current = new StringBuilder();
+            current.append(piece);
+            if (!continued) {
+                logicalLines.add(new LogicalLine(current.toString(), i + 1));
+                current = null;
+            }
+        }
+        if (current != null)
+            throw new IllegalArgumentException("OBJ line " + physicalLines.size() + ": line continuation has no following line");
+        return logicalLines;
+    }
+
+    private static IndexTotals countIndexTotals(List<LogicalLine> lines) {
         int vertices = 0;
         int textureCoords = 0;
         int normals = 0;
-        for (String rawLine : lines) {
-            String line = rawLine.trim();
+        for (LogicalLine rawLine : lines) {
+            String line = rawLine.text().trim();
             if (line.isEmpty() || line.startsWith("#"))
                 continue;
             String command = line.split("\\s+", 2)[0];
@@ -341,6 +364,9 @@ final class BridgeObjModel {
     }
 
     private record IndexTotals(int vertices, int textureCoords, int normals) {
+    }
+
+    private record LogicalLine(String text, int lineNumber) {
     }
 
     private record CuboidConversion(CreateJsonModelTool.CuboidDefinition element, int texturedFaceCount) {
