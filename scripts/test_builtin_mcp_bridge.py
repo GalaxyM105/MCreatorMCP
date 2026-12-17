@@ -115,6 +115,8 @@ def main():
         "mcpext_create_particle_effect",
         "mcpext_create_sound_event",
         "mcpext_create_texture_set",
+        "mcpext_process_texture",
+        "mcpext_generate_mcmeta",
         "mcpext_create_json_model",
         "mcpext_convert_blockbench_model",
         "mcpext_convert_obj_model",
@@ -482,6 +484,38 @@ def main():
         failures.append("mcpext_create_texture_set entries do not require name/type")
     if texture_set_schema.get("annotations", {}).get("destructiveHint") is not False:
         failures.append("mcpext_create_texture_set is not marked non-destructive")
+
+    process_texture_schema = next((tool for tool in tools if tool.get("name") == "mcpext_process_texture"), {})
+    process_texture_input = process_texture_schema.get("inputSchema", {})
+    process_texture_properties = process_texture_input.get("properties", {})
+    for property_name in ("textureName", "textureType", "operations"):
+        if property_name not in process_texture_properties:
+            failures.append(f"mcpext_process_texture does not expose typed {property_name}")
+    for required_property in ("textureName", "textureType", "operations"):
+        if required_property not in process_texture_input.get("required", []):
+            failures.append(f"mcpext_process_texture does not expose required {required_property}")
+    operations_schema = resolve_schema(process_texture_properties.get("operations", {}), process_texture_input)
+    operations_properties = operations_schema.get("properties", {})
+    for operation_name in ("resize", "pad", "recolor", "rotate"):
+        if operation_name not in operations_properties:
+            failures.append(f"mcpext_process_texture does not expose typed operations.{operation_name}")
+    if process_texture_schema.get("annotations", {}).get("destructiveHint") is not True:
+        failures.append("mcpext_process_texture is not marked destructive")
+
+    mcmeta_schema = next((tool for tool in tools if tool.get("name") == "mcpext_generate_mcmeta"), {})
+    mcmeta_input = mcmeta_schema.get("inputSchema", {})
+    mcmeta_properties = mcmeta_input.get("properties", {})
+    for property_name in ("textureName", "textureType", "frameTime", "interpolate", "width", "height", "frames"):
+        if property_name not in mcmeta_properties:
+            failures.append(f"mcpext_generate_mcmeta does not expose typed {property_name}")
+    for required_property in ("textureName", "textureType"):
+        if required_property not in mcmeta_input.get("required", []):
+            failures.append(f"mcpext_generate_mcmeta does not expose required {required_property}")
+    frames_type = resolve_schema(mcmeta_properties.get("frames", {}), mcmeta_input).get("type")
+    if frames_type != "array" and "array" not in (frames_type if isinstance(frames_type, list) else []):
+        failures.append("mcpext_generate_mcmeta does not expose typed frames array")
+    if mcmeta_schema.get("annotations", {}).get("destructiveHint") is not True:
+        failures.append("mcpext_generate_mcmeta is not marked destructive")
 
     create_ai_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_ai_behavior"), {})
     create_ai_input = create_ai_schema.get("inputSchema", {})
