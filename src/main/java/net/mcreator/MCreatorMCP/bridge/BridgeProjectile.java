@@ -198,7 +198,7 @@ final class BridgeProjectile {
         if (input == null || input.isBlank())
             throw new IllegalArgumentException("projectileItem must reference a concrete item or item-form block");
         String normalized = BridgeGuiCreation.normalizeItemBlockReference(workspace, input, "projectileItem");
-        if (normalized.isBlank())
+        if (normalized.isBlank() || "Blocks.AIR".equalsIgnoreCase(normalized))
             throw new IllegalArgumentException("projectileItem must not reference air");
         if (normalized.startsWith("TAG:"))
             throw new IllegalArgumentException("projectileItem must reference a concrete item, not a tag");
