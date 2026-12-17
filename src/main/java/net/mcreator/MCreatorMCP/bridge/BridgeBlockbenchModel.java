@@ -42,7 +42,7 @@ final class BridgeBlockbenchModel {
 
         File source = resolveSourceFile(mcreator, input.sourcePath);
         JsonNode root = readSource(source);
-        boolean nativeProject = isNativeBlockbenchProject(source, root);
+        boolean nativeProject = isNativeBlockbenchProject(source);
         double[] uvResolution = nativeProject ? uvResolution(root) : new double[] { 16.0, 16.0 };
         JsonNode elementsNode = findElements(root);
         if (elementsNode.size() > MAX_ELEMENTS)
@@ -145,9 +145,8 @@ final class BridgeBlockbenchModel {
         return elements;
     }
 
-    private static boolean isNativeBlockbenchProject(File source, JsonNode root) {
-        return source.getName().toLowerCase(Locale.ROOT).endsWith(".bbmodel") || root.path("meta").isObject()
-                || root.path("resolution").isObject();
+    private static boolean isNativeBlockbenchProject(File source) {
+        return source.getName().toLowerCase(Locale.ROOT).endsWith(".bbmodel");
     }
 
     private static double[] uvResolution(JsonNode root) {
