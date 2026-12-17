@@ -302,6 +302,17 @@ final class BridgeObjModel {
                 throw new IllegalArgumentException("OBJ face " + (faceIndex + 1)
                         + " mixes texture-coordinate and untextured vertex references");
             if (texturedVertices == face.size()) {
+                double minU = Double.POSITIVE_INFINITY, minV = Double.POSITIVE_INFINITY;
+                double maxU = Double.NEGATIVE_INFINITY, maxV = Double.NEGATIVE_INFINITY;
+                for (FaceVertex vertex : face) {
+                    double[] uv = obj.textureCoords.get(vertex.texture);
+                    minU = Math.min(minU, uv[0]);
+                    minV = Math.min(minV, uv[1]);
+                    maxU = Math.max(maxU, uv[0]);
+                    maxV = Math.max(maxV, uv[1]);
+                }
+                if (!(maxU > minU) || !(maxV > minV))
+                    throw new IllegalArgumentException("OBJ face " + (faceIndex + 1) + " has degenerate UV bounds");
                 for (FaceVertex vertex : face) {
                     double[] uv = obj.textureCoords.get(vertex.texture);
                     accumulator.add(uv[0], uv[1]);
