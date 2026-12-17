@@ -42,6 +42,7 @@ final class BridgeBlockbenchModel {
 
         File source = resolveSourceFile(mcreator, input.sourcePath);
         JsonNode root = readSource(source);
+        boolean nativeProject = isNativeBlockbenchProject(source, root);
         JsonNode elementsNode = findElements(root);
         if (elementsNode.size() > MAX_ELEMENTS)
             throw new IllegalArgumentException("Blockbench source must not contain more than 128 elements");
@@ -64,7 +65,7 @@ final class BridgeBlockbenchModel {
             CreateJsonModelTool.CuboidDefinition element = new CreateJsonModelTool.CuboidDefinition();
             element.from = vector3(elementNode.path("from"), "Blockbench " + label + ".from");
             element.to = vector3(elementNode.path("to"), "Blockbench " + label + ".to");
-            element.rotation = convertRotation(elementNode.path("rotation"), label);
+            element.rotation = convertRotation(elementNode, label, nativeProject);
             if (elementNode.path("shade").isBoolean())
                 element.shade = elementNode.path("shade").asBoolean();
             element.faces = convertFaces(elementNode.path("faces"), label, textureGroups, textureIdVariables,
@@ -135,6 +136,11 @@ final class BridgeBlockbenchModel {
         return elements;
     }
 
+    private static boolean isNativeBlockbenchProject(File source, JsonNode root) {
+        return source.getName().toLowerCase(Locale.ROOT).endsWith(".bbmodel") || root.path("meta").isObject()
+                || root.path("resolution").isObject();
+    }
+
     private static void validateCanonicalTextureVariables(Map<String, String> textures) {
         if (textures == null || textures.isEmpty())
             throw new IllegalArgumentException("textures must define at least one canonical texture variable");
@@ -185,18 +191,68 @@ final class BridgeBlockbenchModel {
             throw new IllegalArgumentException("Blockbench " + label + " uses automatic box UVs; export explicit per-face UVs instead");
     }
 
-    private static CreateJsonModelTool.RotationDefinition convertRotation(JsonNode node, String label) {
+    private static CreateJsonModelTool.RotationDefinition convertRotation(JsonNode elementNode, String label,
+            boolean nativeProject) {
+        JsonNode node = elementNode.path("rotation");
+        if (!nativeProject) {
+            if (node == null || node.isMissingNode() || node.isNull())
+                return null;
+            if (!node.isObject())
+                throw new IllegalArgumentException("Blockbench " + label + ".rotation must be an object");
+            CreateJsonModelTool.RotationDefinition rotation = new CreateJsonModelTool.RotationDefinition();
+            rotation.origin = vector3(node.path("origin"), "Blockbench " + label + ".rotation.origin");
+            rotation.axis = node.path("axis").asText("").trim().toLowerCase(Locale.ROOT);
+            if (!node.path("angle").isNumber())
+                throw new IllegalArgumentException("Blockbench " + label + ".rotation.angle must be numeric");
+            rotation.angle = node.path("angle").asDouble();
+            rotation.rescale = node.path("rescale").isBoolean() && node.path("rescale").asBoolean();
+            return rotation;
+        }
+
+        boolean rescale = elementNode.path("rescale").isBoolean() && elementNode.path("rescale").asBoolean();
         if (node == null || node.isMissingNode() || node.isNull())
+            return rescale ? nativeRotation(elementNode, label, new double[] { 0.0, 0.0, 0.0 }, true) : null;
+        if (!node.isArray())
+            throw new IllegalArgumentException("Blockbench " + label + ".rotation must be an array in a native project");
+        List<Double> values = vector3(node, "Blockbench " + label + ".rotation");
+        int rotatedAxes = 0;
+        for (double value : values) {
+            if (!Double.isFinite(value))
+                throw new IllegalArgumentException("Blockbench " + label + ".rotation must contain finite angles");
+            if (value != 0.0)
+                rotatedAxes++;
+        }
+        if (rotatedAxes > 1)
+            throw new IllegalArgumentException("Blockbench " + label
+                    + " uses multi-axis rotation, which vanilla JSON element rotations do not support");
+        if (rotatedAxes == 0 && !rescale)
             return null;
-        if (!node.isObject())
-            throw new IllegalArgumentException("Blockbench " + label + ".rotation must be an object");
+        return nativeRotation(elementNode, label, values.stream().mapToDouble(Double::doubleValue).toArray(), rescale);
+    }
+
+    private static CreateJsonModelTool.RotationDefinition nativeRotation(JsonNode elementNode, String label,
+            double[] values, boolean rescale) {
+        String axis = null;
+        double angle = 0.0;
+        String[] axes = { "x", "y", "z" };
+        for (int i = 0; i < values.length; i++) {
+            if (values[i] != 0.0) {
+                axis = axes[i];
+                angle = values[i];
+                break;
+            }
+        }
+        if (axis == null) {
+            String savedAxis = elementNode.path("rotation_axis").asText("y").trim().toLowerCase(Locale.ROOT);
+            axis = Set.of("x", "y", "z").contains(savedAxis) ? savedAxis : "y";
+        }
         CreateJsonModelTool.RotationDefinition rotation = new CreateJsonModelTool.RotationDefinition();
-        rotation.origin = vector3(node.path("origin"), "Blockbench " + label + ".rotation.origin");
-        rotation.axis = node.path("axis").asText("").trim().toLowerCase(Locale.ROOT);
-        if (!node.path("angle").isNumber())
-            throw new IllegalArgumentException("Blockbench " + label + ".rotation.angle must be numeric");
-        rotation.angle = node.path("angle").asDouble();
-        rotation.rescale = node.path("rescale").isBoolean() && node.path("rescale").asBoolean();
+        rotation.origin = elementNode.path("origin").isArray()
+                ? vector3(elementNode.path("origin"), "Blockbench " + label + ".origin")
+                : List.of(0.0, 0.0, 0.0);
+        rotation.axis = axis;
+        rotation.angle = angle;
+        rotation.rescale = rescale;
         return rotation;
     }
 
