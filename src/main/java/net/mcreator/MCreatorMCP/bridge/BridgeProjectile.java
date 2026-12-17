@@ -197,11 +197,13 @@ final class BridgeProjectile {
         if (!typeParameter.find())
             return false;
         String bound = typeParameter.group(2).replaceAll("\\s+", "");
-        return "net.minecraft.client.renderer.entity.state.LivingEntityRenderState".equals(bound)
+        if ("net.minecraft.client.renderer.entity.state.LivingEntityRenderState".equals(bound)
                 || "LivingEntityRenderState".equals(bound)
                 || "net.minecraft.client.renderer.entity.state.EntityRenderState".equals(bound)
-                || "EntityRenderState".equals(bound)
-                || "net.minecraft.world.entity.Entity".equals(bound) || "Entity".equals(bound);
+                || "EntityRenderState".equals(bound))
+            return true;
+        return "T".equals(typeParameter.group(1))
+                && ("net.minecraft.world.entity.Entity".equals(bound) || "Entity".equals(bound));
     }
 
     private static boolean isProjectileAssignableEntityType(String type) {
