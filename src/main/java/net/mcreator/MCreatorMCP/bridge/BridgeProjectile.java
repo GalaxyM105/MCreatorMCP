@@ -182,7 +182,7 @@ final class BridgeProjectile {
                     + projectile.entityModel);
         String modelCode = Files.readString(model.getFile().toPath());
         if (renderer.contains("model.setupAnim(state)")) {
-            if (!MODERN_ENTITY_MODEL.matcher(modelCode).find() && !hasModernGenericRenderStateBound(modelCode))
+            if (!MODERN_ENTITY_MODEL.matcher(modelCode).find() && !hasModernCompatibleModelBound(modelCode))
                 throw new IllegalArgumentException("entityModel " + projectile.entityModel
                         + " is incompatible with this generator's projectile renderer; use a JAVA model extending EntityModel<LivingEntityRenderState>");
         } else if (renderer.contains("model.setupAnim(entityIn,")) {
@@ -192,7 +192,7 @@ final class BridgeProjectile {
         }
     }
 
-    private static boolean hasModernGenericRenderStateBound(String modelCode) {
+    private static boolean hasModernCompatibleModelBound(String modelCode) {
         Matcher typeParameter = TYPE_PARAMETER_BOUND.matcher(modelCode);
         if (!typeParameter.find())
             return false;
@@ -200,7 +200,8 @@ final class BridgeProjectile {
         return "net.minecraft.client.renderer.entity.state.LivingEntityRenderState".equals(bound)
                 || "LivingEntityRenderState".equals(bound)
                 || "net.minecraft.client.renderer.entity.state.EntityRenderState".equals(bound)
-                || "EntityRenderState".equals(bound);
+                || "EntityRenderState".equals(bound)
+                || "net.minecraft.world.entity.Entity".equals(bound) || "Entity".equals(bound);
     }
 
     private static boolean isProjectileAssignableEntityType(String type) {
