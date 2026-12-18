@@ -203,7 +203,7 @@ final class BridgeAssetLifecycle {
         return workspace;
     }
 
-    private static TextureType parseTextureType(@Nullable String rawType) {
+    static TextureType parseTextureType(@Nullable String rawType) {
         if (rawType == null || rawType.isBlank())
             throw new IllegalArgumentException("textureType must not be empty");
         String normalized = rawType.trim();
@@ -214,7 +214,7 @@ final class BridgeAssetLifecycle {
         throw new IllegalArgumentException("textureType must be block, item, entity, effect, particle, screen, armor, or other");
     }
 
-    private static String normalizeTextureName(@Nullable String rawName) {
+    static String normalizeTextureName(@Nullable String rawName) {
         if (rawName == null || rawName.isBlank())
             throw new IllegalArgumentException("textureName must not be empty");
         String name = rawName.trim();
@@ -225,7 +225,7 @@ final class BridgeAssetLifecycle {
         return name;
     }
 
-    private static Model.Type parseModelType(@Nullable String rawType) {
+    static Model.Type parseModelType(@Nullable String rawType) {
         if (rawType == null || rawType.isBlank())
             return null;
         return switch (rawType.trim().toLowerCase(Locale.ROOT)) {
@@ -238,7 +238,7 @@ final class BridgeAssetLifecycle {
         };
     }
 
-    private static Model resolveModel(Workspace workspace, @Nullable String rawName, @Nullable Model.Type requestedType) {
+    static Model resolveModel(Workspace workspace, @Nullable String rawName, @Nullable Model.Type requestedType) {
         if (rawName == null || rawName.isBlank())
             throw new IllegalArgumentException("modelName must not be empty");
         String fileName = rawName.trim();
@@ -706,7 +706,7 @@ final class BridgeAssetLifecycle {
         return dot >= 0 && SCANNED_SOURCE_EXTENSIONS.contains(name.substring(dot + 1));
     }
 
-    private static String workspaceRelative(Workspace workspace, File file) {
+    static String workspaceRelative(Workspace workspace, File file) {
         Path root = workspace.getWorkspaceFolder().toPath().toAbsolutePath().normalize();
         Path path = file.toPath().toAbsolutePath().normalize();
         if (path.startsWith(root))
