@@ -226,11 +226,13 @@ final class BridgeAssetLifecycle {
         if (fileName.contains("/") || fileName.contains("\\"))
             throw new IllegalArgumentException("modelName must be a flat model resource name without path separators");
         String lookup = stripModelExtension(fileName);
+        boolean exactFileName = !lookup.equals(fileName);
         List<Model> matches = new ArrayList<>();
         for (Model model : Model.getModels(workspace)) {
             if (requestedType != null && model.getType() != requestedType)
                 continue;
-            if (model.getReadableName().equals(lookup) || model.getFile().getName().equals(fileName))
+            if ((exactFileName && model.getFile().getName().equals(fileName))
+                    || (!exactFileName && model.getReadableName().equals(lookup)))
                 matches.add(model);
         }
         if (matches.isEmpty()) {
