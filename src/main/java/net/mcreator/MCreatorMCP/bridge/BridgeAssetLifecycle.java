@@ -263,7 +263,7 @@ final class BridgeAssetLifecycle {
         Predicate<String> matcher = values::contains;
         conservative.addAll(scanSerializedDefinitions(mcreator, matcher));
         conservative.addAll(scanTextureMappingFiles(workspace, matcher));
-        conservative.addAll(scanGeneratedSources(workspace, textureName, "texture name in generated or locked source"));
+        conservative.addAll(scanGeneratedSources(workspace, textureName, "texture name in generated or locked source", List.of()));
         return new ReferenceReport(canonicalReferences, conservative);
     }
 
@@ -281,7 +281,8 @@ final class BridgeAssetLifecycle {
                 || value.equals(modelName + ".java") || value.equals(modelName + ".geo.json")
                 || value.equals(modelName + ".mcm");
         List<Reference> conservative = new ArrayList<>(scanSerializedDefinitions(mcreator, matcher));
-        conservative.addAll(scanGeneratedSources(workspace, modelName, "model name in generated or locked source"));
+        conservative.addAll(scanGeneratedSources(workspace, modelName, "model name in generated or locked source",
+                    model.getType() == Model.Type.JAVA ? List.of("client/model/" + modelName + ".java") : List.of()));
         return new ReferenceReport(canonicalReferences, conservative);
     }
 
@@ -292,7 +293,8 @@ final class BridgeAssetLifecycle {
         String animationName = animation.getName();
         Predicate<String> matcher = value -> value.equals(animationName) || value.startsWith(animationName + ".");
         List<Reference> conservative = new ArrayList<>(scanSerializedDefinitions(mcreator, matcher));
-        conservative.addAll(scanGeneratedSources(workspace, animationName, "animation class in generated or locked source"));
+        conservative.addAll(scanGeneratedSources(workspace, animationName, "animation class in generated or locked source",
+                    List.of("client/model/animations/" + animationName + ".java")));
         return new ReferenceReport(canonicalReferences, conservative);
     }
 
@@ -370,7 +372,8 @@ final class BridgeAssetLifecycle {
         return references;
     }
 
-    private static List<Reference> scanGeneratedSources(Workspace workspace, String needle, String detail) throws IOException {
+    private static List<Reference> scanGeneratedSources(Workspace workspace, String needle, String detail,
+            List<String> generatedCopySuffixes) throws IOException {
         List<Reference> references = new ArrayList<>();
         if (needle.length() < 2)
             return references;
@@ -380,7 +383,7 @@ final class BridgeAssetLifecycle {
         Pattern pattern = Pattern.compile("(?<![A-Za-z0-9_$-])" + Pattern.quote(needle) + "(?![A-Za-z0-9_$-])");
         try (Stream<Path> paths = Files.walk(sourceRoot)) {
             for (Path path : paths.filter(Files::isRegularFile).sorted().toList()) {
-                if (Files.size(path) > MAX_TEXT_SCAN_BYTES || !scannedSourceFile(path))
+                if (Files.size(path) > MAX_TEXT_SCAN_BYTES || !scannedSourceFile(path) || isGeneratedAssetCopy(workspace, path, generatedCopySuffixes))
                     continue;
                 String content;
                 try {
@@ -394,6 +397,17 @@ final class BridgeAssetLifecycle {
             }
         }
         return references;
+    }
+
+    private static boolean isGeneratedAssetCopy(Workspace workspace, Path path, List<String> generatedCopySuffixes) {
+        if (generatedCopySuffixes.isEmpty())
+            return false;
+        String relative = workspaceRelative(workspace, path.toFile()).replace('\\', '/');
+        for (String suffix : generatedCopySuffixes) {
+            if (relative.endsWith(suffix))
+                return true;
+        }
+        return false;
     }
 
     private static boolean scannedSourceFile(Path path) {
