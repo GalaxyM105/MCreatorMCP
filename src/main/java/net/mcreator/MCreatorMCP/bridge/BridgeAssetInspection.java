@@ -206,6 +206,7 @@ final class BridgeAssetInspection {
         String textureMappingError = null;
         Map<String, TexturedModel.TextureMapping> textureMappings = Map.of();
         try {
+            workspace.getModelManager().invalidateCache(model.getFile());
             textureMappings = TexturedModel.getTextureMappingsForModel(workspace, model);
         } catch (Exception e) {
             textureMappingError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
