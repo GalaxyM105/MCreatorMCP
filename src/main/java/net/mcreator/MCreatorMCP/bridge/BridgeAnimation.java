@@ -129,7 +129,7 @@ final class BridgeAnimation {
     private static Map<String, Object> inspectJavaSyntax(File file) {
         int syntaxErrorCount = 0;
         try {
-            String source = java.nio.file.Files.readString(file.toPath());
+            String source = new String(Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
             org.jboss.forge.roaster._shade.org.eclipse.jdt.core.dom.ASTParser parser =
                     org.jboss.forge.roaster._shade.org.eclipse.jdt.core.dom.ASTParser.newParser(
                             org.jboss.forge.roaster._shade.org.eclipse.jdt.core.dom.AST.getJLSLatest());
