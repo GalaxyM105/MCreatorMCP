@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import net.mcreator.element.GeneratableElement;
 import net.mcreator.generator.GeneratorTokens;
 import net.mcreator.generator.template.TemplateGeneratorException;
+import net.mcreator.generator.usercode.UserCodeProcessor;
 import net.mcreator.java.CodeCleanup;
 import net.mcreator.java.JavaConventions;
 import net.mcreator.minecraft.RegistryNameFixer;
@@ -669,8 +670,11 @@ final class BridgeAssetLifecycle {
                 } catch (Exception ignored) {
                     continue;
                 }
-                if (content.contains("MCreator note: This file will be REGENERATED on each build."))
-                    continue;
+                if (content.contains("MCreator note: This file will be REGENERATED on each build.")) {
+                    content = String.join("\n", UserCodeProcessor.getUserCodeBlocks(content, "//").values());
+                    if (content.isBlank())
+                        continue;
+                }
                 if (needles.stream().anyMatch(content::contains) && pattern.matcher(content).find()) {
                     references.add(new Reference("workspaceFile", workspaceRelative(workspace, path.toFile()), detail));
                 }
