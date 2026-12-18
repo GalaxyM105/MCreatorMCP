@@ -1042,6 +1042,24 @@ Boss-combat verification: final probes created `ProbeBoss` with a purple notched
 
 **Verification:** **Test:** export a canonical Bedrock addon workspace containing a generated function, inspect both nested archives and manifests, exercise overwrite behavior plus malformed/trailing-content/missing/unlinked/nameless/duplicate-UUID manifest negatives, and probe non-addon generators — **Result:** 26/26 core probes and 12/12 cross-generator probes passed; the `.mcaddon` contained exactly two `.mcpack` entries with root-level manifests, the behavior archive contained `functions/bedrock_addon_probe.mcfunction`, resource linkage matched UUID/version, a temporary script module/dependency probe exported `scripts/bedrock_addon_probe.js`, all invalid outputs including symbolic-link pack sources failed before writing, source files remained byte-identical, staging was cleaned, and NeoForge/datapack generators were rejected before creating output parents (`/home/ubuntu/devin-evidence/bedrock-addon-export/bedrock-addon-probes.json`, `/home/ubuntu/devin-evidence/bedrock-addon-export/cross-generator-probes.json`)
 
+
+### `mcpext_create_bedrock_behavior_json`
+
+**Description:** Create or replace a validated custom Bedrock item, block, or entity behavior JSON file in the canonical addon behavior-pack source. The tool requires the active Bedrock addon generator and canonical pack root/manifest, normalizes bare names into the workspace modid, rejects foreign namespaces/nested or unsafe identifiers, validates strict single-object components JSON with duplicate-key, namespaced-key, null-value, size, and nesting-depth checks, applies type-specific menu-category/entity-spawn rules, reads the canonical generator template `format_version`, and rejects identifiers owned by canonical Bedrock item/block/entity elements even when overwrite is requested. Existing custom files require `overwrite=true`; writes use temporary-file replacement plus byte verification and roll back created/replaced output on failure.
+
+**Parameters:**
+- `elementType` (`string`, required) — `item`, `block`, or `entity`
+- `identifier` (`string`, required) — Bedrock `namespace:name`; bare lowercase names are prefixed with the workspace modid
+- `componentsJson` (`string`, optional) — JSON object text containing namespaced Bedrock component definitions
+- `menuCategory` (`string`, optional) — item/block creative category: `construction`, `equipment`, `items`, `nature`, or `none`
+- `spawnable` (`boolean`, optional) — entity spawn-egg flag; default true
+- `summonable` (`boolean`, optional) — entity summon flag; default true
+- `overwrite` (`boolean`, optional) — replace an existing custom behavior JSON file; default false
+
+**Result fields:** `elementType`, `identifier`, `created`, `overwritten`, `path`, `workspaceRelativePath`, `sizeBytes`, `sha256`, `componentCount`, `formatVersion`, `behaviorPackRoot`
+
+**Verification:** **Test:** create item/block/entity behavior JSON in a canonical addon workspace, overwrite the item, exercise collision/canonical-element/manifest/directory/symlink and strict-input negatives, export the workspace as `.mcaddon`, and probe non-addon generators — **Result:** 38/38 core probes and 12/12 cross-generator probes passed; generated files used canonical `items/`, `blocks/`, and `entities/` paths with generator-template format versions, custom script-hook keys were preserved, canonical-element overwrite was rejected, all invalid inputs failed before mutation, canonical regeneration preserved the custom files byte-identically, no loose `bedrock/` or temporary artifacts remained, and the exported behavior `.mcpack` contained all four custom definitions (`/home/ubuntu/devin-evidence/bedrock-behavior-json/bedrock-behavior-probes.json`, `/home/ubuntu/devin-evidence/bedrock-behavior-json/cross-generator-probes.json`, `/home/ubuntu/devin-evidence/bedrock-behavior-json/addon-archive-inspection.json`)
+
 ### `mcpext_export_modrinth`
 
 **Description:** Export the latest built mod JAR as a Modrinth-compatible `.mrpack` with validated metadata, correct Modrinth loader dependency keys/versions, Minecraft dependencies, output replacement protection, and checksums.
