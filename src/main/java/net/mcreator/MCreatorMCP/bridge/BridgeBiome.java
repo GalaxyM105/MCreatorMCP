@@ -346,7 +346,7 @@ final class BridgeBiome {
         return new Sound(workspace, normalized);
     }
 
-    private static String normalizeMappableReference(Workspace workspace, @Nullable String rawInput, String field,
+    static String normalizeMappableReference(Workspace workspace, @Nullable String rawInput, String field,
             List<DataListEntry> entries, String mappingSource, int registryIndex, String noun) {
         if (rawInput == null || rawInput.isBlank())
             throw new IllegalArgumentException(field + " must not be empty");
