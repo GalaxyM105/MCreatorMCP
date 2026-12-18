@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -111,11 +112,14 @@ final class BridgeCustomFishing {
         if (basePackage == null || basePackage.isBlank() || !basePackage.matches("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+"))
             throw new IllegalArgumentException("The workspace mod elements package is invalid for generated Java: " + basePackage);
 
+        String existingRodName = managedRegistrationRodName(workspace, basePackage, mechanicName, modid);
+        validateRodIdentity(workspace, basePackage, mechanicName, modid, rodName, existingRodName);
+
         Map<File, String> writes = buildWrites(workspace, modid, basePackage, mechanicName, rodName, displayName, targetFluid,
                 lootTableId, catches, waitMin, waitMax, approachMin, approachMax, biteMin, biteMax, reelPull,
                 durability, enchantability, enchantments, fireResistant, rarity, creativeTab, castSound, retrieveSound, biteSound,
                 trackingParticle, bubbleParticle, splashParticle, normalTexture, castTexture);
-        validateWriteTargets(workspace, writes, overwrite);
+        validateWriteTargets(workspace, writes, overwrite, existingRodName != null);
         writeWithRollback(workspace, writes);
         workspace.markDirty();
         workspace.getHistoryManager().checkpoint("manual");
@@ -241,7 +245,7 @@ final class BridgeCustomFishing {
         writes.put(target, template);
     }
 
-    private static void validateWriteTargets(Workspace workspace, Map<File, String> writes, boolean overwrite) throws IOException {
+    private static void validateWriteTargets(Workspace workspace, Map<File, String> writes, boolean overwrite, boolean helperOwned) throws IOException {
         Path workspaceRoot = workspace.getWorkspaceFolder().getCanonicalFile().toPath();
         for (Map.Entry<File, String> entry : writes.entrySet()) {
             File file = entry.getKey();
@@ -270,6 +274,59 @@ final class BridgeCustomFishing {
                         + "; set overwrite=true to update the mechanic");
             if (file.getName().endsWith(".java") && !Files.readString(file.toPath(), StandardCharsets.UTF_8).contains(MANAGED_MARKER))
                 throw new IllegalArgumentException("Refusing to overwrite unmanaged Java source: " + displayWorkspacePath(workspace, file));
+            if (!file.getName().endsWith(".java") && !helperOwned)
+                throw new IllegalArgumentException("Refusing to overwrite custom fishing resource not confirmed as owned by this mechanic: "
+                        + displayWorkspacePath(workspace, file));
+        }
+    }
+
+    private static void validateRodIdentity(Workspace workspace, String basePackage, String mechanicName, String modid,
+            String rodName, @Nullable String existingRodName) {
+        if (existingRodName != null && !existingRodName.equals(rodName))
+            throw new IllegalArgumentException("rodName cannot change when updating an existing custom fishing mechanic; existing rod "
+                    + modid + ":" + existingRodName + " would be orphaned");
+        for (ModElement element : workspace.getModElements()) {
+            String registryName = element.getRegistryName();
+            if (rodName.equals(registryName))
+                throw new IllegalArgumentException("rodName conflicts with workspace element item registry " + modid + ":" + registryName);
+            if ("armor".equals(element.getTypeString()) && (rodName.equals(registryName + "_helmet")
+                    || rodName.equals(registryName + "_chestplate") || rodName.equals(registryName + "_leggings")
+                    || rodName.equals(registryName + "_boots")))
+                throw new IllegalArgumentException("rodName conflicts with armor piece item registry " + modid + ":" + rodName);
+        }
+        File folder = new File(workspace.getWorkspaceFolder(),
+                "src/main/java/" + basePackage.replace('.', '/') + "/customfishing");
+        File[] registrations = folder.listFiles((dir, name) -> name.endsWith("Registration.java"));
+        if (registrations == null)
+            return;
+        String currentName = mechanicName + "Registration.java";
+        for (File registration : registrations) {
+            if (registration.getName().equals(currentName))
+                continue;
+            String otherRodName = managedRegistrationRodName(registration, modid);
+            if (rodName.equals(otherRodName))
+                throw new IllegalArgumentException("rodName is already used by custom fishing mechanic " + registration.getName());
+        }
+    }
+
+    @Nullable private static String managedRegistrationRodName(Workspace workspace, String basePackage, String mechanicName, String modid) {
+        File registration = new File(workspace.getWorkspaceFolder(),
+                "src/main/java/" + basePackage.replace('.', '/') + "/customfishing/" + mechanicName + "Registration.java");
+        return managedRegistrationRodName(registration, modid);
+    }
+
+    @Nullable private static String managedRegistrationRodName(File registration, String modid) {
+        if (!registration.isFile())
+            return null;
+        try {
+            String content = Files.readString(registration.toPath(), StandardCharsets.UTF_8);
+            if (!content.contains(MANAGED_MARKER))
+                return null;
+            Matcher matcher = Pattern.compile("Identifier\\.fromNamespaceAndPath\\(\\s*\"" + Pattern.quote(modid)
+                    + "\"\\s*,\\s*\"([a-z0-9_-]+)\"\\s*\\)").matcher(content);
+            return matcher.find() ? matcher.group(1) : null;
+        } catch (IOException e) {
+            return null;
         }
     }
 
