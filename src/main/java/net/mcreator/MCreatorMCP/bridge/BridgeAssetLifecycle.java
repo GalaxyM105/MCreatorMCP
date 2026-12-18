@@ -4,7 +4,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import net.mcreator.element.GeneratableElement;
 import net.mcreator.generator.GeneratorTokens;
+import net.mcreator.generator.io.JavaWriter;
+import net.mcreator.generator.template.TemplateGeneratorException;
 import net.mcreator.java.JavaConventions;
+import net.mcreator.minecraft.RegistryNameFixer;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.views.editor.image.metadata.MetadataManager;
 import net.mcreator.ui.workspace.resources.TextureType;
@@ -23,6 +26,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -159,9 +163,11 @@ final class BridgeAssetLifecycle {
                     throw new IllegalArgumentException("Generated JSON model output " + copiedModelFile.getAbsolutePath()
                             + " differs from the workspace model; inspect or regenerate it, or pass force=true to delete it with the model");
                 generatedJsonOutputRemoved = true;
-            } else if (model.getType() == Model.Type.BEDROCK
-                    && Files.mismatch(model.getFile().toPath(), copiedModelFile.toPath()) != -1 && !force) {
-                throw new IllegalArgumentException("Generated Bedrock model output " + copiedModelFile.getAbsolutePath()
+            } else if ((model.getType() == Model.Type.OBJ || model.getType() == Model.Type.JAVA
+                    || model.getType() == Model.Type.BEDROCK)
+                    && !generatedModelCopyMatches(mcreator, workspace, model, generatedCopy) && !force) {
+                throw new IllegalArgumentException("Generated " + model.getType().name().toLowerCase(Locale.ROOT)
+                        + " model output " + copiedModelFile.getAbsolutePath()
                         + " differs from the workspace model; inspect or regenerate it, or pass force=true to delete it with the model");
             }
             filesToDelete.add(copiedModelFile);
@@ -410,8 +416,9 @@ final class BridgeAssetLifecycle {
     private static boolean copyModelTaskApplies(String taskType, Model.Type modelType) {
         return switch (modelType) {
             case JSON -> taskType.equals("JSON") || taskType.equals("JSON_noinlinetextures");
-            case OBJ -> taskType.equals("OBJ") || taskType.startsWith("OBJ_");
-            case JAVA -> taskType.equals("JAVA") || taskType.startsWith("JAVA_");
+            case OBJ -> taskType.equals("OBJ") || taskType.equals("OBJ_inlinetextures")
+                    || taskType.equals("OBJ_referencetextures");
+            case JAVA -> taskType.equals("JAVA_viatemplate");
             case BEDROCK -> taskType.equals("BEDROCK");
             default -> false;
         };
@@ -427,6 +434,71 @@ final class BridgeAssetLifecycle {
 
     private record GeneratedModelCopy(File file, String taskType, File sourceFile, @Nullable String prefix,
             @Nullable String template) {
+    }
+
+    private static boolean generatedModelCopyMatches(MCreator mcreator, Workspace workspace, Model model,
+            GeneratedModelCopy generatedCopy) throws IOException {
+        return switch (model.getType()) {
+            case OBJ -> generatedObjCopyMatches(workspace, model, generatedCopy);
+            case JAVA -> generatedJavaCopyMatches(mcreator, workspace, model, generatedCopy);
+            case BEDROCK -> Files.mismatch(generatedCopy.sourceFile().toPath(), generatedCopy.file().toPath()) == -1;
+            default -> false;
+        };
+    }
+
+    private static boolean generatedObjCopyMatches(Workspace workspace, Model model, GeneratedModelCopy generatedCopy) {
+        try {
+            if ("OBJ".equals(generatedCopy.taskType()))
+                return Files.mismatch(generatedCopy.sourceFile().toPath(), generatedCopy.file().toPath()) == -1;
+            Path expectedCopy = Files.createTempFile("mcpext-obj-copy-", "-" + generatedCopy.file().getName());
+            try {
+                if ("OBJ_inlinetextures".equals(generatedCopy.taskType())) {
+                    if (generatedCopy.prefix() == null)
+                        return false;
+                    String prefix = GeneratorTokens.replaceTokens(workspace, generatedCopy.prefix());
+                    ModelUtils.copyOBJorMTLApplyTextureMapping(workspace, generatedCopy.sourceFile(),
+                            expectedCopy.toFile(), model, prefix);
+                } else if ("OBJ_referencetextures".equals(generatedCopy.taskType())) {
+                    ModelUtils.copyOBJorMTLApplyTextureReferences(generatedCopy.sourceFile(), expectedCopy.toFile());
+                } else {
+                    return false;
+                }
+                return Files.mismatch(expectedCopy, generatedCopy.file().toPath()) == -1;
+            } finally {
+                Files.deleteIfExists(expectedCopy);
+            }
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static boolean generatedJavaCopyMatches(MCreator mcreator, Workspace workspace, Model model,
+            GeneratedModelCopy generatedCopy) {
+        if (!"JAVA_viatemplate".equals(generatedCopy.taskType()) || generatedCopy.template() == null)
+            return false;
+        try {
+            String modelText = Files.readString(generatedCopy.sourceFile().toPath(), StandardCharsets.UTF_8);
+            String generatedText = modelText;
+            String template = GeneratorTokens.replaceTokens(workspace, generatedCopy.template());
+            try {
+                generatedText = mcreator.getGenerator().getTemplateGeneratorFromName("templates").generateFromTemplate(
+                        template, new HashMap<>(Map.of(
+                                "modelname", model.getReadableName(),
+                                "model", modelText,
+                                "modelregistryname", RegistryNameFixer.fromCamelCase(model.getReadableName()))));
+            } catch (TemplateGeneratorException ignored) {
+                // GeneratorFileTasks falls back to the raw model source when template generation fails.
+            }
+            Path expectedCopy = Files.createTempFile("mcpext-java-model-", ".java");
+            try {
+                JavaWriter.batchWriteJavaToFile(workspace, Map.of(expectedCopy.toFile(), generatedText), true, null);
+                return Files.mismatch(expectedCopy, generatedCopy.file().toPath()) == -1;
+            } finally {
+                Files.deleteIfExists(expectedCopy);
+            }
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private static List<Reference> scanModelParentFiles(Workspace workspace, Model model) throws IOException {
