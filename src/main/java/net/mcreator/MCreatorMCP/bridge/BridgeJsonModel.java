@@ -401,10 +401,17 @@ final class BridgeJsonModel {
         return current;
     }
 
-    private static File copiedJsonModelFile(MCreator mcreator, String modelName) {
+    static File copiedJsonModelFile(MCreator mcreator, String modelName) {
+        File copiedModelFile = copiedJsonModelFileOrNull(mcreator, modelName);
+        if (copiedModelFile == null)
+            throw new IllegalArgumentException("The current generator does not define a canonical JSON model copy target");
+        return copiedModelFile;
+    }
+
+    static File copiedJsonModelFileOrNull(MCreator mcreator, String modelName) {
         List<?> resourceSetupTasks = mcreator.getGeneratorConfiguration().getResourceSetupTasks();
         if (resourceSetupTasks == null)
-            throw new IllegalArgumentException("The current generator does not define a canonical JSON model copy target");
+            return null;
         for (Object taskObject : resourceSetupTasks) {
             if (!(taskObject instanceof Map<?, ?> task) || !"copy_models".equals(task.get("task"))
                     || !"JSON_noinlinetextures".equals(String.valueOf(task.get("type"))))
@@ -416,7 +423,7 @@ final class BridgeJsonModel {
                     mcreator.getWorkspaceSettings(), target.toString());
             return new File(new File(targetPath), modelName + ".json");
         }
-        throw new IllegalArgumentException("The current generator does not define a canonical JSON model copy target");
+        return null;
     }
 
     private static List<java.nio.file.Path> missingDirectoriesUpTo(java.nio.file.Path current,

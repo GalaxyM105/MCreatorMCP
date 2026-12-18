@@ -1,0 +1,74 @@
+package net.mcreator.MCreatorMCP.bridge;
+
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class AssetLifecycleToolsTest {
+
+    @Test
+    void deleteTextureExposesTypedDestructiveMetadata() {
+        DeleteTextureTool tool = new DeleteTextureTool(() -> null);
+
+        assertEquals("mcpext_delete_texture", tool.getName());
+        assertTrue(tool.getDescription().contains("canonical element usages"));
+        assertTrue(tool.getDescription().contains("byte snapshots"));
+        assertEquals(Boolean.FALSE, tool.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.TRUE, tool.getAnnotations().destructiveHint());
+    }
+
+    @Test
+    void deleteModelExposesTypedDestructiveMetadata() {
+        DeleteModelTool tool = new DeleteModelTool(() -> null);
+
+        assertEquals("mcpext_delete_model", tool.getName());
+        assertTrue(tool.getDescription().contains("canonical element usages"));
+        assertTrue(tool.getDescription().contains("restored if deletion fails"));
+        assertEquals(Boolean.FALSE, tool.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.TRUE, tool.getAnnotations().destructiveHint());
+    }
+
+    @Test
+    void deleteAnimationExposesTypedDestructiveMetadata() {
+        DeleteAnimationTool tool = new DeleteAnimationTool(() -> null);
+
+        assertEquals("mcpext_delete_animation", tool.getName());
+        assertTrue(tool.getDescription().contains("canonical element usages"));
+        assertTrue(tool.getDescription().contains("restored if deletion fails"));
+        assertEquals(Boolean.FALSE, tool.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.TRUE, tool.getAnnotations().destructiveHint());
+    }
+
+    @Test
+    void partialDeletionFailureRestoresDeletedSnapshots() throws Exception {
+        Path directory = Files.createTempDirectory("asset-lifecycle-rollback-test");
+        Path first = directory.resolve("first.txt");
+        Files.writeString(first, "first-bytes");
+        Path missingParent = directory.resolve("missing-parent");
+        Path second = missingParent.resolve("second.txt");
+
+        Class<?> snapshotType = Class.forName("net.mcreator.MCreatorMCP.bridge.BridgeAssetLifecycle$FileSnapshot");
+        Constructor<?> constructor = snapshotType.getDeclaredConstructor(Path.class, byte[].class);
+        constructor.setAccessible(true);
+        Object firstSnapshot = constructor.newInstance(first, "first-bytes".getBytes());
+        Object secondSnapshot = constructor.newInstance(second, "second-bytes".getBytes());
+        List<Object> snapshots = List.of(firstSnapshot, secondSnapshot);
+
+        Method delete = BridgeAssetLifecycle.class.getDeclaredMethod("deleteSnapshotsAndVerify", List.class);
+        delete.setAccessible(true);
+        InvocationTargetException thrown = assertThrows(InvocationTargetException.class,
+                () -> delete.invoke(null, snapshots));
+
+        assertInstanceOf(IllegalStateException.class, thrown.getCause());
+        assertTrue(thrown.getCause().getMessage().contains("restored 1 file"));
+        assertEquals("first-bytes", Files.readString(first));
+        assertFalse(Files.exists(second));
+    }
+}
