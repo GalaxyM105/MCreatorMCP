@@ -116,6 +116,232 @@ final class BridgeExportPackaging {
         return result;
     }
 
+    static Map<String, Object> exportBedrockAddon(Workspace workspace, String outputPathValue, boolean overwrite)
+            throws IOException {
+        if (workspace == null)
+            throw new IllegalStateException("No workspace is currently open");
+        if (workspace.getGeneratorConfiguration().getGeneratorFlavor() != GeneratorFlavor.ADDON)
+            throw new IllegalArgumentException("The active generator is not a Bedrock addon generator");
+
+        GeneratorConfiguration configuration = workspace.getGeneratorConfiguration();
+        File resourceRoot = GeneratorUtils.getResourceRoot(workspace, configuration);
+        File behaviorRoot = GeneratorUtils.getSourceRoot(workspace, configuration);
+        requireDirectory(resourceRoot, "Bedrock resource-pack source");
+        requireDirectory(behaviorRoot, "Bedrock behavior-pack source");
+        File resourceManifestFile = new File(resourceRoot, "manifest.json");
+        File behaviorManifestFile = new File(behaviorRoot, "manifest.json");
+        requireFile(resourceManifestFile, "Bedrock resource-pack manifest");
+        requireFile(behaviorManifestFile, "Bedrock behavior-pack manifest");
+        if (resourceRoot.getCanonicalFile().equals(behaviorRoot.getCanonicalFile()))
+            throw new IllegalStateException("Bedrock resource and behavior pack roots must be distinct");
+        if (resourceRoot.getName().equals(behaviorRoot.getName()))
+            throw new IllegalStateException("Bedrock resource and behavior pack root names must be distinct");
+        requireNoSymbolicLinks(resourceRoot.toPath(), "resource");
+        requireNoSymbolicLinks(behaviorRoot.toPath(), "behavior");
+
+        BedrockManifest resourceManifest = readBedrockManifest(resourceManifestFile, "resources", "resource");
+        BedrockManifest behaviorManifest = readBedrockManifest(behaviorManifestFile, "data", "behavior");
+        validateBedrockPackLinkage(resourceManifest, behaviorManifest);
+        File output = validateArchiveOutput(workspace, outputPathValue, ".mcaddon", overwrite);
+
+        Path parent = output.getParentFile().toPath();
+        if (parent == null)
+            throw new IllegalArgumentException("outputPath must have a parent directory");
+        String resourcePackName = resourceRoot.getName() + ".mcpack";
+        String behaviorPackName = behaviorRoot.getName() + ".mcpack";
+        Path staging = null;
+        Path outerTemporary = null;
+        boolean completed = false;
+        try {
+            staging = Files.createTempDirectory(parent, output.getName() + ".packs");
+            Path resourcePack = staging.resolve(resourcePackName);
+            Path behaviorPack = staging.resolve(behaviorPackName);
+            int resourcePackEntryCount = writeZipAtomically(resourceRoot.toPath(), path -> true, resourcePack, false,
+                    null);
+            int behaviorPackEntryCount = writeZipAtomically(behaviorRoot.toPath(), path -> true, behaviorPack, false,
+                    null);
+
+            outerTemporary = Files.createTempFile(parent, output.getName(), ".tmp");
+            try (OutputStream outputStream = Files.newOutputStream(outerTemporary);
+                    ZipOutputStream zip = new ZipOutputStream(outputStream)) {
+                zip.putNextEntry(new ZipEntry(resourcePackName));
+                Files.copy(resourcePack, zip);
+                zip.closeEntry();
+                zip.putNextEntry(new ZipEntry(behaviorPackName));
+                Files.copy(behaviorPack, zip);
+                zip.closeEntry();
+            }
+            moveIntoPlace(outerTemporary, output.toPath(), overwrite);
+            completed = true;
+
+            Map<String, Object> result = baseResult(output, "bedrock-addon", 2);
+            result.put("packCount", 2);
+            result.put("sourceFileCount", resourcePackEntryCount + behaviorPackEntryCount);
+            result.put("resourcePackName", resourceRoot.getName());
+            result.put("behaviorPackName", behaviorRoot.getName());
+            result.put("resourcePackEntry", resourcePackName);
+            result.put("behaviorPackEntry", behaviorPackName);
+            result.put("resourcePackEntryCount", resourcePackEntryCount);
+            result.put("behaviorPackEntryCount", behaviorPackEntryCount);
+            result.put("resourcePackUuid", resourceManifest.uuid());
+            result.put("behaviorPackUuid", behaviorManifest.uuid());
+            return result;
+        } finally {
+            if (!completed && outerTemporary != null)
+                Files.deleteIfExists(outerTemporary);
+            if (staging != null)
+                deleteTreeQuietly(staging);
+        }
+    }
+
+
+    private static void requireNoSymbolicLinks(Path root, String label) throws IOException {
+        if (Files.isSymbolicLink(root))
+            throw new IllegalStateException("Bedrock " + label + "-pack source root must not be a symbolic link");
+        try (Stream<Path> stream = Files.walk(root)) {
+            stream.filter(Files::isSymbolicLink).findFirst().ifPresent(path -> {
+                throw new IllegalStateException("Bedrock " + label + "-pack source must not contain symbolic links: "
+                        + root.relativize(path).toString().replace(File.separatorChar, '/'));
+            });
+        }
+    }
+
+    private record BedrockManifest(String uuid, List<Integer> version, List<BedrockDependency> dependencies) {
+    }
+
+    private record BedrockDependency(String uuid, List<Integer> version) {
+    }
+
+    private static BedrockManifest readBedrockManifest(File manifestFile, String expectedModuleType, String label)
+            throws IOException {
+        final com.fasterxml.jackson.databind.JsonNode root;
+        try (com.fasterxml.jackson.core.JsonParser parser = OBJECT_MAPPER.createParser(manifestFile)) {
+            root = OBJECT_MAPPER.readTree(parser);
+            if (parser.nextToken() != null)
+                throw new IllegalStateException("Bedrock " + label + "-pack manifest has trailing JSON content: "
+                        + manifestFile.getAbsolutePath());
+        } catch (IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("Bedrock " + label + "-pack manifest is not valid JSON: "
+                    + manifestFile.getAbsolutePath());
+        }
+        if (root == null || !root.isObject())
+            throw new IllegalStateException("Bedrock " + label + "-pack manifest root must be an object");
+        if (!root.path("format_version").isInt() || root.path("format_version").asInt() != 2)
+            throw new IllegalStateException("Bedrock " + label + "-pack manifest format_version must be 2");
+        com.fasterxml.jackson.databind.JsonNode header = root.path("header");
+        if (!header.isObject())
+            throw new IllegalStateException("Bedrock " + label + "-pack manifest must define a header object");
+        if (!header.path("name").isTextual() || header.path("name").asText().isBlank())
+            throw new IllegalStateException("Bedrock " + label + "-pack header must define a non-empty name");
+        String uuid = header.path("uuid").asText(null);
+        validateBedrockUuid(uuid, label + "-pack header");
+        java.util.Set<java.util.UUID> manifestUuids = new java.util.HashSet<>();
+        manifestUuids.add(java.util.UUID.fromString(uuid));
+        List<Integer> version = readBedrockVersion(header.path("version"), label + "-pack header");
+        readBedrockVersion(header.path("min_engine_version"), label + "-pack minimum engine");
+        com.fasterxml.jackson.databind.JsonNode modules = root.path("modules");
+        if (!modules.isArray() || modules.isEmpty())
+            throw new IllegalStateException("Bedrock " + label + "-pack manifest must define at least one module");
+        boolean moduleFound = false;
+        for (com.fasterxml.jackson.databind.JsonNode module : modules) {
+            if (!module.isObject())
+                throw new IllegalStateException("Bedrock " + label + "-pack modules must be objects");
+            readBedrockVersion(module.path("version"), label + "-pack module");
+            String moduleUuid = module.path("uuid").asText(null);
+            validateBedrockUuid(moduleUuid, label + "-pack module");
+            if (!manifestUuids.add(java.util.UUID.fromString(moduleUuid)))
+                throw new IllegalStateException("Bedrock " + label
+                        + "-pack manifest UUIDs must be distinct across the header and modules");
+            if ("script".equals(module.path("type").asText())
+                    && (!"javascript".equals(module.path("language").asText())
+                    || module.path("entry").asText("").isBlank()))
+                throw new IllegalStateException("Bedrock " + label
+                        + "-pack script module must use javascript language and define an entry");
+            if (expectedModuleType.equals(module.path("type").asText()))
+                moduleFound = true;
+        }
+        if (!moduleFound)
+            throw new IllegalStateException("Bedrock " + label + "-pack manifest must contain a "
+                    + expectedModuleType + " module");
+        List<BedrockDependency> dependencies = new java.util.ArrayList<>();
+        com.fasterxml.jackson.databind.JsonNode dependenciesNode = root.path("dependencies");
+        if (!dependenciesNode.isMissingNode() && !dependenciesNode.isNull() && !dependenciesNode.isArray())
+            throw new IllegalStateException("Bedrock " + label + "-pack dependencies must be an array");
+        if (dependenciesNode.isArray()) {
+            for (com.fasterxml.jackson.databind.JsonNode dependency : dependenciesNode) {
+                if (!dependency.isObject())
+                    throw new IllegalStateException("Bedrock " + label + "-pack dependencies must be objects");
+                if (dependency.hasNonNull("module_name")) {
+                    if (!dependency.path("module_name").isTextual() || dependency.path("module_name").asText().isBlank()
+                            || !dependency.path("version").isTextual() || dependency.path("version").asText().isBlank())
+                        throw new IllegalStateException("Bedrock " + label
+                                + "-pack module dependency must define module_name and version strings");
+                    continue;
+                }
+                String dependencyUuid = dependency.path("uuid").asText(null);
+                validateBedrockUuid(dependencyUuid, label + "-pack dependency");
+                dependencies.add(new BedrockDependency(dependencyUuid,
+                        readBedrockVersion(dependency.path("version"), label + "-pack dependency")));
+            }
+        }
+        if ("data".equals(expectedModuleType) && dependencies.isEmpty())
+            throw new IllegalStateException("Bedrock behavior-pack manifest must declare its resource-pack dependency");
+        return new BedrockManifest(uuid, version, List.copyOf(dependencies));
+    }
+
+
+    private static void validateBedrockUuid(String uuid, String label) {
+        if (uuid == null || uuid.isBlank())
+            throw new IllegalStateException("Bedrock " + label + " must define a uuid");
+        try {
+            java.util.UUID.fromString(uuid);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException("Bedrock " + label + " uuid is not a valid UUID");
+        }
+    }
+
+    private static List<Integer> readBedrockVersion(com.fasterxml.jackson.databind.JsonNode version, String label) {
+        if (!version.isArray() || version.size() != 3)
+            throw new IllegalStateException("Bedrock " + label + " version must contain exactly three numbers");
+        List<Integer> result = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            if (!version.path(i).isInt() || version.path(i).asInt() < 0)
+                throw new IllegalStateException("Bedrock " + label + " version must contain non-negative integers");
+            result.add(version.path(i).asInt());
+        }
+        return List.copyOf(result);
+    }
+
+    private static void validateBedrockPackLinkage(BedrockManifest resourceManifest, BedrockManifest behaviorManifest) {
+        if (resourceManifest.uuid().equals(behaviorManifest.uuid()))
+            throw new IllegalStateException("Bedrock resource and behavior pack manifests must use distinct header UUIDs");
+        boolean linked = false;
+        for (BedrockDependency dependency : behaviorManifest.dependencies()) {
+            if (dependency.uuid().equals(resourceManifest.uuid()) && dependency.version().equals(resourceManifest.version())) {
+                linked = true;
+                break;
+            }
+        }
+        if (!linked)
+            throw new IllegalStateException("Bedrock behavior-pack manifest does not depend on the canonical resource-pack UUID/version");
+    }
+
+    private static void deleteTreeQuietly(Path root) {
+        try (Stream<Path> stream = Files.walk(root)) {
+            stream.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException ignored) {
+                    // Best-effort cleanup only; the export failure or result is already determined.
+                }
+            });
+        } catch (IOException ignored) {
+            // Best-effort cleanup only.
+        }
+    }
+
     static Map<String, Object> exportModrinth(Workspace workspace, String outputPathValue, String summary,
             boolean overwrite) throws IOException {
         File output = validateArchiveOutput(workspace, outputPathValue, ".mrpack", overwrite);

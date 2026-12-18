@@ -27,6 +27,17 @@ class ExportPackagingToolsTest {
     }
 
     @Test
+    void exportBedrockAddonExposesTypedMutationMetadata() {
+        ExportBedrockAddonTool tool = new ExportBedrockAddonTool(() -> null);
+
+        assertEquals("mcpext_export_bedrock_addon", tool.getName());
+        assertTrue(tool.getDescription().contains(".mcaddon"));
+        assertTrue(tool.getDescription().contains("manifest"));
+        assertEquals(Boolean.FALSE, tool.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.TRUE, tool.getAnnotations().destructiveHint());
+    }
+
+    @Test
     void exportModrinthExposesTypedMutationMetadata() {
         ExportModrinthTool tool = new ExportModrinthTool(() -> null);
 
