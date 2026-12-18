@@ -16,6 +16,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateAIBehaviorTool;
 import net.mcreator.MCreatorMCP.bridge.BindAnimationTool;
 import net.mcreator.MCreatorMCP.bridge.BindCustomModelTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBackupTool;
+import net.mcreator.MCreatorMCP.bridge.CreateBedrockBehaviorJsonTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBiomeTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBlockFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateDimensionTool;
@@ -209,6 +210,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new ImportWorkspaceTool(() -> application, event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ExportResourcePackTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ExportBehaviorPackTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateBedrockBehaviorJsonTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ExportBedrockAddonTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ExportModrinthTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CloneElementTool(event.getMCreatorMcp().currentMCreator()));

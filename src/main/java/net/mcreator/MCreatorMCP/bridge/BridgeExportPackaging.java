@@ -118,30 +118,11 @@ final class BridgeExportPackaging {
 
     static Map<String, Object> exportBedrockAddon(Workspace workspace, String outputPathValue, boolean overwrite)
             throws IOException {
-        if (workspace == null)
-            throw new IllegalStateException("No workspace is currently open");
-        if (workspace.getGeneratorConfiguration().getGeneratorFlavor() != GeneratorFlavor.ADDON)
-            throw new IllegalArgumentException("The active generator is not a Bedrock addon generator");
-
-        GeneratorConfiguration configuration = workspace.getGeneratorConfiguration();
-        File resourceRoot = GeneratorUtils.getResourceRoot(workspace, configuration);
-        File behaviorRoot = GeneratorUtils.getSourceRoot(workspace, configuration);
-        requireDirectory(resourceRoot, "Bedrock resource-pack source");
-        requireDirectory(behaviorRoot, "Bedrock behavior-pack source");
-        File resourceManifestFile = new File(resourceRoot, "manifest.json");
-        File behaviorManifestFile = new File(behaviorRoot, "manifest.json");
-        requireFile(resourceManifestFile, "Bedrock resource-pack manifest");
-        requireFile(behaviorManifestFile, "Bedrock behavior-pack manifest");
-        if (resourceRoot.getCanonicalFile().equals(behaviorRoot.getCanonicalFile()))
-            throw new IllegalStateException("Bedrock resource and behavior pack roots must be distinct");
-        if (resourceRoot.getName().equals(behaviorRoot.getName()))
-            throw new IllegalStateException("Bedrock resource and behavior pack root names must be distinct");
-        requireNoSymbolicLinks(resourceRoot.toPath(), "resource");
-        requireNoSymbolicLinks(behaviorRoot.toPath(), "behavior");
-
-        BedrockManifest resourceManifest = readBedrockManifest(resourceManifestFile, "resources", "resource");
-        BedrockManifest behaviorManifest = readBedrockManifest(behaviorManifestFile, "data", "behavior");
-        validateBedrockPackLinkage(resourceManifest, behaviorManifest);
+        BedrockAddonPackState packState = validateBedrockAddonPackState(workspace);
+        File resourceRoot = packState.resourceRoot;
+        File behaviorRoot = packState.behaviorRoot;
+        BedrockManifest resourceManifest = packState.resourceManifest;
+        BedrockManifest behaviorManifest = packState.behaviorManifest;
         File output = validateArchiveOutput(workspace, outputPathValue, ".mcaddon", overwrite);
 
         Path parent = output.getParentFile().toPath();
@@ -194,6 +175,49 @@ final class BridgeExportPackaging {
         }
     }
 
+
+    static BedrockAddonPackState validateBedrockAddonPackState(Workspace workspace) throws IOException {
+        if (workspace == null)
+            throw new IllegalStateException("No workspace is currently open");
+        if (workspace.getGeneratorConfiguration().getGeneratorFlavor() != GeneratorFlavor.ADDON)
+            throw new IllegalArgumentException("The active generator is not a Bedrock addon generator");
+
+        GeneratorConfiguration configuration = workspace.getGeneratorConfiguration();
+        File resourceRoot = GeneratorUtils.getResourceRoot(workspace, configuration);
+        File behaviorRoot = GeneratorUtils.getSourceRoot(workspace, configuration);
+        requireDirectory(resourceRoot, "Bedrock resource-pack source");
+        requireDirectory(behaviorRoot, "Bedrock behavior-pack source");
+        File resourceManifestFile = new File(resourceRoot, "manifest.json");
+        File behaviorManifestFile = new File(behaviorRoot, "manifest.json");
+        requireFile(resourceManifestFile, "Bedrock resource-pack manifest");
+        requireFile(behaviorManifestFile, "Bedrock behavior-pack manifest");
+        if (resourceRoot.getCanonicalFile().equals(behaviorRoot.getCanonicalFile()))
+            throw new IllegalStateException("Bedrock resource and behavior pack roots must be distinct");
+        if (resourceRoot.getName().equals(behaviorRoot.getName()))
+            throw new IllegalStateException("Bedrock resource and behavior pack root names must be distinct");
+        requireNoSymbolicLinks(resourceRoot.toPath(), "resource");
+        requireNoSymbolicLinks(behaviorRoot.toPath(), "behavior");
+
+        BedrockManifest resourceManifest = readBedrockManifest(resourceManifestFile, "resources", "resource");
+        BedrockManifest behaviorManifest = readBedrockManifest(behaviorManifestFile, "data", "behavior");
+        validateBedrockPackLinkage(resourceManifest, behaviorManifest);
+        return new BedrockAddonPackState(resourceRoot, behaviorRoot, resourceManifest, behaviorManifest);
+    }
+
+    static final class BedrockAddonPackState {
+        final File resourceRoot;
+        final File behaviorRoot;
+        final BedrockManifest resourceManifest;
+        final BedrockManifest behaviorManifest;
+
+        BedrockAddonPackState(File resourceRoot, File behaviorRoot, BedrockManifest resourceManifest,
+                BedrockManifest behaviorManifest) {
+            this.resourceRoot = resourceRoot;
+            this.behaviorRoot = behaviorRoot;
+            this.resourceManifest = resourceManifest;
+            this.behaviorManifest = behaviorManifest;
+        }
+    }
 
     private static void requireNoSymbolicLinks(Path root, String label) throws IOException {
         if (Files.isSymbolicLink(root))
