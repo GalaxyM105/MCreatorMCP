@@ -4,8 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import net.mcreator.element.GeneratableElement;
 import net.mcreator.generator.GeneratorTokens;
-import net.mcreator.generator.io.JavaWriter;
 import net.mcreator.generator.template.TemplateGeneratorException;
+import net.mcreator.java.CodeCleanup;
 import net.mcreator.java.JavaConventions;
 import net.mcreator.minecraft.RegistryNameFixer;
 import net.mcreator.ui.MCreator;
@@ -491,7 +491,10 @@ final class BridgeAssetLifecycle {
             }
             Path expectedCopy = Files.createTempFile("mcpext-java-model-", ".java");
             try {
-                JavaWriter.batchWriteJavaToFile(workspace, Map.of(expectedCopy.toFile(), generatedText), true, null);
+                CodeCleanup codeCleanup = new CodeCleanup();
+                codeCleanup.reformatTheCodeAndOrganiseImports(workspace, generatedText, false);
+                String formattedText = codeCleanup.reformatTheCodeAndOrganiseImports(workspace, generatedText, true);
+                Files.writeString(expectedCopy, formattedText, StandardCharsets.UTF_8);
                 return Files.mismatch(expectedCopy, generatedCopy.file().toPath()) == -1;
             } finally {
                 Files.deleteIfExists(expectedCopy);
