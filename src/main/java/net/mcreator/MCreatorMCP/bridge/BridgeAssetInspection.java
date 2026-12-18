@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
@@ -89,6 +90,8 @@ final class BridgeAssetInspection {
     private static Map<String, Object> textureMetadata(Workspace workspace, GetAssetMetadataTool.Args input)
             throws Exception {
         String textureName = BridgeAssetLifecycle.normalizeTextureName(input.assetName);
+        if (input.modelType != null && !input.modelType.isBlank())
+            throw new IllegalArgumentException("modelType is only valid when assetType is model");
         TextureMatch match = resolveTexture(workspace, textureName, input.textureType);
         LinkedHashSet<File> files = new LinkedHashSet<>();
         if (match.armorPair()) {
@@ -192,6 +195,8 @@ final class BridgeAssetInspection {
     }
 
     private static Map<String, Object> modelMetadata(Workspace workspace, GetAssetMetadataTool.Args input) {
+        if (input.textureType != null && !input.textureType.isBlank())
+            throw new IllegalArgumentException("textureType is only valid when assetType is texture");
         Model.Type requestedType = BridgeAssetLifecycle.parseModelType(input.modelType);
         Model model = BridgeAssetLifecycle.resolveModel(workspace, input.assetName, requestedType);
         List<Map<String, Object>> files = new ArrayList<>();
@@ -355,7 +360,8 @@ final class BridgeAssetInspection {
         report.put("hasParent", hasParent);
         report.put("hasTextures", hasTextures);
         report.put("hasElements", hasElements);
-        report.put("textureCount", textureKeys.size());
+        report.put("textureCount", texturesNode != null && texturesNode.isObject() ? texturesNode.size() : 0);
+        report.put("validTextureCount", textureKeys.size());
         report.put("elementCount", counts[0]);
         report.put("faceCount", counts[1]);
     }
@@ -370,7 +376,7 @@ final class BridgeAssetInspection {
         }
         if (texturesNode.size() > MAX_TEXTURES)
             issues.add("textures must not contain more than 64 entries");
-        List<String> aliases = new ArrayList<>();
+        Map<String, String> aliases = new LinkedHashMap<>();
         for (Iterator<Map.Entry<String, JsonNode>> it = texturesNode.fields(); it.hasNext(); ) {
             Map.Entry<String, JsonNode> entry = it.next();
             String key = entry.getKey();
@@ -388,16 +394,36 @@ final class BridgeAssetInspection {
                     if (!TEXTURE_KEY.matcher(alias).matches())
                         issues.add("texture alias for key " + key + " must reference a valid texture variable");
                     else
-                        aliases.add(alias);
+                        aliases.put(key, alias);
                 } else if (!RESOURCE_LOCATION.matcher(texture).matches() || texture.contains("..")
                         || texture.startsWith("/") || texture.endsWith("/")) {
                     issues.add("texture reference for key " + key + " must be a valid lowercase resource location");
                 }
             }
         }
-        for (String alias : aliases) {
-            if (!keys.contains(alias))
-                issues.add("texture alias references undefined texture key: " + alias);
+        for (Map.Entry<String, String> alias : aliases.entrySet()) {
+            if (!keys.contains(alias.getValue()))
+                issues.add("texture alias references undefined texture key: " + alias.getValue());
+        }
+        Set<String> reportedCycles = new LinkedHashSet<>();
+        for (String start : aliases.keySet()) {
+            Map<String, Integer> seen = new LinkedHashMap<>();
+            List<String> path = new ArrayList<>();
+            String current = start;
+            while (aliases.containsKey(current)) {
+                Integer priorIndex = seen.get(current);
+                if (priorIndex != null) {
+                    List<String> cycleNodes = path.subList(priorIndex, path.size());
+                    String identity = new TreeSet<>(cycleNodes).toString();
+                    if (reportedCycles.add(identity))
+                        issues.add("texture aliases must not contain a reference cycle: "
+                                + String.join(" -> ", cycleNodes) + " -> " + current);
+                    break;
+                }
+                seen.put(current, path.size());
+                path.add(current);
+                current = aliases.get(current);
+            }
         }
         return keys;
     }
@@ -467,7 +493,7 @@ final class BridgeAssetInspection {
         }
         validateVector(rotation.path("origin"), elementLabel + ".rotation.origin", 3, -16, 32, issues);
         JsonNode axis = rotation.path("axis");
-        if (!axis.isTextual() || !Set.of("x", "y", "z").contains(axis.asText().toLowerCase(Locale.ROOT)))
+        if (!axis.isTextual() || !Set.of("x", "y", "z").contains(axis.asText()))
             issues.add(elementLabel + ".rotation.axis must be x, y, or z");
         JsonNode angle = rotation.path("angle");
         if (!angle.isNumber() || !ROTATION_ANGLES.contains(angle.asDouble()))
@@ -487,18 +513,19 @@ final class BridgeAssetInspection {
         int faceCount = 0;
         for (Iterator<Map.Entry<String, JsonNode>> it = faces.fields(); it.hasNext(); ) {
             Map.Entry<String, JsonNode> faceEntry = it.next();
-            String direction = faceEntry.getKey().toLowerCase(Locale.ROOT);
+            String direction = faceEntry.getKey();
             String faceLabel = elementLabel + ".faces." + faceEntry.getKey();
+            JsonNode face = faceEntry.getValue();
+            if (face.isObject())
+                faceCount++;
             if (!DIRECTIONS.contains(direction)) {
                 issues.add(faceLabel + " direction must be up, down, north, south, east, or west");
                 continue;
             }
-            JsonNode face = faceEntry.getValue();
             if (!face.isObject()) {
                 issues.add(faceLabel + " must be an object");
                 continue;
             }
-            faceCount++;
             JsonNode texture = face.path("texture");
             if (!texture.isTextual() || texture.asText().isBlank()) {
                 issues.add(faceLabel + ".texture must be a non-empty texture reference");
@@ -525,7 +552,7 @@ final class BridgeAssetInspection {
                 issues.add(faceLabel + ".rotation must be 0, 90, 180, or 270");
             JsonNode cullface = face.path("cullface");
             if (!cullface.isMissingNode() && (!cullface.isTextual()
-                    || !DIRECTIONS.contains(cullface.asText().toLowerCase(Locale.ROOT))))
+                    || !DIRECTIONS.contains(cullface.asText())))
                 issues.add(faceLabel + ".cullface must be up, down, north, south, east, or west");
             JsonNode tintindex = face.path("tintindex");
             if (!tintindex.isMissingNode() && (!tintindex.isInt() || tintindex.asInt() < 0))
