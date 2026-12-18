@@ -670,7 +670,8 @@ final class BridgeAssetLifecycle {
                 } catch (Exception ignored) {
                     continue;
                 }
-                if (content.contains("MCreator note: This file will be REGENERATED on each build.")) {
+                if (content.contains("MCreator note: This file will be REGENERATED on each build.")
+                        && isGeneratorTrackedFile(workspace, path)) {
                     content = String.join("\n", UserCodeProcessor.getUserCodeBlocks(content, "//").values());
                     if (content.isBlank())
                         continue;
@@ -688,6 +689,13 @@ final class BridgeAssetLifecycle {
             return false;
         String relative = workspaceRelative(workspace, path.toFile()).replace('\\', '/');
         return generatedCopyPaths.contains(relative);
+    }
+
+    private static boolean isGeneratorTrackedFile(Workspace workspace, Path path) {
+        if (!(workspace.getMetadata("files") instanceof List<?> trackedFiles))
+            return false;
+        String relative = workspaceRelative(workspace, path.toFile()).replace('\\', '/');
+        return trackedFiles.stream().map(Object::toString).anyMatch(relative::equals);
     }
 
     private static boolean scannedSourceFile(Path path) {
