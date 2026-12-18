@@ -215,8 +215,13 @@ final class BridgeExportPackaging {
     private static BedrockManifest readBedrockManifest(File manifestFile, String expectedModuleType, String label)
             throws IOException {
         final com.fasterxml.jackson.databind.JsonNode root;
-        try {
-            root = OBJECT_MAPPER.readTree(manifestFile);
+        try (com.fasterxml.jackson.core.JsonParser parser = OBJECT_MAPPER.createParser(manifestFile)) {
+            root = OBJECT_MAPPER.readTree(parser);
+            if (parser.nextToken() != null)
+                throw new IllegalStateException("Bedrock " + label + "-pack manifest has trailing JSON content: "
+                        + manifestFile.getAbsolutePath());
+        } catch (IllegalStateException e) {
+            throw e;
         } catch (Exception e) {
             throw new IllegalStateException("Bedrock " + label + "-pack manifest is not valid JSON: "
                     + manifestFile.getAbsolutePath());
