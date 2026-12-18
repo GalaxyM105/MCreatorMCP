@@ -3,6 +3,7 @@ package net.mcreator.MCreatorMCP.bridge;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import net.mcreator.element.GeneratableElement;
+import net.mcreator.generator.GeneratorTokens;
 import net.mcreator.java.JavaConventions;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.views.editor.image.metadata.MetadataManager;
@@ -342,19 +343,62 @@ final class BridgeAssetLifecycle {
         List<Reference> conservative = new ArrayList<>(scanSerializedDefinitions(mcreator, matcher));
         conservative.addAll(scanModelParentFiles(workspace, model));
         conservative.addAll(scanGeneratedSources(workspace, List.of(modelName), "model name in generated or locked source",
-                    generatedModelCopySuffixes(model)));
+                    generatedModelCopyPaths(mcreator, workspace, model)));
         return new ReferenceReport(canonicalReferences, conservative);
     }
 
-    private static List<String> generatedModelCopySuffixes(Model model) {
-        String modelName = model.getReadableName();
-        return switch (model.getType()) {
-            case JSON -> List.of("models/custom/" + modelName + ".json");
-            case OBJ -> List.of("models/item/" + modelName + ".obj");
-            case JAVA -> List.of("client/model/" + modelName + ".java");
-            case BEDROCK -> List.of("models/blocks/" + modelName + ".geo.json");
-            default -> List.of();
+    private static List<String> generatedModelCopyPaths(MCreator mcreator, Workspace workspace, Model model) {
+        return generatedModelCopyFiles(mcreator, model).stream()
+                .map(file -> workspaceRelative(workspace, file).replace('\\', '/')).toList();
+    }
+
+    private static List<File> generatedModelCopyFiles(MCreator mcreator, Model model) {
+        List<File> files = new ArrayList<>();
+        collectGeneratedModelCopyFiles(mcreator, model, mcreator.getGeneratorConfiguration().getResourceSetupTasks(), files);
+        collectGeneratedModelCopyFiles(mcreator, model, mcreator.getGeneratorConfiguration().getSourceSetupTasks(), files);
+        return files;
+    }
+
+    private static void collectGeneratedModelCopyFiles(MCreator mcreator, Model model, @Nullable List<?> tasks,
+            List<File> files) {
+        if (tasks == null)
+            return;
+        for (Object taskObject : tasks) {
+            if (!(taskObject instanceof Map<?, ?> task) || !"copy_models".equals(task.get("task"))
+                    || !copyModelTaskApplies(String.valueOf(task.get("type")), model.getType()))
+                continue;
+            Object target = task.get("to");
+            if (target == null)
+                continue;
+            String targetPath = GeneratorTokens.replaceTokens(mcreator.getWorkspace(), mcreator.getGeneratorConfiguration(),
+                    mcreator.getWorkspaceSettings(), target.toString());
+            File targetFolder = new File(targetPath);
+            if (model.getType() == Model.Type.OBJ) {
+                File[] modelFiles = model.getFiles();
+                for (int i = 0; i < Math.min(2, modelFiles.length); i++)
+                    addNormalizedFile(files, new File(targetFolder, modelFiles[i].getName()));
+            } else if (model.getType() == Model.Type.JAVA) {
+                addNormalizedFile(files, new File(targetFolder, model.getReadableName() + ".java"));
+            } else {
+                addNormalizedFile(files, new File(targetFolder, model.getFile().getName()));
+            }
+        }
+    }
+
+    private static boolean copyModelTaskApplies(String taskType, Model.Type modelType) {
+        return switch (modelType) {
+            case JSON -> taskType.equals("JSON") || taskType.equals("JSON_noinlinetextures");
+            case OBJ -> taskType.equals("OBJ") || taskType.startsWith("OBJ_");
+            case JAVA -> taskType.equals("JAVA") || taskType.startsWith("JAVA_");
+            case BEDROCK -> taskType.equals("BEDROCK");
+            default -> false;
         };
+    }
+
+    private static void addNormalizedFile(List<File> files, File file) {
+        File normalized = file.toPath().toAbsolutePath().normalize().toFile();
+        if (files.stream().noneMatch(existing -> existing.equals(normalized)))
+            files.add(normalized);
     }
 
     private static List<Reference> scanModelParentFiles(Workspace workspace, Model model) throws IOException {
@@ -399,8 +443,29 @@ final class BridgeAssetLifecycle {
         Predicate<String> matcher = value -> value.equals(animationName) || value.startsWith(animationName + ".");
         List<Reference> conservative = new ArrayList<>(scanSerializedDefinitions(mcreator, matcher));
         conservative.addAll(scanGeneratedSources(workspace, List.of(animationName), "animation class in generated or locked source",
-                    List.of("client/model/animations/" + animationName + ".java")));
+                    generatedAnimationCopyPaths(mcreator, workspace, animation)));
         return new ReferenceReport(canonicalReferences, conservative);
+    }
+
+    private static List<String> generatedAnimationCopyPaths(MCreator mcreator, Workspace workspace, Animation animation) {
+        List<?> tasks = mcreator.getGeneratorConfiguration().getSourceSetupTasks();
+        if (tasks == null)
+            return List.of();
+        List<String> paths = new ArrayList<>();
+        for (Object taskObject : tasks) {
+            if (!(taskObject instanceof Map<?, ?> task) || !"copy_model_animations".equals(task.get("task")))
+                continue;
+            Object target = task.get("to");
+            if (target == null)
+                continue;
+            String targetPath = GeneratorTokens.replaceTokens(workspace, mcreator.getGeneratorConfiguration(),
+                    mcreator.getWorkspaceSettings(), target.toString());
+            String relative = workspaceRelative(workspace,
+                    new File(new File(targetPath), animation.getName() + ".java")).replace('\\', '/');
+            if (!paths.contains(relative))
+                paths.add(relative);
+        }
+        return paths;
     }
 
     private static String armorBaseName(String textureName) {
@@ -478,7 +543,7 @@ final class BridgeAssetLifecycle {
     }
 
     private static List<Reference> scanGeneratedSources(Workspace workspace, List<String> needles, String detail,
-            List<String> generatedCopySuffixes) throws IOException {
+            List<String> generatedCopyPaths) throws IOException {
         List<Reference> references = new ArrayList<>();
         String alternation = needles.stream().filter(needle -> needle.length() >= 2).distinct()
                 .sorted(Comparator.comparingInt(String::length).reversed())
@@ -491,7 +556,7 @@ final class BridgeAssetLifecycle {
         Pattern pattern = Pattern.compile("(?<![A-Za-z0-9_$-])(?:" + alternation + ")(?![A-Za-z0-9_$-])");
         try (Stream<Path> paths = Files.walk(sourceRoot)) {
             for (Path path : paths.filter(Files::isRegularFile).sorted().toList()) {
-                if (Files.size(path) > MAX_TEXT_SCAN_BYTES || !scannedSourceFile(path) || isGeneratedAssetCopy(workspace, path, generatedCopySuffixes))
+                if (Files.size(path) > MAX_TEXT_SCAN_BYTES || !scannedSourceFile(path) || isGeneratedAssetCopy(workspace, path, generatedCopyPaths))
                     continue;
                 String content;
                 try {
@@ -507,15 +572,11 @@ final class BridgeAssetLifecycle {
         return references;
     }
 
-    private static boolean isGeneratedAssetCopy(Workspace workspace, Path path, List<String> generatedCopySuffixes) {
-        if (generatedCopySuffixes.isEmpty())
+    private static boolean isGeneratedAssetCopy(Workspace workspace, Path path, List<String> generatedCopyPaths) {
+        if (generatedCopyPaths.isEmpty())
             return false;
         String relative = workspaceRelative(workspace, path.toFile()).replace('\\', '/');
-        for (String suffix : generatedCopySuffixes) {
-            if (relative.endsWith(suffix))
-                return true;
-        }
-        return false;
+        return generatedCopyPaths.contains(relative);
     }
 
     private static boolean scannedSourceFile(Path path) {
