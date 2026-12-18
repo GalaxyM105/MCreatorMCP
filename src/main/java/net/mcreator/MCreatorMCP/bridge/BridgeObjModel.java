@@ -76,7 +76,7 @@ final class BridgeObjModel {
         int emittedFaceCount = 0;
         try {
             CuboidConversion conversion = convertToCuboid(obj, "all");
-            convertibleFaceCount = conversion.texturedFaceCount;
+            convertibleFaceCount = obj.faces.size();
             emittedFaceCount = conversion.element.faces.size();
         } catch (IllegalArgumentException e) {
             cuboidConversionCompatible = false;
