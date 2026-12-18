@@ -178,14 +178,14 @@ final class BridgeAssetInspection {
     }
 
     private static @Nullable TextureMatch textureMatch(Workspace workspace, String textureName, TextureType type) {
+        File exactFile = workspace.getFolderManager().getTextureFile(textureName, type);
+        if (exactFile.isFile())
+            return new TextureMatch(type, exactFile, null, null, false);
         if (type == TextureType.ARMOR) {
             File[] armorLayers = workspace.getFolderManager().getArmorTextureFilesForName(textureName);
             if (armorLayers[0].isFile() && armorLayers[1].isFile())
                 return new TextureMatch(type, null, armorLayers[0], armorLayers[1], true);
         }
-        File exactFile = workspace.getFolderManager().getTextureFile(textureName, type);
-        if (exactFile.isFile())
-            return new TextureMatch(type, exactFile, null, null, false);
         return null;
     }
 
