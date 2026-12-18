@@ -451,11 +451,23 @@ final class BridgeCustomFishing {
     private static String runtimeMappedIdentifier(Workspace workspace, String key, String mappingSource, int registryIndex, String field) {
         String modid = workspace.getWorkspaceSettings().getModID();
         if (key.startsWith("CUSTOM:")) {
-            String elementName = key.substring("CUSTOM:".length());
-            ModElement element = workspace.getModElementByName(elementName);
-            if (element == null)
-                throw new IllegalArgumentException(field + " references missing custom element: " + key);
-            return modid + ":" + element.getRegistryName();
+            String customName = key.substring("CUSTOM:".length());
+            if ("sounds".equals(mappingSource)) {
+                String soundName = workspace.getSoundElements().stream()
+                        .filter(sound -> sound.getName().equalsIgnoreCase(customName))
+                        .map(sound -> sound.getName()).findFirst()
+                        .orElseThrow(() -> new IllegalArgumentException(field + " references missing custom sound: " + key));
+                return modid + ":" + soundName;
+            }
+            String customMapped = new NameMapper(workspace, mappingSource).getMapping(key, registryIndex);
+            if (customMapped == null || customMapped.isBlank() || customMapped.startsWith("CUSTOM:")
+                    || customMapped.contains("deleted_mod_element") || customMapped.contains("@"))
+                throw new IllegalArgumentException(field + " is not supported by the active generator runtime registry mapping: " + key);
+            if (!customMapped.contains(":"))
+                customMapped = "minecraft:" + customMapped;
+            if (!RESOURCE_ID.matcher(customMapped).matches())
+                throw new IllegalArgumentException(field + " resolved to an invalid runtime identifier: " + customMapped);
+            return customMapped;
         }
         Object value = workspace.getGenerator().getMappings().getMapping(mappingSource).get(key);
         String mapped = null;
