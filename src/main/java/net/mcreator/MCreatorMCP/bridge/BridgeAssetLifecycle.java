@@ -297,8 +297,33 @@ final class BridgeAssetLifecycle {
         Predicate<String> matcher = values::contains;
         conservative.addAll(scanSerializedDefinitions(mcreator, matcher));
         conservative.addAll(scanTextureMappingFiles(workspace, matcher));
+        if (type == TextureType.OTHER)
+            scanWorkspaceSettingsTextureReferences(workspace, values, conservative);
         conservative.addAll(scanGeneratedSources(workspace, List.copyOf(values), "texture name in generated or locked source", List.of()));
         return new ReferenceReport(canonicalReferences, conservative);
+    }
+
+    private static void scanWorkspaceSettingsTextureReferences(Workspace workspace, Set<String> values,
+            List<Reference> conservative) {
+        String modPicture = workspace.getWorkspaceSettings().getModPicture();
+        if (textureSettingMatches(modPicture, values)) {
+            conservative.add(new Reference("workspaceSettings", "workspace settings", "modPicture=" + modPicture));
+        }
+        String modIcon = workspace.getWorkspaceSettings().getModIcon();
+        if (textureSettingMatches(modIcon, values)) {
+            conservative.add(new Reference("workspaceSettings", "workspace settings", "modIcon=" + modIcon));
+        }
+    }
+
+    private static boolean textureSettingMatches(@Nullable String setting, Set<String> values) {
+        if (setting == null || setting.isBlank())
+            return false;
+        String normalized = setting.trim();
+        if (values.contains(normalized))
+            return true;
+        if (normalized.endsWith(".png"))
+            normalized = normalized.substring(0, normalized.length() - 4);
+        return values.contains(normalized) || values.contains(normalized + ".png");
     }
 
     private static ReferenceReport scanModelReferences(MCreator mcreator, Model model) throws IOException {
