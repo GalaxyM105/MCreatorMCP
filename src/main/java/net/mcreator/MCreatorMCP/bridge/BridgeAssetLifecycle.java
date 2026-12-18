@@ -124,7 +124,7 @@ final class BridgeAssetLifecycle {
             requireInsideDirectory(file, modelsRoot, "model resource");
             filesToDelete.add(file);
         }
-        boolean generatedJsonOutputRemoved = addGeneratedJsonModelCopy(mcreator, workspace, model, filesToDelete,
+        boolean generatedJsonOutputRemoved = addGeneratedModelCopies(mcreator, workspace, model, filesToDelete,
                 Boolean.TRUE.equals(input.force));
 
         List<FileSnapshot> snapshots = snapshotFiles(filesToDelete);
@@ -141,23 +141,30 @@ final class BridgeAssetLifecycle {
         return result;
     }
 
-    private static boolean addGeneratedJsonModelCopy(MCreator mcreator, Workspace workspace, Model model,
+    private static boolean addGeneratedModelCopies(MCreator mcreator, Workspace workspace, Model model,
             LinkedHashSet<File> filesToDelete, boolean force) throws Exception {
-        if (model.getType() != Model.Type.JSON)
-            return false;
-        File copiedModelFile = BridgeJsonModel.copiedJsonModelFileOrNull(mcreator, model.getReadableName());
-        if (copiedModelFile == null || !copiedModelFile.exists())
-            return false;
-        requireWritableRegularFile(copiedModelFile, "generated JSON model output");
-        requireInsideDirectory(copiedModelFile, workspace.getWorkspaceFolder(), "generated JSON model output");
-        String sourceJson = Files.readString(model.getFile().toPath(), StandardCharsets.UTF_8);
-        String expectedJson = ModelUtils.removeInlineTexturesSectionFromJSONModel(sourceJson);
-        String actualJson = Files.readString(copiedModelFile.toPath(), StandardCharsets.UTF_8);
-        if (!actualJson.equals(expectedJson) && !force)
-            throw new IllegalArgumentException("Generated JSON model output " + copiedModelFile.getAbsolutePath()
-                    + " differs from the workspace model; inspect or regenerate it, or pass force=true to delete it with the model");
-        filesToDelete.add(copiedModelFile);
-        return true;
+        boolean generatedJsonOutputRemoved = false;
+        for (File copiedModelFile : generatedModelCopyFiles(mcreator, model)) {
+            if (!copiedModelFile.exists())
+                continue;
+            requireWritableRegularFile(copiedModelFile, "generated model output");
+            requireInsideDirectory(copiedModelFile, workspace.getWorkspaceFolder(), "generated model output");
+            if (model.getType() == Model.Type.JSON) {
+                String sourceJson = Files.readString(model.getFile().toPath(), StandardCharsets.UTF_8);
+                String expectedJson = ModelUtils.removeInlineTexturesSectionFromJSONModel(sourceJson);
+                String actualJson = Files.readString(copiedModelFile.toPath(), StandardCharsets.UTF_8);
+                if (!actualJson.equals(expectedJson) && !force)
+                    throw new IllegalArgumentException("Generated JSON model output " + copiedModelFile.getAbsolutePath()
+                            + " differs from the workspace model; inspect or regenerate it, or pass force=true to delete it with the model");
+                generatedJsonOutputRemoved = true;
+            } else if (model.getType() == Model.Type.BEDROCK
+                    && Files.mismatch(model.getFile().toPath(), copiedModelFile.toPath()) != -1 && !force) {
+                throw new IllegalArgumentException("Generated Bedrock model output " + copiedModelFile.getAbsolutePath()
+                        + " differs from the workspace model; inspect or regenerate it, or pass force=true to delete it with the model");
+            }
+            filesToDelete.add(copiedModelFile);
+        }
+        return generatedJsonOutputRemoved;
     }
 
     static Map<String, Object> deleteAnimation(MCreator mcreator, DeleteAnimationTool.Args input) throws Exception {
