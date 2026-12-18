@@ -401,7 +401,7 @@ final class BridgeJsonModel {
         return current;
     }
 
-    private static File copiedJsonModelFile(MCreator mcreator, String modelName) {
+    static File copiedJsonModelFile(MCreator mcreator, String modelName) {
         List<?> resourceSetupTasks = mcreator.getGeneratorConfiguration().getResourceSetupTasks();
         if (resourceSetupTasks == null)
             throw new IllegalArgumentException("The current generator does not define a canonical JSON model copy target");

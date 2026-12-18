@@ -12,6 +12,7 @@ import net.mcreator.workspace.elements.ModElement;
 import net.mcreator.workspace.references.ReferencesFinder;
 import net.mcreator.workspace.resources.Animation;
 import net.mcreator.workspace.resources.Model;
+import net.mcreator.workspace.resources.ModelUtils;
 
 import javax.annotation.Nullable;
 import java.io.File;
@@ -119,6 +120,8 @@ final class BridgeAssetLifecycle {
             requireInsideDirectory(file, modelsRoot, "model resource");
             filesToDelete.add(file);
         }
+        boolean generatedJsonOutputRemoved = addGeneratedJsonModelCopy(mcreator, workspace, model, filesToDelete,
+                Boolean.TRUE.equals(input.force));
 
         List<FileSnapshot> snapshots = snapshotFiles(filesToDelete);
         ReferenceReport references = scanModelReferences(mcreator, model);
@@ -130,7 +133,27 @@ final class BridgeAssetLifecycle {
         finishAssetDeletion(mcreator, "model", model.getReadableName());
         Map<String, Object> result = baseResult("model", model.getReadableName(), snapshots, references, input.force);
         result.put("modelType", model.getType().name().toLowerCase(Locale.ROOT));
+        result.put("generatedJsonOutputRemoved", generatedJsonOutputRemoved);
         return result;
+    }
+
+    private static boolean addGeneratedJsonModelCopy(MCreator mcreator, Workspace workspace, Model model,
+            LinkedHashSet<File> filesToDelete, boolean force) throws Exception {
+        if (model.getType() != Model.Type.JSON)
+            return false;
+        File copiedModelFile = BridgeJsonModel.copiedJsonModelFile(mcreator, model.getReadableName());
+        if (!copiedModelFile.exists())
+            return false;
+        requireWritableRegularFile(copiedModelFile, "generated JSON model output");
+        requireInsideDirectory(copiedModelFile, workspace.getWorkspaceFolder(), "generated JSON model output");
+        String sourceJson = Files.readString(model.getFile().toPath(), StandardCharsets.UTF_8);
+        String expectedJson = ModelUtils.removeInlineTexturesSectionFromJSONModel(sourceJson);
+        String actualJson = Files.readString(copiedModelFile.toPath(), StandardCharsets.UTF_8);
+        if (!actualJson.equals(expectedJson) && !force)
+            throw new IllegalArgumentException("Generated JSON model output " + copiedModelFile.getAbsolutePath()
+                    + " differs from the workspace model; inspect or regenerate it, or pass force=true to delete it with the model");
+        filesToDelete.add(copiedModelFile);
+        return true;
     }
 
     static Map<String, Object> deleteAnimation(MCreator mcreator, DeleteAnimationTool.Args input) throws Exception {
