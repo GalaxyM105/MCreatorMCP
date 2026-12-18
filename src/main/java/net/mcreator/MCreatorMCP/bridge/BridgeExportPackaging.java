@@ -237,6 +237,8 @@ final class BridgeExportPackaging {
             throw new IllegalStateException("Bedrock " + label + "-pack header must define a non-empty name");
         String uuid = header.path("uuid").asText(null);
         validateBedrockUuid(uuid, label + "-pack header");
+        java.util.Set<java.util.UUID> manifestUuids = new java.util.HashSet<>();
+        manifestUuids.add(java.util.UUID.fromString(uuid));
         List<Integer> version = readBedrockVersion(header.path("version"), label + "-pack header");
         readBedrockVersion(header.path("min_engine_version"), label + "-pack minimum engine");
         com.fasterxml.jackson.databind.JsonNode modules = root.path("modules");
@@ -247,7 +249,11 @@ final class BridgeExportPackaging {
             if (!module.isObject())
                 throw new IllegalStateException("Bedrock " + label + "-pack modules must be objects");
             readBedrockVersion(module.path("version"), label + "-pack module");
-            validateBedrockUuid(module.path("uuid").asText(null), label + "-pack module");
+            String moduleUuid = module.path("uuid").asText(null);
+            validateBedrockUuid(moduleUuid, label + "-pack module");
+            if (!manifestUuids.add(java.util.UUID.fromString(moduleUuid)))
+                throw new IllegalStateException("Bedrock " + label
+                        + "-pack manifest UUIDs must be distinct across the header and modules");
             if ("script".equals(module.path("type").asText())
                     && (!"javascript".equals(module.path("language").asText())
                     || module.path("entry").asText("").isBlank()))
