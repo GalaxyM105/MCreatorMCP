@@ -56,6 +56,7 @@ import net.mcreator.MCreatorMCP.bridge.MoveElementsToFolderTool;
 import net.mcreator.MCreatorMCP.bridge.OpenWorkspaceTool;
 import net.mcreator.MCreatorMCP.bridge.ProcessTextureTool;
 import net.mcreator.MCreatorMCP.bridge.ExportBehaviorPackTool;
+import net.mcreator.MCreatorMCP.bridge.ExportBedrockAddonTool;
 import net.mcreator.MCreatorMCP.bridge.ExportElementTool;
 import net.mcreator.MCreatorMCP.bridge.ExportModrinthTool;
 import net.mcreator.MCreatorMCP.bridge.ExportResourcePackTool;
@@ -206,6 +207,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new ImportWorkspaceTool(() -> application, event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ExportResourcePackTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ExportBehaviorPackTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new ExportBedrockAddonTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ExportModrinthTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CloneElementTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new RenameElementTool(event.getMCreatorMcp().currentMCreator()));
