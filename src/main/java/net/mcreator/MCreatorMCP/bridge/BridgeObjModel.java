@@ -68,6 +68,29 @@ final class BridgeObjModel {
         return result;
     }
 
+    static ObjInspection inspectObjModel(File source) throws Exception {
+        ObjData obj = parseObj(source);
+        boolean cuboidConversionCompatible = true;
+        String cuboidConversionIssue = null;
+        int convertibleFaceCount = 0;
+        int emittedFaceCount = 0;
+        try {
+            CuboidConversion conversion = convertToCuboid(obj, "all");
+            convertibleFaceCount = obj.faces.size();
+            emittedFaceCount = conversion.element.faces.size();
+        } catch (IllegalArgumentException e) {
+            cuboidConversionCompatible = false;
+            cuboidConversionIssue = e.getMessage();
+        }
+        return new ObjInspection(obj.vertices.size(), obj.textureCoords.size(), obj.normals.size(), obj.faces.size(),
+                cuboidConversionCompatible, cuboidConversionIssue, convertibleFaceCount, emittedFaceCount);
+    }
+
+    record ObjInspection(int vertexCount, int textureCoordinateCount, int normalCount, int faceCount,
+            boolean cuboidConversionCompatible, String cuboidConversionIssue, int convertibleFaceCount,
+            int emittedFaceCount) {
+    }
+
     private static Set<String> validateTextureInputs(Map<String, String> textures) {
         if (textures == null || textures.isEmpty())
             throw new IllegalArgumentException("textures must define at least one texture variable");
