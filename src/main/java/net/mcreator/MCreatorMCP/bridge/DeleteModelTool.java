@@ -17,7 +17,7 @@ public class DeleteModelTool extends MCreatorMcpTool<DeleteModelTool.Args> {
         public String modelName;
         @SchemaDescription("Optional model type used to disambiguate duplicate resource names: json, obj, java, bedrock, or mcreator")
         @Nullable public String modelType;
-        @SchemaDescription("Delete even when canonical or conservative references are found. Omitted/false rejects deletion before mutation")
+        @SchemaDescription("Delete even when canonical/conservative references or user-modified generated model copies are found. Omitted/false rejects deletion before mutation")
         @Nullable public Boolean force;
     }
 
@@ -30,7 +30,7 @@ public class DeleteModelTool extends MCreatorMcpTool<DeleteModelTool.Args> {
     }
 
     @Override public String getDescription() {
-        return "Deletes a workspace model through canonical model-resource resolution after validating the complete resource file set, including OBJ MTL, texture-mapping companions, and exact generated JSON model copies, plus writability, canonical element usages, serialized references, and generated/locked-source references. Referenced models or user-modified generated JSON copies are rejected unless force=true, and byte snapshots of the complete resource set are restored if deletion fails.";
+        return "Deletes a workspace model through canonical model-resource resolution after validating the complete resource file set, including OBJ MTL, texture-mapping companions, and exact generator-declared model copies, plus writability, canonical element usages, serialized references, and generated/locked-source references. Referenced models or user-modified generated JSON, OBJ, Java, or Bedrock copies are rejected unless force=true, and byte snapshots of the complete resource set are restored if deletion fails.";
     }
 
     @Override protected Boolean getReadOnlyHint() {
