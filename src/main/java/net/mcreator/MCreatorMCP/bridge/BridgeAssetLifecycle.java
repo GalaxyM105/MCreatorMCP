@@ -295,7 +295,7 @@ final class BridgeAssetLifecycle {
         Predicate<String> matcher = values::contains;
         conservative.addAll(scanSerializedDefinitions(mcreator, matcher));
         conservative.addAll(scanTextureMappingFiles(workspace, matcher));
-        conservative.addAll(scanGeneratedSources(workspace, textureName, "texture name in generated or locked source", List.of()));
+        conservative.addAll(scanGeneratedSources(workspace, List.copyOf(values), "texture name in generated or locked source", List.of()));
         return new ReferenceReport(canonicalReferences, conservative);
     }
 
@@ -313,7 +313,7 @@ final class BridgeAssetLifecycle {
                 || value.equals(modelName + ".java") || value.equals(modelName + ".geo.json")
                 || value.equals(modelName + ".mcm");
         List<Reference> conservative = new ArrayList<>(scanSerializedDefinitions(mcreator, matcher));
-        conservative.addAll(scanGeneratedSources(workspace, modelName, "model name in generated or locked source",
+        conservative.addAll(scanGeneratedSources(workspace, List.of(modelName), "model name in generated or locked source",
                     model.getType() == Model.Type.JAVA ? List.of("client/model/" + modelName + ".java") : List.of()));
         return new ReferenceReport(canonicalReferences, conservative);
     }
@@ -325,7 +325,7 @@ final class BridgeAssetLifecycle {
         String animationName = animation.getName();
         Predicate<String> matcher = value -> value.equals(animationName) || value.startsWith(animationName + ".");
         List<Reference> conservative = new ArrayList<>(scanSerializedDefinitions(mcreator, matcher));
-        conservative.addAll(scanGeneratedSources(workspace, animationName, "animation class in generated or locked source",
+        conservative.addAll(scanGeneratedSources(workspace, List.of(animationName), "animation class in generated or locked source",
                     List.of("client/model/animations/" + animationName + ".java")));
         return new ReferenceReport(canonicalReferences, conservative);
     }
@@ -404,15 +404,18 @@ final class BridgeAssetLifecycle {
         return references;
     }
 
-    private static List<Reference> scanGeneratedSources(Workspace workspace, String needle, String detail,
+    private static List<Reference> scanGeneratedSources(Workspace workspace, List<String> needles, String detail,
             List<String> generatedCopySuffixes) throws IOException {
         List<Reference> references = new ArrayList<>();
-        if (needle.length() < 2)
+        String alternation = needles.stream().filter(needle -> needle.length() >= 2).distinct()
+                .sorted(Comparator.comparingInt(String::length).reversed())
+                .map(Pattern::quote).collect(java.util.stream.Collectors.joining("|"));
+        if (alternation.isEmpty())
             return references;
         Path sourceRoot = workspace.getWorkspaceFolder().toPath().resolve("src/main");
         if (!Files.isDirectory(sourceRoot))
             return references;
-        Pattern pattern = Pattern.compile("(?<![A-Za-z0-9_$-])" + Pattern.quote(needle) + "(?![A-Za-z0-9_$-])");
+        Pattern pattern = Pattern.compile("(?<![A-Za-z0-9_$-])(?:" + alternation + ")(?![A-Za-z0-9_$-])");
         try (Stream<Path> paths = Files.walk(sourceRoot)) {
             for (Path path : paths.filter(Files::isRegularFile).sorted().toList()) {
                 if (Files.size(path) > MAX_TEXT_SCAN_BYTES || !scannedSourceFile(path) || isGeneratedAssetCopy(workspace, path, generatedCopySuffixes))
@@ -423,7 +426,7 @@ final class BridgeAssetLifecycle {
                 } catch (Exception ignored) {
                     continue;
                 }
-                if (content.contains(needle) && pattern.matcher(content).find()) {
+                if (needles.stream().anyMatch(content::contains) && pattern.matcher(content).find()) {
                     references.add(new Reference("workspaceFile", workspaceRelative(workspace, path.toFile()), detail));
                 }
             }
