@@ -342,8 +342,19 @@ final class BridgeAssetLifecycle {
         List<Reference> conservative = new ArrayList<>(scanSerializedDefinitions(mcreator, matcher));
         conservative.addAll(scanModelParentFiles(workspace, model));
         conservative.addAll(scanGeneratedSources(workspace, List.of(modelName), "model name in generated or locked source",
-                    model.getType() == Model.Type.JAVA ? List.of("client/model/" + modelName + ".java") : List.of()));
+                    generatedModelCopySuffixes(model)));
         return new ReferenceReport(canonicalReferences, conservative);
+    }
+
+    private static List<String> generatedModelCopySuffixes(Model model) {
+        String modelName = model.getReadableName();
+        return switch (model.getType()) {
+            case JSON -> List.of("models/custom/" + modelName + ".json");
+            case OBJ -> List.of("models/item/" + modelName + ".obj");
+            case JAVA -> List.of("client/model/" + modelName + ".java");
+            case BEDROCK -> List.of("models/blocks/" + modelName + ".geo.json");
+            default -> List.of();
+        };
     }
 
     private static List<Reference> scanModelParentFiles(Workspace workspace, Model model) throws IOException {
