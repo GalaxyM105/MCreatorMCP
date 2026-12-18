@@ -69,7 +69,7 @@ final class BridgeAssetInspection {
         String lowerName = source.getName().toLowerCase(Locale.ROOT);
         if (lowerName.endsWith(".json")) {
             report.put("format", "json");
-            validateJsonModel(source, report, issues);
+            validateJsonModel(source, report, issues, warnings);
         } else {
             report.put("format", "obj");
             validateObjModel(source, report, issues, warnings);
@@ -208,7 +208,13 @@ final class BridgeAssetInspection {
 
         List<Map<String, Object>> mappings = new ArrayList<>();
         int textureVariableCount = 0;
-        Map<String, TexturedModel.TextureMapping> textureMappings = TexturedModel.getTextureMappingsForModel(workspace, model);
+        String textureMappingError = null;
+        Map<String, TexturedModel.TextureMapping> textureMappings = Map.of();
+        try {
+            textureMappings = TexturedModel.getTextureMappingsForModel(workspace, model);
+        } catch (Exception e) {
+            textureMappingError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+        }
         if (textureMappings == null)
             textureMappings = Map.of();
         for (Map.Entry<String, TexturedModel.TextureMapping> mappingEntry : textureMappings.entrySet().stream()
@@ -247,6 +253,8 @@ final class BridgeAssetInspection {
         result.put("textureMappingCount", mappings.size());
         result.put("textureMappingVariableCount", textureVariableCount);
         result.put("textureMappings", mappings);
+        if (textureMappingError != null)
+            result.put("textureMappingError", textureMappingError);
         return result;
     }
 
@@ -315,7 +323,8 @@ final class BridgeAssetInspection {
         return source;
     }
 
-    private static void validateJsonModel(File source, Map<String, Object> report, List<String> issues) {
+    private static void validateJsonModel(File source, Map<String, Object> report, List<String> issues,
+            List<String> warnings) {
         JsonNode root;
         try {
             root = MAPPER.readTree(source);
@@ -353,7 +362,7 @@ final class BridgeAssetInspection {
         if (!hasParent && !hasElements)
             issues.add("Model must define 'parent' or 'elements'");
 
-        int[] counts = validateElements(elementsNode, textureKeys, issues);
+        int[] counts = validateElements(elementsNode, textureKeys, parentSyntaxValid, issues, warnings);
         if (parentSyntaxValid && counts[0] == 0)
             validateParentTextureContract(parent, textureKeys, issues);
 
@@ -428,7 +437,8 @@ final class BridgeAssetInspection {
         return keys;
     }
 
-    private static int[] validateElements(@Nullable JsonNode elementsNode, Set<String> textureKeys, List<String> issues) {
+    private static int[] validateElements(@Nullable JsonNode elementsNode, Set<String> textureKeys,
+            boolean parentSyntaxValid, List<String> issues, List<String> warnings) {
         if (elementsNode == null)
             return new int[] { 0, 0 };
         if (!elementsNode.isArray()) {
@@ -462,7 +472,7 @@ final class BridgeAssetInspection {
                 }
             }
             validateRotation(element.path("rotation"), label, issues);
-            faceCount += validateFaces(element.path("faces"), label, textureKeys, issues);
+            faceCount += validateFaces(element.path("faces"), label, textureKeys, parentSyntaxValid, issues, warnings);
         }
         return new int[] { elementCount, faceCount };
     }
@@ -503,7 +513,8 @@ final class BridgeAssetInspection {
             issues.add(elementLabel + ".rotation.rescale must be a boolean");
     }
 
-    private static int validateFaces(JsonNode faces, String elementLabel, Set<String> textureKeys, List<String> issues) {
+    private static int validateFaces(JsonNode faces, String elementLabel, Set<String> textureKeys,
+            boolean parentSyntaxValid, List<String> issues, List<String> warnings) {
         if (!faces.isObject() || faces.isEmpty()) {
             issues.add(elementLabel + ".faces must define at least one face");
             return 0;
@@ -535,8 +546,13 @@ final class BridgeAssetInspection {
                     String key = reference.substring(1);
                     if (!TEXTURE_KEY.matcher(key).matches())
                         issues.add(faceLabel + ".texture references an invalid texture variable: " + key);
-                    else if (!textureKeys.contains(key))
-                        issues.add(faceLabel + ".texture references undefined texture key: " + key);
+                    else if (!textureKeys.contains(key)) {
+                        String message = faceLabel + ".texture references undefined texture key: " + key;
+                        if (parentSyntaxValid)
+                            warnings.add(message + " locally; it must be supplied by the parent model chain");
+                        else
+                            issues.add(message);
+                    }
                 } else if (!RESOURCE_LOCATION.matcher(reference).matches() || reference.contains("..")
                         || reference.startsWith("/") || reference.endsWith("/")) {
                     issues.add(faceLabel + ".texture must be a texture variable reference or valid lowercase resource location");
