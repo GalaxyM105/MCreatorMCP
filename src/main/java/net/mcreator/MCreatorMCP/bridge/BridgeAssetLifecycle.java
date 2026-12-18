@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -157,11 +158,11 @@ final class BridgeAssetLifecycle {
             requireWritableRegularFile(copiedModelFile, "generated model output");
             requireInsideDirectory(copiedModelFile, workspace.getWorkspaceFolder(), "generated model output");
             if (model.getType() == Model.Type.JSON) {
-                String sourceJson = Files.readString(model.getFile().toPath(), StandardCharsets.UTF_8);
-                String expectedJson = "JSON".equals(generatedCopy.taskType()) ? sourceJson
-                        : ModelUtils.removeInlineTexturesSectionFromJSONModel(sourceJson);
-                String actualJson = Files.readString(copiedModelFile.toPath(), StandardCharsets.UTF_8);
-                if (!actualJson.equals(expectedJson) && !force)
+                byte[] expectedJson = "JSON".equals(generatedCopy.taskType()) ? Files.readAllBytes(model.getFile().toPath())
+                        : ModelUtils.removeInlineTexturesSectionFromJSONModel(FileIO.readFileToString(model.getFile()))
+                                .getBytes(StandardCharsets.UTF_8);
+                byte[] actualJson = Files.readAllBytes(copiedModelFile.toPath());
+                if (!Arrays.equals(actualJson, expectedJson) && !force)
                     throw new IllegalArgumentException("Generated JSON model output " + copiedModelFile.getAbsolutePath()
                             + " differs from the workspace model; inspect or regenerate it, or pass force=true to delete it with the model");
                 generatedJsonOutputRemoved = true;
