@@ -1060,6 +1060,36 @@ Boss-combat verification: final probes created `ProbeBoss` with a purple notched
 
 **Verification:** **Test:** create item/block/entity behavior JSON in a canonical addon workspace, overwrite the item, exercise collision/canonical-element/manifest/directory/symlink and strict-input negatives, export the workspace as `.mcaddon`, and probe non-addon generators — **Result:** 38/38 core probes and 12/12 cross-generator probes passed; generated files used canonical `items/`, `blocks/`, and `entities/` paths with generator-template format versions, custom script-hook keys were preserved, canonical-element overwrite was rejected, all invalid inputs failed before mutation, canonical regeneration preserved the custom files byte-identically, no loose `bedrock/` or temporary artifacts remained, and the exported behavior `.mcpack` contained all four custom definitions (`/home/ubuntu/devin-evidence/bedrock-behavior-json/bedrock-behavior-probes.json`, `/home/ubuntu/devin-evidence/bedrock-behavior-json/cross-generator-probes.json`, `/home/ubuntu/devin-evidence/bedrock-behavior-json/addon-archive-inspection.json`)
 
+### `mcpext_create_custom_fishing_mechanic`
+
+**Description:** Create or update a high-level NeoForge 26.3 custom fishing mechanic without manually authoring Java. The tool validates the mechanic/rod/display names, target fluid or `#namespace:path` fluid tag, catch items or an existing loot table, bobber wait/approach/bite timing ranges, reel pull strength, durability, enchantability/initial enchantments, rarity, creative tab, sounds, particles, optional item textures, generator support, and output collisions before mutation. It generates managed workspace runtime Java for a custom rod and vanilla `FishingHook` behavior attachment, registers one shared mixin through `neoforge.mods.toml`, writes item definitions/models and optional catch loot, protects unmanaged Java, supports multiple mechanics through the shared runtime, and rolls back all writes if any mutation fails. Generated catch item entities are protected while being retrieved so lava catches can reach the player instead of burning in the fluid.
+
+**Parameters:**
+- `mechanicName` (`string`, required) — CamelCase Java-safe mechanic prefix
+- `rodName` (`string`, optional) — lowercase registry name; defaults to `mechanicName` in snake_case
+- `displayName` (`string`, optional) — item display name shown in inventory/creative tabs; defaults to `mechanicName` split into words
+- `targetFluid` (`string`, optional) — vanilla/custom fluid reference or `#namespace:path` fluid tag; defaults to `#minecraft:lava`
+- `catches` (`array`, optional) — concrete item catch entries with `item`, optional `weight` 1-1000, and optional `count` 1-99; mutually exclusive with `lootTable`
+- `lootTable` (`string`, optional) — existing loot-table identifier; bare paths use the workspace modid, otherwise defaults to vanilla fishing loot
+- `waitTimeMin`/`waitTimeMax` (`integer`, optional) — pre-approach tick range 1-20000; defaults 100/600
+- `fishApproachMin`/`fishApproachMax` (`integer`, optional) — approach tick range 1-2000; defaults 20/80
+- `biteWindowMin`/`biteWindowMax` (`integer`, optional) — bite tick range 1-2000; defaults 20/40
+- `reelPullMultiplier` (`number`, optional) — hooked-entity pull multiplier 0.05-5; default 1
+- `durability` (`integer`, optional) — rod durability 1-100000; default 64
+- `enchantability` (`integer`, optional) — rod enchantability 0-100; vanilla fishing enchantments still affect timing/luck
+- `enchantments` (`array`, optional) — initial enchantment entries with `enchantment` and optional `level` 1-255; applied once each new rod reaches a server inventory and then respected by vanilla lure/luck logic
+- `fireResistant` (`boolean`, optional) — fire-resistant rod item; defaults true for lava targets
+- `rarity` (`string`, optional) — `COMMON`, `UNCOMMON`, `RARE`, or `EPIC`
+- `creativeTab` (`string`, optional) — `TOOLS`, `COMBAT`, `FOOD`, `INGREDIENTS`, or `NONE`
+- `castSound`, `retrieveSound`, `biteSound` (`string`, optional) — vanilla/custom sound references
+- `trackingParticle`, `bubbleParticle`, `splashParticle` (`string`, optional) — vanilla/custom particle references
+- `texture`, `castTexture` (`string`, optional) — existing workspace item textures; omit both to use the vanilla fishing-rod models
+- `overwrite` (`boolean`, optional) — update existing generated mechanic outputs; default false
+
+**Result fields:** `success`, `mechanicName`, `rodItem`, `displayName`, `targetFluid`, `lootTable`, `generatedCatchLootTable`, `catchCount`, `durability`, `enchantability`, `enchantmentCount`, `enchantments`, `fireResistant`, `creativeTab`, `waitTimeTicks`, `fishApproachTicks`, `biteWindowTicks`, `reelPullMultiplier`, `mixinConfig`, `writtenFiles`, `warning`
+
+**Verification:** **Test:** generate lava and water/tag mechanics, inspect managed runtime/mixin/item/loot/JAR outputs, exercise collisions/negative validation/rollback/cross-generator rejection, build the workspace, and fish in lava in-game — **Result:** 40/40 core probes and 15/15 cross-generator probes passed; the generated workspace built successfully; a 321.8-second 1920x1080/60 fps real-GPU recording showed the enchanted rod fishing in lava; RCON inventory evidence confirmed Lure III/Luck of the Sea II/Unbreaking II, and automated reels caught magma cream and cooked cod (`/home/ubuntu/devin-evidence/fishing-mechanic/fishing-probes-final.log`, `/home/ubuntu/devin-evidence/fishing-mechanic/fishing-final-clicker.log`)
+
 ### `mcpext_export_modrinth`
 
 **Description:** Export the latest built mod JAR as a Modrinth-compatible `.mrpack` with validated metadata, correct Modrinth loader dependency keys/versions, Minecraft dependencies, output replacement protection, and checksums.
