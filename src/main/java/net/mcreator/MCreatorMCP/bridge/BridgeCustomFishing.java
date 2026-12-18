@@ -9,6 +9,7 @@ import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.java.JavaConventions;
 import net.mcreator.minecraft.DataListEntry;
 import net.mcreator.minecraft.ElementUtil;
+import net.mcreator.minecraft.MCItem;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.workspace.resources.TextureType;
 import net.mcreator.workspace.Workspace;
@@ -286,13 +287,13 @@ final class BridgeCustomFishing {
             throw new IllegalArgumentException("rodName cannot change when updating an existing custom fishing mechanic; existing rod "
                     + modid + ":" + existingRodName + " would be orphaned");
         for (ModElement element : workspace.getModElements()) {
-            String registryName = element.getRegistryName();
-            if (rodName.equals(registryName))
-                throw new IllegalArgumentException("rodName conflicts with workspace element item registry " + modid + ":" + registryName);
-            if ("armor".equals(element.getTypeString()) && (rodName.equals(registryName + "_helmet")
-                    || rodName.equals(registryName + "_chestplate") || rodName.equals(registryName + "_leggings")
-                    || rodName.equals(registryName + "_boots")))
-                throw new IllegalArgumentException("rodName conflicts with armor piece item registry " + modid + ":" + rodName);
+            for (MCItem mcItem : element.getMCItems()) {
+                if (!"item".equals(mcItem.getType()) && !"block".equals(mcItem.getType()))
+                    continue;
+                String itemId = runtimeItemIdentifier(workspace, mcItem.getName(), "rodName");
+                if ((modid + ":" + rodName).equals(itemId))
+                    throw new IllegalArgumentException("rodName conflicts with workspace element item registry " + itemId);
+            }
         }
         File folder = new File(workspace.getWorkspaceFolder(),
                 "src/main/java/" + basePackage.replace('.', '/') + "/customfishing");
