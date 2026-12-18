@@ -31,10 +31,6 @@ import java.util.regex.Pattern;
 final class BridgeAssetInspection {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final int MAX_MODEL_SOURCE_BYTES = 1024 * 1024;
-    private static final int MAX_ELEMENTS = 128;
-    private static final int MAX_TEXTURES = 64;
-    private static final Pattern TEXTURE_KEY = Pattern.compile("[a-z0-9_]+");
     private static final Pattern RESOURCE_LOCATION = Pattern.compile("(?:[a-z0-9_.-]+:)?[a-z0-9_./-]+");
     private static final Set<String> DIRECTIONS = Set.of("up", "down", "north", "south", "east", "west");
     private static final Set<Double> ROTATION_ANGLES = Set.of(-45.0, -22.5, 0.0, 22.5, 45.0);
@@ -130,7 +126,6 @@ final class BridgeAssetInspection {
         result.put("assetType", "texture");
         result.put("assetName", textureName);
         result.put("textureType", match.textureType().getID());
-        result.put("canonicalReference", workspace.getWorkspaceSettings().getModID() + ":" + textureName);
         result.put("resourceFileCount", files.size());
         result.put("totalSizeBytes", totalSize);
         result.put("animationMetadataCount", animationMetadataCount);
@@ -318,8 +313,6 @@ final class BridgeAssetInspection {
             throw new IllegalArgumentException("Model source file is not readable: " + source.getAbsolutePath());
         if (source.length() <= 0)
             throw new IllegalArgumentException("Model source file is empty: " + source.getAbsolutePath());
-        if (source.length() > MAX_MODEL_SOURCE_BYTES)
-            throw new IllegalArgumentException("Model source file exceeds 1 MiB");
         return source;
     }
 
@@ -356,15 +349,15 @@ final class BridgeAssetInspection {
 
         JsonNode texturesNode = root.get("textures");
         boolean hasTextures = texturesNode != null;
-        Set<String> textureKeys = validateTextureObject(texturesNode, issues);
+        Set<String> textureKeys = validateTextureObject(texturesNode, issues, warnings);
         JsonNode elementsNode = root.get("elements");
         boolean hasElements = elementsNode != null;
         if (!hasParent && !hasElements)
             issues.add("Model must define 'parent' or 'elements'");
 
-        int[] counts = validateElements(elementsNode, textureKeys, parentSyntaxValid, issues, warnings);
-        if (parentSyntaxValid && counts[0] == 0)
-            validateParentTextureContract(parent, textureKeys, issues);
+        int[] counts = validateElements(elementsNode, textureKeys, issues, warnings);
+        if (parentSyntaxValid && !hasElements)
+            validateParentTextureContract(parent, textureKeys, warnings);
 
         report.put("hasParent", hasParent);
         report.put("hasTextures", hasTextures);
@@ -375,7 +368,8 @@ final class BridgeAssetInspection {
         report.put("faceCount", counts[1]);
     }
 
-    private static Set<String> validateTextureObject(@Nullable JsonNode texturesNode, List<String> issues) {
+    private static Set<String> validateTextureObject(@Nullable JsonNode texturesNode, List<String> issues,
+            List<String> warnings) {
         Set<String> keys = new LinkedHashSet<>();
         if (texturesNode == null)
             return keys;
@@ -383,25 +377,20 @@ final class BridgeAssetInspection {
             issues.add("textures must be an object");
             return keys;
         }
-        if (texturesNode.size() > MAX_TEXTURES)
-            issues.add("textures must not contain more than 64 entries");
         Map<String, String> aliases = new LinkedHashMap<>();
         for (Iterator<Map.Entry<String, JsonNode>> it = texturesNode.fields(); it.hasNext(); ) {
             Map.Entry<String, JsonNode> entry = it.next();
             String key = entry.getKey();
-            if (!TEXTURE_KEY.matcher(key).matches())
-                issues.add("textures key must use lowercase letters, digits, or '_': " + key);
-            else
-                keys.add(key);
+            keys.add(key);
             JsonNode value = entry.getValue();
             if (!value.isTextual() || value.asText().isBlank()) {
                 issues.add("texture reference must be a non-empty string: " + key);
             } else {
-                String texture = value.asText().trim();
+                String texture = value.asText();
                 if (texture.startsWith("#")) {
                     String alias = texture.substring(1);
-                    if (!TEXTURE_KEY.matcher(alias).matches())
-                        issues.add("texture alias for key " + key + " must reference a valid texture variable");
+                    if (alias.isBlank())
+                        issues.add("texture alias for key " + key + " must reference a texture variable");
                     else
                         aliases.put(key, alias);
                 } else if (!RESOURCE_LOCATION.matcher(texture).matches() || texture.contains("..")
@@ -412,7 +401,8 @@ final class BridgeAssetInspection {
         }
         for (Map.Entry<String, String> alias : aliases.entrySet()) {
             if (!keys.contains(alias.getValue()))
-                issues.add("texture alias references undefined texture key: " + alias.getValue());
+                warnings.add("texture alias references texture key " + alias.getValue()
+                        + " that is not defined locally; it must be supplied by the model inheritance chain");
         }
         Set<String> reportedCycles = new LinkedHashSet<>();
         for (String start : aliases.keySet()) {
@@ -425,7 +415,7 @@ final class BridgeAssetInspection {
                     List<String> cycleNodes = path.subList(priorIndex, path.size());
                     String identity = new TreeSet<>(cycleNodes).toString();
                     if (reportedCycles.add(identity))
-                        issues.add("texture aliases must not contain a reference cycle: "
+                        warnings.add("texture aliases contain a local reference cycle that must be broken by the model inheritance chain: "
                                 + String.join(" -> ", cycleNodes) + " -> " + current);
                     break;
                 }
@@ -438,7 +428,7 @@ final class BridgeAssetInspection {
     }
 
     private static int[] validateElements(@Nullable JsonNode elementsNode, Set<String> textureKeys,
-            boolean parentSyntaxValid, List<String> issues, List<String> warnings) {
+            List<String> issues, List<String> warnings) {
         if (elementsNode == null)
             return new int[] { 0, 0 };
         if (!elementsNode.isArray()) {
@@ -446,9 +436,7 @@ final class BridgeAssetInspection {
             return new int[] { 0, 0 };
         }
         if (elementsNode.isEmpty())
-            issues.add("elements must not be empty when present");
-        if (elementsNode.size() > MAX_ELEMENTS)
-            issues.add("elements must not contain more than 128 cuboids");
+            warnings.add("elements is empty; the model defines no cuboids");
         int elementCount = 0;
         int faceCount = 0;
         for (int i = 0; i < elementsNode.size(); i++) {
@@ -472,13 +460,12 @@ final class BridgeAssetInspection {
                 }
             }
             validateRotation(element.path("rotation"), label, issues);
-            faceCount += validateFaces(element.path("faces"), label, textureKeys, parentSyntaxValid, issues, warnings);
+            faceCount += validateFaces(element.path("faces"), label, textureKeys, issues, warnings);
         }
         return new int[] { elementCount, faceCount };
     }
 
-    private static boolean validateVector(JsonNode vector, String label, int size, double min, double max,
-            List<String> issues) {
+    private static boolean validateVector(JsonNode vector, String label, int size, List<String> issues) {
         if (!vector.isArray() || vector.size() != size) {
             issues.add(label + " must contain exactly " + size + " coordinates");
             return false;
@@ -486,8 +473,23 @@ final class BridgeAssetInspection {
         boolean valid = true;
         for (int i = 0; i < size; i++) {
             JsonNode value = vector.path(i);
-            if (!value.isNumber() || !Double.isFinite(value.asDouble()) || value.asDouble() < min || value.asDouble() > max) {
-                issues.add(label + " coordinates must be finite values from " + min + " to " + max);
+            if (!value.isNumber() || !Double.isFinite(value.asDouble())) {
+                issues.add(label + " coordinates must be finite numbers");
+                valid = false;
+            }
+        }
+        return valid;
+    }
+
+    private static boolean validateVector(JsonNode vector, String label, int size, double min, double max,
+            List<String> issues) {
+        if (!validateVector(vector, label, size, issues))
+            return false;
+        boolean valid = true;
+        for (int i = 0; i < size; i++) {
+            double value = vector.path(i).asDouble();
+            if (value < min || value > max) {
+                issues.add(label + " coordinates must be values from " + min + " to " + max);
                 valid = false;
             }
         }
@@ -501,7 +503,7 @@ final class BridgeAssetInspection {
             issues.add(elementLabel + ".rotation must be an object");
             return;
         }
-        validateVector(rotation.path("origin"), elementLabel + ".rotation.origin", 3, -16, 32, issues);
+        validateVector(rotation.path("origin"), elementLabel + ".rotation.origin", 3, issues);
         JsonNode axis = rotation.path("axis");
         if (!axis.isTextual() || !Set.of("x", "y", "z").contains(axis.asText()))
             issues.add(elementLabel + ".rotation.axis must be x, y, or z");
@@ -514,13 +516,13 @@ final class BridgeAssetInspection {
     }
 
     private static int validateFaces(JsonNode faces, String elementLabel, Set<String> textureKeys,
-            boolean parentSyntaxValid, List<String> issues, List<String> warnings) {
-        if (!faces.isObject() || faces.isEmpty()) {
-            issues.add(elementLabel + ".faces must define at least one face");
+            List<String> issues, List<String> warnings) {
+        if (!faces.isObject()) {
+            issues.add(elementLabel + ".faces must be an object");
             return 0;
         }
-        if (faces.size() > 6)
-            issues.add(elementLabel + ".faces must not contain more than 6 faces");
+        if (faces.isEmpty())
+            warnings.add(elementLabel + ".faces is empty; the cuboid defines no visible faces");
         int faceCount = 0;
         for (Iterator<Map.Entry<String, JsonNode>> it = faces.fields(); it.hasNext(); ) {
             Map.Entry<String, JsonNode> faceEntry = it.next();
@@ -541,17 +543,14 @@ final class BridgeAssetInspection {
             if (!texture.isTextual() || texture.asText().isBlank()) {
                 issues.add(faceLabel + ".texture must be a non-empty texture reference");
             } else {
-                String reference = texture.asText().trim();
+                String reference = texture.asText();
                 if (reference.startsWith("#")) {
                     String key = reference.substring(1);
-                    if (!TEXTURE_KEY.matcher(key).matches())
-                        issues.add(faceLabel + ".texture references an invalid texture variable: " + key);
-                    else if (!textureKeys.contains(key)) {
-                        String message = faceLabel + ".texture references undefined texture key: " + key;
-                        if (parentSyntaxValid)
-                            warnings.add(message + " locally; it must be supplied by the parent model chain");
-                        else
-                            issues.add(message);
+                    if (!key.isEmpty() && !textureKeys.contains(key)) {
+                        warnings.add(faceLabel + ".texture references texture key " + key
+                                + " that is not defined locally; it must be supplied by the model inheritance chain");
+                    } else if (key.isEmpty()) {
+                        issues.add(faceLabel + ".texture references an empty texture variable");
                     }
                 } else if (!RESOURCE_LOCATION.matcher(reference).matches() || reference.contains("..")
                         || reference.startsWith("/") || reference.endsWith("/")) {
@@ -559,7 +558,13 @@ final class BridgeAssetInspection {
                 }
             }
             JsonNode uv = face.path("uv");
-            if (!uv.isMissingNode() && !uv.isNull() && validateVector(uv, faceLabel + ".uv", 4, 0, 16, issues)) {
+            if (!uv.isMissingNode() && !uv.isNull() && validateVector(uv, faceLabel + ".uv", 4, issues)) {
+                for (int i = 0; i < 4; i++) {
+                    if (uv.path(i).asDouble() < 0 || uv.path(i).asDouble() > 16) {
+                        warnings.add(faceLabel + ".uv coordinates are outside the usual 0 to 16 texture range");
+                        break;
+                    }
+                }
                 if (uv.path(2).asDouble() <= uv.path(0).asDouble() || uv.path(3).asDouble() <= uv.path(1).asDouble())
                     issues.add(faceLabel + ".uv must have positive width and height");
             }
@@ -571,24 +576,29 @@ final class BridgeAssetInspection {
                     || !DIRECTIONS.contains(cullface.asText())))
                 issues.add(faceLabel + ".cullface must be up, down, north, south, east, or west");
             JsonNode tintindex = face.path("tintindex");
-            if (!tintindex.isMissingNode() && (!tintindex.isInt() || tintindex.asInt() < 0))
-                issues.add(faceLabel + ".tintindex must be a non-negative integer");
+            if (!tintindex.isMissingNode()) {
+                if (!tintindex.isInt())
+                    issues.add(faceLabel + ".tintindex must be an integer");
+                else if (tintindex.asInt() < 0)
+                    warnings.add(faceLabel + ".tintindex is negative and will not select a tint color");
+            }
         }
         return faceCount;
     }
 
-    private static void validateParentTextureContract(String parent, Set<String> textureKeys, List<String> issues) {
+    private static void validateParentTextureContract(String parent, Set<String> textureKeys, List<String> warnings) {
         String path = parent.contains(":") ? parent.substring(parent.indexOf(':') + 1) : parent;
         if (path.endsWith("cube_all") && !textureKeys.contains("all"))
-            issues.add("textures must define key 'all' when parent is cube_all without explicit elements");
+            warnings.add("textures does not define key 'all' locally for parent cube_all; it must be supplied by the model inheritance chain");
         if (path.endsWith("/cube") || path.equals("cube")) {
             for (String key : List.of("down", "up", "north", "south", "east", "west")) {
                 if (!textureKeys.contains(key))
-                    issues.add("textures must define key '" + key + "' when parent is cube without explicit elements");
+                    warnings.add("textures does not define key '" + key
+                            + "' locally for parent cube; it must be supplied by the model inheritance chain");
             }
         }
         if (path.endsWith("generated") && !textureKeys.contains("layer0"))
-            issues.add("textures must define key 'layer0' when parent is item/generated without explicit elements");
+            warnings.add("textures does not define key 'layer0' locally for parent item/generated; it must be supplied by the model inheritance chain");
     }
 
     private static void validateObjModel(File source, Map<String, Object> report, List<String> issues,
