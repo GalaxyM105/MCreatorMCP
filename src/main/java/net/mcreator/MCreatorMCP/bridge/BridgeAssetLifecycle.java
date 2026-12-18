@@ -141,8 +141,8 @@ final class BridgeAssetLifecycle {
             LinkedHashSet<File> filesToDelete, boolean force) throws Exception {
         if (model.getType() != Model.Type.JSON)
             return false;
-        File copiedModelFile = BridgeJsonModel.copiedJsonModelFile(mcreator, model.getReadableName());
-        if (!copiedModelFile.exists())
+        File copiedModelFile = BridgeJsonModel.copiedJsonModelFileOrNull(mcreator, model.getReadableName());
+        if (copiedModelFile == null || !copiedModelFile.exists())
             return false;
         requireWritableRegularFile(copiedModelFile, "generated JSON model output");
         requireInsideDirectory(copiedModelFile, workspace.getWorkspaceFolder(), "generated JSON model output");
