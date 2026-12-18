@@ -285,6 +285,12 @@ final class BridgeAssetLifecycle {
                 values.add(armorBase);
                 values.add(modid + ":" + armorBase);
             }
+            for (String layerName : List.of(armorBase + "_layer_1", armorBase + "_layer_2")) {
+                values.add(layerName);
+                values.add(layerName + ".png");
+                values.add(modid + ":" + layerName);
+                values.add(modid + ":" + layerName + ".png");
+            }
         }
         Predicate<String> matcher = values::contains;
         conservative.addAll(scanSerializedDefinitions(mcreator, matcher));
