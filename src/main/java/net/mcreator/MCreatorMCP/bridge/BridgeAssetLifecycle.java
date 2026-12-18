@@ -54,6 +54,9 @@ final class BridgeAssetLifecycle {
             throw new IllegalArgumentException("Input must not be null");
         Workspace workspace = requireWorkspace(mcreator);
         TextureType textureType = parseTextureType(input.textureType);
+        if (!textureType.isSupported(workspace) || workspace.getFolderManager().getTexturesFolder(textureType) == null)
+            throw new IllegalArgumentException("textureType " + textureType.getID()
+                    + " is not supported by the active generator");
         String textureName = normalizeTextureName(input.textureName);
 
         List<File> primaryFiles = new ArrayList<>();
