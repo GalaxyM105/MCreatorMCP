@@ -522,7 +522,14 @@ final class BridgeCustomFishing {
             ModElement element = workspace.getModElementByName(elementPart);
             if (element == null)
                 throw new IllegalArgumentException(field + " references missing custom element: " + normalized);
-            return modid + ":" + element.getRegistryName() + (suffix == null ? "" : "_" + suffix.toLowerCase(Locale.ROOT).replace('.', '_'));
+            if (suffix != null) {
+                suffix = suffix.toLowerCase(Locale.ROOT).replace('.', '_');
+                if ("body".equals(suffix))
+                    suffix = "chestplate";
+                else if ("legs".equals(suffix))
+                    suffix = "leggings";
+            }
+            return modid + ":" + element.getRegistryName() + (suffix == null ? "" : "_" + suffix);
         }
         String mapped = new NameMapper(workspace, "blocksitems").getMapping(normalized, 1);
         if (mapped == null || mapped.isBlank() || mapped.startsWith("#"))
