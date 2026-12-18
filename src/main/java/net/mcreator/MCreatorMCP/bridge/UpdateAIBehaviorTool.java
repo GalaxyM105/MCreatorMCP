@@ -32,6 +32,29 @@ public class UpdateAIBehaviorTool extends MCreatorMcpTool<UpdateAIBehaviorTool.A
         @Nullable public Double attackKnockback;
         @Nullable public Double movementSpeed;
         @Nullable public Integer followRange;
+        @SchemaDescription("Whether this entity uses a boss bar; omitting it with boss bar settings enables boss behavior. Boss bars require AI enabled because progress updates run during AI server steps")
+        @Nullable public Boolean isBoss;
+        @SchemaDescription("Boss bar color: PINK, BLUE, RED, GREEN, YELLOW, PURPLE, or WHITE")
+        @Nullable public String bossBarColor;
+        @SchemaDescription("Boss bar segmentation: PROGRESS, NOTCHED_6, NOTCHED_10, NOTCHED_12, or NOTCHED_20")
+        @Nullable public String bossBarType;
+        @Nullable public Double knockbackResistance;
+        @Nullable public Double armorBaseValue;
+        @Nullable public Integer trackingRange;
+        @Nullable public Integer xpAmount;
+        @Nullable public Boolean immuneToFire;
+        @Nullable public Boolean immuneToArrows;
+        @Nullable public Boolean immuneToFallDamage;
+        @Nullable public Boolean immuneToCactus;
+        @Nullable public Boolean immuneToDrowning;
+        @Nullable public Boolean immuneToLightning;
+        @Nullable public Boolean immuneToPotions;
+        @Nullable public Boolean immuneToPlayer;
+        @Nullable public Boolean immuneToExplosion;
+        @Nullable public Boolean immuneToTrident;
+        @Nullable public Boolean immuneToAnvil;
+        @Nullable public Boolean immuneToWither;
+        @Nullable public Boolean immuneToDragonBreath;
         @SchemaDescription("Whether the entity uses ranged attacks; omitting it with ranged settings enables ranged behavior")
         @Nullable public Boolean ranged;
         @SchemaDescription("Concrete projectile item required for Default item ranged attacks, as a datalist key, vanilla minecraft: ID, or custom item/block element reference")
@@ -53,7 +76,7 @@ public class UpdateAIBehaviorTool extends MCreatorMcpTool<UpdateAIBehaviorTool.A
     }
 
     @Override public String getDescription() {
-        return "Updates AI, combat, texture/model, and ranged settings on an existing living entity through MCreator's canonical validation/generation pipeline, reverting the original definition if validation or generation fails.";
+        return "Updates AI, combat, boss presentation, texture/model, and ranged settings on an existing living entity through MCreator's canonical validation/generation pipeline, reverting the original definition if validation or generation fails.";
     }
 
     @Override protected Boolean getReadOnlyHint() {
@@ -78,6 +101,26 @@ public class UpdateAIBehaviorTool extends MCreatorMcpTool<UpdateAIBehaviorTool.A
             spec.attackKnockback = input.attackKnockback;
             spec.movementSpeed = input.movementSpeed;
             spec.followRange = input.followRange;
+            spec.isBoss = input.isBoss;
+            spec.bossBarColor = input.bossBarColor;
+            spec.bossBarType = input.bossBarType;
+            spec.knockbackResistance = input.knockbackResistance;
+            spec.armorBaseValue = input.armorBaseValue;
+            spec.trackingRange = input.trackingRange;
+            spec.xpAmount = input.xpAmount;
+            spec.immuneToFire = input.immuneToFire;
+            spec.immuneToArrows = input.immuneToArrows;
+            spec.immuneToFallDamage = input.immuneToFallDamage;
+            spec.immuneToCactus = input.immuneToCactus;
+            spec.immuneToDrowning = input.immuneToDrowning;
+            spec.immuneToLightning = input.immuneToLightning;
+            spec.immuneToPotions = input.immuneToPotions;
+            spec.immuneToPlayer = input.immuneToPlayer;
+            spec.immuneToExplosion = input.immuneToExplosion;
+            spec.immuneToTrident = input.immuneToTrident;
+            spec.immuneToAnvil = input.immuneToAnvil;
+            spec.immuneToWither = input.immuneToWither;
+            spec.immuneToDragonBreath = input.immuneToDragonBreath;
             spec.ranged = input.ranged;
             spec.rangedAttackItem = input.rangedAttackItem;
             spec.rangedItemType = input.rangedItemType;

@@ -51,6 +51,26 @@ final class BridgeAIBehavior {
         @Nullable Double attackKnockback;
         @Nullable Double movementSpeed;
         @Nullable Integer followRange;
+        @Nullable Boolean isBoss;
+        @Nullable String bossBarColor;
+        @Nullable String bossBarType;
+        @Nullable Double knockbackResistance;
+        @Nullable Double armorBaseValue;
+        @Nullable Integer trackingRange;
+        @Nullable Integer xpAmount;
+        @Nullable Boolean immuneToFire;
+        @Nullable Boolean immuneToArrows;
+        @Nullable Boolean immuneToFallDamage;
+        @Nullable Boolean immuneToCactus;
+        @Nullable Boolean immuneToDrowning;
+        @Nullable Boolean immuneToLightning;
+        @Nullable Boolean immuneToPotions;
+        @Nullable Boolean immuneToPlayer;
+        @Nullable Boolean immuneToExplosion;
+        @Nullable Boolean immuneToTrident;
+        @Nullable Boolean immuneToAnvil;
+        @Nullable Boolean immuneToWither;
+        @Nullable Boolean immuneToDragonBreath;
         @Nullable Boolean ranged;
         @Nullable String rangedAttackItem;
         @Nullable String rangedItemType;
@@ -196,6 +216,48 @@ final class BridgeAIBehavior {
             entity.movementSpeed = validateDouble("movementSpeed", spec.movementSpeed);
         if (spec.followRange != null)
             entity.followRange = validateInteger("followRange", spec.followRange);
+        if (spec.isBoss != null)
+            entity.isBoss = spec.isBoss;
+        else if (hasBossBarConfiguration(spec))
+            entity.isBoss = true;
+        if (spec.bossBarColor != null)
+            entity.bossBarColor = normalizeLimited("bossBarColor", spec.bossBarColor, false);
+        if (spec.bossBarType != null)
+            entity.bossBarType = normalizeLimited("bossBarType", spec.bossBarType, false);
+        if (spec.knockbackResistance != null)
+            entity.knockbackResistance = validateDouble("knockbackResistance", spec.knockbackResistance);
+        if (spec.armorBaseValue != null)
+            entity.armorBaseValue = validateDouble("armorBaseValue", spec.armorBaseValue);
+        if (spec.trackingRange != null)
+            entity.trackingRange = validateInteger("trackingRange", spec.trackingRange);
+        if (spec.xpAmount != null)
+            entity.xpAmount = validateInteger("xpAmount", spec.xpAmount);
+        if (spec.immuneToFire != null)
+            entity.immuneToFire = spec.immuneToFire;
+        if (spec.immuneToArrows != null)
+            entity.immuneToArrows = spec.immuneToArrows;
+        if (spec.immuneToFallDamage != null)
+            entity.immuneToFallDamage = spec.immuneToFallDamage;
+        if (spec.immuneToCactus != null)
+            entity.immuneToCactus = spec.immuneToCactus;
+        if (spec.immuneToDrowning != null)
+            entity.immuneToDrowning = spec.immuneToDrowning;
+        if (spec.immuneToLightning != null)
+            entity.immuneToLightning = spec.immuneToLightning;
+        if (spec.immuneToPotions != null)
+            entity.immuneToPotions = spec.immuneToPotions;
+        if (spec.immuneToPlayer != null)
+            entity.immuneToPlayer = spec.immuneToPlayer;
+        if (spec.immuneToExplosion != null)
+            entity.immuneToExplosion = spec.immuneToExplosion;
+        if (spec.immuneToTrident != null)
+            entity.immuneToTrident = spec.immuneToTrident;
+        if (spec.immuneToAnvil != null)
+            entity.immuneToAnvil = spec.immuneToAnvil;
+        if (spec.immuneToWither != null)
+            entity.immuneToWither = spec.immuneToWither;
+        if (spec.immuneToDragonBreath != null)
+            entity.immuneToDragonBreath = spec.immuneToDragonBreath;
         if (spec.rangedAttackInterval != null)
             entity.rangedAttackInterval = validateInteger("rangedAttackInterval", spec.rangedAttackInterval);
         if (spec.rangedAttackRadius != null)
@@ -227,6 +289,14 @@ final class BridgeAIBehavior {
             throw new IllegalArgumentException("hasAI=false cannot be combined with AI base, tasks, or ranged behavior settings");
         if (Boolean.FALSE.equals(spec.ranged) && hasRangedConfiguration(spec))
             throw new IllegalArgumentException("ranged=false cannot be combined with ranged item or attack settings");
+        if (Boolean.FALSE.equals(spec.isBoss) && hasBossBarConfiguration(spec))
+            throw new IllegalArgumentException("isBoss=false cannot be combined with boss bar settings");
+        if (Boolean.FALSE.equals(spec.hasAI) && (Boolean.TRUE.equals(spec.isBoss) || hasBossBarConfiguration(spec)))
+            throw new IllegalArgumentException("hasAI=false cannot be combined with boss bar settings because boss bar progress is updated during AI server steps");
+    }
+
+    private static boolean hasBossBarConfiguration(Spec spec) {
+        return spec.bossBarColor != null || spec.bossBarType != null;
     }
 
     private static void validateAITasksXml(Workspace workspace, String xml) {
@@ -289,6 +359,8 @@ final class BridgeAIBehavior {
     private static void validatePostState(Workspace workspace, LivingEntity entity) {
         if (entity.mobModelTexture == null || entity.mobModelTexture.isBlank())
             throw new IllegalArgumentException("Living entity model texture is required");
+        if (entity.isBoss && !entity.hasAI)
+            throw new IllegalArgumentException("Boss bar entities require hasAI=true because boss bar progress is updated during AI server steps");
         validateEditorInvariantCombinations(entity);
         if (entity.hasAI) {
             if (entity.aixml == null || entity.aixml.isBlank())
@@ -531,6 +603,26 @@ final class BridgeAIBehavior {
         result.put("attackKnockback", entity.attackKnockback);
         result.put("movementSpeed", entity.movementSpeed);
         result.put("followRange", entity.followRange);
+        result.put("isBoss", entity.isBoss);
+        result.put("bossBarColor", entity.bossBarColor);
+        result.put("bossBarType", entity.bossBarType);
+        result.put("knockbackResistance", entity.knockbackResistance);
+        result.put("armorBaseValue", entity.armorBaseValue);
+        result.put("trackingRange", entity.trackingRange);
+        result.put("xpAmount", entity.xpAmount);
+        result.put("immuneToFire", entity.immuneToFire);
+        result.put("immuneToArrows", entity.immuneToArrows);
+        result.put("immuneToFallDamage", entity.immuneToFallDamage);
+        result.put("immuneToCactus", entity.immuneToCactus);
+        result.put("immuneToDrowning", entity.immuneToDrowning);
+        result.put("immuneToLightning", entity.immuneToLightning);
+        result.put("immuneToPotions", entity.immuneToPotions);
+        result.put("immuneToPlayer", entity.immuneToPlayer);
+        result.put("immuneToExplosion", entity.immuneToExplosion);
+        result.put("immuneToTrident", entity.immuneToTrident);
+        result.put("immuneToAnvil", entity.immuneToAnvil);
+        result.put("immuneToWither", entity.immuneToWither);
+        result.put("immuneToDragonBreath", entity.immuneToDragonBreath);
         result.put("ranged", entity.ranged);
         result.put("rangedAttackItem", entity.rangedAttackItem == null ? "" : entity.rangedAttackItem.getUnmappedValue());
         result.put("rangedItemType", entity.rangedItemType);
