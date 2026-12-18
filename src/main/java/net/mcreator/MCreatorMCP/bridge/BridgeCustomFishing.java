@@ -287,6 +287,9 @@ final class BridgeCustomFishing {
             throw new IllegalArgumentException("rodName cannot change when updating an existing custom fishing mechanic; existing rod "
                     + modid + ":" + existingRodName + " would be orphaned");
         for (ModElement element : workspace.getModElements()) {
+            if ("code".equals(element.getTypeString()) && rodName.equals(element.getRegistryName()))
+                throw new IllegalArgumentException("rodName conflicts with custom Java element " + element.getName()
+                        + "; custom Java may register item registry entries opaquely");
             for (MCItem mcItem : element.getMCItems()) {
                 if (!"item".equals(mcItem.getType()) && !"block".equals(mcItem.getType()))
                     continue;
