@@ -338,7 +338,7 @@ final class BridgeCustomModelBinding {
     }
 
 
-    private static Model validateJavaModel(MCreator mcreator, String modelName) throws Exception {
+    static Model validateJavaModel(MCreator mcreator, String modelName) throws Exception {
         Model model = requireModel(mcreator, modelName, Model.Type.JAVA,
                 "JAVA model not found in a generator-compatible models folder: " + modelName);
         String code = Files.readString(model.getFile().toPath());
@@ -375,7 +375,7 @@ final class BridgeCustomModelBinding {
                                 "net.minecraft.client.model.geom.ModelPart"));
         if (!hasLayerLocation || !hasBodyLayer || !hasModelPartConstructor)
             throw new IllegalArgumentException(
-                    "JAVA model must define public static ModelLayerLocation LAYER_LOCATION, public static LayerDefinition createBodyLayer(), and a public ModelPart constructor for block/item rendering");
+                    "JAVA model must define public static ModelLayerLocation LAYER_LOCATION, public static LayerDefinition createBodyLayer(), and a public ModelPart constructor for generated rendering");
         if (code.contains("software.bernie.geckolib.animation.model.AnimatedEntityModel")
                 && !mcreator.getWorkspaceSettings().getMCreatorDependencies().contains("geckolib"))
             throw new IllegalArgumentException("JAVA model requires the geckolib mod API dependency");

@@ -28,6 +28,7 @@ import net.mcreator.MCreatorMCP.bridge.ConvertObjModelTool;
 import net.mcreator.MCreatorMCP.bridge.CreateOreFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateParticleEffectTool;
 import net.mcreator.MCreatorMCP.bridge.CreateProcedureAndAttachTool;
+import net.mcreator.MCreatorMCP.bridge.CreateProjectileTool;
 import net.mcreator.MCreatorMCP.bridge.CreateRecipeChainTool;
 import net.mcreator.MCreatorMCP.bridge.CreateSoundEventTool;
 import net.mcreator.MCreatorMCP.bridge.CreateStructureTool;
@@ -156,6 +157,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateInteractiveGuiTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateParticleEffectTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateSoundEventTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateProjectileTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBiomeTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateDimensionTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateOreFeatureTool(event.getMCreatorMcp().currentMCreator()));
