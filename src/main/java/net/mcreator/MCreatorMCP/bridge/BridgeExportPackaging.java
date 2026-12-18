@@ -233,6 +233,8 @@ final class BridgeExportPackaging {
         com.fasterxml.jackson.databind.JsonNode header = root.path("header");
         if (!header.isObject())
             throw new IllegalStateException("Bedrock " + label + "-pack manifest must define a header object");
+        if (!header.path("name").isTextual() || header.path("name").asText().isBlank())
+            throw new IllegalStateException("Bedrock " + label + "-pack header must define a non-empty name");
         String uuid = header.path("uuid").asText(null);
         validateBedrockUuid(uuid, label + "-pack header");
         List<Integer> version = readBedrockVersion(header.path("version"), label + "-pack header");
