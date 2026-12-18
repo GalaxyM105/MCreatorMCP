@@ -666,6 +666,8 @@ final class BridgeAssetLifecycle {
                 } catch (Exception ignored) {
                     continue;
                 }
+                if (content.contains("MCreator note: This file will be REGENERATED on each build."))
+                    continue;
                 if (needles.stream().anyMatch(content::contains) && pattern.matcher(content).find()) {
                     references.add(new Reference("workspaceFile", workspaceRelative(workspace, path.toFile()), detail));
                 }
