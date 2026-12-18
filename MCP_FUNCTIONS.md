@@ -1090,6 +1090,35 @@ Boss-combat verification: final probes created `ProbeBoss` with a purple notched
 
 **Verification:** **Test:** generate lava and water/tag mechanics, inspect managed runtime/mixin/item/loot/JAR outputs, exercise collisions/negative validation/rollback/cross-generator rejection, build the workspace, and fish in lava in-game — **Result:** 40/40 core probes, 14/14 review-edge probes, and 15/15 cross-generator probes passed; the generated workspace built successfully; a 321.8-second 1920x1080/60 fps real-GPU recording showed the enchanted rod fishing in lava; RCON inventory evidence confirmed Lure III/Luck of the Sea II/Unbreaking II, and automated reels caught magma cream and cooked cod (`/home/ubuntu/devin-evidence/fishing-mechanic/fishing-probes-final.log`, `/home/ubuntu/devin-evidence/fishing-mechanic/fishing-review-edge-probes.log`, `/home/ubuntu/devin-evidence/fishing-mechanic/fishing-final-clicker.log`)
 
+### `mcpext_create_boss_encounter`
+
+**Description:** Create an atomic high-level boss encounter by orchestrating the canonical projectile, living-entity AI/boss-combat, and procedure-template pipelines. The helper validates generator projectile/living-entity/procedure support, distinct collision-free element names, entity texture/model references, projectile item references, boss/projectile numeric ranges, limited AI/boss-bar values, and single-line command inputs before mutation. It creates a custom projectile, a ranged boss living entity using that projectile with boss bar/combat defaults, and optional projectile-hit, initial-arrival, and per-tick aura command procedures. If any step fails after mutation begins, all created elements are removed and canonical base generation is restored.
+
+**Parameters:**
+- `encounterName` (`string`, required) — CamelCase boss/encounter element name; derived projectile and procedure names use this prefix
+- `texture` (`string`, required) — imported workspace entity texture, with or without `.png`
+- `model` (`string`, optional) — built-in entity model or imported compatible Java model; default `Biped`
+- `projectileName` (`string`, optional) — custom projectile element name; default `<encounterName>Bolt`
+- `projectileItem` (`string`, optional) — concrete projectile item or item-form block reference; default `minecraft:fire_charge`
+- `projectileShowParticles`, `projectileIgniteFire`, `projectileDisableGravity` (`boolean`, optional) — projectile behavior flags; particles default true, others false
+- `projectilePower`, `projectileDamage` (`number`, optional) — projectile editor-range values; defaults 1 and 5
+- `projectileKnockback` (`integer`, optional) — projectile editor-range value; default 1
+- `aiBase` (`string`, optional) — living-entity AI base; default `Zombie`
+- `mobCreatureType` (`string`, optional) — `UNDEAD` default; canonical limited values are validated
+- `health`, `attackStrength`, `followRange`, `trackingRange`, `xpAmount` (`integer`, optional) — boss combat values; defaults 120, 6, 32, 64, and 20
+- `attackKnockback`, `movementSpeed`, `knockbackResistance`, `armorBaseValue` (`number`, optional) — boss combat values; knockback resistance and armor default 0.5 and 4
+- `bossBarColor` (`string`, optional) — default `PURPLE`; canonical colors are validated
+- `bossBarType` (`string`, optional) — default `NOTCHED_10`; canonical segmentation values are validated
+- `rangedAttackInterval` (`integer`, optional) — default 40 ticks
+- `rangedAttackRadius` (`number`, optional) — default 16 blocks
+- `projectileHitCommand` (`string`, optional) — single server command run when the projectile hits an entity; omitted means no hit procedure
+- `arrivalCommand` (`string`, optional) — single server command run when the boss initially spawns; defaults to a soul-fire particle burst, and an explicit empty string disables it
+- `auraCommand` (`string`, optional) — single server command run every boss tick; defaults to a small flame aura, and an explicit empty string disables it
+
+**Result fields:** `created`, `atomicRollback`, `encounterName`, `bossElementName`, `bossRegistryName`, `bossSummonCommand`, `projectileElementName`, `projectileRegistryName`, `ranged`, `bossBar`, `procedures`, `procedureCount`, `projectile`, `boss`
+
+**Verification:** **Test:** create a configured boss encounter, inspect canonical element JSON/generated boss/projectile/procedure Java, read back event procedure attachments, exercise duplicate/name/input/command/numeric/reference negatives and optional-procedure disabling, probe supported/unsupported generators, build the workspace, and record the boss in-game — **Result:** 32/32 core probes and 18/18 cross-generator probes passed; the direct workspace build succeeded; RCON summoned the generated boss, and a 307.7-second 1920x1080/60 fps real-GPU video showed the boss bar, boss entity, and flame aura (`/home/ubuntu/devin-evidence/boss-encounter/boss-encounter-probes.json`, `/home/ubuntu/devin-evidence/boss-encounter/cross-generator-probes.json`, `/home/ubuntu/devin-evidence/boss-encounter/feature-workspace-build.log`, `/home/ubuntu/devin-evidence/boss-encounter/verify-inworld-visual.jsonlog`)
+
 ### `mcpext_export_modrinth`
 
 **Description:** Export the latest built mod JAR as a Modrinth-compatible `.mrpack` with validated metadata, correct Modrinth loader dependency keys/versions, Minecraft dependencies, output replacement protection, and checksums.

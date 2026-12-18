@@ -490,7 +490,7 @@ final class BridgeAIBehavior {
         }
     }
 
-    private static String requireEntityTexture(Workspace workspace, String textureInput) {
+    static String requireEntityTexture(Workspace workspace, String textureInput) {
         String texture = textureInput.trim();
         if (texture.contains(":") || texture.contains("/") || texture.contains("\\"))
             throw new IllegalArgumentException("texture must be an entity texture name, not a path or external reference: " + texture);
@@ -529,7 +529,7 @@ final class BridgeAIBehavior {
         entity.modelHeight = height;
     }
 
-    private static String normalizeModel(Workspace workspace, String modelInput) {
+    static String normalizeModel(Workspace workspace, String modelInput) {
         String model = modelInput.trim();
         if ("Default".equalsIgnoreCase(model))
             return "Biped";
@@ -543,7 +543,7 @@ final class BridgeAIBehavior {
                 + "; use a built-in model name or an imported compatible Java model");
     }
 
-    private static String normalizeLimited(String field, String value, boolean aiBase) {
+    static String normalizeLimited(String field, String value, boolean aiBase) {
         String input = value.trim();
         if (aiBase && "none".equalsIgnoreCase(input))
             return "(none)";
@@ -572,7 +572,7 @@ final class BridgeAIBehavior {
         return element.getName();
     }
 
-    private static int validateInteger(String field, int value) {
+    static int validateInteger(String field, int value) {
         Numeric numeric = AnnotationUtils.getAnnotation(LivingEntity.class, field, Numeric.class);
         if (value < numeric.min() || value > numeric.max())
             throw new IllegalArgumentException(field + " must be between " + (int) numeric.min() + " and "
@@ -580,7 +580,7 @@ final class BridgeAIBehavior {
         return value;
     }
 
-    private static double validateDouble(String field, double value) {
+    static double validateDouble(String field, double value) {
         Numeric numeric = AnnotationUtils.getAnnotation(LivingEntity.class, field, Numeric.class);
         if (!Double.isFinite(value) || value < numeric.min() || value > numeric.max())
             throw new IllegalArgumentException(field + " must be a finite number between " + numeric.min() + " and "

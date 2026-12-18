@@ -272,7 +272,7 @@ final class BridgeProjectile {
         return path.replace(File.separatorChar, '/');
     }
 
-    private static MItemBlock requiredProjectileItem(Workspace workspace, @Nullable String input) {
+    static MItemBlock requiredProjectileItem(Workspace workspace, @Nullable String input) {
         if (input == null || input.isBlank())
             throw new IllegalArgumentException("projectileItem must reference a concrete item or item-form block");
         String normalized = BridgeGuiCreation.normalizeItemBlockReference(workspace, input, "projectileItem");
@@ -451,7 +451,7 @@ final class BridgeProjectile {
                 && !entity.rangedAttackItem.isEmpty();
     }
 
-    private static double validateDouble(String field, @Nullable Double value, double defaultValue) {
+    static double validateDouble(String field, @Nullable Double value, double defaultValue) {
         Numeric numeric = AnnotationUtils.getAnnotation(Projectile.class, field, Numeric.class);
         double result = value == null ? defaultValue : value;
         if (!Double.isFinite(result) || result < numeric.min() || result > numeric.max())
@@ -460,7 +460,7 @@ final class BridgeProjectile {
         return result;
     }
 
-    private static int validateInteger(String field, @Nullable Integer value, int defaultValue) {
+    static int validateInteger(String field, @Nullable Integer value, int defaultValue) {
         Numeric numeric = AnnotationUtils.getAnnotation(Projectile.class, field, Numeric.class);
         int result = value == null ? defaultValue : value;
         if (result < numeric.min() || result > numeric.max())
