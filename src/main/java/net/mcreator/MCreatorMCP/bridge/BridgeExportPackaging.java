@@ -134,6 +134,10 @@ final class BridgeExportPackaging {
         requireFile(behaviorManifestFile, "Bedrock behavior-pack manifest");
         if (resourceRoot.getCanonicalFile().equals(behaviorRoot.getCanonicalFile()))
             throw new IllegalStateException("Bedrock resource and behavior pack roots must be distinct");
+        if (resourceRoot.getName().equals(behaviorRoot.getName()))
+            throw new IllegalStateException("Bedrock resource and behavior pack root names must be distinct");
+        requireNoSymbolicLinks(resourceRoot.toPath(), "resource");
+        requireNoSymbolicLinks(behaviorRoot.toPath(), "behavior");
 
         BedrockManifest resourceManifest = readBedrockManifest(resourceManifestFile, "resources", "resource");
         BedrockManifest behaviorManifest = readBedrockManifest(behaviorManifestFile, "data", "behavior");
@@ -187,6 +191,18 @@ final class BridgeExportPackaging {
                 Files.deleteIfExists(outerTemporary);
             if (staging != null)
                 deleteTreeQuietly(staging);
+        }
+    }
+
+
+    private static void requireNoSymbolicLinks(Path root, String label) throws IOException {
+        if (Files.isSymbolicLink(root))
+            throw new IllegalStateException("Bedrock " + label + "-pack source root must not be a symbolic link");
+        try (Stream<Path> stream = Files.walk(root)) {
+            stream.filter(Files::isSymbolicLink).findFirst().ifPresent(path -> {
+                throw new IllegalStateException("Bedrock " + label + "-pack source must not contain symbolic links: "
+                        + root.relativize(path).toString().replace(File.separatorChar, '/'));
+            });
         }
     }
 
