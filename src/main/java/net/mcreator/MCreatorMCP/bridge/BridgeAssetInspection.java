@@ -355,7 +355,8 @@ final class BridgeAssetInspection {
 
         JsonNode texturesNode = root.get("textures");
         boolean hasTextures = texturesNode != null;
-        Set<String> textureKeys = validateTextureObject(texturesNode, issues, warnings);
+        TextureObjectValidation textureValidation = validateTextureObject(texturesNode, issues, warnings);
+        Set<String> textureKeys = textureValidation.keys();
         JsonNode elementsNode = root.get("elements");
         boolean hasElements = elementsNode != null;
         if (!hasParent && !hasElements)
@@ -369,19 +370,20 @@ final class BridgeAssetInspection {
         report.put("hasTextures", hasTextures);
         report.put("hasElements", hasElements);
         report.put("textureCount", texturesNode != null && texturesNode.isObject() ? texturesNode.size() : 0);
-        report.put("validTextureCount", textureKeys.size());
+        report.put("validTextureCount", textureValidation.validTextureCount());
         report.put("elementCount", counts[0]);
         report.put("faceCount", counts[1]);
     }
 
-    private static Set<String> validateTextureObject(@Nullable JsonNode texturesNode, List<String> issues,
+    private static TextureObjectValidation validateTextureObject(@Nullable JsonNode texturesNode, List<String> issues,
             List<String> warnings) {
         Set<String> keys = new LinkedHashSet<>();
+        int validTextureCount = 0;
         if (texturesNode == null)
-            return keys;
+            return new TextureObjectValidation(keys, validTextureCount);
         if (!texturesNode.isObject()) {
             issues.add("textures must be an object");
-            return keys;
+            return new TextureObjectValidation(keys, validTextureCount);
         }
         Map<String, String> aliases = new LinkedHashMap<>();
         for (Iterator<Map.Entry<String, JsonNode>> it = texturesNode.fields(); it.hasNext(); ) {
@@ -395,13 +397,17 @@ final class BridgeAssetInspection {
                 String texture = value.asText();
                 if (texture.startsWith("#")) {
                     String alias = texture.substring(1);
-                    if (alias.isBlank())
+                    if (alias.isBlank()) {
                         issues.add("texture alias for key " + key + " must reference a texture variable");
-                    else
+                    } else {
                         aliases.put(key, alias);
+                        validTextureCount++;
+                    }
                 } else if (!RESOURCE_LOCATION.matcher(texture).matches() || texture.contains("..")
                         || texture.startsWith("/") || texture.endsWith("/")) {
                     issues.add("texture reference for key " + key + " must be a valid lowercase resource location");
+                } else {
+                    validTextureCount++;
                 }
             }
         }
@@ -430,7 +436,10 @@ final class BridgeAssetInspection {
                 current = aliases.get(current);
             }
         }
-        return keys;
+        return new TextureObjectValidation(keys, validTextureCount);
+    }
+
+    private record TextureObjectValidation(Set<String> keys, int validTextureCount) {
     }
 
     private static int[] validateElements(@Nullable JsonNode elementsNode, Set<String> textureKeys,
