@@ -1,5 +1,6 @@
 package net.mcreator.MCreatorMCP.bridge;
 
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import net.mcreator.element.parts.TextureHolder;
@@ -320,8 +321,12 @@ final class BridgeAssetInspection {
     private static void validateJsonModel(File source, Map<String, Object> report, List<String> issues,
             List<String> warnings) {
         JsonNode root;
-        try {
-            root = MAPPER.readTree(source);
+        try (JsonParser parser = MAPPER.getFactory().createParser(source)) {
+            root = MAPPER.readTree(parser);
+            if (root != null && parser.nextToken() != null) {
+                issues.add("Model JSON must not contain content after the root object");
+                return;
+            }
         } catch (Exception e) {
             report.put("valid", false);
             issues.add("Model source is not valid JSON");
