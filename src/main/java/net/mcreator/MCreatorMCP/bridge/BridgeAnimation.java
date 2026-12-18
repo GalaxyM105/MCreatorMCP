@@ -100,15 +100,22 @@ final class BridgeAnimation {
                 : net.mcreator.workspace.resources.Animation.getAnimations(workspace)) {
             File file = animation.getFile();
             Map<String, Object> item = new LinkedHashMap<>();
-            List<String> subanimations = List.copyOf(animation.getSubanimations());
+            List<String> parsedSubanimations = List.copyOf(animation.getSubanimations());
+            Map<String, Object> syntaxInspection = inspectJavaSyntax(file);
+            boolean syntaxValid = Boolean.TRUE.equals(syntaxInspection.get("syntaxValid"));
+            List<String> exposedSubanimations = syntaxValid ? parsedSubanimations : List.of();
             item.put("name", animation.getName());
             item.put("fileName", file.getName());
             item.put("path", file.getAbsolutePath());
             item.put("workspaceRelativePath", workspaceRelativePath(workspace, file));
             item.put("sizeBytes", file.length());
-            item.put("subanimations", subanimations);
-            item.put("subanimationCount", subanimations.size());
-            item.put("hasAnimationDefinitions", !subanimations.isEmpty());
+            item.put("syntaxValid", syntaxValid);
+            item.put("syntaxErrorCount", syntaxInspection.get("syntaxErrorCount"));
+            item.put("subanimations", exposedSubanimations);
+            item.put("subanimationCount", exposedSubanimations.size());
+            item.put("hasAnimationDefinitions", !exposedSubanimations.isEmpty());
+            item.put("recoveredSubanimations", parsedSubanimations);
+            item.put("recoveredSubanimationCount", parsedSubanimations.size());
             animations.add(item);
         }
         animations.sort(Comparator.comparing(item -> String.valueOf(item.get("name"))));
@@ -116,6 +123,33 @@ final class BridgeAnimation {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("animationCount", animations.size());
         result.put("animations", animations);
+        return result;
+    }
+
+    private static Map<String, Object> inspectJavaSyntax(File file) {
+        int syntaxErrorCount = 0;
+        try {
+            String source = java.nio.file.Files.readString(file.toPath());
+            org.jboss.forge.roaster._shade.org.eclipse.jdt.core.dom.ASTParser parser =
+                    org.jboss.forge.roaster._shade.org.eclipse.jdt.core.dom.ASTParser.newParser(
+                            org.jboss.forge.roaster._shade.org.eclipse.jdt.core.dom.AST.getJLSLatest());
+            parser.setSource(source.toCharArray());
+            parser.setCompilerOptions(org.jboss.forge.roaster.model.util.JDTOptions.getJDTOptions());
+            parser.setKind(org.jboss.forge.roaster._shade.org.eclipse.jdt.core.dom.ASTParser.K_COMPILATION_UNIT);
+            org.jboss.forge.roaster._shade.org.eclipse.jdt.core.dom.CompilationUnit compilationUnit =
+                    (org.jboss.forge.roaster._shade.org.eclipse.jdt.core.dom.CompilationUnit) parser.createAST(null);
+            for (org.jboss.forge.roaster._shade.org.eclipse.jdt.core.compiler.IProblem problem
+                    : compilationUnit.getProblems()) {
+                if (problem.isError())
+                    syntaxErrorCount++;
+            }
+        } catch (Exception e) {
+            syntaxErrorCount = Math.max(1, syntaxErrorCount);
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("syntaxValid", syntaxErrorCount == 0);
+        result.put("syntaxErrorCount", syntaxErrorCount);
         return result;
     }
 
