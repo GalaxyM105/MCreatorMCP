@@ -32,7 +32,7 @@ public class CreateAIBehaviorTool extends MCreatorMcpTool<CreateAIBehaviorTool.A
         @Nullable public Double attackKnockback;
         @Nullable public Double movementSpeed;
         @Nullable public Integer followRange;
-        @SchemaDescription("Whether this entity uses a boss bar; omitting it with boss bar settings enables boss behavior")
+        @SchemaDescription("Whether this entity uses a boss bar; omitting it with boss bar settings enables boss behavior. Boss bars require AI enabled because progress updates run during AI server steps")
         @Nullable public Boolean isBoss;
         @SchemaDescription("Boss bar color: PINK, BLUE, RED, GREEN, YELLOW, PURPLE, or WHITE")
         @Nullable public String bossBarColor;

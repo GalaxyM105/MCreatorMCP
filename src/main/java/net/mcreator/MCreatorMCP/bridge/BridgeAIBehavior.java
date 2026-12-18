@@ -291,6 +291,8 @@ final class BridgeAIBehavior {
             throw new IllegalArgumentException("ranged=false cannot be combined with ranged item or attack settings");
         if (Boolean.FALSE.equals(spec.isBoss) && hasBossBarConfiguration(spec))
             throw new IllegalArgumentException("isBoss=false cannot be combined with boss bar settings");
+        if (Boolean.FALSE.equals(spec.hasAI) && (Boolean.TRUE.equals(spec.isBoss) || hasBossBarConfiguration(spec)))
+            throw new IllegalArgumentException("hasAI=false cannot be combined with boss bar settings because boss bar progress is updated during AI server steps");
     }
 
     private static boolean hasBossBarConfiguration(Spec spec) {
@@ -357,6 +359,8 @@ final class BridgeAIBehavior {
     private static void validatePostState(Workspace workspace, LivingEntity entity) {
         if (entity.mobModelTexture == null || entity.mobModelTexture.isBlank())
             throw new IllegalArgumentException("Living entity model texture is required");
+        if (entity.isBoss && !entity.hasAI)
+            throw new IllegalArgumentException("Boss bar entities require hasAI=true because boss bar progress is updated during AI server steps");
         validateEditorInvariantCombinations(entity);
         if (entity.hasAI) {
             if (entity.aixml == null || entity.aixml.isBlank())
