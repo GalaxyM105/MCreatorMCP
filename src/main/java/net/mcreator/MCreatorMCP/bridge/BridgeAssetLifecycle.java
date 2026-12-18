@@ -1,0 +1,584 @@
+package net.mcreator.MCreatorMCP.bridge;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import net.mcreator.element.GeneratableElement;
+import net.mcreator.java.JavaConventions;
+import net.mcreator.ui.MCreator;
+import net.mcreator.ui.views.editor.image.metadata.MetadataManager;
+import net.mcreator.ui.workspace.resources.TextureType;
+import net.mcreator.workspace.Workspace;
+import net.mcreator.workspace.elements.ModElement;
+import net.mcreator.workspace.references.ReferencesFinder;
+import net.mcreator.workspace.resources.Animation;
+import net.mcreator.workspace.resources.Model;
+
+import javax.annotation.Nullable;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * Canonical safe lifecycle operations for workspace texture, model, and animation resources.
+ */
+final class BridgeAssetLifecycle {
+
+    private static final long MAX_SNAPSHOT_FILE_BYTES = 32L * 1024 * 1024;
+    private static final long MAX_SNAPSHOT_TOTAL_BYTES = 64L * 1024 * 1024;
+    private static final long MAX_TEXT_SCAN_BYTES = 2L * 1024 * 1024;
+    private static final int MAX_REFERENCES_IN_OUTPUT = 50;
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final Set<String> SCANNED_SOURCE_EXTENSIONS = Set.of(
+            "java", "json", "mcmeta", "mcfunction", "xml", "cfg", "txt");
+
+    private BridgeAssetLifecycle() {
+    }
+
+    static Map<String, Object> deleteTexture(MCreator mcreator, DeleteTextureTool.Args input) throws Exception {
+        if (input == null)
+            throw new IllegalArgumentException("Input must not be null");
+        Workspace workspace = requireWorkspace(mcreator);
+        TextureType textureType = parseTextureType(input.textureType);
+        String textureName = normalizeTextureName(input.textureName);
+
+        List<File> primaryFiles = new ArrayList<>();
+        String armorScope = null;
+        File exactFile = workspace.getFolderManager().getTextureFile(textureName, textureType);
+        if (textureType == TextureType.ARMOR && !exactFile.isFile()) {
+            File[] armorLayers = workspace.getFolderManager().getArmorTextureFilesForName(textureName);
+            boolean layerOne = armorLayers[0].isFile();
+            boolean layerTwo = armorLayers[1].isFile();
+            if (layerOne && layerTwo) {
+                primaryFiles.add(armorLayers[0]);
+                primaryFiles.add(armorLayers[1]);
+                armorScope = "pair";
+            } else if (layerOne || layerTwo) {
+                throw new IllegalArgumentException("Armor texture " + textureName
+                        + " is incomplete; use the exact *_layer_1 or *_layer_2 resource name to delete the remaining layer");
+            }
+        }
+        if (primaryFiles.isEmpty())
+            primaryFiles.add(exactFile);
+
+        for (File textureFile : primaryFiles) {
+            requireAssetFile(workspace, textureFile, "texture");
+            requireInsideDirectory(textureFile, workspace.getFolderManager().getTexturesFolder(textureType), "texture");
+        }
+
+        LinkedHashSet<File> filesToDelete = new LinkedHashSet<>(primaryFiles);
+        for (File textureFile : primaryFiles) {
+            File mcmetaFile = new File(textureFile.getAbsolutePath() + ".mcmeta");
+            if (mcmetaFile.exists()) {
+                requireAssetFile(workspace, mcmetaFile, "texture animation metadata");
+                filesToDelete.add(mcmetaFile);
+            }
+            File metadataFile = MetadataManager.getMetadataFile(workspace, textureFile);
+            if (metadataFile.isFile()) {
+                requireWritableRegularFile(metadataFile, "texture editor metadata");
+                filesToDelete.add(metadataFile);
+            }
+        }
+
+        List<FileSnapshot> snapshots = snapshotFiles(filesToDelete);
+        ReferenceReport references = scanTextureReferences(mcreator, primaryFiles, textureType, textureName);
+        rejectIfReferenced("Texture " + textureName, references, input.force);
+        deleteSnapshotsAndVerify(snapshots);
+
+        finishAssetDeletion(mcreator, "texture", textureName);
+        Map<String, Object> result = baseResult("texture", textureName, snapshots, references, input.force);
+        result.put("textureType", textureType.getID());
+        if (armorScope != null)
+            result.put("armorLayerScope", armorScope);
+        return result;
+    }
+
+    static Map<String, Object> deleteModel(MCreator mcreator, DeleteModelTool.Args input) throws Exception {
+        if (input == null)
+            throw new IllegalArgumentException("Input must not be null");
+        Workspace workspace = requireWorkspace(mcreator);
+        Model.Type requestedType = parseModelType(input.modelType);
+        Model model = resolveModel(workspace, input.modelName, requestedType);
+        File modelsRoot = workspace.getFolderManager().getModelsDir();
+        LinkedHashSet<File> filesToDelete = new LinkedHashSet<>();
+        for (File file : model.getFiles()) {
+            requireAssetFile(workspace, file, "model resource");
+            requireInsideDirectory(file, modelsRoot, "model resource");
+            filesToDelete.add(file);
+        }
+
+        List<FileSnapshot> snapshots = snapshotFiles(filesToDelete);
+        ReferenceReport references = scanModelReferences(mcreator, model);
+        rejectIfReferenced("Model " + model.getReadableName(), references, input.force);
+        deleteSnapshotsAndVerify(snapshots);
+        for (File file : filesToDelete)
+            workspace.getModelManager().invalidateCache(file);
+
+        finishAssetDeletion(mcreator, "model", model.getReadableName());
+        Map<String, Object> result = baseResult("model", model.getReadableName(), snapshots, references, input.force);
+        result.put("modelType", model.getType().name().toLowerCase(Locale.ROOT));
+        return result;
+    }
+
+    static Map<String, Object> deleteAnimation(MCreator mcreator, DeleteAnimationTool.Args input) throws Exception {
+        if (input == null)
+            throw new IllegalArgumentException("Input must not be null");
+        Workspace workspace = requireWorkspace(mcreator);
+        Animation animation = resolveAnimation(workspace, input.animationName);
+        File animationFile = animation.getFile();
+        requireAssetFile(workspace, animationFile, "animation");
+        requireInsideDirectory(animationFile, workspace.getFolderManager().getModelAnimationsDir(), "animation");
+
+        List<FileSnapshot> snapshots = snapshotFiles(new LinkedHashSet<>(List.of(animationFile)));
+        ReferenceReport references = scanAnimationReferences(mcreator, animation);
+        rejectIfReferenced("Animation " + animation.getName(), references, input.force);
+        deleteSnapshotsAndVerify(snapshots);
+
+        finishAssetDeletion(mcreator, "animation", animation.getName());
+        return baseResult("animation", animation.getName(), snapshots, references, input.force);
+    }
+
+    private static Workspace requireWorkspace(MCreator mcreator) {
+        Workspace workspace = mcreator.getWorkspace();
+        if (workspace == null)
+            throw new IllegalStateException("No workspace is currently open");
+        return workspace;
+    }
+
+    private static TextureType parseTextureType(@Nullable String rawType) {
+        if (rawType == null || rawType.isBlank())
+            throw new IllegalArgumentException("textureType must not be empty");
+        String normalized = rawType.trim();
+        for (TextureType type : TextureType.values()) {
+            if (type.name().equalsIgnoreCase(normalized) || type.getID().equalsIgnoreCase(normalized))
+                return type;
+        }
+        throw new IllegalArgumentException("textureType must be block, item, entity, effect, particle, screen, armor, or other");
+    }
+
+    private static String normalizeTextureName(@Nullable String rawName) {
+        if (rawName == null || rawName.isBlank())
+            throw new IllegalArgumentException("textureName must not be empty");
+        String name = rawName.trim();
+        if (name.endsWith(".png"))
+            name = name.substring(0, name.length() - 4);
+        if (name.isEmpty() || name.length() > 128 || !name.matches("[a-z0-9][a-z0-9_.-]*"))
+            throw new IllegalArgumentException("textureName must be a lowercase flat texture resource name without '/'");
+        return name;
+    }
+
+    private static Model.Type parseModelType(@Nullable String rawType) {
+        if (rawType == null || rawType.isBlank())
+            return null;
+        return switch (rawType.trim().toLowerCase(Locale.ROOT)) {
+            case "json" -> Model.Type.JSON;
+            case "obj" -> Model.Type.OBJ;
+            case "java" -> Model.Type.JAVA;
+            case "bedrock" -> Model.Type.BEDROCK;
+            case "mcreator" -> Model.Type.MCREATOR;
+            default -> throw new IllegalArgumentException("modelType must be json, obj, java, bedrock, or mcreator");
+        };
+    }
+
+    private static Model resolveModel(Workspace workspace, @Nullable String rawName, @Nullable Model.Type requestedType) {
+        if (rawName == null || rawName.isBlank())
+            throw new IllegalArgumentException("modelName must not be empty");
+        String fileName = rawName.trim();
+        if (fileName.contains("/") || fileName.contains("\\"))
+            throw new IllegalArgumentException("modelName must be a flat model resource name without path separators");
+        String lookup = stripModelExtension(fileName);
+        List<Model> matches = new ArrayList<>();
+        for (Model model : Model.getModels(workspace)) {
+            if (requestedType != null && model.getType() != requestedType)
+                continue;
+            if (model.getReadableName().equals(lookup) || model.getFile().getName().equals(fileName))
+                matches.add(model);
+        }
+        if (matches.isEmpty()) {
+            throw new IllegalArgumentException("Model not found" + (requestedType == null ? "" : " for type "
+                    + requestedType.name().toLowerCase(Locale.ROOT)) + ": " + fileName);
+        }
+        if (matches.size() > 1) {
+            List<String> types = matches.stream().map(model -> model.getType().name().toLowerCase(Locale.ROOT)).distinct().sorted().toList();
+            throw new IllegalArgumentException("Model name is ambiguous across types " + types + "; pass modelType explicitly");
+        }
+        return matches.get(0);
+    }
+
+    private static String stripModelExtension(String fileName) {
+        for (String suffix : List.of(".geo.json", ".json", ".obj", ".java", ".mcm")) {
+            if (fileName.endsWith(suffix))
+                return fileName.substring(0, fileName.length() - suffix.length());
+        }
+        return fileName;
+    }
+
+    private static Animation resolveAnimation(Workspace workspace, @Nullable String rawName) {
+        if (rawName == null || rawName.isBlank())
+            throw new IllegalArgumentException("animationName must not be empty");
+        String name = rawName.trim();
+        if (name.endsWith(".java"))
+            name = name.substring(0, name.length() - 5);
+        if (!JavaConventions.isValidJavaIdentifier(name))
+            throw new IllegalArgumentException("animationName must be a valid Java animation class name without path separators");
+        for (Animation animation : Animation.getAnimations(workspace)) {
+            if (animation.getName().equals(name))
+                return animation;
+        }
+        throw new IllegalArgumentException("Animation not found: " + name);
+    }
+
+    private static ReferenceReport scanTextureReferences(MCreator mcreator, List<File> files, TextureType type,
+            String textureName) throws IOException {
+        Workspace workspace = mcreator.getWorkspace();
+        Set<ModElement> canonical = ReferencesFinder.searchTextureUsages(workspace, files, type);
+        List<Reference> canonicalReferences = canonicalElementReferences(canonical);
+        List<Reference> conservative = new ArrayList<>();
+        String modid = workspace.getWorkspaceSettings().getModID();
+        Set<String> values = new LinkedHashSet<>();
+        values.add(textureName);
+        values.add(textureName + ".png");
+        values.add(modid + ":" + textureName);
+        values.add(modid + ":" + textureName + ".png");
+        if (type == TextureType.ARMOR) {
+            String armorBase = armorBaseName(textureName);
+            if (!armorBase.equals(textureName)) {
+                values.add(armorBase);
+                values.add(modid + ":" + armorBase);
+            }
+        }
+        Predicate<String> matcher = values::contains;
+        conservative.addAll(scanSerializedDefinitions(mcreator, matcher));
+        conservative.addAll(scanTextureMappingFiles(workspace, matcher));
+        conservative.addAll(scanGeneratedSources(workspace, textureName, "texture name in generated or locked source"));
+        return new ReferenceReport(canonicalReferences, conservative);
+    }
+
+    private static ReferenceReport scanModelReferences(MCreator mcreator, Model model) throws IOException {
+        Workspace workspace = mcreator.getWorkspace();
+        Set<ModElement> canonical = ReferencesFinder.searchModelUsages(workspace, model);
+        List<Reference> canonicalReferences = canonicalElementReferences(canonical);
+        String modelName = model.getReadableName();
+        String modid = workspace.getWorkspaceSettings().getModID();
+        Predicate<String> matcher = value -> value.equals(modelName)
+                || value.startsWith(modelName + ":")
+                || value.equals(modid + ":" + modelName)
+                || value.startsWith(modid + ":" + modelName + ":")
+                || value.equals(modelName + ".json") || value.equals(modelName + ".obj")
+                || value.equals(modelName + ".java") || value.equals(modelName + ".geo.json")
+                || value.equals(modelName + ".mcm");
+        List<Reference> conservative = new ArrayList<>(scanSerializedDefinitions(mcreator, matcher));
+        conservative.addAll(scanGeneratedSources(workspace, modelName, "model name in generated or locked source"));
+        return new ReferenceReport(canonicalReferences, conservative);
+    }
+
+    private static ReferenceReport scanAnimationReferences(MCreator mcreator, Animation animation) throws IOException {
+        Workspace workspace = mcreator.getWorkspace();
+        Set<ModElement> canonical = ReferencesFinder.searchAnimationUsages(workspace, List.of(animation));
+        List<Reference> canonicalReferences = canonicalElementReferences(canonical);
+        String animationName = animation.getName();
+        Predicate<String> matcher = value -> value.equals(animationName) || value.startsWith(animationName + ".");
+        List<Reference> conservative = new ArrayList<>(scanSerializedDefinitions(mcreator, matcher));
+        conservative.addAll(scanGeneratedSources(workspace, animationName, "animation class in generated or locked source"));
+        return new ReferenceReport(canonicalReferences, conservative);
+    }
+
+    private static String armorBaseName(String textureName) {
+        if (textureName.endsWith("_layer_1") || textureName.endsWith("_layer_2"))
+            return textureName.substring(0, textureName.length() - "_layer_1".length());
+        return textureName;
+    }
+
+    private static List<Reference> canonicalElementReferences(Set<ModElement> elements) {
+        return elements.stream().sorted(Comparator.comparing(ModElement::getName)).map(element -> new Reference(
+                "canonicalElement", element.getName(), element.getType().getRegistryName())).toList();
+    }
+
+    private static List<Reference> scanSerializedDefinitions(MCreator mcreator, Predicate<String> matcher) {
+        List<Reference> references = new ArrayList<>();
+        Set<String> elementsMatched = new HashSet<>();
+        for (ModElement element : mcreator.getWorkspace().getModElements()) {
+            GeneratableElement generatableElement = element.getGeneratableElement();
+            if (generatableElement == null)
+                continue;
+            try {
+                String json = mcreator.getModElementManager().generatableElementToJSON(generatableElement);
+                List<String> matches = new ArrayList<>();
+                collectJsonMatches(MAPPER.readTree(json), "definition", matcher, matches);
+                if (!matches.isEmpty() && elementsMatched.add(element.getName())) {
+                    references.add(new Reference("elementDefinition", element.getName(),
+                            element.getType().getRegistryName() + " string value " + matches.get(0)));
+                }
+            } catch (Exception ignored) {
+                // Unparseable or stale element definitions are covered by workspace validation; do not make deletion fail here.
+            }
+        }
+        return references;
+    }
+
+    private static void collectJsonMatches(JsonNode node, String path, Predicate<String> matcher, List<String> matches) {
+        if (node == null)
+            return;
+        if (node.isTextual() && matcher.test(node.asText())) {
+            matches.add(path + "=" + node.asText());
+            return;
+        }
+        if (node.isObject()) {
+            node.fields().forEachRemaining(entry -> collectJsonMatches(entry.getValue(),
+                    path + "." + entry.getKey(), matcher, matches));
+        } else if (node.isArray()) {
+            for (int i = 0; i < node.size(); i++)
+                collectJsonMatches(node.get(i), path + "[" + i + "]", matcher, matches);
+        }
+    }
+
+    private static List<Reference> scanTextureMappingFiles(Workspace workspace, Predicate<String> matcher) throws IOException {
+        List<Reference> references = new ArrayList<>();
+        File modelsDir = workspace.getFolderManager().getModelsDir();
+        if (!modelsDir.isDirectory())
+            return references;
+        File[] mappingFiles = modelsDir.listFiles(file -> file.isFile() && file.getName().endsWith(".textures"));
+        if (mappingFiles == null)
+            return references;
+        for (File mappingFile : mappingFiles) {
+            if (mappingFile.length() > MAX_TEXT_SCAN_BYTES)
+                continue;
+            try {
+                List<String> matches = new ArrayList<>();
+                collectJsonMatches(MAPPER.readTree(mappingFile), "mappings", matcher, matches);
+                if (!matches.isEmpty()) {
+                    references.add(new Reference("workspaceFile", workspaceRelative(workspace, mappingFile),
+                            "model texture mapping value " + matches.get(0)));
+                }
+            } catch (Exception ignored) {
+                // Malformed mapping files are workspace validation issues, not deletion blockers by themselves.
+            }
+        }
+        return references;
+    }
+
+    private static List<Reference> scanGeneratedSources(Workspace workspace, String needle, String detail) throws IOException {
+        List<Reference> references = new ArrayList<>();
+        if (needle.length() < 2)
+            return references;
+        Path sourceRoot = workspace.getWorkspaceFolder().toPath().resolve("src/main");
+        if (!Files.isDirectory(sourceRoot))
+            return references;
+        Pattern pattern = Pattern.compile("(?<![A-Za-z0-9_$-])" + Pattern.quote(needle) + "(?![A-Za-z0-9_$-])");
+        try (Stream<Path> paths = Files.walk(sourceRoot)) {
+            for (Path path : paths.filter(Files::isRegularFile).sorted().toList()) {
+                if (Files.size(path) > MAX_TEXT_SCAN_BYTES || !scannedSourceFile(path))
+                    continue;
+                String content;
+                try {
+                    content = Files.readString(path, StandardCharsets.UTF_8);
+                } catch (Exception ignored) {
+                    continue;
+                }
+                if (content.contains(needle) && pattern.matcher(content).find()) {
+                    references.add(new Reference("workspaceFile", workspaceRelative(workspace, path.toFile()), detail));
+                }
+            }
+        }
+        return references;
+    }
+
+    private static boolean scannedSourceFile(Path path) {
+        String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
+        int dot = name.lastIndexOf('.');
+        return dot >= 0 && SCANNED_SOURCE_EXTENSIONS.contains(name.substring(dot + 1));
+    }
+
+    private static String workspaceRelative(Workspace workspace, File file) {
+        Path root = workspace.getWorkspaceFolder().toPath().toAbsolutePath().normalize();
+        Path path = file.toPath().toAbsolutePath().normalize();
+        if (path.startsWith(root))
+            return root.relativize(path).toString().replace(File.separatorChar, '/');
+        return path.toString();
+    }
+
+    private static void rejectIfReferenced(String assetDescription, ReferenceReport references, @Nullable Boolean force) {
+        if (references.totalCount() == 0 || Boolean.TRUE.equals(force))
+            return;
+        List<String> examples = references.examples(8);
+        throw new IllegalArgumentException(assetDescription + " is still referenced by " + references.totalCount()
+                + " canonical or conservative reference(s): " + String.join("; ", examples)
+                + "; pass force=true only if the remaining references are intentional");
+    }
+
+    private static void requireAssetFile(Workspace workspace, File file, String description) {
+        requireWritableRegularFile(file, description);
+        if (!workspace.getFolderManager().isFileInWorkspace(file))
+            throw new IllegalArgumentException(description + " is outside the workspace: " + file.getAbsolutePath());
+    }
+
+    private static void requireWritableRegularFile(File file, String description) {
+        if (!file.isFile())
+            throw new IllegalArgumentException(description + " not found or not a regular file: " + file.getAbsolutePath());
+        if (Files.isSymbolicLink(file.toPath()))
+            throw new IllegalArgumentException(description + " must not be a symbolic link: " + file.getAbsolutePath());
+        if (!file.canRead() || !Files.isWritable(file.toPath()))
+            throw new IllegalArgumentException(description + " is not readable and writable: " + file.getAbsolutePath());
+        File parent = file.getParentFile();
+        if (parent == null || !Files.isWritable(parent.toPath()))
+            throw new IllegalArgumentException(description + " parent folder is not writable: " + file.getAbsolutePath());
+    }
+
+    private static void requireInsideDirectory(File file, File root, String description) {
+        try {
+            Path rootPath = root.toPath().toAbsolutePath().normalize();
+            Path filePath = file.toPath().toAbsolutePath().normalize();
+            if (!filePath.startsWith(rootPath + File.separator))
+                throw new IllegalArgumentException(description + " is outside its canonical workspace folder: "
+                        + file.getAbsolutePath());
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Could not validate canonical location for " + description + ": "
+                    + file.getAbsolutePath());
+        }
+    }
+
+    private static List<FileSnapshot> snapshotFiles(Set<File> files) throws IOException {
+        List<FileSnapshot> snapshots = new ArrayList<>();
+        long total = 0;
+        for (File file : files) {
+            long size = Files.size(file.toPath());
+            if (size > MAX_SNAPSHOT_FILE_BYTES)
+                throw new IllegalArgumentException("Asset file exceeds the 32 MiB safe-deletion snapshot limit: "
+                        + file.getAbsolutePath());
+            total += size;
+            if (total > MAX_SNAPSHOT_TOTAL_BYTES)
+                throw new IllegalArgumentException("Asset deletion exceeds the 64 MiB total snapshot limit");
+            snapshots.add(new FileSnapshot(file.toPath().toAbsolutePath().normalize(), Files.readAllBytes(file.toPath())));
+        }
+        return snapshots;
+    }
+
+    private static void deleteSnapshotsAndVerify(List<FileSnapshot> snapshots) {
+        List<FileSnapshot> deleted = new ArrayList<>();
+        try {
+            for (FileSnapshot snapshot : snapshots) {
+                Files.delete(snapshot.path());
+                deleted.add(snapshot);
+            }
+            for (FileSnapshot snapshot : snapshots) {
+                if (Files.exists(snapshot.path()))
+                    throw new IllegalStateException("Deleted asset file still exists: " + snapshot.path());
+            }
+        } catch (Exception e) {
+            int restored = restoreSnapshots(deleted, e);
+            throw new IllegalStateException("Failed to delete asset atomically after deleting " + deleted.size() + " of "
+                    + snapshots.size() + " file(s); restored " + restored + " file(s): " + e.getMessage(), e);
+        }
+    }
+
+    private static int restoreSnapshots(List<FileSnapshot> snapshots, Exception cause) {
+        int restored = 0;
+        for (int i = snapshots.size() - 1; i >= 0; i--) {
+            FileSnapshot snapshot = snapshots.get(i);
+            try {
+                if (snapshot.path().getParent() != null)
+                    Files.createDirectories(snapshot.path().getParent());
+                Files.write(snapshot.path(), snapshot.bytes());
+                restored++;
+            } catch (Exception restoreFailure) {
+                cause.addSuppressed(restoreFailure);
+            }
+        }
+        return restored;
+    }
+
+    private static void finishAssetDeletion(MCreator mcreator, String assetKind, String assetName) throws Exception {
+        Workspace workspace = mcreator.getWorkspace();
+        workspace.markDirty();
+        BridgeWorkspaceMaintenance.runOnEdt(mcreator::reloadWorkspaceTabContents);
+        if (workspace.getHistoryManager().isAvailable())
+            workspace.getHistoryManager().importantCheckpoint("mcpext_asset_deleted", assetKind, assetName);
+    }
+
+    private static Map<String, Object> baseResult(String assetKind, String assetName, List<FileSnapshot> snapshots,
+            ReferenceReport references, @Nullable Boolean force) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("deleted", true);
+        result.put("assetKind", assetKind);
+        result.put("assetName", assetName);
+        result.put("forced", Boolean.TRUE.equals(force));
+        result.put("atomicRollback", true);
+        result.put("referencesChecked", true);
+        result.put("canonicalReferenceCount", references.canonical().size());
+        result.put("conservativeReferenceCount", references.conservative().size());
+        if (references.totalCount() > 0) {
+            result.put("references", references.outputReferences());
+        }
+        result.put("deletedFiles", snapshots.stream().map(snapshot -> snapshot.path().toString()).toList());
+        result.put("deletedFileCount", snapshots.size());
+        return result;
+    }
+
+    private record FileSnapshot(Path path, byte[] bytes) {
+    }
+
+    private record Reference(String kind, String location, String detail) {
+        Map<String, Object> asMap() {
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("kind", kind);
+            map.put("location", location);
+            map.put("detail", detail);
+            return map;
+        }
+
+        String describe() {
+            return kind + " " + location + " (" + detail + ")";
+        }
+    }
+
+    private record ReferenceReport(List<Reference> canonical, List<Reference> conservative) {
+        int totalCount() {
+            return canonical.size() + conservative.size();
+        }
+
+        List<String> examples(int limit) {
+            List<String> examples = new ArrayList<>();
+            for (Reference reference : canonical) {
+                if (examples.size() >= limit)
+                    break;
+                examples.add(reference.describe());
+            }
+            for (Reference reference : conservative) {
+                if (examples.size() >= limit)
+                    break;
+                examples.add(reference.describe());
+            }
+            return examples;
+        }
+
+        List<Map<String, Object>> outputReferences() {
+            List<Map<String, Object>> output = new ArrayList<>();
+            for (Reference reference : canonical) {
+                if (output.size() >= MAX_REFERENCES_IN_OUTPUT)
+                    break;
+                output.add(reference.asMap());
+            }
+            for (Reference reference : conservative) {
+                if (output.size() >= MAX_REFERENCES_IN_OUTPUT)
+                    break;
+                output.add(reference.asMap());
+            }
+            return output;
+        }
+    }
+}
