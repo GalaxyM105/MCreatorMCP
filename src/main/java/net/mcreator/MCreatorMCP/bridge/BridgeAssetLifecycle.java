@@ -410,6 +410,8 @@ final class BridgeAssetLifecycle {
 
     private static List<Reference> scanModelParentFiles(Workspace workspace, Model model) throws IOException {
         List<Reference> references = new ArrayList<>();
+        if (model.getType() != Model.Type.JSON)
+            return references;
         File modelsDir = workspace.getFolderManager().getModelsDir();
         if (!modelsDir.isDirectory())
             return references;
