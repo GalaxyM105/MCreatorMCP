@@ -459,8 +459,8 @@ final class BridgeAssetInspection {
                 for (int axis = 0; axis < 3; axis++) {
                     double from = element.path("from").path(axis).asDouble();
                     double to = element.path("to").path(axis).asDouble();
-                    if (to <= from)
-                        issues.add(label + ".to must be greater than from on every axis");
+                    if (to < from)
+                        issues.add(label + ".to must not be lower than from on any axis");
                     if (to - from > 48)
                         issues.add(label + " must not exceed 48 units on any axis");
                 }
