@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -88,6 +89,76 @@ final class BridgeAnimation {
             }
             throw e;
         }
+    }
+
+    static Map<String, Object> listAnimations(Workspace workspace) {
+        if (workspace == null)
+            throw new IllegalStateException("No workspace is currently open");
+
+        List<Map<String, Object>> animations = new ArrayList<>();
+        for (net.mcreator.workspace.resources.Animation animation
+                : net.mcreator.workspace.resources.Animation.getAnimations(workspace)) {
+            File file = animation.getFile();
+            Map<String, Object> item = new LinkedHashMap<>();
+            List<String> parsedSubanimations = List.copyOf(animation.getSubanimations());
+            Map<String, Object> syntaxInspection = inspectJavaSyntax(file);
+            boolean syntaxValid = Boolean.TRUE.equals(syntaxInspection.get("syntaxValid"));
+            List<String> exposedSubanimations = syntaxValid ? parsedSubanimations : List.of();
+            item.put("name", animation.getName());
+            item.put("fileName", file.getName());
+            item.put("path", file.getAbsolutePath());
+            item.put("workspaceRelativePath", workspaceRelativePath(workspace, file));
+            item.put("sizeBytes", file.length());
+            item.put("syntaxValid", syntaxValid);
+            item.put("syntaxErrorCount", syntaxInspection.get("syntaxErrorCount"));
+            item.put("subanimations", exposedSubanimations);
+            item.put("subanimationCount", exposedSubanimations.size());
+            item.put("hasAnimationDefinitions", !exposedSubanimations.isEmpty());
+            item.put("recoveredSubanimations", parsedSubanimations);
+            item.put("recoveredSubanimationCount", parsedSubanimations.size());
+            animations.add(item);
+        }
+        animations.sort(Comparator.comparing(item -> String.valueOf(item.get("name"))));
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("animationCount", animations.size());
+        result.put("animations", animations);
+        return result;
+    }
+
+    private static Map<String, Object> inspectJavaSyntax(File file) {
+        int syntaxErrorCount = 0;
+        try {
+            String source = new String(Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            org.jboss.forge.roaster._shade.org.eclipse.jdt.core.dom.ASTParser parser =
+                    org.jboss.forge.roaster._shade.org.eclipse.jdt.core.dom.ASTParser.newParser(
+                            org.jboss.forge.roaster._shade.org.eclipse.jdt.core.dom.AST.getJLSLatest());
+            parser.setSource(source.toCharArray());
+            parser.setCompilerOptions(org.jboss.forge.roaster.model.util.JDTOptions.getJDTOptions());
+            parser.setKind(org.jboss.forge.roaster._shade.org.eclipse.jdt.core.dom.ASTParser.K_COMPILATION_UNIT);
+            org.jboss.forge.roaster._shade.org.eclipse.jdt.core.dom.CompilationUnit compilationUnit =
+                    (org.jboss.forge.roaster._shade.org.eclipse.jdt.core.dom.CompilationUnit) parser.createAST(null);
+            for (org.jboss.forge.roaster._shade.org.eclipse.jdt.core.compiler.IProblem problem
+                    : compilationUnit.getProblems()) {
+                if (problem.isError())
+                    syntaxErrorCount++;
+            }
+        } catch (Exception e) {
+            syntaxErrorCount = Math.max(1, syntaxErrorCount);
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("syntaxValid", syntaxErrorCount == 0);
+        result.put("syntaxErrorCount", syntaxErrorCount);
+        return result;
+    }
+
+    private static String workspaceRelativePath(Workspace workspace, File file) {
+        Path workspaceRoot = workspace.getFolderManager().getWorkspaceFolder().toPath().toAbsolutePath().normalize();
+        Path filePath = file.toPath().toAbsolutePath().normalize();
+        if (!filePath.startsWith(workspaceRoot))
+            throw new IllegalStateException("Animation resource is outside the workspace folder: " + file.getAbsolutePath());
+        return workspaceRoot.relativize(filePath).toString().replace(File.separatorChar, '/');
     }
 
     static Map<String, Object> bindAnimation(MCreator mcreator, BindAnimationTool.Args input) throws Exception {

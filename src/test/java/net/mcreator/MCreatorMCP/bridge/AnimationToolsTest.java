@@ -9,6 +9,18 @@ import static org.junit.jupiter.api.Assertions.*;
 class AnimationToolsTest {
 
     @Test
+    void listAnimationsExposesTypedReadOnlyMetadata() {
+        ListAnimationsTool tool = new ListAnimationsTool(() -> null);
+
+        assertEquals("mcpext_list_animations", tool.getName());
+        assertTrue(tool.getDescription().contains("canonical workspace Java model animation"));
+        assertTrue(tool.getDescription().contains("mcpext_bind_animation"));
+        assertEquals(Boolean.TRUE, tool.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, tool.getAnnotations().destructiveHint());
+        assertEquals(0, ListAnimationsTool.Args.class.getDeclaredFields().length);
+    }
+
+    @Test
     void importAnimationExposesTypedNonDestructiveMetadata() {
         ImportAnimationTool tool = new ImportAnimationTool(() -> null);
 
