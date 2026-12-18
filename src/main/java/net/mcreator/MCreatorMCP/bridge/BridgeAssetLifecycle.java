@@ -315,9 +315,44 @@ final class BridgeAssetLifecycle {
                 || value.equals(modelName + ".java") || value.equals(modelName + ".geo.json")
                 || value.equals(modelName + ".mcm");
         List<Reference> conservative = new ArrayList<>(scanSerializedDefinitions(mcreator, matcher));
+        conservative.addAll(scanModelParentFiles(workspace, model));
         conservative.addAll(scanGeneratedSources(workspace, List.of(modelName), "model name in generated or locked source",
                     model.getType() == Model.Type.JAVA ? List.of("client/model/" + modelName + ".java") : List.of()));
         return new ReferenceReport(canonicalReferences, conservative);
+    }
+
+    private static List<Reference> scanModelParentFiles(Workspace workspace, Model model) throws IOException {
+        List<Reference> references = new ArrayList<>();
+        File modelsDir = workspace.getFolderManager().getModelsDir();
+        if (!modelsDir.isDirectory())
+            return references;
+        File[] modelFiles = modelsDir.listFiles(file -> file.isFile() && file.getName().endsWith(".json"));
+        if (modelFiles == null)
+            return references;
+        String modelName = model.getReadableName();
+        String modid = workspace.getWorkspaceSettings().getModID();
+        File ownFile = model.getFile().getCanonicalFile();
+        for (File modelFile : modelFiles) {
+            if (modelFile.getCanonicalFile().equals(ownFile) || modelFile.length() > MAX_TEXT_SCAN_BYTES)
+                continue;
+            try {
+                JsonNode parent = MAPPER.readTree(modelFile).get("parent");
+                if (parent != null && parent.isTextual() && modelParentMatches(parent.asText(), modelName, modid)) {
+                    references.add(new Reference("workspaceFile", workspaceRelative(workspace, modelFile),
+                            "model parent value parent=" + parent.asText()));
+                }
+            } catch (Exception ignored) {
+                // Malformed model files are workspace validation issues, not deletion blockers by themselves.
+            }
+        }
+        return references;
+    }
+
+    private static boolean modelParentMatches(String parent, String modelName, String modid) {
+        return parent.equals(modelName)
+                || parent.equals(modid + ":" + modelName)
+                || parent.equals("custom/" + modelName)
+                || parent.equals(modid + ":custom/" + modelName);
     }
 
     private static ReferenceReport scanAnimationReferences(MCreator mcreator, Animation animation) throws IOException {
