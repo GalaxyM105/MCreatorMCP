@@ -571,8 +571,8 @@ final class BridgeAssetInspection {
                         break;
                     }
                 }
-                if (uv.path(2).asDouble() <= uv.path(0).asDouble() || uv.path(3).asDouble() <= uv.path(1).asDouble())
-                    issues.add(faceLabel + ".uv must have positive width and height");
+                if (uv.path(2).asDouble() == uv.path(0).asDouble() || uv.path(3).asDouble() == uv.path(1).asDouble())
+                    issues.add(faceLabel + ".uv must have nonzero width and height");
             }
             JsonNode rotation = face.path("rotation");
             if (!rotation.isMissingNode() && (!rotation.isInt() || !UV_ROTATIONS.contains(rotation.asInt())))
