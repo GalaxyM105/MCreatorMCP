@@ -144,14 +144,16 @@ final class BridgeAssetLifecycle {
     private static boolean addGeneratedModelCopies(MCreator mcreator, Workspace workspace, Model model,
             LinkedHashSet<File> filesToDelete, boolean force) throws Exception {
         boolean generatedJsonOutputRemoved = false;
-        for (File copiedModelFile : generatedModelCopyFiles(mcreator, model)) {
+        for (GeneratedModelCopy generatedCopy : generatedModelCopies(mcreator, model)) {
+            File copiedModelFile = generatedCopy.file();
             if (!copiedModelFile.exists())
                 continue;
             requireWritableRegularFile(copiedModelFile, "generated model output");
             requireInsideDirectory(copiedModelFile, workspace.getWorkspaceFolder(), "generated model output");
             if (model.getType() == Model.Type.JSON) {
                 String sourceJson = Files.readString(model.getFile().toPath(), StandardCharsets.UTF_8);
-                String expectedJson = ModelUtils.removeInlineTexturesSectionFromJSONModel(sourceJson);
+                String expectedJson = "JSON".equals(generatedCopy.taskType()) ? sourceJson
+                        : ModelUtils.removeInlineTexturesSectionFromJSONModel(sourceJson);
                 String actualJson = Files.readString(copiedModelFile.toPath(), StandardCharsets.UTF_8);
                 if (!actualJson.equals(expectedJson) && !force)
                     throw new IllegalArgumentException("Generated JSON model output " + copiedModelFile.getAbsolutePath()
@@ -360,14 +362,18 @@ final class BridgeAssetLifecycle {
     }
 
     private static List<File> generatedModelCopyFiles(MCreator mcreator, Model model) {
-        List<File> files = new ArrayList<>();
-        collectGeneratedModelCopyFiles(mcreator, model, mcreator.getGeneratorConfiguration().getResourceSetupTasks(), files);
-        collectGeneratedModelCopyFiles(mcreator, model, mcreator.getGeneratorConfiguration().getSourceSetupTasks(), files);
-        return files;
+        return generatedModelCopies(mcreator, model).stream().map(GeneratedModelCopy::file).toList();
+    }
+
+    private static List<GeneratedModelCopy> generatedModelCopies(MCreator mcreator, Model model) {
+        List<GeneratedModelCopy> copies = new ArrayList<>();
+        collectGeneratedModelCopyFiles(mcreator, model, mcreator.getGeneratorConfiguration().getResourceSetupTasks(), copies);
+        collectGeneratedModelCopyFiles(mcreator, model, mcreator.getGeneratorConfiguration().getSourceSetupTasks(), copies);
+        return copies;
     }
 
     private static void collectGeneratedModelCopyFiles(MCreator mcreator, Model model, @Nullable List<?> tasks,
-            List<File> files) {
+            List<GeneratedModelCopy> copies) {
         if (tasks == null)
             return;
         for (Object taskObject : tasks) {
@@ -377,19 +383,28 @@ final class BridgeAssetLifecycle {
             Object target = task.get("to");
             if (target == null)
                 continue;
+            String taskType = String.valueOf(task.get("type"));
             String targetPath = GeneratorTokens.replaceTokens(mcreator.getWorkspace(), mcreator.getGeneratorConfiguration(),
                     mcreator.getWorkspaceSettings(), target.toString());
             File targetFolder = new File(targetPath);
             if (model.getType() == Model.Type.OBJ) {
                 File[] modelFiles = model.getFiles();
-                for (int i = 0; i < Math.min(2, modelFiles.length); i++)
-                    addNormalizedFile(files, new File(targetFolder, modelFiles[i].getName()));
+                for (int i = 0; i < Math.min(2, modelFiles.length); i++) {
+                    addNormalizedCopy(copies, new GeneratedModelCopy(new File(targetFolder, modelFiles[i].getName()),
+                            taskType, modelFiles[i], nullableString(task.get("prefix")), null));
+                }
             } else if (model.getType() == Model.Type.JAVA) {
-                addNormalizedFile(files, new File(targetFolder, model.getReadableName() + ".java"));
+                addNormalizedCopy(copies, new GeneratedModelCopy(new File(targetFolder, model.getReadableName() + ".java"),
+                        taskType, model.getFile(), null, nullableString(task.get("template"))));
             } else {
-                addNormalizedFile(files, new File(targetFolder, model.getFile().getName()));
+                addNormalizedCopy(copies, new GeneratedModelCopy(new File(targetFolder, model.getFile().getName()),
+                        taskType, model.getFile(), null, null));
             }
         }
+    }
+
+    private static @Nullable String nullableString(@Nullable Object value) {
+        return value == null ? null : value.toString();
     }
 
     private static boolean copyModelTaskApplies(String taskType, Model.Type modelType) {
@@ -402,10 +417,16 @@ final class BridgeAssetLifecycle {
         };
     }
 
-    private static void addNormalizedFile(List<File> files, File file) {
-        File normalized = file.toPath().toAbsolutePath().normalize().toFile();
-        if (files.stream().noneMatch(existing -> existing.equals(normalized)))
-            files.add(normalized);
+    private static void addNormalizedCopy(List<GeneratedModelCopy> copies, GeneratedModelCopy copy) {
+        File normalized = copy.file().toPath().toAbsolutePath().normalize().toFile();
+        GeneratedModelCopy normalizedCopy = new GeneratedModelCopy(normalized, copy.taskType(), copy.sourceFile(),
+                copy.prefix(), copy.template());
+        if (copies.stream().noneMatch(existing -> existing.file().equals(normalized)))
+            copies.add(normalizedCopy);
+    }
+
+    private record GeneratedModelCopy(File file, String taskType, File sourceFile, @Nullable String prefix,
+            @Nullable String template) {
     }
 
     private static List<Reference> scanModelParentFiles(Workspace workspace, Model model) throws IOException {
