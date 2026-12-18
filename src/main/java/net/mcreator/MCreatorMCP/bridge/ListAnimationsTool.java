@@ -10,11 +10,14 @@ import java.util.function.Supplier;
 
 public class ListAnimationsTool extends MCreatorMcpTool<ListAnimationsTool.Args> {
 
+    private final Supplier<MCreator> currentMCreator;
+
     public static class Args {
     }
 
     public ListAnimationsTool(Supplier<MCreator> currentMCreator) {
         super(currentMCreator, Args.class);
+        this.currentMCreator = currentMCreator;
     }
 
     @Override public String getName() {
@@ -31,6 +34,16 @@ public class ListAnimationsTool extends MCreatorMcpTool<ListAnimationsTool.Args>
 
     @Override protected Boolean getDestructiveHint() {
         return false;
+    }
+
+    @Override protected CompletableFuture<ToolResult> call(Args input) {
+        // Read-only inventory must not trigger MCreatorMcpTool's one-time history checkpoint/project save.
+        MCreator mcreator = currentMCreator.get();
+        if (mcreator == null)
+            return completedError("No workspace open or marked to be used by MCP server by user.");
+        if (mcreator.getGradleConsole().isGradleSetupTaskRunning())
+            return completedError("Workspace Gradle setup is running. Try again later.");
+        return call(mcreator, input);
     }
 
     @Override protected CompletableFuture<ToolResult> call(MCreator mcreator, Args input) {
