@@ -30,7 +30,7 @@ public class DeleteModelTool extends MCreatorMcpTool<DeleteModelTool.Args> {
     }
 
     @Override public String getDescription() {
-        return "Deletes a workspace model through canonical model-resource resolution after validating the complete resource file set, including OBJ MTL and texture-mapping companions, writability, canonical element usages, serialized references, and generated/locked-source references. Referenced models are rejected unless force=true, and byte snapshots of the complete resource set are restored if deletion fails.";
+        return "Deletes a workspace model through canonical model-resource resolution after validating the complete resource file set, including OBJ MTL, texture-mapping companions, and exact generated JSON model copies, plus writability, canonical element usages, serialized references, and generated/locked-source references. Referenced models or user-modified generated JSON copies are rejected unless force=true, and byte snapshots of the complete resource set are restored if deletion fails.";
     }
 
     @Override protected Boolean getReadOnlyHint() {

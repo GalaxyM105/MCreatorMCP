@@ -30,7 +30,7 @@ public class DeleteTextureTool extends MCreatorMcpTool<DeleteTextureTool.Args> {
     }
 
     @Override public String getDescription() {
-        return "Deletes a workspace texture through canonical texture-resource resolution after validating the resource, texture type, companion animation/editor metadata, writability, canonical element usages, serialized references, model texture mappings, and generated/locked-source references. Referenced textures are rejected unless force=true. Companion .png.mcmeta and image-editor metadata are deleted with the texture, and byte snapshots are restored if deletion fails.";
+        return "Deletes a workspace texture through canonical texture-resource resolution after validating the resource, generator-supported texture type, companion animation/editor metadata, writability, canonical element usages, serialized references, model texture mappings, and generated/locked-source references. Referenced textures are rejected unless force=true. Companion .png.mcmeta and image-editor metadata are deleted with the texture, and byte snapshots are restored if deletion fails.";
     }
 
     @Override protected Boolean getReadOnlyHint() {
