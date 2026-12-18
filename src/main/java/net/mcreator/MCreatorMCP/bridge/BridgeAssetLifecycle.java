@@ -8,6 +8,7 @@ import net.mcreator.generator.template.TemplateGeneratorException;
 import net.mcreator.generator.usercode.UserCodeProcessor;
 import net.mcreator.java.CodeCleanup;
 import net.mcreator.java.JavaConventions;
+import net.mcreator.io.FileIO;
 import net.mcreator.minecraft.RegistryNameFixer;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.views.editor.image.metadata.MetadataManager;
@@ -478,7 +479,7 @@ final class BridgeAssetLifecycle {
         if (!"JAVA_viatemplate".equals(generatedCopy.taskType()) || generatedCopy.template() == null)
             return false;
         try {
-            String modelText = Files.readString(generatedCopy.sourceFile().toPath(), StandardCharsets.UTF_8);
+            String modelText = FileIO.readFileToString(generatedCopy.sourceFile());
             String generatedText = modelText;
             String template = GeneratorTokens.replaceTokens(workspace, generatedCopy.template());
             try {
