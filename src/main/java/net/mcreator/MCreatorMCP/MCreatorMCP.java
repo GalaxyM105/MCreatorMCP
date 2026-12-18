@@ -44,6 +44,7 @@ import net.mcreator.MCreatorMCP.bridge.DiagnoseBuildErrorsTool;
 import net.mcreator.MCreatorMCP.bridge.EditAccessTransformerTool;
 import net.mcreator.MCreatorMCP.bridge.EditServerPropertiesTool;
 import net.mcreator.MCreatorMCP.bridge.ExtensionInfoTool;
+import net.mcreator.MCreatorMCP.bridge.ListAnimationsTool;
 import net.mcreator.MCreatorMCP.bridge.ListBackupsTool;
 import net.mcreator.MCreatorMCP.bridge.ListProcedureTemplatesTool;
 import net.mcreator.MCreatorMCP.bridge.ListCreativeTabsTool;
@@ -182,6 +183,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new ConvertObjModelTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateMcfunctionTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new BindCustomModelTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new ListAnimationsTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ImportAnimationTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new BindAnimationTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateAIBehaviorTool(event.getMCreatorMcp().currentMCreator()));

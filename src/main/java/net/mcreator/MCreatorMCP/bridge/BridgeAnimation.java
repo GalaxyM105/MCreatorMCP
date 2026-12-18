@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -88,6 +89,42 @@ final class BridgeAnimation {
             }
             throw e;
         }
+    }
+
+    static Map<String, Object> listAnimations(Workspace workspace) {
+        if (workspace == null)
+            throw new IllegalStateException("No workspace is currently open");
+
+        List<Map<String, Object>> animations = new ArrayList<>();
+        for (net.mcreator.workspace.resources.Animation animation
+                : net.mcreator.workspace.resources.Animation.getAnimations(workspace)) {
+            File file = animation.getFile();
+            Map<String, Object> item = new LinkedHashMap<>();
+            List<String> subanimations = List.copyOf(animation.getSubanimations());
+            item.put("name", animation.getName());
+            item.put("fileName", file.getName());
+            item.put("path", file.getAbsolutePath());
+            item.put("workspaceRelativePath", workspaceRelativePath(workspace, file));
+            item.put("sizeBytes", file.length());
+            item.put("subanimations", subanimations);
+            item.put("subanimationCount", subanimations.size());
+            item.put("hasAnimationDefinitions", !subanimations.isEmpty());
+            animations.add(item);
+        }
+        animations.sort(Comparator.comparing(item -> String.valueOf(item.get("name"))));
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("animationCount", animations.size());
+        result.put("animations", animations);
+        return result;
+    }
+
+    private static String workspaceRelativePath(Workspace workspace, File file) {
+        Path workspaceRoot = workspace.getFolderManager().getWorkspaceFolder().toPath().toAbsolutePath().normalize();
+        Path filePath = file.toPath().toAbsolutePath().normalize();
+        if (!filePath.startsWith(workspaceRoot))
+            throw new IllegalStateException("Animation resource is outside the workspace folder: " + file.getAbsolutePath());
+        return workspaceRoot.relativize(filePath).toString().replace(File.separatorChar, '/');
     }
 
     static Map<String, Object> bindAnimation(MCreator mcreator, BindAnimationTool.Args input) throws Exception {
