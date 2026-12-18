@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 78 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle and generator switching, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, safe asset deletion, HUD/GUI creation, particle/sound asset creation, atomic texture-set creation, texture processing/model conversion/binding/animation helpers, worldgen/dimension helpers, AI/procedure helpers, projectile creation, recipe-chain orchestration, project/runtime configuration, and export packaging tools)
+- **Built-in MCP extension tools:** 81 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle and generator switching, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, safe asset deletion, HUD/GUI creation, particle/sound asset creation, atomic texture-set creation, texture processing/model conversion/binding/animation helpers, worldgen/dimension helpers, AI/procedure helpers, projectile creation, recipe-chain orchestration, project/runtime configuration, and export packaging tools)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -1019,6 +1019,18 @@ Boss-combat verification: final probes created `ProbeBoss` with a purple notched
 **Result fields:** `exported`, `format`, `outputPath`, `sizeBytes`, `sha256`, `entryCount`, `sourceRoot`
 
 **Verification:** **Test:** export the NeoForge compatibility workspace to `/tmp/pr39-export-probe/nested/behavior.zip` — **Result:** the ZIP used `java-data-pack` format, preserved data-pack metadata (`min_format`/`max_format` 121.0), contained `pack.mcmeta` and `data/` entries, excluded `assets/` and `META-INF/`, created missing output parent directories, and matched the returned SHA-256 (`/tmp/pr39-reviewfix7-probe.log`)
+
+### `mcpext_export_bedrock_addon`
+
+**Description:** Export a Bedrock addon workspace as a validated `.mcaddon` containing nested canonical resource-pack and behavior-pack `.mcpack` archives. The tool requires the active Bedrock addon generator, distinct canonical pack roots, valid format-2 manifests, required UUID/version/module metadata, script-module shape when present, and a behavior-pack dependency matching the canonical resource-pack UUID/version before writing. It writes nested packs through staging files and replaces the output atomically, cleaning temporary staging data on failure.
+
+**Parameters:**
+- `outputPath` (`string`, required) — output `.mcaddon` path outside the workspace folder
+- `overwrite` (`boolean`, optional) — replace existing output; default false
+
+**Result fields:** `exported`, `format`, `outputPath`, `sizeBytes`, `sha256`, `entryCount`, `packCount`, `sourceFileCount`, `resourcePackName`, `behaviorPackName`, `resourcePackEntry`, `behaviorPackEntry`, `resourcePackEntryCount`, `behaviorPackEntryCount`, `resourcePackUuid`, `behaviorPackUuid`
+
+**Verification:** **Test:** export a canonical Bedrock addon workspace containing a generated function, inspect both nested archives and manifests, exercise overwrite behavior and malformed/missing/unlinked manifest negatives, and probe non-addon generators — **Result:** 23/23 core probes and 12/12 cross-generator probes passed; the `.mcaddon` contained exactly two `.mcpack` entries with root-level manifests, the behavior archive contained `functions/bedrock_addon_probe.mcfunction`, resource linkage matched UUID/version, a temporary script module/dependency probe exported `scripts/bedrock_addon_probe.js`, all invalid outputs including symbolic-link pack sources failed before writing, source files remained byte-identical, staging was cleaned, and NeoForge/datapack generators were rejected before creating output parents (`/home/ubuntu/devin-evidence/bedrock-addon-export/bedrock-addon-probes.json`, `/home/ubuntu/devin-evidence/bedrock-addon-export/cross-generator-probes.json`)
 
 ### `mcpext_export_modrinth`
 
