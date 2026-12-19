@@ -212,17 +212,14 @@ final class BridgeProjectileWand {
         BridgeElementCreation.rejectExistingGeneratedOutputs(workspace, previewFiles, "projectile wand item");
         boolean itemJavaOutput = false;
         boolean itemModelOutput = false;
-        boolean itemDefinitionOutput = false;
         for (GeneratorFile file : previewFiles) {
             String name = file.getFile().getName();
             if ((wandElementName + "Item.java").equals(name))
                 itemJavaOutput = true;
             if ((modElement.getRegistryName() + ".json").equals(name) && file.getFile().getPath().contains("models"))
                 itemModelOutput = true;
-            if ((modElement.getRegistryName() + ".json").equals(name) && file.getFile().getPath().contains("items"))
-                itemDefinitionOutput = true;
         }
-        if (!itemJavaOutput || !itemModelOutput || !itemDefinitionOutput)
+        if (!itemJavaOutput || !itemModelOutput)
             throw new IllegalArgumentException("The active generator does not emit the expected projectile wand item Java/model outputs");
 
         Map<String, Object> extra = new LinkedHashMap<>();
