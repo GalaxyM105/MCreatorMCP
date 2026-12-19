@@ -19,6 +19,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateBackupTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBedrockBehaviorJsonTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBiomeTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBlockFeatureTool;
+import net.mcreator.MCreatorMCP.bridge.CreateBossArenaTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBossEncounterTool;
 import net.mcreator.MCreatorMCP.bridge.CreateDimensionTool;
 import net.mcreator.MCreatorMCP.bridge.CreateCustomFishingMechanicTool;
@@ -201,6 +202,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateRecipeChainTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateCustomFishingMechanicTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBossEncounterTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateBossArenaTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new AddGradleDependencyTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new EditAccessTransformerTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new EditServerPropertiesTool(event.getMCreatorMcp().currentMCreator()));

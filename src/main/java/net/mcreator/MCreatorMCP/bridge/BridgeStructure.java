@@ -49,6 +49,11 @@ final class BridgeStructure {
     }
 
     static Map<String, Object> createStructure(MCreator mcreator, CreateStructureTool.Args input) throws Exception {
+        return createStructure(mcreator, input, null);
+    }
+
+    static Map<String, Object> createStructure(MCreator mcreator, CreateStructureTool.Args input,
+            @Nullable List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         Workspace workspace = mcreator.getWorkspace();
         if (!mcreator.getGeneratorStats().isModElementTypeCovered(ModElementType.STRUCTURE))
             throw new IllegalArgumentException("The active generator does not support structure elements");
@@ -121,7 +126,8 @@ final class BridgeStructure {
             extra.put("separation", structure.separation);
             extra.put("jigsawPoolCount", structure.jigsawPools.size());
             extra.put("generatedOutputs", workspaceRelativePaths(workspace, previewFiles));
-            Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, structure, extra);
+            Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, structure, extra,
+                    createdElements);
             stored = true;
             verifyGeneratedOutputs(previewFiles);
             return result;

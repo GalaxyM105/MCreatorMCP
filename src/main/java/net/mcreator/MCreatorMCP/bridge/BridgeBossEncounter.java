@@ -29,6 +29,11 @@ final class BridgeBossEncounter {
     }
 
     static Map<String, Object> createBossEncounter(MCreator mcreator, CreateBossEncounterTool.Args input) throws Exception {
+        return createBossEncounter(mcreator, input, new ArrayList<>());
+    }
+
+    static Map<String, Object> createBossEncounter(MCreator mcreator, CreateBossEncounterTool.Args input,
+            List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         if (input == null)
             throw new IllegalArgumentException("Input must not be null");
         Workspace workspace = mcreator.getWorkspace();
@@ -69,7 +74,6 @@ final class BridgeBossEncounter {
         if (auraCommand != null)
             BridgeProcedureAutomation.buildTemplateXml(workspace, "execute_command", Map.of("command", auraCommand));
 
-        List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
         Map<String, Object> projectileResult = null;
         Map<String, Object> bossResult = null;
         Map<String, Map<String, Object>> procedureResults = new LinkedHashMap<>();
@@ -195,7 +199,7 @@ final class BridgeBossEncounter {
         BridgeAIBehavior.validateDouble("rangedAttackRadius", input.rangedAttackRadius == null ? 16.0 : input.rangedAttackRadius);
     }
 
-    private static String prepareUniqueElement(MCreator mcreator, String inputName, ModElementType<?> type, String field) {
+    static String prepareUniqueElement(MCreator mcreator, String inputName, ModElementType<?> type, String field) {
         if (inputName == null || inputName.isBlank())
             throw new IllegalArgumentException(field + " must not be empty");
         String elementName = BridgeElementCreation.prepareNewElement(mcreator, inputName.trim(), type);
@@ -204,7 +208,7 @@ final class BridgeBossEncounter {
         return elementName;
     }
 
-    private static void validateDistinctNames(String... names) {
+    static void validateDistinctNames(String... names) {
         Set<String> unique = new HashSet<>();
         for (String name : names) {
             if (name != null && !unique.add(name.toLowerCase(Locale.ROOT)))
@@ -234,7 +238,7 @@ final class BridgeBossEncounter {
         return trimmed;
     }
 
-    private static int rollbackCreatedElements(MCreator mcreator, List<BridgeElementCreation.CreatedElement> createdElements, Exception cause) {
+    static int rollbackCreatedElements(MCreator mcreator, List<BridgeElementCreation.CreatedElement> createdElements, Exception cause) {
         List<ModElement> rollbackElements = new ArrayList<>();
         for (int i = createdElements.size() - 1; i >= 0; i--) {
             ModElement element = createdElements.get(i).modElement();
