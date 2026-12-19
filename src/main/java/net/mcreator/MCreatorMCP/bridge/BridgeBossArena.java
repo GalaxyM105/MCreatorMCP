@@ -236,7 +236,8 @@ final class BridgeBossArena {
         }
 
         String mapped = mapper.getMapping(blockKey, 1);
-        if (mapped == null || mapped.isBlank() || mapped.startsWith("#"))
+        if (mapped == null || mapped.isBlank() || mapped.startsWith("#") || "air".equalsIgnoreCase(mapped)
+                || "minecraft:air".equalsIgnoreCase(mapped))
             throw new IllegalArgumentException(field + " has no generated block mapping in the active generator: " + blockKey);
         return mapped.contains(":") ? mapped.toLowerCase(Locale.ROOT) : "minecraft:" + mapped.toLowerCase(Locale.ROOT);
     }
