@@ -151,9 +151,6 @@ final class BridgeBossArena {
                 structureArgs.size = 1;
                 structureResult = BridgeStructure.createStructure(mcreator, structureArgs, createdElements);
             } catch (Exception e) {
-                if (e instanceof IllegalStateException && e.getMessage() != null
-                        && e.getMessage().startsWith("Boss encounter creation failed; rolled back "))
-                    throw e;
                 int rolledBack = BridgeBossEncounter.rollbackCreatedElements(mcreator, createdElements, e);
                 throw new IllegalStateException("Boss arena creation failed; rolled back " + rolledBack
                         + " created element(s): " + e.getMessage(), e);
