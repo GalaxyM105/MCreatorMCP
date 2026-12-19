@@ -69,12 +69,8 @@ final class BridgeElementCreation {
                 createdElements.add(createdElementSnapshot);
             return response;
         } catch (Exception e) {
-            BridgeElementLifecycle.removeNewElementAndRestoreBase(mcreator, modElement, e);
-            try {
-                restoreCreatedElementLocalizations(workspace, List.of(createdElementSnapshot));
-            } catch (Exception restoreFailure) {
-                e.addSuppressed(restoreFailure);
-            }
+            BridgeElementLifecycle.removeNewElementAndRestoreBase(mcreator, modElement, e,
+                    () -> restoreCreatedElementLocalizations(workspace, List.of(createdElementSnapshot)));
             throw e;
         }
     }
@@ -84,11 +80,15 @@ final class BridgeElementCreation {
     }
 
     static boolean containsElementIdentity(List<CreatedElement> elements, ModElement element) {
+        return findCreatedElement(elements, element) != null;
+    }
+
+    static @Nullable CreatedElement findCreatedElement(List<CreatedElement> elements, ModElement element) {
         for (CreatedElement candidate : elements) {
             if (candidate.modElement() == element)
-                return true;
+                return candidate;
         }
-        return false;
+        return null;
     }
 
     private static CreatedElement snapshotCreatedElement(MCreator mcreator, Workspace workspace, ModElement modElement,

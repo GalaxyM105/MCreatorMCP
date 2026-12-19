@@ -123,11 +123,16 @@ final class BridgeProjectile {
         if (!procedureWarnings.isEmpty())
             extra.put("procedureWarnings", procedureWarnings);
         extra.put("generatedOutputs", workspaceRelativePaths(workspace, previewFiles));
-        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, projectile, extra, createdElements);
+        List<BridgeElementCreation.CreatedElement> standaloneCreation = new ArrayList<>();
+        List<BridgeElementCreation.CreatedElement> creationTracking = createdElements != null ? createdElements : standaloneCreation;
+        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, projectile, extra, creationTracking);
+        BridgeElementCreation.CreatedElement createdElement = BridgeElementCreation.findCreatedElement(creationTracking, modElement);
         try {
             verifyGeneratedOutputs(previewFiles);
         } catch (Exception e) {
-            BridgeElementLifecycle.removeNewElementAndRestoreBase(mcreator, modElement, e);
+            BridgeElementLifecycle.removeNewElementAndRestoreBase(mcreator, modElement, e,
+                    () -> BridgeElementCreation.restoreCreatedElementLocalizations(workspace,
+                            createdElement == null ? List.of() : List.of(createdElement)));
             throw e;
         }
         return result;

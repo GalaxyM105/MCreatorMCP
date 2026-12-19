@@ -130,11 +130,6 @@ final class BridgeBossEncounter {
             }
         } catch (Exception e) {
             int rolledBack = rollbackCreatedElements(mcreator, createdElements, e);
-            try {
-                BridgeElementCreation.restoreCreatedElementLocalizations(workspace, createdElements);
-            } catch (Exception rollbackFailure) {
-                e.addSuppressed(rollbackFailure);
-            }
             throw new IllegalStateException("Boss encounter creation failed; rolled back " + rolledBack
                     + " created element(s): " + e.getMessage(), e);
         }
@@ -263,6 +258,11 @@ final class BridgeBossEncounter {
             } catch (Exception rollbackFailure) {
                 cause.addSuppressed(rollbackFailure);
             }
+        }
+        try {
+            BridgeElementCreation.restoreCreatedElementLocalizations(mcreator.getWorkspace(), createdElements);
+        } catch (Exception rollbackFailure) {
+            cause.addSuppressed(rollbackFailure);
         }
         try {
             mcreator.getGenerator().generateBase(true);
