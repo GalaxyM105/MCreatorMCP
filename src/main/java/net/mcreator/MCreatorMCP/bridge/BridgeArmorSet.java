@@ -103,7 +103,7 @@ final class BridgeArmorSet {
         try {
             texturesWritten = true;
             ArmorImageMakerView.generateArmorImages(workspace, preflight.textureBase(), preflight.textureTemplate(),
-                    preflight.color(), preflight.lockSaturationBrightness());
+                    preflight.color(), !preflight.lockSaturationBrightness());
             armorPreview = previewGeneratedOutputs(mcreator, armor, "armor set");
 
             Map<String, Object> armorExtra = new LinkedHashMap<>();
