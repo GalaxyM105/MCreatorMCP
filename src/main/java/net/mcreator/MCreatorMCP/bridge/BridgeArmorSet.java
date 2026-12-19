@@ -203,6 +203,7 @@ final class BridgeArmorSet {
         if (material.isEmpty() || material.startsWith("TAG:"))
             throw new IllegalArgumentException("material must be a concrete item or item-form block, not air or a tag");
         validateConcreteArmorMaterial(workspace, material);
+        validateVanillaRecipeCollision(workspace, material, pieces, input.includeRecipes == null || input.includeRecipes);
         TabEntry creativeTab = creativeTab(workspace, input.creativeTab);
         String template = textureTemplate(input.textureTemplate);
         Color color = parseColor(input.color == null || input.color.isBlank() ? DEFAULT_COLOR : input.color.trim());
@@ -234,6 +235,26 @@ final class BridgeArmorSet {
         if (mappedId == null || mappedId.isBlank() || mappedId.startsWith("#") || "minecraft:air".equalsIgnoreCase(mappedId))
             throw new IllegalArgumentException("material must resolve to one concrete item or item-form block, not a grouped/tag-mapped datalist entry: "
                     + material);
+    }
+
+    private static void validateVanillaRecipeCollision(Workspace workspace, String material, PieceSelection pieces,
+            boolean includeRecipes) {
+        if (!includeRecipes || material.startsWith("CUSTOM:"))
+            return;
+        String mappedId = new NameMapper(workspace, "blocksitems").getMapping(material, 1);
+        if (mappedId == null)
+            return;
+        String normalizedId = mappedId.toLowerCase(Locale.ROOT);
+        String itemPath = normalizedId.substring(normalizedId.indexOf(':') + 1);
+        boolean fullSetConflict = switch (itemPath) {
+            case "leather", "iron_ingot", "gold_ingot", "diamond", "copper_ingot" ->
+                    pieces.helmet() || pieces.body() || pieces.leggings() || pieces.boots();
+            default -> false;
+        };
+        boolean helmetOnlyConflict = "turtle_scute".equals(itemPath) && pieces.helmet();
+        if (fullSetConflict || helmetOnlyConflict)
+            throw new IllegalArgumentException("material uses the same standard crafting pattern as vanilla armor and would shadow the existing recipe output: "
+                    + normalizedId + "; choose a custom/unique material or set includeRecipes to false");
     }
 
     private record Preflight(String displayName, String material, TabEntry creativeTab, String textureTemplate,
