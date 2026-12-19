@@ -238,12 +238,16 @@ final class BridgeBossEncounter {
         List<ModElement> rollbackElements = new ArrayList<>();
         for (int i = createdElements.size() - 1; i >= 0; i--) {
             ModElement element = createdElements.get(i);
-            if (!rollbackElements.contains(element))
+            if (!BridgeElementCreation.containsElementIdentity(rollbackElements, element))
                 rollbackElements.add(element);
         }
+        int removedCount = 0;
         for (ModElement element : rollbackElements) {
             try {
+                if (mcreator.getWorkspace().getModElementByName(element.getName()) != element)
+                    continue;
                 mcreator.getWorkspace().removeModElement(element);
+                removedCount++;
             } catch (Exception rollbackFailure) {
                 cause.addSuppressed(rollbackFailure);
             }
@@ -258,6 +262,6 @@ final class BridgeBossEncounter {
         } catch (Exception rollbackFailure) {
             cause.addSuppressed(rollbackFailure);
         }
-        return rollbackElements.size();
+        return removedCount;
     }
 }

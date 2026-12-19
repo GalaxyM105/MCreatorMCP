@@ -61,13 +61,22 @@ final class BridgeElementCreation {
             response.put("validationResults", BridgeElementLifecycle.validationSummary(result.validationResults()));
             if (!jsonValidationNotes.isEmpty())
                 response.put("jsonValidationNotes", jsonValidationNotes);
-            if (createdElements != null && !createdElements.contains(modElement))
+            if (createdElements != null && !containsElementIdentity(createdElements, modElement))
                 createdElements.add(modElement);
             return response;
         } catch (Exception e) {
             BridgeElementLifecycle.removeNewElementAndRestoreBase(mcreator, modElement, e);
             throw e;
         }
+    }
+
+
+    static boolean containsElementIdentity(List<ModElement> elements, ModElement element) {
+        for (ModElement candidate : elements) {
+            if (candidate == element)
+                return true;
+        }
+        return false;
     }
 
     static List<GeneratorFile> dryRunGeneratedOutputs(MCreator mcreator, GeneratableElement element,

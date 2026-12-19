@@ -157,7 +157,7 @@ final class BridgeProcedureAutomation {
                     xml == null || xml.isBlank() ? defaultProcedureXml() : xml, procedureHolder);
             procedureName = String.valueOf(createResult.get("elementName"));
             procedureElement = procedureHolder.get(0);
-            if (createdElements != null && !createdElements.contains(procedureElement))
+            if (createdElements != null && !BridgeElementCreation.containsElementIdentity(createdElements, procedureElement))
                 createdElements.add(procedureElement);
             created = true;
             analysis = analyzeExistingProcedure(workspace, procedureElement);
