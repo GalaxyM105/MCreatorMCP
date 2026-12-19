@@ -75,6 +75,25 @@ class BossArenaToolsTest {
         }
     }
 
+    @Test
+    void arenaNbtUsesLegacyBlockStateKeyForMinecraft1211() throws Exception {
+        Path output = Files.createTempFile("boss-arena-legacy-test", ".nbt");
+        try {
+            BridgeBossArena.writeArenaNbt(output, 9, "minecraft:blackstone", "minecraft:obsidian",
+                    "minecraft:crying_obsidian", "minecraft:glowstone", null, 3955);
+
+            try (NBTInputStream input = new NBTInputStream(new FileInputStream(output.toFile()))) {
+                Map<?, ?> root = ((CompoundTag) input.readTag()).getValue();
+                List<?> palette = ((ListTag) root.get("palette")).getValue();
+                Map<?, ?> firstPaletteEntry = ((CompoundTag) palette.get(0)).getValue();
+                assertEquals("minecraft:blackstone", ((org.jnbt.StringTag) firstPaletteEntry.get("Name")).getValue());
+                assertTrue(!firstPaletteEntry.containsKey("id"));
+            }
+        } finally {
+            Files.deleteIfExists(output);
+        }
+    }
+
     private static List<Integer> intValues(ListTag tag) {
         return tag.getValue().stream().map(value -> (Integer) value.getValue()).toList();
     }

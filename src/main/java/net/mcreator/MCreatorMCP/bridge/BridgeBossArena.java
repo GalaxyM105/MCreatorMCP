@@ -275,7 +275,7 @@ final class BridgeBossArena {
             writeIntListField(output, "size", size, ARENA_HEIGHT, size);
             writeEntitiesField(output, center, bossEntityId);
             writeBlocksField(output, blocks);
-            writePaletteField(output, palette);
+            writePaletteField(output, palette, dataVersion == STRUCTURE_DATA_VERSION_1_21_1);
             writeIntField(output, "DataVersion", dataVersion);
             output.writeByte(0);
         }
@@ -319,12 +319,13 @@ final class BridgeBossArena {
         }
     }
 
-    private static void writePaletteField(DataOutputStream output, List<String> palette) throws IOException {
+    private static void writePaletteField(DataOutputStream output, List<String> palette, boolean legacyBlockStateKeys)
+            throws IOException {
         writeHeader(output, 9, "palette");
         output.writeByte(10);
         output.writeInt(palette.size());
         for (String blockId : palette) {
-            writeStringField(output, "id", blockId);
+            writeStringField(output, legacyBlockStateKeys ? "Name" : "id", blockId);
             output.writeByte(0);
         }
     }
