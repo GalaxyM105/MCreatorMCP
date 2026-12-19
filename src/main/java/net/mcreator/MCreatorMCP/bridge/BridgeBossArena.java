@@ -50,6 +50,9 @@ final class BridgeBossArena {
             throw new IllegalArgumentException("Boss arenas require a generator that supports projectile elements");
         if (workspace.getFolderManager().getStructuresDir() == null)
             throw new IllegalArgumentException("The active generator does not support workspace structure resources");
+        String structureExtension = workspace.getGeneratorConfiguration().getStructureExtension();
+        if (!"nbt".equalsIgnoreCase(structureExtension))
+            throw new IllegalArgumentException("Boss arenas require a generator whose structure resources use modern Java .nbt structure files");
 
         String arenaElementName = BridgeBossEncounter.prepareUniqueElement(mcreator, input.arenaName,
                 ModElementType.STRUCTURE, "arenaName");
@@ -82,7 +85,6 @@ final class BridgeBossArena {
         boolean includeBoss = input.includeBossInStructure == null || input.includeBossInStructure;
 
         String structureResourceName = RegistryNameFixer.fromCamelCase(arenaElementName);
-        String structureExtension = workspace.getGeneratorConfiguration().getStructureExtension();
         Path targetStructureFile = workspace.getFolderManager().getStructuresDir().toPath()
                 .resolve(structureResourceName + "." + structureExtension);
         if (Files.exists(targetStructureFile))
