@@ -32,7 +32,7 @@ public class CreateProjectileWandTool extends MCreatorMcpTool<CreateProjectileWa
         @Nullable public Boolean immuneToFire;
         @SchemaDescription("Item use animation datalist key. Defaults to bow")
         @Nullable public String useAnimation;
-        @SchemaDescription("Use duration in ticks. Defaults to 20 and must be positive")
+        @SchemaDescription("Use duration in ticks. Defaults to 20, or 72000 for charged shots; charged shots require at least 4 ticks")
         @Nullable public Integer useDuration;
         @SchemaDescription("Shoot once immediately when use starts. Defaults to true; cannot be combined with rangedItemChargesPower")
         @Nullable public Boolean shootConstantly;

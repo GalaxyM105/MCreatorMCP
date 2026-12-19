@@ -268,11 +268,13 @@ final class BridgeProjectileWand {
         if (damageCount > 0 && stackSize != 1)
             throw new IllegalArgumentException("stackSize must be 1 when damageCount enables wand durability");
         int enchantability = validateRange("enchantability", input.enchantability, 0, 0, 128000);
-        int useDuration = validateRange("useDuration", input.useDuration, 20, 1, 128000);
         boolean shootConstantly = input.shootConstantly == null || input.shootConstantly;
         boolean rangedItemChargesPower = input.rangedItemChargesPower != null && input.rangedItemChargesPower;
         if (shootConstantly && rangedItemChargesPower)
             throw new IllegalArgumentException("shootConstantly cannot be combined with rangedItemChargesPower because the generator has no charge value while shooting constantly");
+        int useDuration = validateRange("useDuration", input.useDuration, rangedItemChargesPower ? 72000 : 20, 1, 128000);
+        if (rangedItemChargesPower && useDuration < 4)
+            throw new IllegalArgumentException("useDuration must be at least 4 ticks when rangedItemChargesPower is enabled so a released shot can reach the minimum projectile power before the use duration expires");
         boolean projectileDisableAmmoCheck = input.projectileDisableAmmoCheck == null || input.projectileDisableAmmoCheck;
         BridgeProjectile.requiredProjectileItem(workspace, input.projectileItem == null || input.projectileItem.isBlank()
                 ? DEFAULT_PROJECTILE_ITEM : input.projectileItem);
