@@ -8,6 +8,7 @@ import net.mcreator.element.parts.Sound;
 import net.mcreator.element.types.LivingEntity;
 import net.mcreator.element.types.interfaces.Numeric;
 import net.mcreator.element.util.AnnotationUtils;
+import net.mcreator.generator.GeneratorFile;
 import net.mcreator.generator.GeneratorFlavor;
 import net.mcreator.generator.GeneratorWrapper;
 import net.mcreator.ui.blockly.BlocklyEditorType;
@@ -96,6 +97,8 @@ final class BridgeAIBehavior {
         applySpec(workspace, entity, spec, true);
         validatePostState(workspace, entity);
 
+        List<GeneratorFile> previewFiles = BridgeElementCreation.dryRunGeneratedOutputs(mcreator, entity, "living entity");
+        BridgeElementCreation.rejectExistingGeneratedOutputs(workspace, previewFiles, "living entity");
         Map<String, Object> extra = describeBehavior(entity);
         return BridgeElementCreation.storeNewElement(mcreator, modElement, entity, extra);
     }

@@ -16,6 +16,7 @@ import net.mcreator.element.parts.procedure.RetvalProcedure;
 import net.mcreator.element.parts.procedure.StringListProcedure;
 import net.mcreator.element.parts.procedure.StringProcedure;
 import net.mcreator.element.util.AnnotationUtils;
+import net.mcreator.generator.GeneratorFile;
 import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.java.JavaConventions;
 import net.mcreator.minecraft.DataListEntry;
@@ -273,6 +274,8 @@ final class BridgeProcedureAutomation {
         extra.put("procedureDependencies", analysis.dependencies());
         if (!analysis.warnings().isEmpty())
             extra.put("procedureWarnings", analysis.warnings());
+        List<GeneratorFile> previewFiles = BridgeElementCreation.dryRunGeneratedOutputs(mcreator, procedure, "procedure");
+        BridgeElementCreation.rejectExistingGeneratedOutputs(workspace, previewFiles, "procedure");
         return BridgeElementCreation.storeNewElement(mcreator, modElement, procedure, extra);
     }
 

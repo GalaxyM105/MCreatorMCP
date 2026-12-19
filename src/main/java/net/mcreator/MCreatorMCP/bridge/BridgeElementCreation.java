@@ -2,11 +2,13 @@ package net.mcreator.MCreatorMCP.bridge;
 
 import net.mcreator.element.GeneratableElement;
 import net.mcreator.element.ModElementType;
+import net.mcreator.generator.GeneratorFile;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.mcp.tools.utils.ModElementNameValidation;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -58,4 +60,34 @@ final class BridgeElementCreation {
             throw e;
         }
     }
+    static List<GeneratorFile> dryRunGeneratedOutputs(MCreator mcreator, GeneratableElement element,
+            String elementDescription) {
+        try {
+            List<GeneratorFile> files = mcreator.getGenerator().generateElement(element, true, false);
+            return files == null ? List.of() : files;
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalArgumentException(elementDescription + " failed canonical generation preflight: "
+                    + e.getMessage(), e);
+        }
+    }
+
+    static void rejectExistingGeneratedOutputs(Workspace workspace, List<GeneratorFile> files, String elementDescription) {
+        for (GeneratorFile file : files) {
+            File target = file.getFile();
+            if (target.exists())
+                throw new IllegalArgumentException("Generated " + elementDescription
+                        + " output already exists and would be overwritten: " + displayWorkspacePath(workspace, target));
+        }
+    }
+
+    private static String displayWorkspacePath(Workspace workspace, File file) {
+        try {
+            return workspace.getFolderManager().getWorkspaceFolder().toPath().relativize(file.toPath()).toString();
+        } catch (Exception e) {
+            return file.getAbsolutePath();
+        }
+    }
+
 }
