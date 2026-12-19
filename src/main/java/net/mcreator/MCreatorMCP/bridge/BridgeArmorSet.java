@@ -202,6 +202,7 @@ final class BridgeArmorSet {
         String material = BridgeGuiCreation.normalizeItemBlockReference(workspace, input.material, "material");
         if (material.isEmpty() || material.startsWith("TAG:"))
             throw new IllegalArgumentException("material must be a concrete item or item-form block, not air or a tag");
+        validateConcreteArmorMaterial(workspace, material);
         TabEntry creativeTab = creativeTab(workspace, input.creativeTab);
         String template = textureTemplate(input.textureTemplate);
         Color color = parseColor(input.color == null || input.color.isBlank() ? DEFAULT_COLOR : input.color.trim());
@@ -224,6 +225,15 @@ final class BridgeArmorSet {
         return new Preflight(displayName, material, creativeTab, template, color, colorHex, lockSaturationBrightness,
                 textureBase, maxDamage, enchantability, toughness, knockbackResistance, helmet, body, leggings, boots,
                 rarity, equipSound, input.immuneToFire != null && input.immuneToFire);
+    }
+
+    private static void validateConcreteArmorMaterial(Workspace workspace, String material) {
+        if (material.startsWith("CUSTOM:"))
+            return;
+        String mappedId = new NameMapper(workspace, "blocksitems").getMapping(material, 1);
+        if (mappedId == null || mappedId.isBlank() || mappedId.startsWith("#") || "minecraft:air".equalsIgnoreCase(mappedId))
+            throw new IllegalArgumentException("material must resolve to one concrete item or item-form block, not a grouped/tag-mapped datalist entry: "
+                    + material);
     }
 
     private record Preflight(String displayName, String material, TabEntry creativeTab, String textureTemplate,
