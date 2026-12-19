@@ -162,7 +162,11 @@ final class BridgeBossEncounter {
         BridgeAIBehavior.requireEntityTexture(workspace, input.texture);
         if (input.model != null)
             BridgeAIBehavior.normalizeModel(workspace, input.model);
-        BridgeAIBehavior.normalizeLimited("aiBase", input.aiBase == null || input.aiBase.isBlank() ? "Zombie" : input.aiBase, true);
+        String aiBase = BridgeAIBehavior.normalizeLimited("aiBase",
+                input.aiBase == null || input.aiBase.isBlank() ? "Zombie" : input.aiBase, true);
+        if ("Bat".equals(aiBase))
+            throw new IllegalArgumentException("aiBase Bat cannot be used for a ranged boss encounter "
+                    + "because bats cannot acquire an attack target");
         BridgeAIBehavior.normalizeLimited("mobCreatureType",
                 input.mobCreatureType == null || input.mobCreatureType.isBlank() ? "UNDEAD" : input.mobCreatureType, false);
         BridgeAIBehavior.normalizeLimited("bossBarColor",

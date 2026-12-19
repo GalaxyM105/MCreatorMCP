@@ -30,7 +30,7 @@ public class CreateBossEncounterTool extends MCreatorMcpTool<CreateBossEncounter
         @Nullable public Double projectileDamage;
         @Nullable public Integer projectileKnockback;
 
-        @SchemaDescription("AI base for the boss; defaults to Zombie")
+        @SchemaDescription("AI base for the boss; defaults to Zombie. Bat is rejected because bats cannot acquire attack targets")
         @Nullable public String aiBase;
         @SchemaDescription("Creature type: UNDEFINED, UNDEAD, ARTHROPOD, ILLAGER, or WATER; defaults to UNDEAD")
         @Nullable public String mobCreatureType;
