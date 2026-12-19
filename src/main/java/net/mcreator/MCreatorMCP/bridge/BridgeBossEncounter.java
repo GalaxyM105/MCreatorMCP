@@ -243,6 +243,8 @@ final class BridgeBossEncounter {
     }
 
     static int rollbackCreatedElements(MCreator mcreator, List<BridgeElementCreation.CreatedElement> createdElements, Exception cause) {
+        if (createdElements.isEmpty())
+            return 0;
         List<ModElement> rollbackElements = new ArrayList<>();
         for (int i = createdElements.size() - 1; i >= 0; i--) {
             ModElement element = createdElements.get(i).modElement();
