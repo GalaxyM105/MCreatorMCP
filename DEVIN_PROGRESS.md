@@ -398,7 +398,7 @@ Design note: clone/rename batches now prevalidate target-name collisions, same-t
 
 
 ## Prioritized backlog
-1. Continue gameplay-visible feature work now that the actionable loose legacy-to-canonical migration backlog is exhausted; the custom fishing-mechanic helper is the first post-migration feature item and is active on `devin/1797627298-custom-fishing-mechanic`.
+1. Continue gameplay-visible feature work now that the actionable loose legacy-to-canonical migration backlog is exhausted; the custom fishing-mechanic helper was the first post-migration feature item, and boss-encounter orchestration is the active item in this PR.
 2. Resolve the blocked GitHub repository rename/default-branch settings change after repository admin permission is available.
 3. Add broader visible-mod showcases and expand matrix fixtures after the migration foundation is stable.
 
