@@ -133,6 +133,11 @@ final class BridgeProjectileWand {
                         projectileElementName, "onFlyingTick", flyingProcedureName,
                         projectileDisableDiscarding ? "projectile_flying_execute_command" : "execute_command",
                         Map.of("command", flyingCommand), false, createdElements));
+                projectileResult.put("onFlyingTick", flyingProcedureName);
+            }
+            if (impactCommand != null) {
+                projectileResult.put("onHitsBlock", impactBlockProcedureName);
+                projectileResult.put("onHitsEntity", impactEntityProcedureName);
             }
         } catch (Exception e) {
             int rolledBack = rollbackCreatedElements(mcreator, createdElements, e);
