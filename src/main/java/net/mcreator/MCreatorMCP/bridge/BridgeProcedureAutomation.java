@@ -708,7 +708,8 @@ final class BridgeProcedureAutomation {
         }
         case "projectile_flying_execute_command" -> {
             String command = commandValue(values, "command", "say Hello");
-            String guardedCommand = "execute unless entity @s[nbt={inGround:1b}] at @s run " + command;
+            String nestedCommand = command.startsWith("/") ? command.substring(1) : command;
+            String guardedCommand = "execute unless entity @s[nbt={inGround:1b}] at @s run " + nestedCommand;
             return wrapProcedure(block("entity_execute_command",
                     value("command", "text", field("TEXT", guardedCommand))
                             + value("entity", "immediate_source_entity_from_deps", "")));
