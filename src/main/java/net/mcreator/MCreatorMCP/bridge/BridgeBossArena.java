@@ -2,7 +2,6 @@ package net.mcreator.MCreatorMCP.bridge;
 
 import net.mcreator.element.ModElementType;
 import net.mcreator.generator.mapping.NameMapper;
-import net.mcreator.minecraft.DataListLoader;
 import net.mcreator.minecraft.ElementUtil;
 import net.mcreator.minecraft.MCItem;
 import net.mcreator.minecraft.RegistryNameFixer;
@@ -203,35 +202,40 @@ final class BridgeBossArena {
     private static String arenaBlockId(Workspace workspace, @Nullable String input, String defaultValue, String field) {
         String normalized = BridgeGuiCreation.normalizeItemBlockReference(workspace,
                 input == null || input.isBlank() ? defaultValue : input, field, true);
-        if (normalized.startsWith("Items.")) {
-            String blockKey = "Blocks." + normalized.substring("Items.".length());
-            if (DataListLoader.loadDataMap("blocksitems").containsKey(blockKey))
-                normalized = blockKey;
-        }
         if (normalized.isEmpty() || normalized.startsWith("TAG:"))
             throw new IllegalArgumentException(field + " must be a concrete block, not air or a tag");
-        boolean knownBlock = false;
+
+        NameMapper mapper = new NameMapper(workspace, "blocksitems");
+        String itemMappedId = normalized.startsWith("Items.") ? mapper.getMapping(normalized, 1) : null;
+        String blockKey = null;
         for (MCItem block : ElementUtil.loadBlocks(workspace)) {
             if (normalized.equals(block.getName())) {
-                knownBlock = true;
+                blockKey = block.getName();
                 break;
             }
+            if (itemMappedId != null) {
+                String blockMappedId = mapper.getMapping(block.getName(), 1);
+                if (itemMappedId.equalsIgnoreCase(blockMappedId)) {
+                    blockKey = block.getName();
+                    break;
+                }
+            }
         }
-        if (!knownBlock)
+        if (blockKey == null)
             throw new IllegalArgumentException(field + " must be a block with a placeable default state: "
                     + (input == null ? defaultValue : input));
 
-        if (normalized.startsWith("CUSTOM:")) {
-            String elementName = normalized.substring("CUSTOM:".length());
+        if (blockKey.startsWith("CUSTOM:")) {
+            String elementName = blockKey.substring("CUSTOM:".length());
             ModElement element = workspace.getModElementByName(elementName);
             if (element == null)
                 throw new IllegalArgumentException(field + " references missing custom block element: " + elementName);
             return workspace.getWorkspaceSettings().getModID() + ":" + element.getRegistryName();
         }
 
-        String mapped = new NameMapper(workspace, "blocksitems").getMapping(normalized, 1);
+        String mapped = mapper.getMapping(blockKey, 1);
         if (mapped == null || mapped.isBlank() || mapped.startsWith("#"))
-            throw new IllegalArgumentException(field + " has no generated block mapping in the active generator: " + normalized);
+            throw new IllegalArgumentException(field + " has no generated block mapping in the active generator: " + blockKey);
         return mapped.contains(":") ? mapped.toLowerCase(Locale.ROOT) : "minecraft:" + mapped.toLowerCase(Locale.ROOT);
     }
 
