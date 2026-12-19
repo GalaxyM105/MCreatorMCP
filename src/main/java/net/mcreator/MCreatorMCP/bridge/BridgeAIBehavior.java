@@ -8,6 +8,7 @@ import net.mcreator.element.parts.Sound;
 import net.mcreator.element.types.LivingEntity;
 import net.mcreator.element.types.interfaces.Numeric;
 import net.mcreator.element.util.AnnotationUtils;
+import net.mcreator.generator.GeneratorFile;
 import net.mcreator.generator.GeneratorFlavor;
 import net.mcreator.generator.GeneratorWrapper;
 import net.mcreator.ui.blockly.BlocklyEditorType;
@@ -80,6 +81,11 @@ final class BridgeAIBehavior {
     }
 
     static Map<String, Object> createAIBehavior(MCreator mcreator, String elementNameInput, Spec spec) throws Exception {
+        return createAIBehavior(mcreator, elementNameInput, spec, null);
+    }
+
+    static Map<String, Object> createAIBehavior(MCreator mcreator, String elementNameInput, Spec spec,
+            @Nullable List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         Workspace workspace = mcreator.getWorkspace();
         if (!mcreator.getGeneratorStats().isModElementTypeCovered(ModElementType.LIVINGENTITY))
             throw new IllegalArgumentException("The active generator does not support living entity elements");
@@ -96,8 +102,10 @@ final class BridgeAIBehavior {
         applySpec(workspace, entity, spec, true);
         validatePostState(workspace, entity);
 
+        List<GeneratorFile> previewFiles = BridgeElementCreation.dryRunGeneratedOutputs(mcreator, entity, "living entity");
+        BridgeElementCreation.rejectExistingGeneratedOutputs(workspace, previewFiles, "living entity");
         Map<String, Object> extra = describeBehavior(entity);
-        return BridgeElementCreation.storeNewElement(mcreator, modElement, entity, extra);
+        return BridgeElementCreation.storeNewElement(mcreator, modElement, entity, extra, createdElements);
     }
 
     static Map<String, Object> updateAIBehavior(MCreator mcreator, String elementName, Spec spec) throws Exception {
@@ -490,7 +498,7 @@ final class BridgeAIBehavior {
         }
     }
 
-    private static String requireEntityTexture(Workspace workspace, String textureInput) {
+    static String requireEntityTexture(Workspace workspace, String textureInput) {
         String texture = textureInput.trim();
         if (texture.contains(":") || texture.contains("/") || texture.contains("\\"))
             throw new IllegalArgumentException("texture must be an entity texture name, not a path or external reference: " + texture);
@@ -529,7 +537,7 @@ final class BridgeAIBehavior {
         entity.modelHeight = height;
     }
 
-    private static String normalizeModel(Workspace workspace, String modelInput) {
+    static String normalizeModel(Workspace workspace, String modelInput) {
         String model = modelInput.trim();
         if ("Default".equalsIgnoreCase(model))
             return "Biped";
@@ -543,7 +551,7 @@ final class BridgeAIBehavior {
                 + "; use a built-in model name or an imported compatible Java model");
     }
 
-    private static String normalizeLimited(String field, String value, boolean aiBase) {
+    static String normalizeLimited(String field, String value, boolean aiBase) {
         String input = value.trim();
         if (aiBase && "none".equalsIgnoreCase(input))
             return "(none)";
@@ -572,7 +580,7 @@ final class BridgeAIBehavior {
         return element.getName();
     }
 
-    private static int validateInteger(String field, int value) {
+    static int validateInteger(String field, int value) {
         Numeric numeric = AnnotationUtils.getAnnotation(LivingEntity.class, field, Numeric.class);
         if (value < numeric.min() || value > numeric.max())
             throw new IllegalArgumentException(field + " must be between " + (int) numeric.min() + " and "
@@ -580,7 +588,7 @@ final class BridgeAIBehavior {
         return value;
     }
 
-    private static double validateDouble(String field, double value) {
+    static double validateDouble(String field, double value) {
         Numeric numeric = AnnotationUtils.getAnnotation(LivingEntity.class, field, Numeric.class);
         if (!Double.isFinite(value) || value < numeric.min() || value > numeric.max())
             throw new IllegalArgumentException(field + " must be a finite number between " + numeric.min() + " and "

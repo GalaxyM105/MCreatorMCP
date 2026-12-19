@@ -1424,7 +1424,19 @@ final class BridgeElementLifecycle {
     }
 
     static void removeNewElementAndRestoreBase(MCreator mcreator, ModElement modElement, Exception cause) {
+        removeNewElementAndRestoreBase(mcreator, modElement, cause, null);
+    }
+
+    static void removeNewElementAndRestoreBase(MCreator mcreator, ModElement modElement, Exception cause,
+            @Nullable Runnable afterRemovalBeforeBase) {
         mcreator.getWorkspace().removeModElement(modElement);
+        if (afterRemovalBeforeBase != null) {
+            try {
+                afterRemovalBeforeBase.run();
+            } catch (Exception rollbackFailure) {
+                cause.addSuppressed(rollbackFailure);
+            }
+        }
         try {
             mcreator.getGenerator().generateBase(true);
         } catch (Exception rollbackFailure) {

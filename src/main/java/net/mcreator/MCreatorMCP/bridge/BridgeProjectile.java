@@ -56,6 +56,11 @@ final class BridgeProjectile {
     }
 
     static Map<String, Object> createProjectile(MCreator mcreator, CreateProjectileTool.Args input) throws Exception {
+        return createProjectile(mcreator, input, null);
+    }
+
+    static Map<String, Object> createProjectile(MCreator mcreator, CreateProjectileTool.Args input,
+            @Nullable List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         if (input == null)
             throw new IllegalArgumentException("Input must not be null");
         Workspace workspace = mcreator.getWorkspace();
@@ -118,11 +123,16 @@ final class BridgeProjectile {
         if (!procedureWarnings.isEmpty())
             extra.put("procedureWarnings", procedureWarnings);
         extra.put("generatedOutputs", workspaceRelativePaths(workspace, previewFiles));
-        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, projectile, extra);
+        List<BridgeElementCreation.CreatedElement> standaloneCreation = new ArrayList<>();
+        List<BridgeElementCreation.CreatedElement> creationTracking = createdElements != null ? createdElements : standaloneCreation;
+        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, projectile, extra, creationTracking);
+        BridgeElementCreation.CreatedElement createdElement = BridgeElementCreation.findCreatedElement(creationTracking, modElement);
         try {
             verifyGeneratedOutputs(previewFiles);
         } catch (Exception e) {
-            BridgeElementLifecycle.removeNewElementAndRestoreBase(mcreator, modElement, e);
+            BridgeElementLifecycle.removeNewElementAndRestoreBase(mcreator, modElement, e,
+                    () -> BridgeElementCreation.restoreCreatedElementLocalizations(workspace,
+                            createdElement == null ? List.of() : List.of(createdElement)));
             throw e;
         }
         return result;
@@ -272,7 +282,7 @@ final class BridgeProjectile {
         return path.replace(File.separatorChar, '/');
     }
 
-    private static MItemBlock requiredProjectileItem(Workspace workspace, @Nullable String input) {
+    static MItemBlock requiredProjectileItem(Workspace workspace, @Nullable String input) {
         if (input == null || input.isBlank())
             throw new IllegalArgumentException("projectileItem must reference a concrete item or item-form block");
         String normalized = BridgeGuiCreation.normalizeItemBlockReference(workspace, input, "projectileItem");
@@ -451,7 +461,7 @@ final class BridgeProjectile {
                 && !entity.rangedAttackItem.isEmpty();
     }
 
-    private static double validateDouble(String field, @Nullable Double value, double defaultValue) {
+    static double validateDouble(String field, @Nullable Double value, double defaultValue) {
         Numeric numeric = AnnotationUtils.getAnnotation(Projectile.class, field, Numeric.class);
         double result = value == null ? defaultValue : value;
         if (!Double.isFinite(result) || result < numeric.min() || result > numeric.max())
@@ -460,7 +470,7 @@ final class BridgeProjectile {
         return result;
     }
 
-    private static int validateInteger(String field, @Nullable Integer value, int defaultValue) {
+    static int validateInteger(String field, @Nullable Integer value, int defaultValue) {
         Numeric numeric = AnnotationUtils.getAnnotation(Projectile.class, field, Numeric.class);
         int result = value == null ? defaultValue : value;
         if (result < numeric.min() || result > numeric.max())
