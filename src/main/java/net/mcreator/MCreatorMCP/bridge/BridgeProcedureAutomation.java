@@ -117,7 +117,7 @@ final class BridgeProcedureAutomation {
 
     private static Map<String, Object> updateEventProcedure(MCreator mcreator, String elementName, String eventType,
             @Nullable String procedureNameInput, @Nullable String xml, boolean createIfMissing, boolean clear,
-            @Nullable List<ModElement> createdElements) throws Exception {
+            @Nullable List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         if (clear && (procedureNameInput != null && !procedureNameInput.isBlank() || xml != null && !xml.isBlank()))
             throw new IllegalArgumentException("clear=true cannot be combined with procedureName or xml");
         if (!clear && (procedureNameInput == null || procedureNameInput.isBlank()))
@@ -152,13 +152,13 @@ final class BridgeProcedureAutomation {
                 throw new IllegalArgumentException("Procedure element does not exist: " + requestedName
                         + "; pass createIfMissing=true or use mcpext_create_procedure_and_attach");
             String newName = ModElementNameValidation.normalizeAndValidateName(workspace, requestedName);
-            List<ModElement> procedureHolder = new ArrayList<>();
+            List<BridgeElementCreation.CreatedElement> procedureHolder = new ArrayList<>();
             Map<String, Object> createResult = createProcedureElement(mcreator, newName,
                     xml == null || xml.isBlank() ? defaultProcedureXml() : xml, procedureHolder);
             procedureName = String.valueOf(createResult.get("elementName"));
-            procedureElement = procedureHolder.get(0);
+            procedureElement = procedureHolder.get(0).modElement();
             if (createdElements != null && !BridgeElementCreation.containsElementIdentity(createdElements, procedureElement))
-                createdElements.add(procedureElement);
+                createdElements.add(procedureHolder.get(0));
             created = true;
             analysis = analyzeExistingProcedure(workspace, procedureElement);
         } else {
@@ -239,7 +239,7 @@ final class BridgeProcedureAutomation {
 
     static Map<String, Object> applyProcedureTemplate(MCreator mcreator, String elementName, String eventType,
             @Nullable String procedureName, String templateName, @Nullable Map<String, String> values,
-            boolean overwriteExisting, @Nullable List<ModElement> createdElements) throws Exception {
+            boolean overwriteExisting, @Nullable List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         Workspace workspace = mcreator.getWorkspace();
         if (procedureName == null || procedureName.isBlank()) {
             Field field = requireProcedureField(requireElement(workspace, elementName, "elementName")
@@ -279,7 +279,7 @@ final class BridgeProcedureAutomation {
     }
 
     private static Map<String, Object> createProcedureElement(MCreator mcreator, String elementNameInput, String xml,
-            @Nullable List<ModElement> createdElements) throws Exception {
+            @Nullable List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         Workspace workspace = mcreator.getWorkspace();
         if (!mcreator.getGeneratorStats().isModElementTypeCovered(ModElementType.PROCEDURE))
             throw new IllegalArgumentException("The active generator does not support procedure elements");

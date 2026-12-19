@@ -85,7 +85,7 @@ final class BridgeAIBehavior {
     }
 
     static Map<String, Object> createAIBehavior(MCreator mcreator, String elementNameInput, Spec spec,
-            @Nullable List<ModElement> createdElements) throws Exception {
+            @Nullable List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         Workspace workspace = mcreator.getWorkspace();
         if (!mcreator.getGeneratorStats().isModElementTypeCovered(ModElementType.LIVINGENTITY))
             throw new IllegalArgumentException("The active generator does not support living entity elements");

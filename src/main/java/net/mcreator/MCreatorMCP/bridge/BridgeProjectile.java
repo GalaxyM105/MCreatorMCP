@@ -60,7 +60,7 @@ final class BridgeProjectile {
     }
 
     static Map<String, Object> createProjectile(MCreator mcreator, CreateProjectileTool.Args input,
-            @Nullable List<ModElement> createdElements) throws Exception {
+            @Nullable List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         if (input == null)
             throw new IllegalArgumentException("Input must not be null");
         Workspace workspace = mcreator.getWorkspace();

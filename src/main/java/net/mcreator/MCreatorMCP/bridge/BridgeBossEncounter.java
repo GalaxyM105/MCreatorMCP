@@ -69,8 +69,7 @@ final class BridgeBossEncounter {
         if (auraCommand != null)
             BridgeProcedureAutomation.buildTemplateXml(workspace, "execute_command", Map.of("command", auraCommand));
 
-        Map<String, LinkedHashMap<String, String>> localizationSnapshot = BridgeElementLifecycle.snapshotLocalizations(workspace);
-        List<ModElement> createdElements = new ArrayList<>();
+        List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
         Map<String, Object> projectileResult = null;
         Map<String, Object> bossResult = null;
         Map<String, Map<String, Object>> procedureResults = new LinkedHashMap<>();
@@ -132,7 +131,7 @@ final class BridgeBossEncounter {
         } catch (Exception e) {
             int rolledBack = rollbackCreatedElements(mcreator, createdElements, e);
             try {
-                BridgeElementLifecycle.restoreLocalizations(workspace, localizationSnapshot);
+                BridgeElementCreation.restoreCreatedElementLocalizations(workspace, createdElements);
             } catch (Exception rollbackFailure) {
                 e.addSuppressed(rollbackFailure);
             }
@@ -240,11 +239,18 @@ final class BridgeBossEncounter {
         return trimmed;
     }
 
-    private static int rollbackCreatedElements(MCreator mcreator, List<ModElement> createdElements, Exception cause) {
+    private static int rollbackCreatedElements(MCreator mcreator, List<BridgeElementCreation.CreatedElement> createdElements, Exception cause) {
         List<ModElement> rollbackElements = new ArrayList<>();
         for (int i = createdElements.size() - 1; i >= 0; i--) {
-            ModElement element = createdElements.get(i);
-            if (!BridgeElementCreation.containsElementIdentity(rollbackElements, element))
+            ModElement element = createdElements.get(i).modElement();
+            boolean alreadyTracked = false;
+            for (ModElement candidate : rollbackElements) {
+                if (candidate == element) {
+                    alreadyTracked = true;
+                    break;
+                }
+            }
+            if (!alreadyTracked)
                 rollbackElements.add(element);
         }
         int removedCount = 0;
