@@ -706,6 +706,14 @@ final class BridgeProcedureAutomation {
             return wrapProcedure(block("entity_execute_command",
                     value("command", "text", field("TEXT", command)) + value("entity", "entity_from_deps", "")));
         }
+        case "projectile_flying_execute_command" -> {
+            String command = commandValue(values, "command", "say Hello");
+            String nestedCommand = command.startsWith("/") ? command.substring(1) : command;
+            String guardedCommand = "execute unless entity @s[nbt={inGround:1b}] at @s run " + nestedCommand;
+            return wrapProcedure(block("entity_execute_command",
+                    value("command", "text", field("TEXT", guardedCommand))
+                            + value("entity", "immediate_source_entity_from_deps", "")));
+        }
         case "kill_entity" -> {
             return wrapProcedure(block("entity_execute_command",
                     value("command", "text", field("TEXT", "kill")) + value("entity", "entity_from_deps", "")));
@@ -783,6 +791,9 @@ final class BridgeProcedureAutomation {
         specs.put("execute_command", new TemplateSpec("execute_command", "Execute a server command at the event position.", List.of("world", "x", "y", "z"),
                 List.of("command"), Map.of("command", "say Hello"), List.of("execute_command")));
         specs.put("entity_execute_command", new TemplateSpec("entity_execute_command", "Execute a server command as the event entity.", List.of("entity"),
+                List.of("command"), Map.of("command", "say Hello"), List.of("entity_execute_command")));
+        specs.put("projectile_flying_execute_command", new TemplateSpec("projectile_flying_execute_command",
+                "Execute a server command as the projectile only while it is not embedded in a block.", List.of("immediatesourceentity"),
                 List.of("command"), Map.of("command", "say Hello"), List.of("entity_execute_command")));
         specs.put("kill_entity", new TemplateSpec("kill_entity", "Kill the event entity by executing kill as that entity.", List.of("entity"),
                 List.of(), Map.of(), List.of("entity_execute_command")));
