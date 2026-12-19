@@ -2,6 +2,7 @@ package net.mcreator.MCreatorMCP.bridge;
 
 import net.mcreator.element.ModElementType;
 import net.mcreator.generator.mapping.NameMapper;
+import net.mcreator.minecraft.DataListLoader;
 import net.mcreator.minecraft.ElementUtil;
 import net.mcreator.minecraft.MCItem;
 import net.mcreator.minecraft.RegistryNameFixer;
@@ -202,6 +203,11 @@ final class BridgeBossArena {
     private static String arenaBlockId(Workspace workspace, @Nullable String input, String defaultValue, String field) {
         String normalized = BridgeGuiCreation.normalizeItemBlockReference(workspace,
                 input == null || input.isBlank() ? defaultValue : input, field, true);
+        if (normalized.startsWith("Items.")) {
+            String blockKey = "Blocks." + normalized.substring("Items.".length());
+            if (DataListLoader.loadDataMap("blocksitems").containsKey(blockKey))
+                normalized = blockKey;
+        }
         if (normalized.isEmpty() || normalized.startsWith("TAG:"))
             throw new IllegalArgumentException(field + " must be a concrete block, not air or a tag");
         boolean knownBlock = false;
