@@ -69,6 +69,7 @@ final class BridgeBossEncounter {
         if (auraCommand != null)
             BridgeProcedureAutomation.buildTemplateXml(workspace, "execute_command", Map.of("command", auraCommand));
 
+        Map<String, LinkedHashMap<String, String>> localizationSnapshot = BridgeElementLifecycle.snapshotLocalizations(workspace);
         List<ModElement> createdElements = new ArrayList<>();
         Map<String, Object> projectileResult = null;
         Map<String, Object> bossResult = null;
@@ -130,6 +131,11 @@ final class BridgeBossEncounter {
             }
         } catch (Exception e) {
             int rolledBack = rollbackCreatedElements(mcreator, createdElements, e);
+            try {
+                BridgeElementLifecycle.restoreLocalizations(workspace, localizationSnapshot);
+            } catch (Exception rollbackFailure) {
+                e.addSuppressed(rollbackFailure);
+            }
             throw new IllegalStateException("Boss encounter creation failed; rolled back " + rolledBack
                     + " created element(s): " + e.getMessage(), e);
         }

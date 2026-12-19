@@ -1137,7 +1137,7 @@ final class BridgeElementLifecycle {
         });
     }
 
-    private static Map<String, LinkedHashMap<String, String>> snapshotLocalizations(Workspace workspace) {
+    static Map<String, LinkedHashMap<String, String>> snapshotLocalizations(Workspace workspace) {
         AtomicReference<Map<String, LinkedHashMap<String, String>>> snapshot = new AtomicReference<>();
         ThreadUtil.runOnSwingThreadAndWait(() -> {
             Map<String, LinkedHashMap<String, String>> copy = new LinkedHashMap<>();
@@ -1147,7 +1147,7 @@ final class BridgeElementLifecycle {
         return snapshot.get();
     }
 
-    private static void restoreLocalizations(Workspace workspace,
+    static void restoreLocalizations(Workspace workspace,
             Map<String, LinkedHashMap<String, String>> snapshot) {
         ThreadUtil.runOnSwingThreadAndWait(() -> {
             workspace.getLanguageMap().clear();
