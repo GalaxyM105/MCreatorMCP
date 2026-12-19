@@ -92,7 +92,7 @@ public class CreateBossArenaTool extends MCreatorMcpTool<CreateBossArenaTool.Arg
     }
 
     @Override public String getDescription() {
-        return "Creates an atomic boss arena through MCreator's canonical schema-driven pipelines: it generates a modern structure NBT arena, optionally embeds the boss entity in that structure, creates the ranged boss encounter, and registers world generation for the arena. It validates names, generator support, arena blocks, commands, references, generation settings, and collisions before mutation with atomic rollback of created elements if any step fails.";
+        return "Creates an atomic boss arena through MCreator's canonical schema-driven pipelines: it generates a modern structure NBT arena, optionally embeds the boss entity in that structure, creates the ranged boss encounter, and registers world generation for the arena. It validates names, generator support, arena blocks, commands, references, generation settings, and collisions, with atomic rollback of created elements if any step fails.";
     }
 
     @Override protected Boolean getReadOnlyHint() {
