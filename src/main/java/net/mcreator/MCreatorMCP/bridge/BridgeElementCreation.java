@@ -69,6 +69,7 @@ final class BridgeElementCreation {
             throw e;
         }
     }
+
     static List<GeneratorFile> dryRunGeneratedOutputs(MCreator mcreator, GeneratableElement element,
             String elementDescription) {
         try {

@@ -1092,7 +1092,7 @@ Boss-combat verification: final probes created `ProbeBoss` with a purple notched
 
 ### `mcpext_create_boss_encounter`
 
-**Description:** Create an atomic high-level boss encounter by orchestrating the canonical projectile, living-entity AI/boss-combat, and procedure-template pipelines. The helper validates generator projectile/living-entity/procedure support, distinct collision-free element names, entity texture/model references, projectile item references, boss/projectile numeric ranges, limited AI/boss-bar values, and single-line command inputs before mutation. It creates a custom projectile, a ranged boss living entity using that projectile with boss bar/combat defaults, and optional projectile-hit, initial-arrival, and per-tick aura command procedures. If any step fails after mutation begins, all created elements are removed and canonical base generation is restored.
+**Description:** Create an atomic high-level boss encounter by orchestrating the canonical projectile, living-entity AI/boss-combat, and procedure-template pipelines. The helper validates generator projectile/living-entity/procedure support, distinct collision-free element names, entity texture/model references, projectile item references, boss/projectile numeric ranges, limited AI/boss-bar values, non-targeting Bat AI bases, existing generated projectile/living-entity/procedure outputs, and single-line command inputs before mutation. It creates a custom projectile, a ranged boss living entity using that projectile with boss bar/combat defaults, and optional projectile-hit, initial-arrival, and per-tick aura command procedures. If any step fails after mutation begins, only the exact element instances created by that orchestration call are removed and canonical base generation is restored.
 
 **Parameters:**
 - `encounterName` (`string`, required) — CamelCase boss/encounter element name; derived projectile and procedure names use this prefix
@@ -1103,7 +1103,7 @@ Boss-combat verification: final probes created `ProbeBoss` with a purple notched
 - `projectileShowParticles`, `projectileIgniteFire`, `projectileDisableGravity` (`boolean`, optional) — projectile behavior flags; particles default true, others false
 - `projectilePower`, `projectileDamage` (`number`, optional) — projectile editor-range values; defaults 1 and 5
 - `projectileKnockback` (`integer`, optional) — projectile editor-range value; default 1
-- `aiBase` (`string`, optional) — living-entity AI base; default `Zombie`
+- `aiBase` (`string`, optional) — living-entity AI base; default `Zombie`; `Bat` is rejected because bats cannot acquire attack targets
 - `mobCreatureType` (`string`, optional) — `UNDEAD` default; canonical limited values are validated
 - `health`, `attackStrength`, `followRange`, `trackingRange`, `xpAmount` (`integer`, optional) — boss combat values; defaults 120, 6, 32, 64, and 20
 - `attackKnockback`, `movementSpeed`, `knockbackResistance`, `armorBaseValue` (`number`, optional) — boss combat values; knockback resistance and armor default 0.5 and 4
@@ -1117,7 +1117,7 @@ Boss-combat verification: final probes created `ProbeBoss` with a purple notched
 
 **Result fields:** `created`, `atomicRollback`, `encounterName`, `bossElementName`, `bossRegistryName`, `bossSummonCommand`, `projectileElementName`, `projectileRegistryName`, `ranged`, `bossBar`, `procedures`, `procedureCount`, `projectile`, `boss`
 
-**Verification:** **Test:** create a configured boss encounter, inspect canonical element JSON/generated boss/projectile/procedure Java, read back event procedure attachments, exercise duplicate/name/input/command/numeric/reference negatives and optional-procedure disabling, probe supported/unsupported generators, build the workspace, and record the boss in-game — **Result:** 32/32 core probes and 18/18 cross-generator probes passed; the direct workspace build succeeded; RCON summoned the generated boss, and a 307.7-second 1920x1080/60 fps real-GPU video showed the boss bar, boss entity, and flame aura (`/home/ubuntu/devin-evidence/boss-encounter/boss-encounter-probes.json`, `/home/ubuntu/devin-evidence/boss-encounter/cross-generator-probes.json`, `/home/ubuntu/devin-evidence/boss-encounter/feature-workspace-build.log`, `/home/ubuntu/devin-evidence/boss-encounter/verify-inworld-visual.jsonlog`)
+**Verification:** **Test:** create a configured boss encounter, inspect canonical element JSON/generated boss/projectile/procedure Java, read back event procedure attachments, exercise duplicate/name/input/command/numeric/reference/generated-output-collision/Bat negatives and optional-procedure disabling, probe supported/unsupported generators, build the workspace, and record the boss in-game — **Result:** 36/36 core probes and 18/18 cross-generator probes passed; the direct workspace build succeeded; RCON summoned the generated boss, and a 307.7-second 1920x1080/60 fps real-GPU video showed the boss bar, boss entity, and flame aura (`/home/ubuntu/devin-evidence/boss-encounter/boss-encounter-probes.json`, `/home/ubuntu/devin-evidence/boss-encounter/cross-generator-probes.json`, `/home/ubuntu/devin-evidence/boss-encounter/feature-workspace-build.log`, `/home/ubuntu/devin-evidence/boss-encounter/verify-inworld-visual.jsonlog`)
 
 ### `mcpext_export_modrinth`
 
