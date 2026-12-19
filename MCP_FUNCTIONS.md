@@ -1119,6 +1119,39 @@ Boss-combat verification: final probes created `ProbeBoss` with a purple notched
 
 **Verification:** **Test:** create a configured boss encounter, inspect canonical element JSON/generated boss/projectile/procedure Java, read back event procedure attachments, exercise duplicate/name/input/command/numeric/reference/generated-output-collision/Bat negatives and optional-procedure disabling, probe supported/unsupported generators, build the workspace, and record the boss in-game — **Result:** 36/36 core probes, 6/6 targeted rollback-localization probes, 9/9 concurrent localization rollback probes, and 18/18 cross-generator probes passed; the direct workspace build succeeded; RCON summoned the generated boss, and a 307.7-second 1920x1080/60 fps real-GPU video showed the boss bar, boss entity, and flame aura (`/home/ubuntu/devin-evidence/boss-encounter/boss-encounter-probes.json`, `/home/ubuntu/devin-evidence/boss-encounter/cross-generator-probes.json`, `/home/ubuntu/devin-evidence/boss-encounter/localization-rollback-main-probe.json`, `/home/ubuntu/devin-evidence/boss-encounter/concurrent-localization-rollback-probe.json`, `/home/ubuntu/devin-evidence/boss-encounter/feature-workspace-build.log`, `/home/ubuntu/devin-evidence/boss-encounter/verify-inworld-visual.jsonlog`)
 
+### `mcpext_create_projectile_wand`
+
+**Description:** Create a complete projectile-ability wand through MCreator's canonical schema-driven element pipeline. This is a typed high-level post-migration feature, not a legacy duplicate registered into built-in MCP. The helper validates generator projectile/item/procedure support, collision-free wand/projectile/procedure names, existing item textures, creative-tab and item-use-animation datalist references, rarity values, stack/durability/enchantability/use-duration ranges, incompatible constant-shot versus charged-shot modes, concrete projectile item and sound references, projectile numeric ranges, item registry collisions, bounded single-line commands, and preexisting generated outputs before mutation. It atomically creates a canonical projectile, a ranged item that uses MCreator-generated ranged behavior rather than hand-authored Java, and optional cast/impact/trail command procedures. Generated Java and JSON outputs are semantically verified against canonical generation previews, and failure removes only the exact element instances created by that call while restoring owned localization and base-generation state.
+
+**Parameters:**
+- `wandName` (`string`, required) — CamelCase name for the new ranged wand item element
+- `displayName` (`string`, optional) — human-readable item name; default `wandName`, maximum 256 characters
+- `wandTexture` (`string`, required) — existing simple workspace item texture, with or without `.png`
+- `projectileName` (`string`, optional) — CamelCase projectile element name; default `<wandName>Bolt`
+- `creativeTab` (`string`, optional) — creative-tab datalist key; default `TOOLS`
+- `rarity` (`string`, optional) — `COMMON`, `UNCOMMON`, `RARE`, or `EPIC`; default `COMMON`
+- `stackSize` (`integer`, optional) — 1 to 99, default 1; durable wands must remain unstackable
+- `damageCount` (`integer`, optional) — durability from 0 to 128000; zero means not damageable
+- `enchantability` (`integer`, optional) — 0 to 128000, default 0
+- `immuneToFire` (`boolean`, optional) — canonical fire-immunity item flag, default false
+- `useAnimation` (`string`, optional) — item-use-animation datalist key; default `bow`
+- `useDuration` (`integer`, optional) — positive use duration in ticks; default 20
+- `shootConstantly` (`boolean`, optional) — shoot once immediately when use starts; default true and cannot be combined with `rangedItemChargesPower`
+- `rangedItemChargesPower` (`boolean`, optional) — charge the shot like a bow; default false
+- `projectileDisableAmmoCheck` (`boolean`, optional) — bypass ammunition inventory checks; default true so the wand is self-contained
+- `projectileItem` (`string`, optional) — concrete projectile item or item-form block reference; default `minecraft:fire_charge`
+- `projectileShowParticles`, `projectileIgniteFire`, `projectileDisableGravity`, `projectileDisableDiscarding` (`boolean`, optional) — canonical projectile behavior flags
+- `projectileActionSound` (`string`, optional) — sound datalist key or `minecraft:` sound ID; omitted uses `entity.arrow.shoot`, while an explicit empty string selects no sound
+- `projectilePower`, `projectileDamage` (`number`, optional) — finite canonical projectile editor-range values; defaults 1 and 5
+- `projectileKnockback` (`integer`, optional) — canonical projectile editor-range value; default 1
+- `castCommand` (`string`, optional) — single server command run when the wand fires; omitted means no cast procedure and an explicit empty string disables it
+- `impactCommand` (`string`, optional) — single server command run when the projectile hits a block or entity; default is a compact flame impact particle command, and an explicit empty string disables it
+- `flyingCommand` (`string`, optional) — single server command run every projectile flying tick; default is a one-particle end-rod trail command, and an explicit empty string disables it
+
+**Result fields:** `created`, `atomicRollback`, `wandElementName`, `wandRegistryName`, `wandGiveCommand`, `projectileElementName`, `projectileRegistryName`, `ranged`, `shootConstantly`, `procedures`, `procedureCount`, `projectile`, `wand`
+
+**Verification:** **Test:** create default-style and charged durable wands, inspect canonical item/projectile JSON, generated Java/model/localization/JAR outputs, generated ranged-use hooks, charge/durability hooks, impact/trail procedure hooks, exercise texture/reference/range/command/name/generated-output collisions and late rollback cases, probe supported and unsupported generators, build the workspace, equip the wand in-game, and record repeated right-click shots — **Result:** 37/37 core probes and 18/18 cross-generator probes passed; NeoForge 1.21.1 was supported while datapack/addon generators rejected before mutation; the direct workspace build passed; the generated item Java started ranged use and fired the custom projectile without hand-authored Java; a 307.916667-second 1920x1080/60 fps real-GPU recording showed the selected wand, visible projectile trail/impact particles, and repeated RCON projectile confirmations (`/home/ubuntu/devin-evidence/projectile-ability/projectile-wand-probes.json`, `/home/ubuntu/devin-evidence/projectile-ability/cross-generator-probes.json`, `/home/ubuntu/devin-evidence/projectile-ability/canonical-generated-jar-inspection.json`, `/home/ubuntu/devin-evidence/projectile-ability/feature-workspace-build.log`, `/home/ubuntu/devin-evidence/projectile-ability/projectile-wand-clicker.log`, `/home/ubuntu/devin-evidence/projectile-ability/verify-inworld-visual.jsonlog`)
+
 ### `mcpext_export_modrinth`
 
 **Description:** Export the latest built mod JAR as a Modrinth-compatible `.mrpack` with validated metadata, correct Modrinth loader dependency keys/versions, Minecraft dependencies, output replacement protection, and checksums.
