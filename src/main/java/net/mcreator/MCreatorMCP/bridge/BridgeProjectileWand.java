@@ -63,6 +63,7 @@ final class BridgeProjectileWand {
         String projectileElementName = prepareUniqueElement(mcreator, projectileInputName, ModElementType.PROJECTILE,
                 "projectileName");
 
+        boolean projectileDisableDiscarding = input.projectileDisableDiscarding != null && input.projectileDisableDiscarding;
         String castCommand = input.castCommand == null ? null : optionalCommand(input.castCommand, "castCommand");
         String impactCommand = input.impactCommand == null ? validateCommand(DEFAULT_IMPACT_COMMAND, "impactCommand")
                 : optionalCommand(input.impactCommand, "impactCommand");
@@ -89,7 +90,9 @@ final class BridgeProjectileWand {
         if (impactCommand != null)
             BridgeProcedureAutomation.buildTemplateXml(workspace, "execute_command", Map.of("command", impactCommand));
         if (flyingCommand != null)
-            BridgeProcedureAutomation.buildTemplateXml(workspace, "execute_command", Map.of("command", flyingCommand));
+            BridgeProcedureAutomation.buildTemplateXml(workspace,
+                    projectileDisableDiscarding ? "projectile_flying_execute_command" : "execute_command",
+                    Map.of("command", flyingCommand));
 
         List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
         Map<String, Object> projectileResult;
@@ -104,7 +107,7 @@ final class BridgeProjectileWand {
             projectileArgs.actionSound = input.projectileActionSound;
             projectileArgs.igniteFire = input.projectileIgniteFire != null && input.projectileIgniteFire;
             projectileArgs.disableGravity = input.projectileDisableGravity != null && input.projectileDisableGravity;
-            projectileArgs.disableDiscarding = input.projectileDisableDiscarding != null && input.projectileDisableDiscarding;
+            projectileArgs.disableDiscarding = projectileDisableDiscarding;
             projectileArgs.power = input.projectilePower == null ? 1.0 : input.projectilePower;
             projectileArgs.damage = input.projectileDamage == null ? 5.0 : input.projectileDamage;
             projectileArgs.knockback = input.projectileKnockback == null ? 1 : input.projectileKnockback;
@@ -127,7 +130,8 @@ final class BridgeProjectileWand {
             }
             if (flyingCommand != null) {
                 procedureResults.put("flyingTrail", BridgeProcedureAutomation.applyProcedureTemplate(mcreator,
-                        projectileElementName, "onFlyingTick", flyingProcedureName, "execute_command",
+                        projectileElementName, "onFlyingTick", flyingProcedureName,
+                        projectileDisableDiscarding ? "projectile_flying_execute_command" : "execute_command",
                         Map.of("command", flyingCommand), false, createdElements));
             }
         } catch (Exception e) {
