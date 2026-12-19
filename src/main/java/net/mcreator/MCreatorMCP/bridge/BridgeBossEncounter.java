@@ -29,6 +29,21 @@ final class BridgeBossEncounter {
     }
 
     static Map<String, Object> createBossEncounter(MCreator mcreator, CreateBossEncounterTool.Args input) throws Exception {
+        List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
+        try {
+            return createBossEncounter(mcreator, input, createdElements);
+        } catch (Exception e) {
+            int rolledBack = rollbackCreatedElements(mcreator, createdElements, e);
+            throw new IllegalStateException("Boss encounter creation failed; rolled back " + rolledBack
+                    + " created element(s): " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Composition hook for higher-level orchestrators. The caller owns rollback of {@code createdElements}.
+     */
+    static Map<String, Object> createBossEncounter(MCreator mcreator, CreateBossEncounterTool.Args input,
+            List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         if (input == null)
             throw new IllegalArgumentException("Input must not be null");
         Workspace workspace = mcreator.getWorkspace();
@@ -69,69 +84,62 @@ final class BridgeBossEncounter {
         if (auraCommand != null)
             BridgeProcedureAutomation.buildTemplateXml(workspace, "execute_command", Map.of("command", auraCommand));
 
-        List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
         Map<String, Object> projectileResult = null;
         Map<String, Object> bossResult = null;
         Map<String, Map<String, Object>> procedureResults = new LinkedHashMap<>();
-        try {
-            CreateProjectileTool.Args projectileArgs = new CreateProjectileTool.Args();
-            projectileArgs.elementName = projectileElementName;
-            projectileArgs.projectileItem = input.projectileItem == null || input.projectileItem.isBlank()
-                    ? DEFAULT_PROJECTILE_ITEM : input.projectileItem;
-            projectileArgs.showParticles = input.projectileShowParticles == null || input.projectileShowParticles;
-            projectileArgs.igniteFire = input.projectileIgniteFire != null && input.projectileIgniteFire;
-            projectileArgs.disableGravity = input.projectileDisableGravity != null && input.projectileDisableGravity;
-            projectileArgs.power = input.projectilePower == null ? 1.0 : input.projectilePower;
-            projectileArgs.damage = input.projectileDamage == null ? 5.0 : input.projectileDamage;
-            projectileArgs.knockback = input.projectileKnockback == null ? 1 : input.projectileKnockback;
-            projectileResult = BridgeProjectile.createProjectile(mcreator, projectileArgs, createdElements);
+        CreateProjectileTool.Args projectileArgs = new CreateProjectileTool.Args();
+        projectileArgs.elementName = projectileElementName;
+        projectileArgs.projectileItem = input.projectileItem == null || input.projectileItem.isBlank()
+                ? DEFAULT_PROJECTILE_ITEM : input.projectileItem;
+        projectileArgs.showParticles = input.projectileShowParticles == null || input.projectileShowParticles;
+        projectileArgs.igniteFire = input.projectileIgniteFire != null && input.projectileIgniteFire;
+        projectileArgs.disableGravity = input.projectileDisableGravity != null && input.projectileDisableGravity;
+        projectileArgs.power = input.projectilePower == null ? 1.0 : input.projectilePower;
+        projectileArgs.damage = input.projectileDamage == null ? 5.0 : input.projectileDamage;
+        projectileArgs.knockback = input.projectileKnockback == null ? 1 : input.projectileKnockback;
+        projectileResult = BridgeProjectile.createProjectile(mcreator, projectileArgs, createdElements);
 
-            if (hitCommand != null) {
-                procedureResults.put("projectileHit", BridgeProcedureAutomation.applyProcedureTemplate(mcreator,
-                        projectileElementName, "onHitsEntity", hitProcedureName, "execute_command",
-                        Map.of("command", hitCommand), false, createdElements));
-            }
+        if (hitCommand != null) {
+            procedureResults.put("projectileHit", BridgeProcedureAutomation.applyProcedureTemplate(mcreator,
+                    projectileElementName, "onHitsEntity", hitProcedureName, "execute_command",
+                    Map.of("command", hitCommand), false, createdElements));
+        }
 
-            BridgeAIBehavior.Spec bossSpec = new BridgeAIBehavior.Spec();
-            bossSpec.texture = input.texture;
-            bossSpec.model = input.model;
-            bossSpec.aiBase = input.aiBase == null || input.aiBase.isBlank() ? "Zombie" : input.aiBase;
-            bossSpec.mobCreatureType = input.mobCreatureType == null || input.mobCreatureType.isBlank()
-                    ? "UNDEAD" : input.mobCreatureType;
-            bossSpec.health = input.health == null ? 120 : input.health;
-            bossSpec.attackStrength = input.attackStrength == null ? 6 : input.attackStrength;
-            bossSpec.attackKnockback = input.attackKnockback;
-            bossSpec.movementSpeed = input.movementSpeed;
-            bossSpec.followRange = input.followRange == null ? 32 : input.followRange;
-            bossSpec.isBoss = true;
-            bossSpec.bossBarColor = input.bossBarColor == null || input.bossBarColor.isBlank()
-                    ? "PURPLE" : input.bossBarColor;
-            bossSpec.bossBarType = input.bossBarType == null || input.bossBarType.isBlank()
-                    ? "NOTCHED_10" : input.bossBarType;
-            bossSpec.knockbackResistance = input.knockbackResistance == null ? 0.5 : input.knockbackResistance;
-            bossSpec.armorBaseValue = input.armorBaseValue == null ? 4.0 : input.armorBaseValue;
-            bossSpec.trackingRange = input.trackingRange == null ? 64 : input.trackingRange;
-            bossSpec.xpAmount = input.xpAmount == null ? 20 : input.xpAmount;
-            bossSpec.ranged = true;
-            bossSpec.rangedItemType = projectileElementName;
-            bossSpec.rangedAttackInterval = input.rangedAttackInterval == null ? 40 : input.rangedAttackInterval;
-            bossSpec.rangedAttackRadius = input.rangedAttackRadius == null ? 16.0 : input.rangedAttackRadius;
-            bossResult = BridgeAIBehavior.createAIBehavior(mcreator, bossElementName, bossSpec, createdElements);
+        BridgeAIBehavior.Spec bossSpec = new BridgeAIBehavior.Spec();
+        bossSpec.texture = input.texture;
+        bossSpec.model = input.model;
+        bossSpec.aiBase = input.aiBase == null || input.aiBase.isBlank() ? "Zombie" : input.aiBase;
+        bossSpec.mobCreatureType = input.mobCreatureType == null || input.mobCreatureType.isBlank()
+                ? "UNDEAD" : input.mobCreatureType;
+        bossSpec.health = input.health == null ? 120 : input.health;
+        bossSpec.attackStrength = input.attackStrength == null ? 6 : input.attackStrength;
+        bossSpec.attackKnockback = input.attackKnockback;
+        bossSpec.movementSpeed = input.movementSpeed;
+        bossSpec.followRange = input.followRange == null ? 32 : input.followRange;
+        bossSpec.isBoss = true;
+        bossSpec.bossBarColor = input.bossBarColor == null || input.bossBarColor.isBlank()
+                ? "PURPLE" : input.bossBarColor;
+        bossSpec.bossBarType = input.bossBarType == null || input.bossBarType.isBlank()
+                ? "NOTCHED_10" : input.bossBarType;
+        bossSpec.knockbackResistance = input.knockbackResistance == null ? 0.5 : input.knockbackResistance;
+        bossSpec.armorBaseValue = input.armorBaseValue == null ? 4.0 : input.armorBaseValue;
+        bossSpec.trackingRange = input.trackingRange == null ? 64 : input.trackingRange;
+        bossSpec.xpAmount = input.xpAmount == null ? 20 : input.xpAmount;
+        bossSpec.ranged = true;
+        bossSpec.rangedItemType = projectileElementName;
+        bossSpec.rangedAttackInterval = input.rangedAttackInterval == null ? 40 : input.rangedAttackInterval;
+        bossSpec.rangedAttackRadius = input.rangedAttackRadius == null ? 16.0 : input.rangedAttackRadius;
+        bossResult = BridgeAIBehavior.createAIBehavior(mcreator, bossElementName, bossSpec, createdElements);
 
-            if (arrivalCommand != null) {
-                procedureResults.put("arrival", BridgeProcedureAutomation.applyProcedureTemplate(mcreator,
-                        bossElementName, "onInitialSpawn", arrivalProcedureName, "execute_command",
-                        Map.of("command", arrivalCommand), false, createdElements));
-            }
-            if (auraCommand != null) {
-                procedureResults.put("aura", BridgeProcedureAutomation.applyProcedureTemplate(mcreator,
-                        bossElementName, "onMobTickUpdate", auraProcedureName, "execute_command",
-                        Map.of("command", auraCommand), false, createdElements));
-            }
-        } catch (Exception e) {
-            int rolledBack = rollbackCreatedElements(mcreator, createdElements, e);
-            throw new IllegalStateException("Boss encounter creation failed; rolled back " + rolledBack
-                    + " created element(s): " + e.getMessage(), e);
+        if (arrivalCommand != null) {
+            procedureResults.put("arrival", BridgeProcedureAutomation.applyProcedureTemplate(mcreator,
+                    bossElementName, "onInitialSpawn", arrivalProcedureName, "execute_command",
+                    Map.of("command", arrivalCommand), false, createdElements));
+        }
+        if (auraCommand != null) {
+            procedureResults.put("aura", BridgeProcedureAutomation.applyProcedureTemplate(mcreator,
+                    bossElementName, "onMobTickUpdate", auraProcedureName, "execute_command",
+                    Map.of("command", auraCommand), false, createdElements));
         }
 
         ModElement bossElement = workspace.getModElementByName(bossElementName);
@@ -195,7 +203,7 @@ final class BridgeBossEncounter {
         BridgeAIBehavior.validateDouble("rangedAttackRadius", input.rangedAttackRadius == null ? 16.0 : input.rangedAttackRadius);
     }
 
-    private static String prepareUniqueElement(MCreator mcreator, String inputName, ModElementType<?> type, String field) {
+    static String prepareUniqueElement(MCreator mcreator, String inputName, ModElementType<?> type, String field) {
         if (inputName == null || inputName.isBlank())
             throw new IllegalArgumentException(field + " must not be empty");
         String elementName = BridgeElementCreation.prepareNewElement(mcreator, inputName.trim(), type);
@@ -204,7 +212,7 @@ final class BridgeBossEncounter {
         return elementName;
     }
 
-    private static void validateDistinctNames(String... names) {
+    static void validateDistinctNames(String... names) {
         Set<String> unique = new HashSet<>();
         for (String name : names) {
             if (name != null && !unique.add(name.toLowerCase(Locale.ROOT)))
@@ -234,7 +242,9 @@ final class BridgeBossEncounter {
         return trimmed;
     }
 
-    private static int rollbackCreatedElements(MCreator mcreator, List<BridgeElementCreation.CreatedElement> createdElements, Exception cause) {
+    static int rollbackCreatedElements(MCreator mcreator, List<BridgeElementCreation.CreatedElement> createdElements, Exception cause) {
+        if (createdElements.isEmpty())
+            return 0;
         List<ModElement> rollbackElements = new ArrayList<>();
         for (int i = createdElements.size() - 1; i >= 0; i--) {
             ModElement element = createdElements.get(i).modElement();
