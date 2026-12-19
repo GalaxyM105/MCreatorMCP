@@ -56,6 +56,11 @@ final class BridgeProjectile {
     }
 
     static Map<String, Object> createProjectile(MCreator mcreator, CreateProjectileTool.Args input) throws Exception {
+        return createProjectile(mcreator, input, null);
+    }
+
+    static Map<String, Object> createProjectile(MCreator mcreator, CreateProjectileTool.Args input,
+            @Nullable List<ModElement> createdElements) throws Exception {
         if (input == null)
             throw new IllegalArgumentException("Input must not be null");
         Workspace workspace = mcreator.getWorkspace();
@@ -118,7 +123,7 @@ final class BridgeProjectile {
         if (!procedureWarnings.isEmpty())
             extra.put("procedureWarnings", procedureWarnings);
         extra.put("generatedOutputs", workspaceRelativePaths(workspace, previewFiles));
-        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, projectile, extra);
+        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, projectile, extra, createdElements);
         try {
             verifyGeneratedOutputs(previewFiles);
         } catch (Exception e) {

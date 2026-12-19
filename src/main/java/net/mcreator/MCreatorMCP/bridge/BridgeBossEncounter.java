@@ -70,15 +70,6 @@ final class BridgeBossEncounter {
             BridgeProcedureAutomation.buildTemplateXml(workspace, "execute_command", Map.of("command", auraCommand));
 
         List<ModElement> createdElements = new ArrayList<>();
-        List<String> plannedElementNames = new ArrayList<>();
-        plannedElementNames.add(projectileElementName);
-        if (hitProcedureName != null)
-            plannedElementNames.add(hitProcedureName);
-        plannedElementNames.add(bossElementName);
-        if (arrivalProcedureName != null)
-            plannedElementNames.add(arrivalProcedureName);
-        if (auraProcedureName != null)
-            plannedElementNames.add(auraProcedureName);
         Map<String, Object> projectileResult = null;
         Map<String, Object> bossResult = null;
         Map<String, Map<String, Object>> procedureResults = new LinkedHashMap<>();
@@ -93,14 +84,12 @@ final class BridgeBossEncounter {
             projectileArgs.power = input.projectilePower == null ? 1.0 : input.projectilePower;
             projectileArgs.damage = input.projectileDamage == null ? 5.0 : input.projectileDamage;
             projectileArgs.knockback = input.projectileKnockback == null ? 1 : input.projectileKnockback;
-            projectileResult = BridgeProjectile.createProjectile(mcreator, projectileArgs);
-            trackCreated(workspace, createdElements, projectileElementName);
+            projectileResult = BridgeProjectile.createProjectile(mcreator, projectileArgs, createdElements);
 
             if (hitCommand != null) {
                 procedureResults.put("projectileHit", BridgeProcedureAutomation.applyProcedureTemplate(mcreator,
                         projectileElementName, "onHitsEntity", hitProcedureName, "execute_command",
-                        Map.of("command", hitCommand), false));
-                trackCreated(workspace, createdElements, hitProcedureName);
+                        Map.of("command", hitCommand), false, createdElements));
             }
 
             BridgeAIBehavior.Spec bossSpec = new BridgeAIBehavior.Spec();
@@ -127,23 +116,20 @@ final class BridgeBossEncounter {
             bossSpec.rangedItemType = projectileElementName;
             bossSpec.rangedAttackInterval = input.rangedAttackInterval == null ? 40 : input.rangedAttackInterval;
             bossSpec.rangedAttackRadius = input.rangedAttackRadius == null ? 16.0 : input.rangedAttackRadius;
-            bossResult = BridgeAIBehavior.createAIBehavior(mcreator, bossElementName, bossSpec);
-            trackCreated(workspace, createdElements, bossElementName);
+            bossResult = BridgeAIBehavior.createAIBehavior(mcreator, bossElementName, bossSpec, createdElements);
 
             if (arrivalCommand != null) {
                 procedureResults.put("arrival", BridgeProcedureAutomation.applyProcedureTemplate(mcreator,
                         bossElementName, "onInitialSpawn", arrivalProcedureName, "execute_command",
-                        Map.of("command", arrivalCommand), false));
-                trackCreated(workspace, createdElements, arrivalProcedureName);
+                        Map.of("command", arrivalCommand), false, createdElements));
             }
             if (auraCommand != null) {
                 procedureResults.put("aura", BridgeProcedureAutomation.applyProcedureTemplate(mcreator,
                         bossElementName, "onMobTickUpdate", auraProcedureName, "execute_command",
-                        Map.of("command", auraCommand), false));
-                trackCreated(workspace, createdElements, auraProcedureName);
+                        Map.of("command", auraCommand), false, createdElements));
             }
         } catch (Exception e) {
-            int rolledBack = rollbackCreatedElements(mcreator, createdElements, plannedElementNames, e);
+            int rolledBack = rollbackCreatedElements(mcreator, createdElements, e);
             throw new IllegalStateException("Boss encounter creation failed; rolled back " + rolledBack
                     + " created element(s): " + e.getMessage(), e);
         }
@@ -244,23 +230,8 @@ final class BridgeBossEncounter {
         return trimmed;
     }
 
-    private static void trackCreated(Workspace workspace, List<ModElement> createdElements, String elementName) {
-        ModElement element = workspace.getModElementByName(elementName);
-        if (element == null)
-            throw new IllegalStateException("Canonical creation did not produce expected element: " + elementName);
-        if (!createdElements.contains(element))
-            createdElements.add(element);
-    }
-
-    private static int rollbackCreatedElements(MCreator mcreator, List<ModElement> createdElements,
-            List<String> plannedElementNames, Exception cause) {
-        Workspace workspace = mcreator.getWorkspace();
+    private static int rollbackCreatedElements(MCreator mcreator, List<ModElement> createdElements, Exception cause) {
         List<ModElement> rollbackElements = new ArrayList<>();
-        for (int i = plannedElementNames.size() - 1; i >= 0; i--) {
-            ModElement element = workspace.getModElementByName(plannedElementNames.get(i));
-            if (element != null && !rollbackElements.contains(element))
-                rollbackElements.add(element);
-        }
         for (int i = createdElements.size() - 1; i >= 0; i--) {
             ModElement element = createdElements.get(i);
             if (!rollbackElements.contains(element))
@@ -268,7 +239,7 @@ final class BridgeBossEncounter {
         }
         for (ModElement element : rollbackElements) {
             try {
-                workspace.removeModElement(element);
+                mcreator.getWorkspace().removeModElement(element);
             } catch (Exception rollbackFailure) {
                 cause.addSuppressed(rollbackFailure);
             }

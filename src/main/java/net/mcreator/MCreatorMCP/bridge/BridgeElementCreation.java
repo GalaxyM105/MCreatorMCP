@@ -8,6 +8,7 @@ import net.mcreator.ui.mcp.tools.utils.ModElementNameValidation;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
 
+import javax.annotation.Nullable;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -32,6 +33,12 @@ final class BridgeElementCreation {
 
     static Map<String, Object> storeNewElement(MCreator mcreator, ModElement modElement,
             GeneratableElement element, Map<String, Object> extraResult) throws Exception {
+        return storeNewElement(mcreator, modElement, element, extraResult, null);
+    }
+
+    static Map<String, Object> storeNewElement(MCreator mcreator, ModElement modElement,
+            GeneratableElement element, Map<String, Object> extraResult, @Nullable List<ModElement> createdElements)
+            throws Exception {
         Workspace workspace = mcreator.getWorkspace();
         if (workspace.getModElementByName(modElement.getName()) != null)
             throw new IllegalArgumentException("Mod element name was claimed concurrently: " + modElement.getName());
@@ -54,6 +61,8 @@ final class BridgeElementCreation {
             response.put("validationResults", BridgeElementLifecycle.validationSummary(result.validationResults()));
             if (!jsonValidationNotes.isEmpty())
                 response.put("jsonValidationNotes", jsonValidationNotes);
+            if (createdElements != null && !createdElements.contains(modElement))
+                createdElements.add(modElement);
             return response;
         } catch (Exception e) {
             BridgeElementLifecycle.removeNewElementAndRestoreBase(mcreator, modElement, e);
