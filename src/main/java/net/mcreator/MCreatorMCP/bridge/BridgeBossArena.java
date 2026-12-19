@@ -207,6 +207,8 @@ final class BridgeBossArena {
 
         NameMapper mapper = new NameMapper(workspace, "blocksitems");
         String itemMappedId = normalized.startsWith("Items.") ? mapper.getMapping(normalized, 1) : null;
+        if (itemMappedId != null && ("air".equalsIgnoreCase(itemMappedId) || "minecraft:air".equalsIgnoreCase(itemMappedId)))
+            itemMappedId = null;
         String blockKey = null;
         for (MCItem block : ElementUtil.loadBlocks(workspace)) {
             if (normalized.equals(block.getName())) {
