@@ -275,7 +275,8 @@ final class BridgeToolSet {
     private record ToolBuild(ToolSpec spec, ModElement modElement, Tool tool, List<GeneratorFile> preview) {
     }
 
-    private record RepairTagTarget(ModElement toolElement, TagElement tagElement, @Nullable File tagFile, boolean existed) {
+    private record RepairTagTarget(ModElement toolElement, TagElement tagElement, TagElement modNamespaceTagElement,
+            @Nullable File tagFile, boolean existed) {
     }
 
     private record Preflight(String displayName, String material, TabEntry creativeTab, Color color, String colorHex,
@@ -605,11 +606,14 @@ final class BridgeToolSet {
         List<RepairTagTarget> result = new ArrayList<>();
         for (ToolSpec spec : specs) {
             ModElement toolElement = new ModElement(workspace, spec.elementName(), ModElementType.TOOL);
-            TagElement tagElement = TagElement.fromString("ITEMS:mod:" + toolElement.getRegistryName()
+            TagElement tagElement = TagElement.fromString("ITEMS:" + workspace.getWorkspaceSettings().getModID() + ":"
+                    + toolElement.getRegistryName() + "_repair_items");
+            TagElement modNamespaceTagElement = TagElement.fromString("ITEMS:mod:" + toolElement.getRegistryName()
                     + "_repair_items");
             File tagFile = TagsUtils.getTagFileFor(workspace, tagElement);
-            result.add(new RepairTagTarget(toolElement, tagElement, tagFile,
-                    workspace.getTagElements().containsKey(tagElement)));
+            result.add(new RepairTagTarget(toolElement, tagElement, modNamespaceTagElement, tagFile,
+                    workspace.getTagElements().containsKey(tagElement)
+                            || workspace.getTagElements().containsKey(modNamespaceTagElement)));
         }
         return result;
     }
@@ -629,12 +633,14 @@ final class BridgeToolSet {
         for (RepairTagTarget target : targets) {
             if (target.existed())
                 continue;
-            try {
-                List<?> tagEntries = workspace.getTagElements().get(target.tagElement());
-                if (tagEntries == null || tagEntries.isEmpty())
-                    workspace.removeTagElement(target.tagElement());
-            } catch (Exception rollbackFailure) {
-                cause.addSuppressed(rollbackFailure);
+            for (TagElement tagElement : List.of(target.tagElement(), target.modNamespaceTagElement())) {
+                try {
+                    List<?> tagEntries = workspace.getTagElements().get(tagElement);
+                    if (tagEntries == null || tagEntries.isEmpty())
+                        workspace.removeTagElement(tagElement);
+                } catch (Exception rollbackFailure) {
+                    cause.addSuppressed(rollbackFailure);
+                }
             }
             if (target.tagFile() != null)
                 deleteRollbackArtifact(target.tagFile(), cause);
