@@ -605,8 +605,8 @@ final class BridgeToolSet {
         List<RepairTagTarget> result = new ArrayList<>();
         for (ToolSpec spec : specs) {
             ModElement toolElement = new ModElement(workspace, spec.elementName(), ModElementType.TOOL);
-            TagElement tagElement = TagElement.fromString("ITEMS:" + workspace.getWorkspaceSettings().getModID() + ":"
-                    + toolElement.getRegistryName() + "_repair_items");
+            TagElement tagElement = TagElement.fromString("ITEMS:mod:" + toolElement.getRegistryName()
+                    + "_repair_items");
             File tagFile = TagsUtils.getTagFileFor(workspace, tagElement);
             result.add(new RepairTagTarget(toolElement, tagElement, tagFile,
                     workspace.getTagElements().containsKey(tagElement)));
