@@ -660,14 +660,21 @@ final class BridgeToolSet {
             return new IngredientToken("*", true);
         }
         if (element.isJsonPrimitive())
-            return normalizeJsonIngredient(element.getAsString(), false);
+            return element.getAsJsonPrimitive().isString() ?
+                    normalizeJsonIngredient(element.getAsString(), false) : null;
         if (!element.isJsonObject())
             return null;
         JsonObject object = element.getAsJsonObject();
-        if (object.has("item"))
-            return normalizeJsonIngredient(object.get("item").getAsString(), false);
-        if (object.has("tag"))
-            return normalizeJsonIngredient("#" + object.get("tag").getAsString(), true);
+        if (object.has("item")) {
+            JsonElement item = object.get("item");
+            return item.isJsonPrimitive() && item.getAsJsonPrimitive().isString() ?
+                    normalizeJsonIngredient(item.getAsString(), false) : null;
+        }
+        if (object.has("tag")) {
+            JsonElement tag = object.get("tag");
+            return tag.isJsonPrimitive() && tag.getAsJsonPrimitive().isString() ?
+                    normalizeJsonIngredient("#" + tag.getAsString(), true) : null;
+        }
         return new IngredientToken("*", true);
     }
 
