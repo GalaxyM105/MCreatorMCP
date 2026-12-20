@@ -5,6 +5,7 @@ import net.mcreator.ui.MCreator;
 import net.mcreator.ui.component.util.ThreadUtil;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
+import net.mcreator.workspace.elements.TagElement;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -242,6 +243,21 @@ final class BridgeBossEncounter {
         return trimmed;
     }
 
+    private static void removeTagEntriesOwnedBy(Workspace workspace, ModElement element) {
+        String owner = element.getName();
+        List<TagElement> emptyTags = new ArrayList<>();
+        for (Map.Entry<TagElement, ArrayList<TagElement.Entry>> tag : workspace.getTagElements().entrySet()) {
+            tag.getValue().removeIf(entry -> owner.equals(entry.owner()));
+            if (tag.getValue().isEmpty())
+                emptyTags.add(tag.getKey());
+        }
+        String modid = workspace.getWorkspaceSettings().getModID();
+        for (TagElement tag : emptyTags) {
+            if (!tag.getMinecraftNamespace(workspace).equals(modid))
+                workspace.removeTagElement(tag);
+        }
+    }
+
     static int rollbackCreatedElements(MCreator mcreator, List<BridgeElementCreation.CreatedElement> createdElements, Exception cause) {
         if (createdElements.isEmpty())
             return 0;
@@ -263,6 +279,7 @@ final class BridgeBossEncounter {
             try {
                 if (mcreator.getWorkspace().getModElementByName(element.getName()) != element)
                     continue;
+                removeTagEntriesOwnedBy(mcreator.getWorkspace(), element);
                 mcreator.getWorkspace().removeModElement(element);
                 removedCount++;
             } catch (Exception rollbackFailure) {
