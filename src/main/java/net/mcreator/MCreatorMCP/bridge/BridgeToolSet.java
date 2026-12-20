@@ -548,6 +548,9 @@ final class BridgeToolSet {
     private static @Nullable ShapedRecipePattern shapedRecipePattern(Workspace workspace, ModElement element) {
         if (!(element.getGeneratableElement() instanceof Recipe recipe))
             return null;
+        if (!"Crafting".equals(recipe.recipeType) || recipe.recipeShapeless || recipe.recipeSlots == null
+                || recipe.recipeSlots.length != 9)
+            return null;
         if (!element.isCodeLocked())
             return shapedRecipePattern(recipe);
         return lockedGeneratedRecipePattern(workspace, element, recipe);
