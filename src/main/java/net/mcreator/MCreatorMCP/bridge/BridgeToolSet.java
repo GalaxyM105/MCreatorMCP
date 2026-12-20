@@ -548,8 +548,6 @@ final class BridgeToolSet {
     private static @Nullable ShapedRecipePattern shapedRecipePattern(Workspace workspace, ModElement element) {
         if (!(element.getGeneratableElement() instanceof Recipe recipe))
             return null;
-        if (!"Crafting".equals(recipe.recipeType) || recipe.recipeShapeless)
-            return null;
         if (!element.isCodeLocked())
             return shapedRecipePattern(recipe);
         return lockedGeneratedRecipePattern(workspace, element, recipe);
@@ -575,8 +573,7 @@ final class BridgeToolSet {
             Recipe recipe) {
         File recipeFile = generatedRecipeFile(workspace, recipe);
         if (recipeFile == null || !recipeFile.isFile())
-            throw new IllegalArgumentException("Existing code-locked recipe element " + element.getName()
-                    + " has no readable generated recipe JSON for collision validation; unlock it, regenerate it, or set includeRecipes to false");
+            return null;
         JsonObject root;
         try {
             root = JsonParser.parseString(Files.readString(recipeFile.toPath())).getAsJsonObject();
