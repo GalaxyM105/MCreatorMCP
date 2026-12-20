@@ -572,6 +572,7 @@ final class BridgeToolSet {
     private static @Nullable ShapedRecipePattern lockedGeneratedRecipePattern(Workspace workspace, ModElement element,
             Recipe recipe) {
         File recipeFile = generatedRecipeFile(workspace, recipe);
+        // Missing generated JSON means there is no active shaped recipe to compare.
         if (recipeFile == null || !recipeFile.isFile())
             return null;
         JsonObject root;
