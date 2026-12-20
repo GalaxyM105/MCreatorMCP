@@ -246,15 +246,23 @@ final class BridgeArmorSet {
             return;
         String normalizedId = mappedId.toLowerCase(Locale.ROOT);
         String itemPath = normalizedId.substring(normalizedId.indexOf(':') + 1);
+        boolean anyPiece = pieces.helmet() || pieces.body() || pieces.leggings() || pieces.boots();
         boolean fullSetConflict = switch (itemPath) {
-            case "leather", "iron_ingot", "gold_ingot", "diamond", "copper_ingot" ->
-                    pieces.helmet() || pieces.body() || pieces.leggings() || pieces.boots();
+            case "leather", "iron_ingot", "gold_ingot", "diamond" -> anyPiece;
+            case "copper_ingot" -> anyPiece && vanillaCopperArmorExists(workspace);
             default -> false;
         };
         boolean helmetOnlyConflict = "turtle_scute".equals(itemPath) && pieces.helmet();
         if (fullSetConflict || helmetOnlyConflict)
             throw new IllegalArgumentException("material uses the same standard crafting pattern as vanilla armor and would shadow the existing recipe output: "
                     + normalizedId + "; choose a custom/unique material or set includeRecipes to false");
+    }
+
+    private static boolean vanillaCopperArmorExists(Workspace workspace) {
+        String probeKey = "Items.COPPER_CHESTPLATE";
+        String mappedId = new NameMapper(workspace, "blocksitems").getMapping(probeKey, 1);
+        return mappedId != null && !mappedId.isBlank() && !probeKey.equals(mappedId)
+                && !"minecraft:air".equalsIgnoreCase(mappedId);
     }
 
     private record Preflight(String displayName, String material, TabEntry creativeTab, String textureTemplate,
