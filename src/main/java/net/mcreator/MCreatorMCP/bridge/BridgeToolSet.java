@@ -81,6 +81,8 @@ final class BridgeToolSet {
         validateTextureTargetsAvailable(workspace, toolSpecs);
         List<RepairTagTarget> repairTagTargets = repairTagTargets(workspace, toolSpecs);
         validateRepairTagTargetsAvailable(repairTagTargets);
+        String stick = BridgeGuiCreation.normalizeItemBlockReference(workspace, "minecraft:stick", "stick");
+        validateRecipeInputCollisions(workspace, recipeSpecs, preflight.material(), stick);
 
         List<File> textureFiles = textureFiles(workspace, toolSpecs);
         List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
@@ -128,7 +130,6 @@ final class BridgeToolSet {
                 toolResults.add(toolResult);
             }
 
-            String stick = BridgeGuiCreation.normalizeItemBlockReference(workspace, "minecraft:stick", "stick");
             for (RecipeSpec spec : recipeSpecs) {
                 ModElement recipeElement = new ModElement(workspace, spec.elementName(), ModElementType.RECIPE);
                 Recipe recipe = buildRecipe(workspace, recipeElement, preflight.material(), stick, spec);
@@ -479,6 +480,74 @@ final class BridgeToolSet {
         if (mcreator.getWorkspace().getModElementByName(elementName) != null)
             throw new IllegalArgumentException(field + " resolves to an existing mod element: " + elementName);
         return elementName;
+    }
+
+    private static void validateRecipeInputCollisions(Workspace workspace, List<RecipeSpec> recipeSpecs,
+            String material, String stick) {
+        if (recipeSpecs.isEmpty())
+            return;
+        Map<String, String> candidateNamesBySignature = new LinkedHashMap<>();
+        for (RecipeSpec spec : recipeSpecs) {
+            ModElement previewElement = new ModElement(workspace, spec.elementName(), ModElementType.RECIPE);
+            Recipe candidate = buildRecipe(workspace, previewElement, material, stick, spec);
+            String signature = shapedRecipeSignature(candidate);
+            if (signature == null)
+                throw new IllegalArgumentException("Tool recipe generation did not produce a shaped crafting recipe for "
+                        + spec.elementName());
+            String prior = candidateNamesBySignature.put(signature, spec.elementName());
+            if (prior != null)
+                throw new IllegalArgumentException("Tool recipes " + prior + " and " + spec.elementName()
+                        + " would use identical shaped crafting inputs");
+        }
+        for (ModElement existing : workspace.getModElementsByType(ModElementType.RECIPE)) {
+            if (!(existing.getGeneratableElement() instanceof Recipe existingRecipe))
+                continue;
+            String collision = candidateNamesBySignature.get(shapedRecipeSignature(existingRecipe));
+            if (collision != null)
+                throw new IllegalArgumentException("Tool recipe " + collision
+                        + " would use the same shaped crafting inputs as existing recipe element " + existing.getName()
+                        + "; choose a different material or set includeRecipes to false");
+        }
+    }
+
+    private static @Nullable String shapedRecipeSignature(Recipe recipe) {
+        if (!"Crafting".equals(recipe.recipeType) || recipe.recipeShapeless || recipe.recipeSlots == null
+                || recipe.recipeSlots.length != 9)
+            return null;
+        int minRow = 3;
+        int maxRow = -1;
+        int minColumn = 3;
+        int maxColumn = -1;
+        for (int slot = 0; slot < 9; slot++) {
+            if (blankRecipeSlot(recipe.recipeSlots[slot]))
+                continue;
+            int row = slot / 3;
+            int column = slot % 3;
+            minRow = Math.min(minRow, row);
+            maxRow = Math.max(maxRow, row);
+            minColumn = Math.min(minColumn, column);
+            maxColumn = Math.max(maxColumn, column);
+        }
+        if (maxRow < 0)
+            return null;
+        StringBuilder signature = new StringBuilder();
+        for (int row = minRow; row <= maxRow; row++) {
+            for (int column = minColumn; column <= maxColumn; column++) {
+                MItemBlock slot = recipe.recipeSlots[row * 3 + column];
+                signature.append(blankRecipeSlot(slot) ? "" : ingredientSignature(slot)).append('\u001f');
+            }
+            signature.append('\u001e');
+        }
+        return signature.toString();
+    }
+
+    private static boolean blankRecipeSlot(@Nullable MItemBlock slot) {
+        return slot == null || slot.isEmpty() || slot.isAir();
+    }
+
+    private static String ingredientSignature(MItemBlock ingredient) {
+        String mapped = ingredient.getMappedValue(1);
+        return mapped == null || mapped.isBlank() ? ingredient.getUnmappedValue() : mapped;
     }
 
     private static void validateDistinctNames(List<ToolSpec> toolSpecs, List<RecipeSpec> recipeSpecs) {
