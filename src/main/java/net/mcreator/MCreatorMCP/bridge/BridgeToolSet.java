@@ -1,5 +1,8 @@
 package net.mcreator.MCreatorMCP.bridge;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.mcreator.element.ModElementType;
 import net.mcreator.element.parts.MItemBlock;
@@ -524,9 +527,7 @@ final class BridgeToolSet {
             candidates.add(new RecipeCollisionCandidate(spec.elementName(), pattern));
         }
         for (ModElement existing : workspace.getModElementsByType(ModElementType.RECIPE)) {
-            if (!(existing.getGeneratableElement() instanceof Recipe existingRecipe))
-                continue;
-            ShapedRecipePattern existingPattern = shapedRecipePattern(existingRecipe);
+            ShapedRecipePattern existingPattern = shapedRecipePattern(workspace, existing);
             if (existingPattern == null)
                 continue;
             for (RecipeCollisionCandidate candidate : candidates) {
@@ -544,6 +545,14 @@ final class BridgeToolSet {
     private record ShapedRecipePattern(int width, int height, String[][] ingredients, boolean[][] tagLike) {
     }
 
+    private static @Nullable ShapedRecipePattern shapedRecipePattern(Workspace workspace, ModElement element) {
+        if (!(element.getGeneratableElement() instanceof Recipe recipe))
+            return null;
+        if (!element.isCodeLocked())
+            return shapedRecipePattern(recipe);
+        return lockedGeneratedRecipePattern(workspace, element, recipe);
+    }
+
     private static @Nullable ShapedRecipePattern shapedRecipePattern(Recipe recipe) {
         if (!"Crafting".equals(recipe.recipeType) || recipe.recipeShapeless || recipe.recipeSlots == null
                 || recipe.recipeSlots.length != 9)
@@ -558,6 +567,112 @@ final class BridgeToolSet {
             tagLike[slot / 3][slot % 3] = ingredient.isTag();
         }
         return cropRecipePattern(ingredients, tagLike);
+    }
+
+    private static @Nullable ShapedRecipePattern lockedGeneratedRecipePattern(Workspace workspace, ModElement element,
+            Recipe recipe) {
+        File recipeFile = generatedRecipeFile(workspace, recipe);
+        if (recipeFile == null || !recipeFile.isFile())
+            throw new IllegalArgumentException("Existing code-locked recipe element " + element.getName()
+                    + " has no readable generated recipe JSON for collision validation; unlock it, regenerate it, or set includeRecipes to false");
+        JsonObject root;
+        try {
+            root = JsonParser.parseString(Files.readString(recipeFile.toPath())).getAsJsonObject();
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Existing code-locked recipe element " + element.getName()
+                    + " has unreadable generated recipe JSON for collision validation: " + recipeFile.getPath(), e);
+        }
+        String type = root.has("type") && root.get("type").isJsonPrimitive() ? root.get("type").getAsString() : "";
+        if (!"minecraft:crafting_shaped".equals(type) && !"crafting_shaped".equals(type))
+            return null;
+        if (!root.has("pattern") || !root.get("pattern").isJsonArray() || !root.has("key")
+                || !root.get("key").isJsonObject())
+            throw new IllegalArgumentException("Existing code-locked recipe element " + element.getName()
+                    + " has malformed shaped recipe JSON for collision validation: " + recipeFile.getPath());
+        JsonArray patternJson = root.getAsJsonArray("pattern");
+        JsonObject keyJson = root.getAsJsonObject("key");
+        if (patternJson.size() < 1 || patternJson.size() > 3)
+            throw malformedLockedRecipe(element, recipeFile);
+        List<String> rows = new ArrayList<>();
+        int width = -1;
+        for (JsonElement rowElement : patternJson) {
+            if (!rowElement.isJsonPrimitive())
+                throw malformedLockedRecipe(element, recipeFile);
+            String row = rowElement.getAsString();
+            if (row.length() > 3 || (width >= 0 && row.length() != width))
+                throw malformedLockedRecipe(element, recipeFile);
+            width = Math.max(width, row.length());
+            rows.add(row);
+        }
+        if (width < 1)
+            throw malformedLockedRecipe(element, recipeFile);
+        String[][] ingredients = new String[3][3];
+        boolean[][] tagLike = new boolean[3][3];
+        for (int row = 0; row < rows.size(); row++) {
+            String rowText = rows.get(row);
+            for (int column = 0; column < rowText.length(); column++) {
+                char key = rowText.charAt(column);
+                if (key == ' ')
+                    continue;
+                String keyName = String.valueOf(key);
+                if (!keyJson.has(keyName))
+                    throw malformedLockedRecipe(element, recipeFile);
+                IngredientToken token = jsonIngredientToken(keyJson.get(keyName));
+                if (token == null)
+                    throw malformedLockedRecipe(element, recipeFile);
+                ingredients[row][column] = token.value();
+                tagLike[row][column] = token.tagLike();
+            }
+        }
+        return cropRecipePattern(ingredients, tagLike);
+    }
+
+    private static IllegalArgumentException malformedLockedRecipe(ModElement element, File recipeFile) {
+        return new IllegalArgumentException("Existing code-locked recipe element " + element.getName()
+                + " has malformed shaped recipe JSON for collision validation: " + recipeFile.getPath());
+    }
+
+    private static @Nullable File generatedRecipeFile(Workspace workspace, Recipe recipe) {
+        String resourcePath = recipe.getNamespace() + "/" + recipe.getName() + ".json";
+        File dataFolder = new File(workspace.getFolderManager().getWorkspaceFolder(), "src/main/resources/data");
+        String namespace = resourcePath.substring(0, resourcePath.indexOf('/'));
+        String fileName = resourcePath.substring(resourcePath.indexOf('/') + 1);
+        File modern = new File(new File(new File(dataFolder, namespace), "recipe"), fileName);
+        if (modern.isFile())
+            return modern;
+        File legacy = new File(new File(new File(dataFolder, namespace), "recipes"), fileName);
+        if (legacy.isFile())
+            return legacy;
+        return null;
+    }
+
+    private record IngredientToken(String value, boolean tagLike) {
+    }
+
+    private static @Nullable IngredientToken jsonIngredientToken(JsonElement element) {
+        if (element == null)
+            return null;
+        if (element.isJsonArray())
+            return element.getAsJsonArray().isEmpty() ? null : new IngredientToken("*", true);
+        if (element.isJsonPrimitive())
+            return normalizeJsonIngredient(element.getAsString(), false);
+        if (!element.isJsonObject())
+            return null;
+        JsonObject object = element.getAsJsonObject();
+        if (object.has("item"))
+            return normalizeJsonIngredient(object.get("item").getAsString(), false);
+        if (object.has("tag"))
+            return normalizeJsonIngredient("#" + object.get("tag").getAsString(), true);
+        return new IngredientToken("*", true);
+    }
+
+    private static @Nullable IngredientToken normalizeJsonIngredient(String value, boolean tagLike) {
+        if (value == null || value.isBlank())
+            return null;
+        String normalized = value.trim();
+        if (!tagLike && !normalized.contains(":"))
+            normalized = "minecraft:" + normalized;
+        return new IngredientToken(normalized, tagLike || normalized.startsWith("#"));
     }
 
     private static @Nullable ShapedRecipePattern cropRecipePattern(String[][] ingredients, boolean[][] tagLike) {
