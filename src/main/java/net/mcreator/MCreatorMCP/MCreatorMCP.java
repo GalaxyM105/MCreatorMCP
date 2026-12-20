@@ -14,6 +14,7 @@ import net.mcreator.MCreatorMCP.bridge.GetLocalizationsTool;
 import net.mcreator.MCreatorMCP.bridge.ApplyProcedureTemplateTool;
 import net.mcreator.MCreatorMCP.bridge.CreateAIBehaviorTool;
 import net.mcreator.MCreatorMCP.bridge.CreateArmorSetTool;
+import net.mcreator.MCreatorMCP.bridge.CreateToolSetTool;
 import net.mcreator.MCreatorMCP.bridge.BindAnimationTool;
 import net.mcreator.MCreatorMCP.bridge.BindCustomModelTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBackupTool;
@@ -173,6 +174,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateProjectileTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateProjectileWandTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateArmorSetTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateToolSetTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBiomeTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateDimensionTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateOreFeatureTool(event.getMCreatorMcp().currentMCreator()));
