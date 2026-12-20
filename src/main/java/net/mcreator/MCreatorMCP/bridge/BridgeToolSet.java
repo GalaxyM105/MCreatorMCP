@@ -653,12 +653,6 @@ final class BridgeToolSet {
         files.add(new File(modernBrewingFolder, fileName));
         files.add(new File(modernBrewingFolder, "splash_" + fileName));
         files.add(new File(modernBrewingFolder, "lingering_" + fileName));
-        File legacyRecipeFolder = new File(namespaceFolder, "recipes");
-        files.add(new File(legacyRecipeFolder, fileName));
-        File legacyBrewingFolder = new File(legacyRecipeFolder, "brewing");
-        files.add(new File(legacyBrewingFolder, fileName));
-        files.add(new File(legacyBrewingFolder, "splash_" + fileName));
-        files.add(new File(legacyBrewingFolder, "lingering_" + fileName));
         return files;
     }
 
