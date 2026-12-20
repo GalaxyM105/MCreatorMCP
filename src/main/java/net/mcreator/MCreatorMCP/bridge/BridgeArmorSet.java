@@ -261,8 +261,10 @@ final class BridgeArmorSet {
     private static boolean vanillaCopperArmorExists(Workspace workspace) {
         String probeKey = "Items.COPPER_CHESTPLATE";
         String mappedId = new NameMapper(workspace, "blocksitems").getMapping(probeKey, 1);
-        return mappedId != null && !mappedId.isBlank() && !probeKey.equals(mappedId)
-                && !"minecraft:air".equalsIgnoreCase(mappedId);
+        if (mappedId == null || mappedId.isBlank())
+            return false;
+        String normalizedId = mappedId.toLowerCase(Locale.ROOT);
+        return "copper_chestplate".equals(normalizedId.substring(normalizedId.indexOf(':') + 1));
     }
 
     private record Preflight(String displayName, String material, TabEntry creativeTab, String textureTemplate,
