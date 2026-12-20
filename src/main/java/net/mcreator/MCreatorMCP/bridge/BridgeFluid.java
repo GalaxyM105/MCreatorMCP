@@ -392,23 +392,43 @@ final class BridgeFluid {
 
     private static void validateRegistryCollisions(Workspace workspace, ModElement modElement, boolean generateBucket) {
         String modid = workspace.getWorkspaceSettings().getModID();
-        Set<String> targetIds = new HashSet<>();
-        targetIds.add(modid + ":" + modElement.getRegistryName());
-        targetIds.add(modid + ":flowing_" + modElement.getRegistryName());
-        if (generateBucket)
-            targetIds.add(modid + ":" + modElement.getRegistryName() + "_bucket");
+        String registryName = modElement.getRegistryName();
+        String sourceId = modid + ":" + registryName;
+        String flowingId = modid + ":flowing_" + registryName;
+        String bucketId = modid + ":" + registryName + "_bucket";
+        Set<String> targetFluidIds = Set.of(sourceId, flowingId);
+        Set<String> targetBlockIds = Set.of(sourceId);
+        Set<String> targetItemIds = generateBucket ? Set.of(bucketId) : Set.of();
+        Set<String> allTargetIds = new HashSet<>(targetFluidIds);
+        allTargetIds.addAll(targetBlockIds);
+        allTargetIds.addAll(targetItemIds);
         for (ModElement element : workspace.getModElements()) {
+            if (element.getType() == ModElementType.FLUID) {
+                String existingSourceId = modid + ":" + element.getRegistryName();
+                String existingFlowingId = modid + ":flowing_" + element.getRegistryName();
+                if (targetFluidIds.contains(existingSourceId) || targetFluidIds.contains(existingFlowingId))
+                    throw new IllegalArgumentException("Fluid registry id " + sourceId + " or " + flowingId
+                            + " conflicts with existing fluid element " + element.getName());
+            }
             if ("code".equals(element.getTypeString())
-                    && targetIds.contains(modid + ":" + element.getRegistryName()))
+                    && allTargetIds.contains(modid + ":" + element.getRegistryName()))
                 throw new IllegalArgumentException("Fluid registry id " + modid + ":" + element.getRegistryName()
                         + " conflicts with custom Java element " + element.getName()
                         + "; custom Java may register fluid/block/item entries opaquely");
             for (MCItem mcItem : element.getMCItems()) {
-                String type = mcItem.getType();
-                if (type == null || (!type.contains("item") && !type.contains("block")))
+                String type = mcItem.getType() == null ? "" : mcItem.getType().toLowerCase(Locale.ROOT);
+                if (!type.contains("item") && !type.contains("block"))
                     continue;
                 String itemId = runtimeItemIdentifier(workspace, mcItem.getName());
-                if (itemId != null && targetIds.contains(itemId))
+                if (itemId == null)
+                    continue;
+                boolean conflicts = switch (type) {
+                case "block_without_item" -> targetBlockIds.contains(itemId);
+                case "item" -> targetItemIds.contains(itemId);
+                case "block" -> targetBlockIds.contains(itemId) || targetItemIds.contains(itemId);
+                default -> allTargetIds.contains(itemId);
+                };
+                if (conflicts)
                     throw new IllegalArgumentException("Fluid registry id " + itemId
                             + " conflicts with existing item/block-providing element " + element.getName());
             }
