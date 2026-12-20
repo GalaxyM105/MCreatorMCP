@@ -414,15 +414,23 @@ final class BridgeCustomFishing {
             String namespace = raw.substring(0, separator);
             String path = raw.substring(separator + 1);
             if ("custom".equalsIgnoreCase(namespace) || namespace.equalsIgnoreCase(workspace.getWorkspaceSettings().getModID())) {
+                List<DataListEntry> matches = new ArrayList<>();
                 for (DataListEntry entry : fluids) {
                     if (!entry.getName().startsWith("CUSTOM:"))
                         continue;
                     String elementName = entry.getName().substring("CUSTOM:".length());
                     ModElement element = workspace.getModElementByName(elementName);
                     if (entry.getName().equalsIgnoreCase("CUSTOM:" + path)
-                            || element != null && element.getRegistryName().equalsIgnoreCase(path))
-                        return entry.getName();
+                            || element != null && element.getRegistryName().equalsIgnoreCase(path)) {
+                        if (matches.stream().noneMatch(match -> match.getName().equals(entry.getName())))
+                            matches.add(entry);
+                    }
                 }
+                if (matches.size() > 1)
+                    throw new IllegalArgumentException("targetFluid custom fluid reference is ambiguous between "
+                            + matches.stream().map(DataListEntry::getName).toList() + ": " + raw);
+                if (matches.size() == 1)
+                    return matches.get(0).getName();
                 throw new IllegalArgumentException("targetFluid references missing custom fluid: " + raw);
             }
         }
