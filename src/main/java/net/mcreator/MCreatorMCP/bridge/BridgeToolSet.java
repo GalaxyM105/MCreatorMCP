@@ -655,8 +655,14 @@ final class BridgeToolSet {
     private static @Nullable IngredientToken jsonIngredientToken(JsonElement element) {
         if (element == null)
             return null;
-        if (element.isJsonArray())
-            return element.getAsJsonArray().isEmpty() ? null : new IngredientToken("*", true);
+        if (element.isJsonArray()) {
+            JsonArray array = element.getAsJsonArray();
+            if (array.isEmpty())
+                return null;
+            if (array.size() == 1)
+                return jsonIngredientToken(array.get(0));
+            return new IngredientToken("*", true);
+        }
         if (element.isJsonPrimitive())
             return normalizeJsonIngredient(element.getAsString(), false);
         if (!element.isJsonObject())
