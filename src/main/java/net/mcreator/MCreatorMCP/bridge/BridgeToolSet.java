@@ -13,12 +13,14 @@ import net.mcreator.element.types.Tool;
 import net.mcreator.generator.GeneratorFile;
 import net.mcreator.generator.TagsUtils;
 import net.mcreator.generator.mapping.NameMapper;
+import net.mcreator.java.JavaConventions;
 import net.mcreator.minecraft.DataListEntry;
 import net.mcreator.minecraft.ElementUtil;
 import net.mcreator.minecraft.MCItem;
 import net.mcreator.minecraft.RegistryNameFixer;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.mcp.tools.utils.ModElementNameValidation;
+import net.mcreator.ui.validation.validators.JavaMemberNameValidator;
 import net.mcreator.ui.workspace.resources.TextureType;
 import net.mcreator.util.StringUtils;
 import net.mcreator.workspace.Workspace;
@@ -71,7 +73,7 @@ final class BridgeToolSet {
             throw new IllegalArgumentException("material is required and must be a concrete item or item-form block reference");
 
         ToolSelection selection = new ToolSelection(input);
-        String canonicalSetName = ModElementNameValidation.normalizeAndValidateName(workspace, input.setName.trim());
+        String canonicalSetName = normalizeSetBaseName(input.setName.trim());
         List<ToolSpec> toolSpecs = prepareToolSpecs(mcreator, canonicalSetName, selection);
         List<RecipeSpec> recipeSpecs = prepareRecipeSpecs(mcreator, canonicalSetName, toolSpecs, includeRecipes);
         validateDistinctNames(toolSpecs, recipeSpecs);
@@ -480,6 +482,25 @@ final class BridgeToolSet {
         if (mcreator.getWorkspace().getModElementByName(elementName) != null)
             throw new IllegalArgumentException(field + " resolves to an existing mod element: " + elementName);
         return elementName;
+    }
+
+    private static String normalizeSetBaseName(String name) {
+        String canonical = JavaConventions.convertToValidClassName(name);
+        if (canonical == null || canonical.isEmpty())
+            throw new IllegalArgumentException("Invalid mod element name");
+        if (!JavaConventions.isValidJavaIdentifier(canonical))
+            throw new IllegalArgumentException("Invalid mod element name: not a valid Java identifier");
+        if (JavaConventions.isStringReservedJavaWord(canonical))
+            throw new IllegalArgumentException("Invalid mod element name: contains reserved Java keyword");
+        if (JavaMemberNameValidator.VANILLA_NAMES.contains(canonical))
+            throw new IllegalArgumentException(
+                    "Invalid mod element name: do not use vanilla names, this can cause build problems");
+        if (JavaConventions.containsInvalidJavaNameCharacters(canonical))
+            throw new IllegalArgumentException("Invalid mod element name: contains characters that are not allowed");
+        if (!StringUtils.isUppercaseLetter(canonical.charAt(0)))
+            throw new IllegalArgumentException(
+                    "Invalid mod element name: must start with an uppercase letter (CamelCase)");
+        return canonical;
     }
 
     private static void validateRecipeInputCollisions(Workspace workspace, List<RecipeSpec> recipeSpecs,
