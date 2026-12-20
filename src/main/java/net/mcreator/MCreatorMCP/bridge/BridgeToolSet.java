@@ -527,14 +527,14 @@ final class BridgeToolSet {
             candidates.add(new RecipeCollisionCandidate(spec.elementName(), pattern));
         }
         for (ModElement existing : workspace.getModElementsByType(ModElementType.RECIPE)) {
-            ShapedRecipePattern existingPattern = shapedRecipePattern(workspace, existing);
-            if (existingPattern == null)
-                continue;
-            for (RecipeCollisionCandidate candidate : candidates) {
-                if (shapedRecipesOverlap(candidate.pattern(), existingPattern))
-                    throw new IllegalArgumentException("Tool recipe " + candidate.elementName()
-                            + " would use overlapping shaped crafting inputs with existing recipe element "
-                            + existing.getName() + "; choose a different material or set includeRecipes to false");
+            List<ShapedRecipePattern> existingPatterns = shapedRecipePatterns(workspace, existing);
+            for (ShapedRecipePattern existingPattern : existingPatterns) {
+                for (RecipeCollisionCandidate candidate : candidates) {
+                    if (shapedRecipesOverlap(candidate.pattern(), existingPattern))
+                        throw new IllegalArgumentException("Tool recipe " + candidate.elementName()
+                                + " would use overlapping shaped crafting inputs with existing recipe element "
+                                + existing.getName() + "; choose a different material or set includeRecipes to false");
+                }
             }
         }
     }
@@ -545,12 +545,14 @@ final class BridgeToolSet {
     private record ShapedRecipePattern(int width, int height, String[][] ingredients, boolean[][] tagLike) {
     }
 
-    private static @Nullable ShapedRecipePattern shapedRecipePattern(Workspace workspace, ModElement element) {
+    private static List<ShapedRecipePattern> shapedRecipePatterns(Workspace workspace, ModElement element) {
         if (!(element.getGeneratableElement() instanceof Recipe recipe))
-            return null;
-        if (!element.isCodeLocked())
-            return shapedRecipePattern(recipe);
-        return lockedGeneratedRecipePattern(workspace, element, recipe);
+            return List.of();
+        if (!element.isCodeLocked()) {
+            ShapedRecipePattern pattern = shapedRecipePattern(recipe);
+            return pattern == null ? List.of() : List.of(pattern);
+        }
+        return lockedGeneratedRecipePatterns(workspace, element, recipe);
     }
 
     private static @Nullable ShapedRecipePattern shapedRecipePattern(Recipe recipe) {
@@ -569,11 +571,20 @@ final class BridgeToolSet {
         return cropRecipePattern(ingredients, tagLike);
     }
 
-    private static @Nullable ShapedRecipePattern lockedGeneratedRecipePattern(Workspace workspace, ModElement element,
+    private static List<ShapedRecipePattern> lockedGeneratedRecipePatterns(Workspace workspace, ModElement element,
             Recipe recipe) {
-        File recipeFile = generatedRecipeFile(workspace, recipe);
-        if (recipeFile == null || !recipeFile.isFile())
-            return null;
+        List<ShapedRecipePattern> patterns = new ArrayList<>();
+        for (File recipeFile : generatedRecipeFiles(workspace, recipe)) {
+            if (!recipeFile.isFile())
+                continue;
+            ShapedRecipePattern pattern = lockedGeneratedRecipePattern(element, recipeFile);
+            if (pattern != null)
+                patterns.add(pattern);
+        }
+        return patterns;
+    }
+
+    private static @Nullable ShapedRecipePattern lockedGeneratedRecipePattern(ModElement element, File recipeFile) {
         JsonObject root;
         try {
             root = JsonParser.parseString(Files.readString(recipeFile.toPath())).getAsJsonObject();
@@ -631,18 +642,24 @@ final class BridgeToolSet {
                 + " has malformed shaped recipe JSON for collision validation: " + recipeFile.getPath());
     }
 
-    private static @Nullable File generatedRecipeFile(Workspace workspace, Recipe recipe) {
-        String resourcePath = recipe.getNamespace() + "/" + recipe.getName() + ".json";
+    private static List<File> generatedRecipeFiles(Workspace workspace, Recipe recipe) {
         File dataFolder = new File(workspace.getFolderManager().getWorkspaceFolder(), "src/main/resources/data");
-        String namespace = resourcePath.substring(0, resourcePath.indexOf('/'));
-        String fileName = resourcePath.substring(resourcePath.indexOf('/') + 1);
-        File modern = new File(new File(new File(dataFolder, namespace), "recipe"), fileName);
-        if (modern.isFile())
-            return modern;
-        File legacy = new File(new File(new File(dataFolder, namespace), "recipes"), fileName);
-        if (legacy.isFile())
-            return legacy;
-        return null;
+        File namespaceFolder = new File(dataFolder, recipe.getNamespace());
+        String fileName = recipe.getName() + ".json";
+        List<File> files = new ArrayList<>();
+        File modernRecipeFolder = new File(namespaceFolder, "recipe");
+        files.add(new File(modernRecipeFolder, fileName));
+        File modernBrewingFolder = new File(modernRecipeFolder, "brewing");
+        files.add(new File(modernBrewingFolder, fileName));
+        files.add(new File(modernBrewingFolder, "splash_" + fileName));
+        files.add(new File(modernBrewingFolder, "lingering_" + fileName));
+        File legacyRecipeFolder = new File(namespaceFolder, "recipes");
+        files.add(new File(legacyRecipeFolder, fileName));
+        File legacyBrewingFolder = new File(legacyRecipeFolder, "brewing");
+        files.add(new File(legacyBrewingFolder, fileName));
+        files.add(new File(legacyBrewingFolder, "splash_" + fileName));
+        files.add(new File(legacyBrewingFolder, "lingering_" + fileName));
+        return files;
     }
 
     private record IngredientToken(String value, boolean tagLike) {
