@@ -25,6 +25,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateBossArenaTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBossEncounterTool;
 import net.mcreator.MCreatorMCP.bridge.CreateDimensionTool;
 import net.mcreator.MCreatorMCP.bridge.CreateCustomFishingMechanicTool;
+import net.mcreator.MCreatorMCP.bridge.CreateFluidTool;
 import net.mcreator.MCreatorMCP.bridge.CreateHudOverlayTool;
 import net.mcreator.MCreatorMCP.bridge.CreateInteractiveGuiTool;
 import net.mcreator.MCreatorMCP.bridge.CreateJsonModelTool;
@@ -175,6 +176,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateProjectileWandTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateArmorSetTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateToolSetTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateFluidTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBiomeTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateDimensionTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateOreFeatureTool(event.getMCreatorMcp().currentMCreator()));
