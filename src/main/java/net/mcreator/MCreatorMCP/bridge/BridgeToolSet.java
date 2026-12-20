@@ -526,6 +526,9 @@ final class BridgeToolSet {
 
     private static void validateRepairTagTargetsAvailable(List<RepairTagTarget> targets) {
         for (RepairTagTarget target : targets) {
+            if (target.existed())
+                throw new IllegalArgumentException("Tool repair tag already exists and would be modified: "
+                        + target.tagElement().resourcePath());
             if (target.tagFile() != null && target.tagFile().exists())
                 throw new IllegalArgumentException("Tool repair-tag output already exists and would be overwritten: "
                         + target.tagFile().getPath());
