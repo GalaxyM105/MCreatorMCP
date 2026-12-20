@@ -508,59 +508,121 @@ final class BridgeToolSet {
             String material, String stick) {
         if (recipeSpecs.isEmpty())
             return;
-        Map<String, String> candidateNamesBySignature = new LinkedHashMap<>();
+        List<RecipeCollisionCandidate> candidates = new ArrayList<>();
         for (RecipeSpec spec : recipeSpecs) {
             ModElement previewElement = new ModElement(workspace, spec.elementName(), ModElementType.RECIPE);
             Recipe candidate = buildRecipe(workspace, previewElement, material, stick, spec);
-            String signature = shapedRecipeSignature(candidate);
-            if (signature == null)
+            ShapedRecipePattern pattern = shapedRecipePattern(candidate);
+            if (pattern == null)
                 throw new IllegalArgumentException("Tool recipe generation did not produce a shaped crafting recipe for "
                         + spec.elementName());
-            String prior = candidateNamesBySignature.put(signature, spec.elementName());
-            if (prior != null)
-                throw new IllegalArgumentException("Tool recipes " + prior + " and " + spec.elementName()
-                        + " would use identical shaped crafting inputs");
+            for (RecipeCollisionCandidate prior : candidates) {
+                if (shapedRecipesOverlap(pattern, prior.pattern()))
+                    throw new IllegalArgumentException("Tool recipes " + prior.elementName() + " and "
+                            + spec.elementName() + " would use overlapping shaped crafting inputs");
+            }
+            candidates.add(new RecipeCollisionCandidate(spec.elementName(), pattern));
         }
         for (ModElement existing : workspace.getModElementsByType(ModElementType.RECIPE)) {
             if (!(existing.getGeneratableElement() instanceof Recipe existingRecipe))
                 continue;
-            String collision = candidateNamesBySignature.get(shapedRecipeSignature(existingRecipe));
-            if (collision != null)
-                throw new IllegalArgumentException("Tool recipe " + collision
-                        + " would use the same shaped crafting inputs as existing recipe element " + existing.getName()
-                        + "; choose a different material or set includeRecipes to false");
+            ShapedRecipePattern existingPattern = shapedRecipePattern(existingRecipe);
+            if (existingPattern == null)
+                continue;
+            for (RecipeCollisionCandidate candidate : candidates) {
+                if (shapedRecipesOverlap(candidate.pattern(), existingPattern))
+                    throw new IllegalArgumentException("Tool recipe " + candidate.elementName()
+                            + " would use overlapping shaped crafting inputs with existing recipe element "
+                            + existing.getName() + "; choose a different material or set includeRecipes to false");
+            }
         }
     }
 
-    private static @Nullable String shapedRecipeSignature(Recipe recipe) {
+    private record RecipeCollisionCandidate(String elementName, ShapedRecipePattern pattern) {
+    }
+
+    private record ShapedRecipePattern(int width, int height, String[][] ingredients, boolean[][] tagLike) {
+    }
+
+    private static @Nullable ShapedRecipePattern shapedRecipePattern(Recipe recipe) {
         if (!"Crafting".equals(recipe.recipeType) || recipe.recipeShapeless || recipe.recipeSlots == null
                 || recipe.recipeSlots.length != 9)
             return null;
+        String[][] ingredients = new String[3][3];
+        boolean[][] tagLike = new boolean[3][3];
+        for (int slot = 0; slot < 9; slot++) {
+            MItemBlock ingredient = recipe.recipeSlots[slot];
+            if (blankRecipeSlot(ingredient))
+                continue;
+            ingredients[slot / 3][slot % 3] = ingredientSignature(ingredient);
+            tagLike[slot / 3][slot % 3] = ingredient.isTag();
+        }
+        return cropRecipePattern(ingredients, tagLike);
+    }
+
+    private static @Nullable ShapedRecipePattern cropRecipePattern(String[][] ingredients, boolean[][] tagLike) {
         int minRow = 3;
         int maxRow = -1;
         int minColumn = 3;
         int maxColumn = -1;
-        for (int slot = 0; slot < 9; slot++) {
-            if (blankRecipeSlot(recipe.recipeSlots[slot]))
-                continue;
-            int row = slot / 3;
-            int column = slot % 3;
-            minRow = Math.min(minRow, row);
-            maxRow = Math.max(maxRow, row);
-            minColumn = Math.min(minColumn, column);
-            maxColumn = Math.max(maxColumn, column);
+        for (int row = 0; row < 3; row++) {
+            for (int column = 0; column < 3; column++) {
+                if (ingredients[row][column] == null)
+                    continue;
+                minRow = Math.min(minRow, row);
+                maxRow = Math.max(maxRow, row);
+                minColumn = Math.min(minColumn, column);
+                maxColumn = Math.max(maxColumn, column);
+            }
         }
         if (maxRow < 0)
             return null;
-        StringBuilder signature = new StringBuilder();
-        for (int row = minRow; row <= maxRow; row++) {
-            for (int column = minColumn; column <= maxColumn; column++) {
-                MItemBlock slot = recipe.recipeSlots[row * 3 + column];
-                signature.append(blankRecipeSlot(slot) ? "" : ingredientSignature(slot)).append('\u001f');
+        int height = maxRow - minRow + 1;
+        int width = maxColumn - minColumn + 1;
+        String[][] cropped = new String[height][width];
+        boolean[][] croppedTags = new boolean[height][width];
+        for (int row = 0; row < height; row++) {
+            for (int column = 0; column < width; column++) {
+                cropped[row][column] = ingredients[minRow + row][minColumn + column];
+                croppedTags[row][column] = tagLike[minRow + row][minColumn + column];
             }
-            signature.append('\u001e');
         }
-        return signature.toString();
+        return new ShapedRecipePattern(width, height, cropped, croppedTags);
+    }
+
+    private static boolean shapedRecipesOverlap(ShapedRecipePattern first, ShapedRecipePattern second) {
+        return shapedRecipesOverlapOrientation(first, second) || shapedRecipesOverlapOrientation(first, mirrorRecipePattern(second));
+    }
+
+    private static ShapedRecipePattern mirrorRecipePattern(ShapedRecipePattern pattern) {
+        String[][] mirrored = new String[pattern.height()][pattern.width()];
+        boolean[][] mirroredTags = new boolean[pattern.height()][pattern.width()];
+        for (int row = 0; row < pattern.height(); row++) {
+            for (int column = 0; column < pattern.width(); column++) {
+                mirrored[row][column] = pattern.ingredients()[row][pattern.width() - column - 1];
+                mirroredTags[row][column] = pattern.tagLike()[row][pattern.width() - column - 1];
+            }
+        }
+        return new ShapedRecipePattern(pattern.width(), pattern.height(), mirrored, mirroredTags);
+    }
+
+    private static boolean shapedRecipesOverlapOrientation(ShapedRecipePattern first, ShapedRecipePattern second) {
+        if (first.width() != second.width() || first.height() != second.height())
+            return false;
+        for (int row = 0; row < first.height(); row++) {
+            for (int column = 0; column < first.width(); column++) {
+                String firstIngredient = first.ingredients()[row][column];
+                String secondIngredient = second.ingredients()[row][column];
+                if ((firstIngredient == null) != (secondIngredient == null))
+                    return false;
+                if (firstIngredient == null)
+                    continue;
+                if (!firstIngredient.equals(secondIngredient) && !first.tagLike()[row][column]
+                        && !second.tagLike()[row][column])
+                    return false;
+            }
+        }
+        return true;
     }
 
     private static boolean blankRecipeSlot(@Nullable MItemBlock slot) {
@@ -569,7 +631,10 @@ final class BridgeToolSet {
 
     private static String ingredientSignature(MItemBlock ingredient) {
         String mapped = ingredient.getMappedValue(1);
-        return mapped == null || mapped.isBlank() ? ingredient.getUnmappedValue() : mapped;
+        String signature = mapped == null || mapped.isBlank() ? ingredient.getUnmappedValue() : mapped;
+        if (!signature.startsWith("#") && !signature.contains(":"))
+            signature = "minecraft:" + signature;
+        return signature;
     }
 
     private static void validateDistinctNames(List<ToolSpec> toolSpecs, List<RecipeSpec> recipeSpecs) {
