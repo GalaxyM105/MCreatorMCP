@@ -417,8 +417,7 @@ final class BridgeCustomFishing {
             if (customNamespace || namespace.equalsIgnoreCase(workspace.getWorkspaceSettings().getModID())) {
                 List<DataListEntry> exactKeyMatches = new ArrayList<>();
                 List<DataListEntry> exactRegistryMatches = new ArrayList<>();
-                List<DataListEntry> looseKeyMatches = new ArrayList<>();
-                List<DataListEntry> looseRegistryMatches = new ArrayList<>();
+                List<DataListEntry> looseMatches = new ArrayList<>();
                 for (DataListEntry entry : fluids) {
                     if (!entry.getName().startsWith("CUSTOM:"))
                         continue;
@@ -428,10 +427,9 @@ final class BridgeCustomFishing {
                         addDistinctFluidMatch(exactKeyMatches, entry);
                     if (element != null && element.getRegistryName().equals(path))
                         addDistinctFluidMatch(exactRegistryMatches, entry);
-                    if (entry.getName().equalsIgnoreCase("CUSTOM:" + path))
-                        addDistinctFluidMatch(looseKeyMatches, entry);
-                    if (element != null && element.getRegistryName().equalsIgnoreCase(path))
-                        addDistinctFluidMatch(looseRegistryMatches, entry);
+                    if (entry.getName().equalsIgnoreCase("CUSTOM:" + path)
+                            || element != null && element.getRegistryName().equalsIgnoreCase(path))
+                        addDistinctFluidMatch(looseMatches, entry);
                 }
 
                 String resolved = uniqueFluidReference(customNamespace ? exactKeyMatches : exactRegistryMatches, raw);
@@ -440,10 +438,7 @@ final class BridgeCustomFishing {
                 resolved = uniqueFluidReference(customNamespace ? exactRegistryMatches : exactKeyMatches, raw);
                 if (resolved != null)
                     return resolved;
-                resolved = uniqueFluidReference(customNamespace ? looseKeyMatches : looseRegistryMatches, raw);
-                if (resolved != null)
-                    return resolved;
-                resolved = uniqueFluidReference(customNamespace ? looseRegistryMatches : looseKeyMatches, raw);
+                resolved = uniqueFluidReference(looseMatches, raw);
                 if (resolved != null)
                     return resolved;
                 throw new IllegalArgumentException("targetFluid references missing custom fluid: " + raw);
