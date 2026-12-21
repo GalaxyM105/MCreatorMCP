@@ -164,7 +164,7 @@ final class BridgeBlock {
         int lightOpacity = validateInt("lightOpacity", input.lightOpacity, hasTransparency ? 0 : 15, 0, 15);
         String transparencyType = validateChoiceCaseInsensitive("transparencyType", input.transparencyType,
                 "Pane".equals(blockBase) ? "CUTOUT_MIPPED" : "SOLID", TRANSPARENCY_TYPES);
-        String customDrop = BridgeGuiCreation.normalizeItemBlockReference(workspace, input.customDrop, "customDrop");
+        String customDrop = validateCustomDropReference(workspace, input.customDrop);
 
         String displayName = displayName(input.displayName, input.elementName);
         validateDisplayName(displayName);
@@ -571,6 +571,31 @@ final class BridgeBlock {
             throw new IllegalArgumentException(field + " texture could not be resolved: " + input, e);
         }
         return texture;
+    }
+
+    private static String validateCustomDropReference(Workspace workspace, @Nullable String input) {
+        if (input == null || input.isBlank())
+            return "";
+        String raw = input.trim();
+        String path = raw.substring(raw.indexOf(':') + 1);
+        if ("air".equalsIgnoreCase(path) || "void_air".equalsIgnoreCase(path) || "cave_air".equalsIgnoreCase(path)
+                || raw.equalsIgnoreCase("Blocks.AIR") || raw.equalsIgnoreCase("Blocks.VOID_AIR")
+                || raw.equalsIgnoreCase("Blocks.CAVE_AIR"))
+            throw new IllegalArgumentException("customDrop must reference a concrete item or item-form block, not air; use dropAmount=0 for no drops");
+        String normalized = BridgeGuiCreation.normalizeItemBlockReference(workspace, input, "customDrop");
+        if (normalized.isBlank())
+            throw new IllegalArgumentException("customDrop must reference a concrete item or item-form block, not air; use dropAmount=0 for no drops");
+        MItemBlock drop = new MItemBlock(workspace, normalized);
+        if (drop.isTag())
+            throw new IllegalArgumentException("customDrop must reference a concrete item or item-form block, not a tag");
+        if (!normalized.startsWith("CUSTOM:")) {
+            Map<String, DataListEntry> blocksitems = DataListLoader.loadDataMap("blocksitems");
+            DataListEntry entry = blocksitems == null ? null : blocksitems.get(normalized);
+            if (entry == null || !entry.isSupportedInWorkspace(workspace))
+                throw new IllegalArgumentException("customDrop references an item/block unavailable in the active generator: "
+                        + input + " (" + normalized + "); choose an item mapped by this generator");
+        }
+        return normalized;
     }
 
     private static TabEntry creativeTab(Workspace workspace, @Nullable String input) {
