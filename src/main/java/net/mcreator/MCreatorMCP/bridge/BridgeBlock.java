@@ -599,14 +599,9 @@ final class BridgeBlock {
     private static String validateCustomDropReference(Workspace workspace, @Nullable String input) {
         if (input == null || input.isBlank())
             return "";
-        String raw = input.trim();
-        String path = raw.substring(raw.indexOf(':') + 1);
-        if ("air".equalsIgnoreCase(path) || "void_air".equalsIgnoreCase(path) || "cave_air".equalsIgnoreCase(path)
-                || raw.equalsIgnoreCase("Blocks.AIR") || raw.equalsIgnoreCase("Blocks.VOID_AIR")
-                || raw.equalsIgnoreCase("Blocks.CAVE_AIR"))
-            throw new IllegalArgumentException("customDrop must reference a concrete item or item-form block, not air; use dropAmount=0 for no drops");
         String normalized = BridgeGuiCreation.normalizeItemBlockReference(workspace, input, "customDrop");
-        if (normalized.isBlank())
+        if (normalized.isBlank() || normalized.equalsIgnoreCase("Blocks.AIR") || normalized.equalsIgnoreCase("Blocks.VOID_AIR")
+                || normalized.equalsIgnoreCase("Blocks.CAVE_AIR"))
             throw new IllegalArgumentException("customDrop must reference a concrete item or item-form block, not air; use dropAmount=0 for no drops");
         MItemBlock drop = new MItemBlock(workspace, normalized);
         if (drop.isTag())
