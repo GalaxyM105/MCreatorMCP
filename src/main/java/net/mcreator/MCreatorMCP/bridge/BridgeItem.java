@@ -497,7 +497,7 @@ final class BridgeItem {
     private static boolean isAirReference(Workspace workspace, String normalized) {
         if (normalized.startsWith("CUSTOM:") || normalized.startsWith("TAG:"))
             return false;
-        return "minecraft:air".equals(runtimeItemIdentifier(workspace, normalized));
+        return "Blocks.AIR".equalsIgnoreCase(normalized) || "Items.AIR".equalsIgnoreCase(normalized);
     }
 
     private static void validateGeneratorSupportedVanillaReference(Workspace workspace, String normalized, String input,
