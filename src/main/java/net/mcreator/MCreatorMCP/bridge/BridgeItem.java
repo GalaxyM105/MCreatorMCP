@@ -15,6 +15,7 @@ import net.mcreator.element.parts.procedure.LogicProcedure;
 import net.mcreator.element.parts.procedure.StringListProcedure;
 import net.mcreator.element.types.Item;
 import net.mcreator.generator.GeneratorFile;
+import net.mcreator.generator.TagsUtils;
 import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.minecraft.DataListEntry;
 import net.mcreator.minecraft.DataListLoader;
@@ -24,6 +25,7 @@ import net.mcreator.ui.MCreator;
 import net.mcreator.ui.workspace.resources.TextureType;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
+import net.mcreator.workspace.elements.TagElement;
 
 import javax.annotation.Nullable;
 import java.io.File;
@@ -58,6 +60,8 @@ final class BridgeItem {
         validateRegistrationCollisions(workspace, elementName);
 
         ModElement modElement = new ModElement(workspace, elementName, ModElementType.ITEM);
+        RepairTagTarget repairTagTarget = repairTagTarget(workspace, modElement, preflight.repairItems());
+        validateRepairTagTargetAvailable(repairTagTarget);
         Item item = buildItem(workspace, modElement, preflight);
         List<GeneratorFile> preview = previewGeneratedOutputs(mcreator, item);
         validateExpectedOutputs(modElement, preview);
@@ -75,6 +79,7 @@ final class BridgeItem {
             verifyGeneratedOutputs(preview);
         } catch (Exception e) {
             int rolledBack = BridgeBossEncounter.rollbackCreatedElements(mcreator, createdElements, e);
+            rollbackRepairTag(workspace, repairTagTarget, e);
             throw new IllegalStateException("Basic item creation failed; rolled back " + rolledBack
                     + " created element(s): " + e.getMessage(), e);
         }
@@ -87,6 +92,10 @@ final class BridgeItem {
         result.put("itemId", itemId);
         result.put("giveCommand", "give @p " + itemId);
         return result;
+    }
+
+    private record RepairTagTarget(TagElement tagElement, TagElement modNamespaceTagElement,
+            @Nullable File tagFile, boolean existed) {
     }
 
     private record Preflight(String displayName, TextureHolder texture, @Nullable TextureHolder guiTexture,
@@ -222,6 +231,58 @@ final class BridgeItem {
         item.providedBannerPatterns = new ArrayList<>();
         item.attributeModifiers = new ArrayList<>();
         return item;
+    }
+
+    private static @Nullable RepairTagTarget repairTagTarget(Workspace workspace, ModElement modElement,
+            List<String> repairItems) {
+        if (repairItems.isEmpty())
+            return null;
+        TagElement tagElement = TagElement.fromString("ITEMS:" + workspace.getWorkspaceSettings().getModID() + ":"
+                + modElement.getRegistryName() + "_repair_items");
+        TagElement modNamespaceTagElement = TagElement.fromString("ITEMS:mod:" + modElement.getRegistryName()
+                + "_repair_items");
+        File tagFile = TagsUtils.getTagFileFor(workspace, tagElement);
+        return new RepairTagTarget(tagElement, modNamespaceTagElement, tagFile,
+                workspace.getTagElements().containsKey(tagElement)
+                        || workspace.getTagElements().containsKey(modNamespaceTagElement));
+    }
+
+    private static void validateRepairTagTargetAvailable(@Nullable RepairTagTarget target) {
+        if (target == null)
+            return;
+        if (target.existed())
+            throw new IllegalArgumentException("Item repair tag already exists and would be modified: "
+                    + target.tagElement().resourcePath());
+        if (target.tagFile() != null && target.tagFile().exists())
+            throw new IllegalArgumentException("Item repair-tag output already exists and would be overwritten: "
+                    + target.tagFile().getPath());
+    }
+
+    private static void rollbackRepairTag(Workspace workspace, @Nullable RepairTagTarget target, Exception cause) {
+        if (target == null || target.existed())
+            return;
+        for (TagElement tagElement : List.of(target.tagElement(), target.modNamespaceTagElement())) {
+            try {
+                List<?> tagEntries = workspace.getTagElements().get(tagElement);
+                if (tagEntries == null || tagEntries.isEmpty())
+                    workspace.removeTagElement(tagElement);
+            } catch (Exception rollbackFailure) {
+                cause.addSuppressed(rollbackFailure);
+            }
+        }
+        if (target.tagFile() != null) {
+            try {
+                Files.deleteIfExists(target.tagFile().toPath());
+                File parent = target.tagFile().getParentFile();
+                if (parent != null && parent.isDirectory()) {
+                    File[] children = parent.listFiles();
+                    if (children != null && children.length == 0)
+                        Files.deleteIfExists(parent.toPath());
+                }
+            } catch (IOException rollbackFailure) {
+                cause.addSuppressed(rollbackFailure);
+            }
+        }
     }
 
     private static void validateRegistrationCollisions(Workspace workspace, String elementName) {
