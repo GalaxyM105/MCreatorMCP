@@ -117,10 +117,10 @@ final class BridgeAnimatedCreature {
             result.put("animationBinding", bindResult);
             return result;
         } catch (Exception e) {
+            int rolledBack = BridgeBossEncounter.rollbackCreatedElements(mcreator, createdElements, e);
             boolean animationRolledBack = importedByThisCall
                     && rollbackImportedAnimation(mcreator, importedAnimationName, animationsDirMissing,
                             generatedAnimationSnapshot, e);
-            int rolledBack = BridgeBossEncounter.rollbackCreatedElements(mcreator, createdElements, e);
             throw new IllegalStateException("Animated creature creation failed; rolled back " + rolledBack
                     + " created element(s)" + (animationRolledBack ? " and the imported animation" : "")
                     + ": " + e.getMessage(), e);
