@@ -147,6 +147,8 @@ final class BridgeBlock {
             throw new IllegalArgumentException("isWaterloggable is not supported for shaped block bases");
         if (shapedBase && input.connectedSides != null && input.connectedSides)
             throw new IllegalArgumentException("connectedSides is only supported for normal full-cube blocks");
+        if (shapedBase)
+            rejectShapedBaseIgnoredFaceTextures(blockBase, input);
         boolean useLootTableForDrops = input.useLootTableForDrops != null && input.useLootTableForDrops;
         if (useLootTableForDrops && input.customDrop != null && !input.customDrop.isBlank())
             throw new IllegalArgumentException("customDrop cannot be supplied when useLootTableForDrops=true");
@@ -571,6 +573,20 @@ final class BridgeBlock {
             throw new IllegalArgumentException(field + " texture could not be resolved: " + input, e);
         }
         return texture;
+    }
+
+    private static void rejectShapedBaseIgnoredFaceTextures(String blockBase, CreateBlockTool.Args input) {
+        if (supplied(input.textureLeft) || supplied(input.textureRight) || supplied(input.textureBack))
+            throw new IllegalArgumentException("textureLeft/textureRight/textureBack are not supported for shaped block bases; "
+                    + "Stairs/Slab use textureFront as the shared side texture, while Fence/Wall/Pane do not use distinct side-face textures");
+        if (("Fence".equals(blockBase) || "Wall".equals(blockBase)) && (supplied(input.textureTop) || supplied(input.textureFront)))
+            throw new IllegalArgumentException("textureTop/textureFront are not supported for Fence/Wall block bases; those models use only texture plus particleTexture");
+        if ("Pane".equals(blockBase) && supplied(input.textureFront))
+            throw new IllegalArgumentException("textureFront is not supported for Pane block bases; use texture for the pane and textureTop for the edge");
+    }
+
+    private static boolean supplied(@Nullable String input) {
+        return input != null && !input.isBlank();
     }
 
     private static String validateCustomDropReference(Workspace workspace, @Nullable String input) {
