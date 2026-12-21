@@ -408,8 +408,15 @@ final class BridgeBlock {
             ModElement element = workspace.getModElementByName(elementPart);
             if (element == null)
                 return null;
-            if (suffix != null)
+            if (suffix != null) {
                 suffix = suffix.toLowerCase(Locale.ROOT).replace('.', '_');
+                if (element.getType() == ModElementType.ARMOR) {
+                    if ("body".equals(suffix))
+                        suffix = "chestplate";
+                    else if ("legs".equals(suffix))
+                        suffix = "leggings";
+                }
+            }
             return modid + ":" + element.getRegistryName() + (suffix == null ? "" : "_" + suffix);
         }
         String mapped = new NameMapper(workspace, "blocksitems").getMapping(normalized, 1);
