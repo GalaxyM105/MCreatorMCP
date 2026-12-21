@@ -41,11 +41,10 @@ final class BridgeAnimatedCreature {
         String creatureName = BridgeBossEncounter.prepareUniqueElement(mcreator, input.creatureName,
                 ModElementType.LIVINGENTITY, "creatureName");
         BridgeAIBehavior.requireEntityTexture(workspace, input.texture);
-        if (input.model != null)
-            BridgeAIBehavior.normalizeModel(workspace, input.model);
+        String modelName = input.model == null ? null : BridgeAIBehavior.normalizeModel(workspace, input.model);
         validateSyncedDataConditionInput(input);
 
-        AnimationPlan plan = planAnimation(mcreator, input, creatureName);
+        AnimationPlan plan = planAnimation(mcreator, input, creatureName, modelName);
         List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
         boolean importedByThisCall = false;
         boolean animationsDirMissing = false;
@@ -128,8 +127,8 @@ final class BridgeAnimatedCreature {
         }
     }
 
-    private static AnimationPlan planAnimation(MCreator mcreator, CreateAnimatedCreatureTool.Args input, String creatureName)
-            throws Exception {
+    private static AnimationPlan planAnimation(MCreator mcreator, CreateAnimatedCreatureTool.Args input, String creatureName,
+            String modelName) throws Exception {
         boolean hasExisting = input.animationName != null;
         boolean hasSource = input.animationSourcePath != null;
         boolean hasPreset = input.animationPreset != null;
@@ -178,7 +177,7 @@ final class BridgeAnimatedCreature {
             throw new IllegalArgumentException("Generated animation already exists: " + animationName
                     + "; pass animationName to reuse an existing animation or choose a different creatureName");
         rejectStaleGeneratedAnimationOutput(mcreator.getWorkspace(), animationName);
-        String targetPart = normalizeAnimationTargetPart(input.animationTargetPart);
+        String targetPart = normalizeAnimationTargetPart(input.animationTargetPart, modelName);
         return AnimationPlan.generated(preset, targetPart, buildGeneratedAnimationSource(animationName, preset, targetPart));
     }
 
@@ -195,13 +194,25 @@ final class BridgeAnimatedCreature {
                 "src/main/java/" + packagePath + "/client/model/animations/" + animationName + ".java");
     }
 
-    private static String normalizeAnimationTargetPart(String raw) {
+    private static String normalizeAnimationTargetPart(String raw, String modelName) {
         if (raw == null)
-            return "body";
+            return defaultAnimationTargetPart(modelName);
         String target = raw.trim();
         if (target.length() > 64 || !target.matches("[A-Za-z0-9_]+"))
             throw new IllegalArgumentException("animationTargetPart must contain only letters, digits, and underscores, up to 64 characters");
         return target;
+    }
+
+    private static String defaultAnimationTargetPart(String modelName) {
+        if ("Spider".equals(modelName))
+            return "body0";
+        if ("Slime".equals(modelName))
+            return "cube";
+        if ("Salmon".equals(modelName))
+            return "body_front";
+        if ("Silverfish".equals(modelName))
+            return "segment2";
+        return "body";
     }
 
     private static String buildGeneratedAnimationSource(String className, String preset, String targetPart) {

@@ -737,7 +737,7 @@ No parameters.
 
 ### `mcpext_create_animated_creature`
 
-**Description:** Create a complete animated living creature through one typed canonical orchestration helper. The helper validates the creature, texture, model, animation input mode, animation resource/generated-output collisions, playback settings, and all living-entity AI/boss/combat inputs before mutation. It can bind an existing canonical animation, import a `.java` `AnimationDefinition` source, or generate a small deterministic `pulse` or `spin` animation preset. Generated presets default to the conventional `body` model part and support an explicit `animationTargetPart` so the baked animation targets a real model part rather than being silently dropped by renderer bake failures. The orchestrator then creates the living entity through the canonical AI-behavior pipeline, binds the selected subanimation through canonical generated-JSON validation/generation, verifies generated output, and atomically rolls back created elements plus imported/generated canonical animation resources and generated animation-source copies on failure.
+**Description:** Create a complete animated living creature through one typed canonical orchestration helper. The helper validates the creature, texture, model, animation input mode, animation resource/generated-output collisions, playback settings, and all living-entity AI/boss/combat inputs before mutation. It can bind an existing canonical animation, import a `.java` `AnimationDefinition` source, or generate a small deterministic `pulse` or `spin` animation preset. Generated presets use a model-appropriate body part by default for built-in models and support an explicit `animationTargetPart` so the baked animation can target a real custom model part rather than being silently dropped by renderer bake failures. The orchestrator then creates the living entity through the canonical AI-behavior pipeline, binds the selected subanimation through canonical generated-JSON validation/generation, verifies generated output, and atomically rolls back created elements plus imported/generated canonical animation resources and generated animation-source copies on failure.
 
 **Parameters:**
 - `creatureName` (`string`, required) — CamelCase living-entity element name
@@ -746,7 +746,7 @@ No parameters.
 - `animationName` (`string`, optional) — existing canonical animation class name; mutually exclusive with `animationSourcePath` and generated-preset inputs
 - `animationSourcePath` (`string`, optional) — `.java` animation source to import canonically before binding; mutually exclusive with `animationName` and generated-preset inputs
 - `animationPreset` (`string`, optional) — generated preset `pulse` or `spin`, default `pulse` when neither an existing animation nor source path is supplied
-- `animationTargetPart` (`string`, optional) — target model part for generated presets, default `body`; letters, digits, and underscores up to 64 characters
+- `animationTargetPart` (`string`, optional) — target model part for generated presets; when omitted, a model-appropriate body part is used (`body0` for Spider, `cube` for Slime, `body_front` for Salmon, `segment2` for Silverfish, otherwise `body`). Letters, digits, and underscores up to 64 characters
 - `subanimation` (`string`, optional) — animation field to bind; inferred only when the selected animation has exactly one subanimation
 - `speed` (`number`, optional) — playback speed 0-100
 - `walking` (`boolean`, optional) — whether playback is walk-controlled

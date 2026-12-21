@@ -26,7 +26,7 @@ public class CreateAnimatedCreatureTool extends MCreatorMcpTool<CreateAnimatedCr
         @Nullable public String animationSourcePath;
         @SchemaDescription("Generated animation preset when no existing/imported animation is supplied: pulse or spin; defaults to pulse")
         @Nullable public String animationPreset;
-        @SchemaDescription("Model part targeted by generated animation presets; defaults to body. Valid only when generating a new animation")
+        @SchemaDescription("Model part targeted by generated animation presets; defaults to a model-appropriate body part. Valid only when generating a new animation")
         @Nullable public String animationTargetPart;
         @SchemaDescription("AnimationDefinition field to bind; optional when the selected animation has exactly one field")
         @Nullable public String subanimation;
