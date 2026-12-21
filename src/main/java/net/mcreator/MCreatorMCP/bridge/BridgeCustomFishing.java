@@ -413,28 +413,55 @@ final class BridgeCustomFishing {
         if (separator >= 0) {
             String namespace = raw.substring(0, separator);
             String path = raw.substring(separator + 1);
-            if ("custom".equalsIgnoreCase(namespace) || namespace.equalsIgnoreCase(workspace.getWorkspaceSettings().getModID())) {
-                List<DataListEntry> matches = new ArrayList<>();
+            boolean customNamespace = "custom".equalsIgnoreCase(namespace);
+            if (customNamespace || namespace.equalsIgnoreCase(workspace.getWorkspaceSettings().getModID())) {
+                List<DataListEntry> exactKeyMatches = new ArrayList<>();
+                List<DataListEntry> exactRegistryMatches = new ArrayList<>();
+                List<DataListEntry> looseKeyMatches = new ArrayList<>();
+                List<DataListEntry> looseRegistryMatches = new ArrayList<>();
                 for (DataListEntry entry : fluids) {
                     if (!entry.getName().startsWith("CUSTOM:"))
                         continue;
                     String elementName = entry.getName().substring("CUSTOM:".length());
                     ModElement element = workspace.getModElementByName(elementName);
-                    if (entry.getName().equalsIgnoreCase("CUSTOM:" + path)
-                            || element != null && element.getRegistryName().equalsIgnoreCase(path)) {
-                        if (matches.stream().noneMatch(match -> match.getName().equals(entry.getName())))
-                            matches.add(entry);
-                    }
+                    if (entry.getName().equals("CUSTOM:" + path))
+                        addDistinctFluidMatch(exactKeyMatches, entry);
+                    if (element != null && element.getRegistryName().equals(path))
+                        addDistinctFluidMatch(exactRegistryMatches, entry);
+                    if (entry.getName().equalsIgnoreCase("CUSTOM:" + path))
+                        addDistinctFluidMatch(looseKeyMatches, entry);
+                    if (element != null && element.getRegistryName().equalsIgnoreCase(path))
+                        addDistinctFluidMatch(looseRegistryMatches, entry);
                 }
-                if (matches.size() > 1)
-                    throw new IllegalArgumentException("targetFluid custom fluid reference is ambiguous between "
-                            + matches.stream().map(DataListEntry::getName).toList() + ": " + raw);
-                if (matches.size() == 1)
-                    return matches.get(0).getName();
+
+                String resolved = uniqueFluidReference(customNamespace ? exactKeyMatches : exactRegistryMatches, raw);
+                if (resolved != null)
+                    return resolved;
+                resolved = uniqueFluidReference(customNamespace ? exactRegistryMatches : exactKeyMatches, raw);
+                if (resolved != null)
+                    return resolved;
+                resolved = uniqueFluidReference(customNamespace ? looseKeyMatches : looseRegistryMatches, raw);
+                if (resolved != null)
+                    return resolved;
+                resolved = uniqueFluidReference(customNamespace ? looseRegistryMatches : looseKeyMatches, raw);
+                if (resolved != null)
+                    return resolved;
                 throw new IllegalArgumentException("targetFluid references missing custom fluid: " + raw);
             }
         }
         return BridgeBiome.normalizeMappableReference(workspace, raw, "targetFluid", fluids, "fluids", 1, "fluid");
+    }
+
+    private static void addDistinctFluidMatch(List<DataListEntry> matches, DataListEntry entry) {
+        if (matches.stream().noneMatch(match -> match.getName().equals(entry.getName())))
+            matches.add(entry);
+    }
+
+    @Nullable private static String uniqueFluidReference(List<DataListEntry> matches, String raw) {
+        if (matches.size() > 1)
+            throw new IllegalArgumentException("targetFluid custom fluid reference is ambiguous between "
+                    + matches.stream().map(DataListEntry::getName).toList() + ": " + raw);
+        return matches.size() == 1 ? matches.get(0).getName() : null;
     }
 
     @Nullable private static String nullableMappedRuntimeId(Workspace workspace, @Nullable String input, String mapping,
