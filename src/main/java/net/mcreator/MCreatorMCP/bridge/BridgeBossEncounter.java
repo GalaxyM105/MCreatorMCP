@@ -243,7 +243,7 @@ final class BridgeBossEncounter {
         return trimmed;
     }
 
-    private static void removeTagEntriesOwnedBy(Workspace workspace, ModElement element) {
+    private static Set<TagElement> removeTagEntriesOwnedBy(Workspace workspace, ModElement element) {
         String owner = element.getName();
         List<TagElement> emptyTags = new ArrayList<>();
         for (Map.Entry<TagElement, ArrayList<TagElement.Entry>> tag : workspace.getTagElements().entrySet()) {
@@ -252,10 +252,24 @@ final class BridgeBossEncounter {
                 emptyTags.add(tag.getKey());
         }
         String modid = workspace.getWorkspaceSettings().getModID();
+        Set<TagElement> removedTags = new HashSet<>();
         for (TagElement tag : emptyTags) {
-            if (!tag.getMinecraftNamespace(workspace).equals(modid))
+            if (!tag.getMinecraftNamespace(workspace).equals(modid)) {
                 workspace.removeTagElement(tag);
+                removedTags.add(tag);
+            }
         }
+        return removedTags;
+    }
+
+    private static Set<TagElement> emptyExternalTags(Workspace workspace) {
+        String modid = workspace.getWorkspaceSettings().getModID();
+        Set<TagElement> emptyTags = new HashSet<>();
+        for (Map.Entry<TagElement, ArrayList<TagElement.Entry>> tag : workspace.getTagElements().entrySet()) {
+            if (tag.getValue().isEmpty() && !tag.getKey().getMinecraftNamespace(workspace).equals(modid))
+                emptyTags.add(tag.getKey());
+        }
+        return emptyTags;
     }
 
     static int rollbackCreatedElements(MCreator mcreator, List<BridgeElementCreation.CreatedElement> createdElements, Exception cause) {
@@ -274,12 +288,14 @@ final class BridgeBossEncounter {
             if (!alreadyTracked)
                 rollbackElements.add(element);
         }
+        Set<TagElement> emptyExternalTagsBeforeRollback = emptyExternalTags(mcreator.getWorkspace());
+        Set<TagElement> tagsEmptiedByRollback = new HashSet<>();
         int removedCount = 0;
         for (ModElement element : rollbackElements) {
             try {
                 if (mcreator.getWorkspace().getModElementByName(element.getName()) != element)
                     continue;
-                removeTagEntriesOwnedBy(mcreator.getWorkspace(), element);
+                tagsEmptiedByRollback.addAll(removeTagEntriesOwnedBy(mcreator.getWorkspace(), element));
                 mcreator.getWorkspace().removeModElement(element);
                 removedCount++;
             } catch (Exception rollbackFailure) {
@@ -293,6 +309,14 @@ final class BridgeBossEncounter {
         }
         try {
             mcreator.getGenerator().generateBase(true);
+        } catch (Exception rollbackFailure) {
+            cause.addSuppressed(rollbackFailure);
+        }
+        try {
+            for (TagElement tag : emptyExternalTagsBeforeRollback) {
+                if (!tagsEmptiedByRollback.contains(tag) && !mcreator.getWorkspace().getTagElements().containsKey(tag))
+                    mcreator.getWorkspace().addTagElement(tag);
+            }
         } catch (Exception rollbackFailure) {
             cause.addSuppressed(rollbackFailure);
         }
