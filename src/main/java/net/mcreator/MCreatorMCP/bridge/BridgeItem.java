@@ -244,13 +244,14 @@ final class BridgeItem {
         TagElement modNamespaceTagElement = TagElement.fromString("ITEMS:mod:" + modElement.getRegistryName()
                 + "_repair_items");
         File tagFile = TagsUtils.getTagFileFor(workspace, tagElement);
-        boolean fileExisted = tagFile != null && tagFile.isFile();
-        byte[] fileContents = fileExisted ? Files.readAllBytes(tagFile.toPath()) : new byte[0];
+        boolean fileExisted = tagFile != null && tagFile.exists();
+        boolean regularFile = tagFile != null && tagFile.isFile();
+        byte[] fileContents = regularFile ? Files.readAllBytes(tagFile.toPath()) : new byte[0];
         return new RepairTagTarget(tagElement, modNamespaceTagElement, tagFile,
                 workspace.getTagElements().containsKey(tagElement), tagEntriesEmpty(workspace, tagElement),
                 workspace.getTagElements().containsKey(modNamespaceTagElement),
                 tagEntriesEmpty(workspace, modNamespaceTagElement), fileExisted,
-                fileExisted && emptyTagFileContents(fileContents), fileContents);
+                regularFile && emptyTagFileContents(fileContents), fileContents);
     }
 
     private static boolean tagEntriesEmpty(Workspace workspace, TagElement tagElement) {
