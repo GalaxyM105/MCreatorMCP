@@ -313,15 +313,15 @@ final class BridgeBossEncounter {
             cause.addSuppressed(rollbackFailure);
         }
         try {
-            for (TagElement tag : emptyExternalTagsBeforeRollback) {
-                if (!tagsEmptiedByRollback.contains(tag) && !mcreator.getWorkspace().getTagElements().containsKey(tag))
-                    mcreator.getWorkspace().addTagElement(tag);
-            }
+            ThreadUtil.runOnSwingThreadAndWait(mcreator::reloadWorkspaceTabContents);
         } catch (Exception rollbackFailure) {
             cause.addSuppressed(rollbackFailure);
         }
         try {
-            ThreadUtil.runOnSwingThreadAndWait(mcreator::reloadWorkspaceTabContents);
+            for (TagElement tag : emptyExternalTagsBeforeRollback) {
+                if (!tagsEmptiedByRollback.contains(tag) && !mcreator.getWorkspace().getTagElements().containsKey(tag))
+                    mcreator.getWorkspace().addTagElement(tag);
+            }
         } catch (Exception rollbackFailure) {
             cause.addSuppressed(rollbackFailure);
         }
