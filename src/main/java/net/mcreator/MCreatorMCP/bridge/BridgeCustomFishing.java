@@ -403,9 +403,60 @@ final class BridgeCustomFishing {
                 throw new IllegalArgumentException("targetFluid tag must use #namespace:path syntax: " + input);
             return new TargetFluid(tag, true);
         }
-        String key = BridgeBiome.normalizeMappableReference(workspace, raw, "targetFluid", ElementUtil.loadAllFluids(workspace),
-                "fluids", 1, "fluid");
+        List<DataListEntry> fluids = ElementUtil.loadAllFluids(workspace);
+        String key = normalizeCustomRuntimeFluidReference(workspace, raw, fluids);
         return new TargetFluid(runtimeMappedIdentifier(workspace, key, "fluids", 1, "targetFluid"), false);
+    }
+
+    private static String normalizeCustomRuntimeFluidReference(Workspace workspace, String raw, List<DataListEntry> fluids) {
+        int separator = raw.indexOf(':');
+        if (separator >= 0) {
+            String namespace = raw.substring(0, separator);
+            String path = raw.substring(separator + 1);
+            boolean customNamespace = "custom".equalsIgnoreCase(namespace);
+            if (customNamespace || namespace.equalsIgnoreCase(workspace.getWorkspaceSettings().getModID())) {
+                List<DataListEntry> exactKeyMatches = new ArrayList<>();
+                List<DataListEntry> exactRegistryMatches = new ArrayList<>();
+                List<DataListEntry> looseMatches = new ArrayList<>();
+                for (DataListEntry entry : fluids) {
+                    if (!entry.getName().startsWith("CUSTOM:"))
+                        continue;
+                    String elementName = entry.getName().substring("CUSTOM:".length());
+                    ModElement element = workspace.getModElementByName(elementName);
+                    if (entry.getName().equals("CUSTOM:" + path))
+                        addDistinctFluidMatch(exactKeyMatches, entry);
+                    if (element != null && element.getRegistryName().equals(path))
+                        addDistinctFluidMatch(exactRegistryMatches, entry);
+                    if (entry.getName().equalsIgnoreCase("CUSTOM:" + path)
+                            || element != null && element.getRegistryName().equalsIgnoreCase(path))
+                        addDistinctFluidMatch(looseMatches, entry);
+                }
+
+                String resolved = uniqueFluidReference(customNamespace ? exactKeyMatches : exactRegistryMatches, raw);
+                if (resolved != null)
+                    return resolved;
+                resolved = uniqueFluidReference(customNamespace ? exactRegistryMatches : exactKeyMatches, raw);
+                if (resolved != null)
+                    return resolved;
+                resolved = uniqueFluidReference(looseMatches, raw);
+                if (resolved != null)
+                    return resolved;
+                throw new IllegalArgumentException("targetFluid references missing custom fluid: " + raw);
+            }
+        }
+        return BridgeBiome.normalizeMappableReference(workspace, raw, "targetFluid", fluids, "fluids", 1, "fluid");
+    }
+
+    private static void addDistinctFluidMatch(List<DataListEntry> matches, DataListEntry entry) {
+        if (matches.stream().noneMatch(match -> match.getName().equals(entry.getName())))
+            matches.add(entry);
+    }
+
+    @Nullable private static String uniqueFluidReference(List<DataListEntry> matches, String raw) {
+        if (matches.size() > 1)
+            throw new IllegalArgumentException("targetFluid custom fluid reference is ambiguous between "
+                    + matches.stream().map(DataListEntry::getName).toList() + ": " + raw);
+        return matches.size() == 1 ? matches.get(0).getName() : null;
     }
 
     @Nullable private static String nullableMappedRuntimeId(Workspace workspace, @Nullable String input, String mapping,

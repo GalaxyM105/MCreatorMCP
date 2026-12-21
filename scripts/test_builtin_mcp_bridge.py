@@ -115,6 +115,7 @@ def main():
         "mcpext_create_particle_effect",
         "mcpext_create_sound_event",
         "mcpext_create_projectile",
+        "mcpext_create_fluid",
         "mcpext_create_texture_set",
         "mcpext_process_texture",
         "mcpext_generate_mcmeta",
@@ -583,6 +584,24 @@ def main():
     apply_template_props = apply_template_schema.get("inputSchema", {}).get("properties", {})
     if "values" not in apply_template_props or "overwriteExisting" not in apply_template_props:
         failures.append("mcpext_apply_procedure_template does not expose values/overwriteExisting")
+
+    fluid_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_fluid"), {})
+    fluid_input = fluid_schema.get("inputSchema", {})
+    fluid_properties = fluid_input.get("properties", {})
+    if fluid_input.get("required", []) != ["elementName"]:
+        failures.append("mcpext_create_fluid does not expose required elementName")
+    for property_name in ("elementName", "displayName", "bucketDisplayName", "fluidType", "color", "stillTexture",
+            "flowingTexture", "bucketTexture", "renderOverlayTexture", "generateBucket", "creativeTab", "emptySound",
+            "rarity", "specialInformation", "tintType", "hasFog", "fogColor", "fogStartDistance", "fogEndDistance",
+            "fogStartProcedure", "fogEndProcedure", "canMultiply", "flowRate", "levelDecrease", "slopeFindDistance",
+            "flowStrength", "spawnParticles", "dripParticle", "luminosity", "density", "viscosity", "temperature",
+            "resistance", "luminance", "lightOpacity", "emissiveRendering", "tickRate", "ignitedByLava",
+            "flammability", "fireSpreadSpeed", "mapColor", "onBlockAdded", "onNeighbourChanges", "onTickUpdate",
+            "onEntityCollides", "onRandomUpdateEvent", "onDestroyedByExplosion", "flowCondition", "beforeReplacingBlock"):
+        if property_name not in fluid_properties:
+            failures.append(f"mcpext_create_fluid does not expose typed {property_name} field")
+    if fluid_schema.get("annotations", {}).get("destructiveHint") is not False:
+        failures.append("mcpext_create_fluid is not marked non-destructive")
 
     recipe_chain_schema = next((tool for tool in tools if tool.get("name") == "mcpext_create_recipe_chain"), {})
     recipe_chain_input = recipe_chain_schema.get("inputSchema", {})
