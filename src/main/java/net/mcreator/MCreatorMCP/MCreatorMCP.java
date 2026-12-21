@@ -30,6 +30,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateCustomFishingMechanicTool;
 import net.mcreator.MCreatorMCP.bridge.CreateFluidTool;
 import net.mcreator.MCreatorMCP.bridge.CreateHudOverlayTool;
 import net.mcreator.MCreatorMCP.bridge.CreateInteractiveGuiTool;
+import net.mcreator.MCreatorMCP.bridge.CreateItemTool;
 import net.mcreator.MCreatorMCP.bridge.CreateJsonModelTool;
 import net.mcreator.MCreatorMCP.bridge.CreateMcfunctionTool;
 import net.mcreator.MCreatorMCP.bridge.ConvertBlockbenchModelTool;
@@ -180,6 +181,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateToolSetTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateFluidTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBlockTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateItemTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBiomeTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateDimensionTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateOreFeatureTool(event.getMCreatorMcp().currentMCreator()));
