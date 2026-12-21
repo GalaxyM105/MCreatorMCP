@@ -13,6 +13,7 @@ import net.mcreator.MCreatorMCP.bridge.GetEventProceduresTool;
 import net.mcreator.MCreatorMCP.bridge.GetLocalizationsTool;
 import net.mcreator.MCreatorMCP.bridge.ApplyProcedureTemplateTool;
 import net.mcreator.MCreatorMCP.bridge.CreateAIBehaviorTool;
+import net.mcreator.MCreatorMCP.bridge.CreateAnimatedCreatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateArmorSetTool;
 import net.mcreator.MCreatorMCP.bridge.CreateToolSetTool;
 import net.mcreator.MCreatorMCP.bridge.BindAnimationTool;
@@ -198,6 +199,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new ListAnimationsTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ImportAnimationTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new BindAnimationTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateAnimatedCreatureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateAIBehaviorTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new UpdateAIBehaviorTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new GetEventProceduresTool(event.getMCreatorMcp().currentMCreator()));

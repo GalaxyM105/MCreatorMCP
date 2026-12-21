@@ -37,7 +37,11 @@ final class BridgeAnimation {
             throw new IllegalArgumentException("Java model animations are not supported by the current generator");
 
         File sourceFile = requireSourceFile(input.sourcePath);
-        String source = Files.readString(sourceFile.toPath());
+        return importAnimationSource(mcreator, Files.readString(sourceFile.toPath()), sourceFile.getAbsolutePath());
+    }
+
+    static Map<String, Object> importAnimationSource(MCreator mcreator, String source, String sourceDescription)
+            throws Exception {
         ParsedAnimation parsed = validateAnimationSource(source);
         String canonicalName = canonicalAnimationClassName(parsed.className());
 
@@ -74,7 +78,7 @@ final class BridgeAnimation {
             result.put("animationName", canonicalName);
             result.put("sourceClassName", parsed.className());
             result.put("renamed", !canonicalName.equals(parsed.className()));
-            result.put("sourcePath", sourceFile.getAbsolutePath());
+            result.put("sourcePath", sourceDescription);
             result.put("path", targetFile.getAbsolutePath());
             result.put("subanimations", List.copyOf(resource.getSubanimations()));
             result.put("subanimationCount", resource.getSubanimations().size());
@@ -478,7 +482,7 @@ final class BridgeAnimation {
         throw new IllegalStateException("Animation entry missing after validated mutation: " + animationReference);
     }
 
-    private static File requireSourceFile(String rawPath) {
+    static File requireSourceFile(String rawPath) {
         if (rawPath == null || rawPath.isBlank())
             throw new IllegalArgumentException("sourcePath must not be empty");
         File sourceFile = new File(rawPath).getAbsoluteFile();
@@ -495,7 +499,7 @@ final class BridgeAnimation {
         return sourceFile;
     }
 
-    private static ParsedAnimation validateAnimationSource(String source) {
+    static ParsedAnimation validateAnimationSource(String source) {
         if (source == null || source.isBlank())
             throw new IllegalArgumentException("Animation source must not be empty");
         if (!source.contains("AnimationDefinition") || !source.contains("AnimationChannel"))
@@ -532,7 +536,7 @@ final class BridgeAnimation {
         return new ParsedAnimation(className, definitionFields, classSource.toString());
     }
 
-    private static String canonicalAnimationClassName(String className) {
+    static String canonicalAnimationClassName(String className) {
         return className.contains("Animation") ? className : "Animations" + className;
     }
 
@@ -590,7 +594,7 @@ final class BridgeAnimation {
         return amplitude;
     }
 
-    private static net.mcreator.workspace.resources.Animation requireAnimationResource(Workspace workspace,
+    static net.mcreator.workspace.resources.Animation requireAnimationResource(Workspace workspace,
             String animationName) {
         net.mcreator.workspace.resources.Animation resource = findAnimationResource(workspace, animationName);
         if (resource == null)
@@ -664,6 +668,6 @@ final class BridgeAnimation {
             String syncedDataCondition) {
     }
 
-    private record ParsedAnimation(String className, List<String> definitionFields, String normalizedSource) {
+    record ParsedAnimation(String className, List<String> definitionFields, String normalizedSource) {
     }
 }
