@@ -464,7 +464,7 @@ final class BridgeItem {
         if (input == null || input.isBlank())
             return "";
         String normalized = BridgeGuiCreation.normalizeItemBlockReference(workspace, input, field);
-        if (normalized.isBlank())
+        if (normalized.isBlank() || isAirReference(workspace, normalized))
             throw new IllegalArgumentException(field + " must reference a concrete item or item-form block, not air or an empty reference");
         MItemBlock reference = new MItemBlock(workspace, normalized);
         if (reference.isTag())
@@ -484,7 +484,7 @@ final class BridgeItem {
             if (raw == null || raw.isBlank())
                 throw new IllegalArgumentException("repairItems[" + i + "] must not be blank");
             String normalized = BridgeGuiCreation.normalizeItemBlockReference(workspace, raw, "repairItems[" + i + "]");
-            if (normalized.isBlank())
+            if (normalized.isBlank() || isAirReference(workspace, normalized))
                 throw new IllegalArgumentException("repairItems[" + i + "] must reference a concrete item/block or tag, not air");
             validateGeneratorSupportedVanillaReference(workspace, normalized, raw, "repairItems[" + i + "]");
             if (result.contains(normalized))
@@ -492,6 +492,12 @@ final class BridgeItem {
             result.add(normalized);
         }
         return result;
+    }
+
+    private static boolean isAirReference(Workspace workspace, String normalized) {
+        if (normalized.startsWith("CUSTOM:") || normalized.startsWith("TAG:"))
+            return false;
+        return "minecraft:air".equals(runtimeItemIdentifier(workspace, normalized));
     }
 
     private static void validateGeneratorSupportedVanillaReference(Workspace workspace, String normalized, String input,
