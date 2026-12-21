@@ -95,7 +95,9 @@ final class BridgeItem {
     }
 
     private record RepairTagTarget(TagElement tagElement, TagElement modNamespaceTagElement,
-            @Nullable File tagFile, boolean existed) {
+            @Nullable File tagFile, boolean tagElementExisted, boolean tagElementEmpty,
+            boolean modNamespaceTagElementExisted, boolean modNamespaceTagElementEmpty,
+            boolean fileExisted, boolean fileEmpty, byte[] fileContents) {
     }
 
     private record Preflight(String displayName, TextureHolder texture, @Nullable TextureHolder guiTexture,
@@ -234,7 +236,7 @@ final class BridgeItem {
     }
 
     private static @Nullable RepairTagTarget repairTagTarget(Workspace workspace, ModElement modElement,
-            List<String> repairItems) {
+            List<String> repairItems) throws IOException {
         if (repairItems.isEmpty())
             return null;
         TagElement tagElement = TagElement.fromString("ITEMS:" + workspace.getWorkspaceSettings().getModID() + ":"
@@ -242,46 +244,88 @@ final class BridgeItem {
         TagElement modNamespaceTagElement = TagElement.fromString("ITEMS:mod:" + modElement.getRegistryName()
                 + "_repair_items");
         File tagFile = TagsUtils.getTagFileFor(workspace, tagElement);
+        boolean fileExisted = tagFile != null && tagFile.isFile();
+        byte[] fileContents = fileExisted ? Files.readAllBytes(tagFile.toPath()) : new byte[0];
         return new RepairTagTarget(tagElement, modNamespaceTagElement, tagFile,
-                workspace.getTagElements().containsKey(tagElement)
-                        || workspace.getTagElements().containsKey(modNamespaceTagElement));
+                workspace.getTagElements().containsKey(tagElement), tagEntriesEmpty(workspace, tagElement),
+                workspace.getTagElements().containsKey(modNamespaceTagElement),
+                tagEntriesEmpty(workspace, modNamespaceTagElement), fileExisted,
+                fileExisted && emptyTagFileContents(fileContents), fileContents);
+    }
+
+    private static boolean tagEntriesEmpty(Workspace workspace, TagElement tagElement) {
+        List<?> entries = workspace.getTagElements().get(tagElement);
+        return entries == null || entries.isEmpty();
+    }
+
+    private static boolean emptyTagFileContents(byte[] contents) {
+        try {
+            JsonElement parsed = JsonParser.parseString(new String(contents, java.nio.charset.StandardCharsets.UTF_8));
+            if (!parsed.isJsonObject())
+                return false;
+            JsonElement values = parsed.getAsJsonObject().get("values");
+            return values != null && values.isJsonArray() && values.getAsJsonArray().size() == 0;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private static void validateRepairTagTargetAvailable(@Nullable RepairTagTarget target) {
         if (target == null)
             return;
-        if (target.existed())
+        boolean workspaceCollision = target.tagElementExisted() && !target.tagElementEmpty()
+                || target.modNamespaceTagElementExisted() && !target.modNamespaceTagElementEmpty();
+        if (workspaceCollision)
             throw new IllegalArgumentException("Item repair tag already exists and would be modified: "
                     + target.tagElement().resourcePath());
-        if (target.tagFile() != null && target.tagFile().exists())
+        if (target.fileExisted() && !target.fileEmpty())
             throw new IllegalArgumentException("Item repair-tag output already exists and would be overwritten: "
                     + target.tagFile().getPath());
     }
 
     private static void rollbackRepairTag(Workspace workspace, @Nullable RepairTagTarget target, Exception cause) {
-        if (target == null || target.existed())
+        if (target == null)
             return;
-        for (TagElement tagElement : List.of(target.tagElement(), target.modNamespaceTagElement())) {
-            try {
-                List<?> tagEntries = workspace.getTagElements().get(tagElement);
-                if (tagEntries == null || tagEntries.isEmpty())
-                    workspace.removeTagElement(tagElement);
-            } catch (Exception rollbackFailure) {
-                cause.addSuppressed(rollbackFailure);
-            }
-        }
+        restoreTagElement(workspace, target.tagElement(), target.tagElementExisted(), cause);
+        restoreTagElement(workspace, target.modNamespaceTagElement(), target.modNamespaceTagElementExisted(), cause);
         if (target.tagFile() != null) {
             try {
-                Files.deleteIfExists(target.tagFile().toPath());
-                File parent = target.tagFile().getParentFile();
-                if (parent != null && parent.isDirectory()) {
-                    File[] children = parent.listFiles();
-                    if (children != null && children.length == 0)
-                        Files.deleteIfExists(parent.toPath());
+                if (target.fileExisted()) {
+                    File parent = target.tagFile().getParentFile();
+                    if (parent != null)
+                        Files.createDirectories(parent.toPath());
+                    Files.write(target.tagFile().toPath(), target.fileContents());
+                } else {
+                    Files.deleteIfExists(target.tagFile().toPath());
+                    File parent = target.tagFile().getParentFile();
+                    if (parent != null && parent.isDirectory()) {
+                        File[] children = parent.listFiles();
+                        if (children != null && children.length == 0)
+                            Files.deleteIfExists(parent.toPath());
+                    }
                 }
             } catch (IOException rollbackFailure) {
                 cause.addSuppressed(rollbackFailure);
             }
+        }
+    }
+
+    private static void restoreTagElement(Workspace workspace, TagElement tagElement, boolean existed,
+            Exception cause) {
+        try {
+            if (existed) {
+                if (!workspace.getTagElements().containsKey(tagElement))
+                    workspace.addTagElement(tagElement);
+                List<?> tagEntries = workspace.getTagElements().get(tagElement);
+                if (tagEntries != null && !tagEntries.isEmpty())
+                    tagEntries.clear();
+            } else {
+                List<?> tagEntries = workspace.getTagElements().get(tagElement);
+                if (tagEntries == null || tagEntries.isEmpty())
+                    workspace.removeTagElement(tagElement);
+            }
+        } catch (Exception rollbackFailure) {
+            cause.addSuppressed(rollbackFailure);
         }
     }
 
