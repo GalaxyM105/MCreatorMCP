@@ -78,6 +78,8 @@ final class BridgeAIBehavior {
         @Nullable Integer rangedAttackInterval;
         @Nullable Double rangedAttackRadius;
         @Nullable String aiTasksXml;
+        @Nullable String booleanEntityDataName;
+        @Nullable Boolean booleanEntityDataInitialValue;
     }
 
     static Map<String, Object> createAIBehavior(MCreator mcreator, String elementNameInput, Spec spec) throws Exception {
@@ -289,6 +291,23 @@ final class BridgeAIBehavior {
             entity.hasAI = spec.hasAI;
         else if (spec.aiBase != null || spec.aiTasksXml != null || Boolean.TRUE.equals(spec.ranged) || hasRangedConfiguration(spec))
             entity.hasAI = true;
+        if (spec.booleanEntityDataName != null) {
+            if (!creation)
+                throw new IllegalArgumentException("boolean entity data entries can only be created with a new living entity");
+            String dataName = spec.booleanEntityDataName.trim();
+            if (!net.mcreator.java.JavaConventions.isValidJavaIdentifier(dataName))
+                throw new IllegalArgumentException("booleanEntityDataName must be a valid Java identifier");
+            if (entity.entityDataEntries == null)
+                entity.entityDataEntries = new ArrayList<>();
+            for (net.mcreator.ui.minecraft.states.PropertyDataWithValue<?> entry : entity.entityDataEntries) {
+                if (entry.property() instanceof net.mcreator.ui.minecraft.states.PropertyData.LogicType
+                        && dataName.equals(entry.property().getName()))
+                    throw new IllegalArgumentException("boolean entity data entry already exists: " + dataName);
+            }
+            entity.entityDataEntries.add(new net.mcreator.ui.minecraft.states.PropertyDataWithValue<>(
+                    new net.mcreator.ui.minecraft.states.PropertyData.LogicType(dataName),
+                    Boolean.TRUE.equals(spec.booleanEntityDataInitialValue)));
+        }
     }
 
     private static void validateSpecCombinations(Spec spec) {
