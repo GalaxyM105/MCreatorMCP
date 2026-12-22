@@ -160,7 +160,7 @@ final class BridgeEnchantment {
             boolean tag = reference.isTag() || normalized.startsWith("TAG:");
             if (tag && rawItems.size() > 1)
                 throw new IllegalArgumentException("supportedItems must contain either one item tag or only concrete item entries");
-            if (!tag && !normalized.startsWith("CUSTOM:")) {
+            if (!normalized.startsWith("TAG:") && !normalized.startsWith("CUSTOM:")) {
                 if (hasSubtypedVariants(normalized))
                     throw new IllegalArgumentException("supportedItems[" + i + "] must reference one concrete item/block, not wildcard or grouped item data: " + raw);
                 validateGeneratorSupportedConcreteItem(workspace, normalized, "supportedItems[" + i + "]", raw);
