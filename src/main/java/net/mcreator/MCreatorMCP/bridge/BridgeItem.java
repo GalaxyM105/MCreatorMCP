@@ -61,7 +61,7 @@ final class BridgeItem {
 
         ModElement modElement = new ModElement(workspace, elementName, ModElementType.ITEM);
         RepairTagTarget repairTagTarget = repairTagTarget(workspace, modElement, preflight.repairItems());
-        validateRepairTagTargetAvailable(repairTagTarget);
+        validateRepairTagTargetAvailable(repairTagTarget, input.reuseEmptyRepairTag != null && input.reuseEmptyRepairTag);
         Item item = buildItem(workspace, modElement, preflight);
         List<GeneratorFile> preview = previewGeneratedOutputs(mcreator, item);
         validateExpectedOutputs(modElement, preview);
@@ -275,7 +275,7 @@ final class BridgeItem {
         }
     }
 
-    private static void validateRepairTagTargetAvailable(@Nullable RepairTagTarget target) {
+    private static void validateRepairTagTargetAvailable(@Nullable RepairTagTarget target, boolean reuseEmptyRepairTag) {
         if (target == null)
             return;
         boolean workspaceCollision = target.tagElementExisted() && !target.tagElementEmpty()
@@ -286,6 +286,13 @@ final class BridgeItem {
         if (target.fileExisted() && !target.fileEmpty())
             throw new IllegalArgumentException("Item repair-tag output already exists and would be overwritten: "
                     + target.tagFile().getPath());
+        boolean emptyTargetExists = target.tagElementExisted() && target.tagElementEmpty()
+                || target.modNamespaceTagElementExisted() && target.modNamespaceTagElementEmpty()
+                || target.fileExisted() && target.fileEmpty();
+        if (emptyTargetExists && !reuseEmptyRepairTag)
+            throw new IllegalArgumentException("Empty item repair tag already exists and would be reused: "
+                    + target.tagElement().resourcePath()
+                    + "; remove it first or pass reuseEmptyRepairTag=true only when it is a generated empty leftover");
     }
 
     private static void rollbackRepairTag(Workspace workspace, @Nullable RepairTagTarget target, Exception cause) {

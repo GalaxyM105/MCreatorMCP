@@ -25,6 +25,7 @@ class ItemToolsTest {
         assertNotNull(CreateItemTool.Args.class.getField("damageCount"));
         assertNotNull(CreateItemTool.Args.class.getField("recipeRemainder"));
         assertNotNull(CreateItemTool.Args.class.getField("repairItems"));
+        assertNotNull(CreateItemTool.Args.class.getField("reuseEmptyRepairTag"));
         assertNotNull(CreateItemTool.Args.class.getField("enableMeleeDamage"));
         assertNotNull(CreateItemTool.Args.class.getField("isFood"));
         assertNotNull(CreateItemTool.Args.class.getField("useAnimation"));

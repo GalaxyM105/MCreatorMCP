@@ -46,6 +46,8 @@ public class CreateItemTool extends MCreatorMcpTool<CreateItemTool.Args> {
         @Nullable public Boolean isPiglinCurrency;
         @SchemaDescription("Optional repair ingredient item/block/tag references; requires damageCount above zero")
         @Nullable public List<String> repairItems;
+        @SchemaDescription("Reuse an existing completely empty canonical repair tag for this item; default false protects user-created empty tags, and non-empty or configured tags are never overwritten")
+        @Nullable public Boolean reuseEmptyRepairTag;
         @Nullable public Boolean stayInGridWhenCrafting;
         @SchemaDescription("Consume durability instead of the item when crafting; requires stayInGridWhenCrafting=true and damageCount above zero, and cannot combine with recipeRemainder")
         @Nullable public Boolean damageOnCrafting;
