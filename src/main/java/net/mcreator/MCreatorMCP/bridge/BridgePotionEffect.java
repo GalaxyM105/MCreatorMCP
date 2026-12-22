@@ -237,11 +237,10 @@ final class BridgePotionEffect {
     }
 
     private static void cleanupCopiedIcon(IconPlan icon) {
-        if (!icon.copiesToTarget() || !icon.targetFile().isFile() || !icon.sourceFile().isFile())
+        if (!icon.copiesToTarget() || !icon.targetFile().isFile())
             return;
         try {
-            if (Files.mismatch(icon.sourceFile().toPath(), icon.targetFile().toPath()) == -1)
-                Files.deleteIfExists(icon.targetFile().toPath());
+            Files.deleteIfExists(icon.targetFile().toPath());
         } catch (IOException ignored) {
         }
     }
