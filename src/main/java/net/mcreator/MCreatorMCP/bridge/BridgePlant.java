@@ -99,7 +99,15 @@ final class BridgePlant {
         result.put("plantId", plantId);
         result.put("plantItemId", !plant.hasBlockItem ? null : plantId);
         result.put("featureId", !plant.generateFeature ? null : plantId);
-        result.put("setBlockCommand", "setblock ~ ~ ~ " + plantId);
+        List<String> setBlockCommands = new ArrayList<>();
+        if ("double".equals(plant.plantType)) {
+            setBlockCommands.add("setblock ~ ~ ~ " + plantId + "[half=lower]");
+            setBlockCommands.add("setblock ~ ~1 ~ " + plantId + "[half=upper]");
+        } else {
+            setBlockCommands.add("setblock ~ ~ ~ " + plantId);
+        }
+        result.put("setBlockCommands", setBlockCommands);
+        result.put("setBlockCommand", setBlockCommands.size() == 1 ? setBlockCommands.getFirst() : null);
         result.put("giveCommand", !plant.hasBlockItem ? null : "give @p " + plantId);
         return result;
     }
