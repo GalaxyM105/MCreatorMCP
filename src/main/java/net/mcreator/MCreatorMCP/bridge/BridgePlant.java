@@ -224,7 +224,7 @@ final class BridgePlant {
                 dataListKey(workspace, "stepsounds", input.soundOnStep, "PLANT", "soundOnStep"),
                 dataListKey(workspace, "mapcolors", input.mapColor, "DEFAULT", "mapColor"),
                 pathNodeType(workspace, input.aiPathNodeType),
-                validateChoiceCaseInsensitive("offsetType", input.offsetType, "XZ", OFFSET_TYPES), customDrop,
+                validateChoiceCaseInsensitive("offsetType", input.offsetType, "growapable".equals(plantType) ? "NONE" : "XZ", OFFSET_TYPES), customDrop,
                 dropAmount, xpMin, xpMax, useLootTableForDrops,
                 generateFeature,
                 BridgeDimension.parseBiomes(workspace, input.restrictionBiomes, "restrictionBiomes", false),

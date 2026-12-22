@@ -815,7 +815,7 @@ No parameters.
 - `soundOnStep` (`string`, optional) — step-sound datalist key supported by the active generator, default `PLANT`
 - `mapColor` (`string`, optional) — map-color datalist key supported by the active generator, default `DEFAULT`
 - `aiPathNodeType` (`string`, optional) — path-node datalist key supported by the active generator, default `DEFAULT`
-- `offsetType` (`string`, optional) — `XZ`, `XYZ`, or `NONE`, default `XZ`
+- `offsetType` (`string`, optional) — `XZ`, `XYZ`, or `NONE`; defaults to `XZ` for normal/double plants and `NONE` for growapable plants
 - `customDrop` (`string`, optional) — concrete non-air/non-tag item or item-form block reference; rejected with `dropAmount=0` or external loot tables
 - `dropAmount` (`integer`, optional) — canonical drop count from 0-200, default 1; zero creates an empty drop pool
 - `xpAmountMin`, `xpAmountMax` (`integer`, optional) — canonical XP range from 0-1024; minimum must not exceed maximum

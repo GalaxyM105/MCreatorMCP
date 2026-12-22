@@ -79,7 +79,7 @@ public class CreatePlantTool extends MCreatorMcpTool<CreatePlantTool.Args> {
         @Nullable public String mapColor;
         @SchemaDescription("AI path node type datalist key. Defaults to DEFAULT")
         @Nullable public String aiPathNodeType;
-        @SchemaDescription("Plant model offset: XZ, XYZ, or NONE")
+        @SchemaDescription("Plant model offset: XZ, XYZ, or NONE. Defaults to XZ for normal/double plants and NONE for growapable plants")
         @Nullable public String offsetType;
 
         @SchemaDescription("Optional custom drop item/block reference; omit for the plant item itself")
