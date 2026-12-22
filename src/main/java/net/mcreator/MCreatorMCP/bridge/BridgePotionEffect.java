@@ -23,9 +23,13 @@ import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -77,7 +81,11 @@ final class BridgePotionEffect {
             verifyManagedPotionEffectOutputs(mcreator, modElement, effect, preview);
         } catch (Exception e) {
             int rolledBack = BridgeBossEncounter.rollbackCreatedElements(mcreator, createdElements, e);
-            cleanupCopiedIcon(preflight.icon());
+            try {
+                cleanupCopiedIcon(preflight.icon());
+            } catch (IOException cleanupFailure) {
+                e.addSuppressed(cleanupFailure);
+            }
             throw new IllegalStateException("Basic potion-effect creation failed; rolled back " + rolledBack
                     + " created element(s): " + e.getMessage(), e);
         }
@@ -96,7 +104,8 @@ final class BridgePotionEffect {
     private record ModifierPlan(String attribute, double amount, String operation) {
     }
 
-    private record IconPlan(String textureName, File sourceFile, File targetFile, boolean copiesToTarget) {
+    private record IconPlan(String textureName, File sourceFile, File targetFile, boolean copiesToTarget,
+            String contentHash) {
     }
 
     private record Preflight(String displayName, IconPlan icon, Color color, @Nullable String particle,
@@ -214,7 +223,9 @@ final class BridgePotionEffect {
         if (!textureFile.isFile())
             throw new IllegalArgumentException("iconTexture does not exist in workspace effect textures: " + value
                     + "; create it first with mcpext_create_texture_set using type effect");
+        String contentHash;
         try {
+            contentHash = sha256File(textureFile);
             BufferedImage image = ImageIO.read(textureFile);
             if (image == null || image.getWidth() < 1 || image.getHeight() < 1)
                 throw new IllegalArgumentException("iconTexture is not a readable non-empty PNG image: " + input);
@@ -226,7 +237,7 @@ final class BridgePotionEffect {
         if (copiesToTarget && targetFile.exists())
             throw new IllegalArgumentException("canonical potion-effect icon target already exists and would be overwritten: "
                     + displayWorkspacePath(workspace, targetFile));
-        return new IconPlan(value, textureFile, targetFile, copiesToTarget);
+        return new IconPlan(value, textureFile, targetFile, copiesToTarget, contentHash);
     }
 
     private static boolean sameFile(File first, File second) {
@@ -237,13 +248,27 @@ final class BridgePotionEffect {
         }
     }
 
-    private static void cleanupCopiedIcon(IconPlan icon) {
+    private static void cleanupCopiedIcon(IconPlan icon) throws IOException {
         if (!icon.copiesToTarget() || !icon.targetFile().isFile())
             return;
-        try {
+        if (sha256File(icon.targetFile()).equals(icon.contentHash()))
             Files.deleteIfExists(icon.targetFile().toPath());
-        } catch (IOException ignored) {
+    }
+
+    private static String sha256File(File file) throws IOException {
+        MessageDigest digest;
+        try {
+            digest = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
         }
+        byte[] buffer = new byte[8192];
+        try (InputStream input = Files.newInputStream(file.toPath())) {
+            int read;
+            while ((read = input.read(buffer)) >= 0)
+                digest.update(buffer, 0, read);
+        }
+        return HexFormat.of().formatHex(digest.digest());
     }
 
     private static List<GeneratorFile> previewGeneratedOutputs(MCreator mcreator, PotionEffect effect) {
