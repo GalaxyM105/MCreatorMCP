@@ -325,9 +325,7 @@ final class BridgeItem {
                 if (tagEntries != null && !tagEntries.isEmpty())
                     tagEntries.clear();
             } else {
-                List<?> tagEntries = workspace.getTagElements().get(tagElement);
-                if (tagEntries == null || tagEntries.isEmpty())
-                    workspace.removeTagElement(tagElement);
+                workspace.removeTagElement(tagElement);
             }
         } catch (Exception rollbackFailure) {
             cause.addSuppressed(rollbackFailure);
