@@ -427,7 +427,7 @@ final class BridgePlant {
                 itemOutput = true;
             if (name.endsWith(".json") && path.contains("loot_table"))
                 lootOutput = true;
-            if (name.endsWith(".json") && path.contains("worldgen/feature/"))
+            if (name.endsWith(".json") && (path.contains("worldgen/feature/") || path.contains("worldgen/configured_feature/")))
                 featureOutput = true;
             if (name.endsWith(".json") && path.contains("worldgen/placed_feature/"))
                 placedFeatureOutput = true;
