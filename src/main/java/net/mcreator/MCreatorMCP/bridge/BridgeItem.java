@@ -264,8 +264,12 @@ final class BridgeItem {
             JsonElement parsed = JsonParser.parseString(new String(contents, java.nio.charset.StandardCharsets.UTF_8));
             if (!parsed.isJsonObject())
                 return false;
-            JsonElement values = parsed.getAsJsonObject().get("values");
-            return values != null && values.isJsonArray() && values.getAsJsonArray().size() == 0;
+            JsonObject object = parsed.getAsJsonObject();
+            JsonElement values = object.get("values");
+            JsonElement replace = object.get("replace");
+            return object.entrySet().size() == 2 && replace != null && replace.isJsonPrimitive()
+                    && replace.getAsJsonPrimitive().isBoolean() && !replace.getAsBoolean()
+                    && values != null && values.isJsonArray() && values.getAsJsonArray().size() == 0;
         } catch (Exception e) {
             return false;
         }
