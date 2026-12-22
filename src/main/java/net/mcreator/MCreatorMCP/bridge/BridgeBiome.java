@@ -13,6 +13,7 @@ import net.mcreator.generator.GeneratorFlavor;
 import net.mcreator.minecraft.DataListEntry;
 import net.mcreator.minecraft.DataListLoader;
 import net.mcreator.minecraft.ElementUtil;
+import net.mcreator.minecraft.RegistryNameFixer;
 import net.mcreator.ui.MCreator;
 import net.mcreator.util.StringUtils;
 import net.mcreator.workspace.Workspace;
@@ -353,10 +354,9 @@ final class BridgeBiome {
         String raw = rawInput.trim();
         if (raw.startsWith("CUSTOM:")) {
             String custom = raw.substring("CUSTOM:".length());
-            for (DataListEntry entry : entries) {
-                if (entry.getName().equalsIgnoreCase("CUSTOM:" + custom))
-                    return entry.getName();
-            }
+            String customReference = findCustomReference(entries, custom);
+            if (customReference != null)
+                return customReference;
             throw new IllegalArgumentException(field + " references missing custom " + noun + ": " + rawInput);
         }
 
@@ -366,10 +366,9 @@ final class BridgeBiome {
             String namespace = candidate.substring(0, separator);
             String path = candidate.substring(separator + 1);
             if ("custom".equalsIgnoreCase(namespace) || namespace.equalsIgnoreCase(workspace.getWorkspaceSettings().getModID())) {
-                for (DataListEntry entry : entries) {
-                    if (entry.getName().equalsIgnoreCase("CUSTOM:" + path))
-                        return entry.getName();
-                }
+                String customReference = findCustomReference(entries, path);
+                if (customReference != null)
+                    return customReference;
                 throw new IllegalArgumentException(field + " references missing custom " + noun + ": " + rawInput);
             }
             if (!"minecraft".equalsIgnoreCase(namespace))
@@ -394,6 +393,21 @@ final class BridgeBiome {
         }
         throw new IllegalArgumentException(field + " " + noun + " reference not found or unsupported in the active generator: "
                 + rawInput);
+    }
+
+    private static @Nullable String findCustomReference(List<DataListEntry> entries, String reference) {
+        for (DataListEntry entry : entries) {
+            if (entry.getName().equalsIgnoreCase("CUSTOM:" + reference))
+                return entry.getName();
+        }
+        for (DataListEntry entry : entries) {
+            if (!entry.getName().startsWith("CUSTOM:"))
+                continue;
+            String elementName = entry.getName().substring("CUSTOM:".length());
+            if (RegistryNameFixer.fromCamelCase(elementName).equalsIgnoreCase(reference))
+                return entry.getName();
+        }
+        return null;
     }
 
     private static @Nullable String reverseMappedDataListKey(Workspace workspace, List<DataListEntry> entries,
