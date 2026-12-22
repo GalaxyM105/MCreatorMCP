@@ -40,6 +40,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateOreFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateParticleEffectTool;
 import net.mcreator.MCreatorMCP.bridge.CreatePlantTool;
 import net.mcreator.MCreatorMCP.bridge.CreatePotionEffectTool;
+import net.mcreator.MCreatorMCP.bridge.CreatePotionTool;
 import net.mcreator.MCreatorMCP.bridge.CreateProcedureAndAttachTool;
 import net.mcreator.MCreatorMCP.bridge.CreateProjectileTool;
 import net.mcreator.MCreatorMCP.bridge.CreateProjectileWandTool;
@@ -190,6 +191,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateAdvancementTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateEnchantmentTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreatePotionEffectTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreatePotionTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBiomeTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateDimensionTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateOreFeatureTool(event.getMCreatorMcp().currentMCreator()));
