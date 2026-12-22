@@ -153,6 +153,7 @@ final class BridgeEnchantment {
             if (raw.startsWith("#"))
                 raw = "TAG:" + raw.substring(1);
             String normalized = BridgeGuiCreation.normalizeItemBlockReference(workspace, raw, "supportedItems[" + i + "]");
+            normalized = preferConcreteRuntimeSubtype(workspace, normalized, raw);
             if (normalized.isBlank() || normalized.equalsIgnoreCase("Blocks.AIR") || normalized.equalsIgnoreCase("Items.AIR")
                     || normalized.equalsIgnoreCase("Blocks.VOID_AIR") || normalized.equalsIgnoreCase("Blocks.CAVE_AIR"))
                 throw new IllegalArgumentException("supportedItems[" + i + "] must not reference air");
@@ -197,6 +198,27 @@ final class BridgeEnchantment {
             }
         }
         return result;
+    }
+
+    private static String preferConcreteRuntimeSubtype(Workspace workspace, String normalized, String raw) {
+        if (normalized.contains("#") || raw.equalsIgnoreCase(normalized))
+            return normalized;
+        Map<String, DataListEntry> entries = DataListLoader.loadDataMap("blocksitems");
+        if (entries == null)
+            return normalized;
+        String zeroKey = normalized + "#0";
+        if (!entries.containsKey(zeroKey))
+            return normalized;
+        String mappedId = new NameMapper(workspace, "blocksitems").getMapping(zeroKey, 1);
+        if (mappedId == null || mappedId.isBlank() || mappedId.startsWith("#"))
+            return normalized;
+        String path = raw.trim();
+        int namespaceSeparator = path.indexOf(':');
+        if (namespaceSeparator >= 0)
+            path = path.substring(namespaceSeparator + 1);
+        path = path.toLowerCase(Locale.ROOT).replace(' ', '_');
+        String mappedPath = mappedId.startsWith("minecraft:") ? mappedId.substring("minecraft:".length()) : mappedId;
+        return path.equalsIgnoreCase(mappedPath) ? zeroKey : normalized;
     }
 
     private static boolean hasSubtypedVariants(String normalized) {
