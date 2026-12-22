@@ -247,12 +247,12 @@ final class BridgeAdvancement {
             String defaultValue) {
         String raw = input == null || input.isBlank() ? defaultValue : input.trim();
         String customCandidate = stripCustomNamespace(workspace, raw);
-        if (customCandidate != null) {
+        boolean explicitCustom = hasExplicitCustomNamespace(workspace, raw);
+        if (explicitCustom && customCandidate != null) {
             ModElement element = findElementOfType(workspace, customCandidate, ModElementType.BIOME);
             if (element != null)
                 return "CUSTOM:" + element.getName();
-            if (hasExplicitCustomNamespace(workspace, raw))
-                throw new IllegalArgumentException(field + " references missing custom biome element: " + raw);
+            throw new IllegalArgumentException(field + " references missing custom biome element: " + raw);
         }
         String candidate = raw.startsWith("minecraft:") ? raw.substring("minecraft:".length()) : raw;
         for (DataListEntry entry : ElementUtil.loadAllBiomes(workspace)) {
@@ -270,6 +270,11 @@ final class BridgeAdvancement {
                     return name;
             }
         }
+        if (customCandidate != null) {
+            ModElement element = findElementOfType(workspace, customCandidate, ModElementType.BIOME);
+            if (element != null)
+                return "CUSTOM:" + element.getName();
+        }
         throw new IllegalArgumentException(field + " biome not found or unsupported in the active generator: " + raw);
     }
 
@@ -277,12 +282,12 @@ final class BridgeAdvancement {
             String defaultValue) {
         String raw = input == null || input.isBlank() ? defaultValue : input.trim();
         String customCandidate = stripCustomNamespace(workspace, raw);
-        if (customCandidate != null) {
+        boolean explicitCustom = hasExplicitCustomNamespace(workspace, raw);
+        if (explicitCustom && customCandidate != null) {
             ModElement element = findElementOfType(workspace, customCandidate, ModElementType.DIMENSION);
             if (element != null)
                 return "CUSTOM:" + element.getName();
-            if (hasExplicitCustomNamespace(workspace, raw))
-                throw new IllegalArgumentException(field + " references missing custom dimension element: " + raw);
+            throw new IllegalArgumentException(field + " references missing custom dimension element: " + raw);
         }
         String normalized = raw.toLowerCase(Locale.ROOT);
         String key = switch (normalized) {
@@ -291,13 +296,19 @@ final class BridgeAdvancement {
         case "end", "the_end", "minecraft:the_end" -> "End";
         default -> null;
         };
-        if (key == null)
-            throw new IllegalArgumentException(field + " dimension not found: " + raw
-                    + "; use Surface/overworld, Nether, End, or an existing custom dimension element");
-        String mapped = new NameMapper(workspace, "dimensions").getMapping(key, 1);
-        if (mapped == null || mapped.isBlank())
-            throw new IllegalArgumentException(field + " dimension is unsupported in the active generator: " + key);
-        return key;
+        if (key != null) {
+            String mapped = new NameMapper(workspace, "dimensions").getMapping(key, 1);
+            if (mapped == null || mapped.isBlank())
+                throw new IllegalArgumentException(field + " dimension is unsupported in the active generator: " + key);
+            return key;
+        }
+        if (customCandidate != null) {
+            ModElement element = findElementOfType(workspace, customCandidate, ModElementType.DIMENSION);
+            if (element != null)
+                return "CUSTOM:" + element.getName();
+        }
+        throw new IllegalArgumentException(field + " dimension not found: " + raw
+                + "; use Surface/overworld, Nether, End, or an existing custom dimension element");
     }
 
     private static String recipeResourceReference(Workspace workspace, @Nullable String input, String field) {
