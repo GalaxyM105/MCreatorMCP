@@ -318,7 +318,7 @@ final class BridgeAdvancement {
         GeneratorWrapper generatorWrapper = new GeneratorWrapper(workspace.getGenerator());
         ModElement element = null;
         for (ModElement candidate : workspace.getModElementsByType(ModElementType.RECIPE)) {
-            if (raw.equalsIgnoreCase(generatorWrapper.getResourceLocationForModElement(candidate))) {
+            if (raw.equals(generatorWrapper.getResourceLocationForModElement(candidate))) {
                 element = candidate;
                 break;
             }
