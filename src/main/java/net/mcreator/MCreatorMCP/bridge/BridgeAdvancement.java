@@ -304,9 +304,7 @@ final class BridgeAdvancement {
             throw new IllegalArgumentException(field + " is required for recipe triggers and must reference an existing workspace recipe element");
         String raw = input.trim();
         String customCandidate = stripCustomNamespace(workspace, raw);
-        if (customCandidate == null)
-            throw new IllegalArgumentException(field + " must reference an existing workspace recipe element; vanilla/external recipe paths cannot be concretely validated");
-        ModElement element = findElementOfType(workspace, customCandidate, ModElementType.RECIPE);
+        ModElement element = customCandidate == null ? null : findElementOfType(workspace, customCandidate, ModElementType.RECIPE);
         GeneratorWrapper generatorWrapper = new GeneratorWrapper(workspace.getGenerator());
         if (element == null) {
             for (ModElement candidate : workspace.getModElementsByType(ModElementType.RECIPE)) {
