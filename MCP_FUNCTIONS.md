@@ -822,7 +822,7 @@ No parameters.
 - `useLootTableForDrops` (`boolean`, optional) — use an external loot table instead of generating the default plant loot table; incompatible with `customDrop`/`dropAmount`
 - `generateFeature` (`boolean`, optional) — generate the plant as a world-generation feature
 - `restrictionBiomes` (`array`, optional) — individual vanilla or custom biome references restricting world generation; omit for generator-default biome coverage
-- `generationType` (`string`, optional) — `Flower` or `Grass`, default `Flower`
+- `generationType` (`string`, optional) — `Flower` or `Grass`, default `Flower`; rejected unless `generateFeature=true` and rejected for growapable plants because canonical growapable generation ignores it
 - `frequencyOnChunks` (`integer`, optional) — canonical generation frequency from 0-40, default 5
 - `patchSize` (`integer`, optional) — canonical patch size from 1-1024, default 64
 - `generateAtAnyHeight` (`boolean`, optional) — use any-height world-generation placement instead of the default height range

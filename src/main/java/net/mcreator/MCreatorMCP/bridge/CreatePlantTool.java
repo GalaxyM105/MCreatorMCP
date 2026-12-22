@@ -92,7 +92,7 @@ public class CreatePlantTool extends MCreatorMcpTool<CreatePlantTool.Args> {
         @Nullable public Boolean generateFeature;
         @SchemaDescription("Optional individual biome references restricting plant world generation")
         @Nullable public List<String> restrictionBiomes;
-        @SchemaDescription("World generation type: Flower or Grass")
+        @SchemaDescription("World generation type: Flower or Grass. Rejected for growapable plants because canonical growapable world generation ignores it")
         @Nullable public String generationType;
         @Nullable public Integer frequencyOnChunks;
         @Nullable public Integer patchSize;

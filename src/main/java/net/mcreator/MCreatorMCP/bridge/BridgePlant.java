@@ -210,6 +210,8 @@ final class BridgePlant {
                 throw new IllegalArgumentException("generationType/frequencyOnChunks/patchSize are ignored unless generateFeature=true");
             if (input.generateAtAnyHeight != null && input.generateAtAnyHeight)
                 throw new IllegalArgumentException("generateAtAnyHeight is ignored unless generateFeature=true");
+        } else if ("growapable".equals(plantType) && input.generationType != null) {
+            throw new IllegalArgumentException("generationType is ignored for growapable plants because canonical generation always uses the growapable column placement profile");
         }
 
         String displayName = displayName(input.displayName, input.elementName);
