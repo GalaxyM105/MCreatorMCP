@@ -142,6 +142,8 @@ final class BridgeItem {
             throw new IllegalArgumentException("damageOnCrafting is ignored when recipeRemainder is set; choose one crafting-remainder behavior");
         if (!repairItems.isEmpty() && damageCount <= 0)
             throw new IllegalArgumentException("repairItems is ignored unless damageCount enables item durability");
+        if (repairItems.isEmpty() && input.reuseEmptyRepairTag != null && input.reuseEmptyRepairTag)
+            throw new IllegalArgumentException("reuseEmptyRepairTag is ignored unless repairItems is set");
         int useDuration = validateInt("useDuration", input.useDuration, isFood ? 32 : 0, 0, 128000);
         ItemUseAnimation useAnimation = useAnimation(workspace, input.useAnimation, isFood);
         if (!isFood && useDuration == 0 && !"none".equalsIgnoreCase(useAnimation.getUnmappedValue()))
