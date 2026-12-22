@@ -811,7 +811,7 @@ No parameters.
 - `flammability`, `fireSpreadSpeed` (`integer`, optional) — canonical fire values from 0-1024
 - `jumpFactor`, `speedFactor` (`number`, optional) — canonical movement factors from -1000 to 1000, default 1
 - `placementType` (`string`, optional) — placement emulation used when `canBePlacedOn` is empty: `Plains`, `Desert`, `Beach`, `Cave`, `Water`, `Nether`, or `Crop`; rejected when concrete placement blocks are supplied because it would be ignored
-- `canBePlacedOn` (`array`, optional) — up to 20 distinct concrete block references supported by the active generator; air, tags, item-only entries, duplicates, and missing/external references are rejected
+- `canBePlacedOn` (`array`, optional) — distinct concrete block references supported by the active generator; air, tags, item-only entries, duplicates, and missing/external references are rejected
 - `soundOnStep` (`string`, optional) — step-sound datalist key supported by the active generator, default `PLANT`
 - `mapColor` (`string`, optional) — map-color datalist key supported by the active generator, default `DEFAULT`
 - `aiPathNodeType` (`string`, optional) — path-node datalist key supported by the active generator, default `DEFAULT`
