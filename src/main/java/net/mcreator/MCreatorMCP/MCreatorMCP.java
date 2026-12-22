@@ -37,6 +37,7 @@ import net.mcreator.MCreatorMCP.bridge.ConvertBlockbenchModelTool;
 import net.mcreator.MCreatorMCP.bridge.ConvertObjModelTool;
 import net.mcreator.MCreatorMCP.bridge.CreateOreFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateParticleEffectTool;
+import net.mcreator.MCreatorMCP.bridge.CreatePlantTool;
 import net.mcreator.MCreatorMCP.bridge.CreateProcedureAndAttachTool;
 import net.mcreator.MCreatorMCP.bridge.CreateProjectileTool;
 import net.mcreator.MCreatorMCP.bridge.CreateProjectileWandTool;
@@ -182,6 +183,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateFluidTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBlockTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateItemTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreatePlantTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBiomeTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateDimensionTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateOreFeatureTool(event.getMCreatorMcp().currentMCreator()));
