@@ -10,6 +10,7 @@ import net.mcreator.element.parts.AchievementEntry;
 import net.mcreator.element.parts.MItemBlock;
 import net.mcreator.element.types.Achievement;
 import net.mcreator.generator.GeneratorFile;
+import net.mcreator.generator.GeneratorWrapper;
 import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.minecraft.DataListEntry;
 import net.mcreator.minecraft.DataListLoader;
@@ -306,10 +307,19 @@ final class BridgeAdvancement {
         if (customCandidate == null)
             throw new IllegalArgumentException(field + " must reference an existing workspace recipe element; vanilla/external recipe paths cannot be concretely validated");
         ModElement element = findElementOfType(workspace, customCandidate, ModElementType.RECIPE);
+        GeneratorWrapper generatorWrapper = new GeneratorWrapper(workspace.getGenerator());
+        if (element == null) {
+            for (ModElement candidate : workspace.getModElementsByType(ModElementType.RECIPE)) {
+                if (raw.equalsIgnoreCase(generatorWrapper.getResourceLocationForModElement(candidate))) {
+                    element = candidate;
+                    break;
+                }
+            }
+        }
         if (element == null)
             throw new IllegalArgumentException(field + " references missing workspace recipe element: " + raw);
         requireGeneratorSupports(workspace, ModElementType.RECIPE, field);
-        return workspace.getWorkspaceSettings().getModID() + ":" + element.getRegistryName();
+        return generatorWrapper.getResourceLocationForModElement(element);
     }
 
     private static @Nullable String optionalElementReference(Workspace workspace, @Nullable String input,
