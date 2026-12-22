@@ -214,7 +214,7 @@ final class BridgeEnchantment {
         if (input == null || input.isBlank())
             return false;
         String raw = input.trim();
-        if (raw.startsWith("#") || raw.startsWith("TAG:"))
+        if (raw.startsWith("#") || raw.startsWith("TAG:") || !hasExplicitCustomNamespace(workspace, raw))
             return false;
         String candidate = stripCustomNamespace(workspace, raw);
         return candidate != null && candidate.equalsIgnoreCase(elementName);
