@@ -14,7 +14,7 @@ import net.mcreator.generator.GeneratorUtils;
 import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.minecraft.DataListEntry;
 import net.mcreator.minecraft.ElementUtil;
-import net.mcreator.minecraft.MCItem;
+import net.mcreator.minecraft.DataListLoader;
 import net.mcreator.ui.MCreator;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
@@ -160,11 +160,11 @@ final class BridgeEnchantment {
             boolean tag = reference.isTag() || normalized.startsWith("TAG:");
             if (tag && rawItems.size() > 1)
                 throw new IllegalArgumentException("supportedItems must contain either one item tag or only concrete item entries");
-            if (reference.getDataListEntry().isPresent()
-                    && reference.getDataListEntry().get() instanceof MCItem mcItem && !mcItem.hasNoSubtypes())
-                throw new IllegalArgumentException("supportedItems[" + i + "] must reference one concrete item/block, not wildcard or grouped item data: " + raw);
-            if (!tag && !normalized.startsWith("CUSTOM:"))
+            if (!tag && !normalized.startsWith("CUSTOM:")) {
+                if (hasSubtypedVariants(normalized))
+                    throw new IllegalArgumentException("supportedItems[" + i + "] must reference one concrete item/block, not wildcard or grouped item data: " + raw);
                 validateGeneratorSupportedConcreteItem(workspace, normalized, "supportedItems[" + i + "]", raw);
+            }
             if (!unique.add(normalized.toLowerCase(Locale.ROOT)))
                 throw new IllegalArgumentException("supportedItems contains duplicate reference: " + raw);
             result.add(normalized);
@@ -197,6 +197,18 @@ final class BridgeEnchantment {
             }
         }
         return result;
+    }
+
+    private static boolean hasSubtypedVariants(String normalized) {
+        Map<String, DataListEntry> entries = DataListLoader.loadDataMap("blocksitems");
+        if (entries == null)
+            return false;
+        String prefix = normalized + "#";
+        for (String key : entries.keySet()) {
+            if (key.startsWith(prefix))
+                return true;
+        }
+        return false;
     }
 
     private static void validateGeneratorSupportedConcreteItem(Workspace workspace, String normalized, String field,
