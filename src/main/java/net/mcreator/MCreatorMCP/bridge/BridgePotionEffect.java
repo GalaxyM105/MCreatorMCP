@@ -87,7 +87,8 @@ final class BridgePotionEffect {
         result.putAll(creationResult);
         result.put("atomicRollback", true);
         result.put("effectId", effectId);
-        result.put("giveCommand", "effect give @p " + effectId + " 60 0");
+        result.put("giveCommand", effect.isInstant ? "effect give @p " + effectId
+                : "effect give @p " + effectId + " 60 0");
         result.put("clearCommand", "effect clear @p " + effectId);
         return result;
     }
