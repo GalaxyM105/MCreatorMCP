@@ -248,11 +248,16 @@ final class BridgeEnchantment {
         }
         Map<?, ?> mappings = workspace.getGenerator().getMappings().getMapping("enchantments");
         if (mappings != null) {
+            NameMapper mapper = new NameMapper(workspace, "enchantments");
             for (DataListEntry entry : ElementUtil.loadAllEnchantments(workspace)) {
                 String name = entry.getName();
-                Object mapped = mappings.get(name);
-                if (!name.startsWith("CUSTOM:") && mapped != null
-                        && (raw.equalsIgnoreCase(mapped.toString()) || candidate.equalsIgnoreCase(mapped.toString())))
+                if (name.startsWith("CUSTOM:") || !mappings.containsKey(name))
+                    continue;
+                String mapped = mapper.getMapping(name, 1);
+                String mappedPath = mapped != null && mapped.startsWith("minecraft:")
+                        ? mapped.substring("minecraft:".length()) : mapped;
+                if (mapped != null && (raw.equalsIgnoreCase(mapped) || candidate.equalsIgnoreCase(mapped)
+                        || raw.equalsIgnoreCase(mappedPath) || candidate.equalsIgnoreCase(mappedPath)))
                     return name;
             }
         }
