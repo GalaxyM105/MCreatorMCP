@@ -10,6 +10,7 @@ import net.mcreator.element.parts.AchievementEntry;
 import net.mcreator.element.parts.MItemBlock;
 import net.mcreator.element.types.Achievement;
 import net.mcreator.generator.GeneratorFile;
+import net.mcreator.generator.GeneratorUtils;
 import net.mcreator.generator.GeneratorWrapper;
 import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.minecraft.DataListEntry;
@@ -317,6 +318,7 @@ final class BridgeAdvancement {
         if (element == null)
             throw new IllegalArgumentException(field + " references missing workspace recipe element: " + raw);
         requireGeneratorSupports(workspace, ModElementType.RECIPE, field);
+        validateGeneratedDataReference(workspace, element, ModElementType.RECIPE, field);
         return generatorWrapper.getResourceLocationForModElement(element);
     }
 
@@ -332,7 +334,40 @@ final class BridgeAdvancement {
             throw new IllegalArgumentException(field + " references missing " + type.getRegistryName()
                     + " element: " + input);
         requireGeneratorSupports(workspace, type, field);
+        validateGeneratedDataReference(workspace, element, type, field);
         return element.getName();
+    }
+
+    private static void validateGeneratedDataReference(Workspace workspace, ModElement element, ModElementType<?> type,
+            String field) {
+        String dataFolder;
+        String extension;
+        if (type == ModElementType.FUNCTION) {
+            dataFolder = "function";
+            extension = ".mcfunction";
+        } else if (type == ModElementType.LOOTTABLE) {
+            dataFolder = "loot_table";
+            extension = ".json";
+        } else if (type == ModElementType.RECIPE) {
+            dataFolder = "recipe";
+            extension = ".json";
+        } else {
+            return;
+        }
+        String resourceLocation = new GeneratorWrapper(workspace.getGenerator()).getResourceLocationForModElement(element);
+        int separator = resourceLocation.indexOf(':');
+        if (separator <= 0 || separator == resourceLocation.length() - 1)
+            throw new IllegalArgumentException(field + " references an element with an invalid generated resource location: "
+                    + resourceLocation);
+        java.io.File resourceRoot = GeneratorUtils.getResourceRoot(workspace, workspace.getGeneratorConfiguration());
+        if (resourceRoot == null)
+            throw new IllegalArgumentException(field + " cannot validate generated data output because the active generator has no resource root");
+        java.io.File generated = new java.io.File(resourceRoot, "data/" + resourceLocation.substring(0, separator)
+                + "/" + dataFolder + "/" + resourceLocation.substring(separator + 1) + extension);
+        if (!generated.isFile())
+            throw new IllegalArgumentException(field + " references " + element.getName()
+                    + ", but its generated data output is missing; regenerate that element before using it as an advancement reward or trigger: "
+                    + workspace.getFolderManager().getPathInWorkspace(generated));
     }
 
     private static List<String> elementReferenceList(Workspace workspace, @Nullable List<String> input,
