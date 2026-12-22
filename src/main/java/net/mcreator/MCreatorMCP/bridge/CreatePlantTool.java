@@ -29,7 +29,7 @@ public class CreatePlantTool extends MCreatorMcpTool<CreatePlantTool.Args> {
 
         @SchemaDescription("Plant type: normal, double, or growapable. Saplings are intentionally outside this basic helper")
         @Nullable public String plantType;
-        @SchemaDescription("Built-in plant model shape: cross or crop. Double plants always use cross")
+        @SchemaDescription("Built-in plant model shape: cross or crop. Double plants always use cross. Crop block models are untinted, so non-default tintType requires isItemTinted=true")
         @Nullable public String modelShape;
         @SchemaDescription("Tint type: No tint, Grass, Foliage, Dry foliage, Birch foliage, Spruce foliage, Default foliage, Water, Sky, Fog, or Water fog")
         @Nullable public String tintType;

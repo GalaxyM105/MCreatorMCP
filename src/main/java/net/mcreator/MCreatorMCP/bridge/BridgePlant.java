@@ -144,6 +144,8 @@ final class BridgePlant {
         boolean isItemTinted = input.isItemTinted != null && input.isItemTinted;
         if (isItemTinted && "No tint".equals(tintType))
             throw new IllegalArgumentException("isItemTinted is ignored when tintType is No tint");
+        if ("crop".equals(modelShape) && !"No tint".equals(tintType) && !isItemTinted)
+            throw new IllegalArgumentException("tintType is ignored for crop-shaped plants unless isItemTinted=true because the built-in crop block model has no tintable faces");
 
         String suspiciousStewEffect = "SPEED";
         int suspiciousStewDuration = validateInt("suspiciousStewDuration", input.suspiciousStewDuration, 0, 0, 100000);
