@@ -890,7 +890,7 @@ No parameters.
 - `displayName` (`string`, optional) — single-line human-readable effect name, maximum 256 characters; defaults to a readable form of `elementName`
 - `iconTexture` (`string`, optional) — existing workspace effect texture without `.png`; defaults to the element registry name. A different texture is copied canonically to the registry-named effect icon, and creation is rejected if that target already exists
 - `color` (`string`, optional) — opaque effect color as `#RRGGBB`, default `#4CCB8A`
-- `particle` (`string`, optional) — vanilla or custom particle reference used instead of default colored effect particles; rejected for instant effects
+- `particle` (`string`, optional) — vanilla or custom particle reference used instead of default colored effect particles; custom particles accept element names or canonical namespaced registry IDs; rejected for instant effects
 - `onAddedSound` (`string`, optional) — vanilla or custom sound played when the effect is applied
 - `instant` (`boolean`, optional) — create an instant rather than persistent effect; persistent-only particle/honey/attribute/hidden-render inputs are rejected
 - `category` (`string`, optional) — `BENEFICIAL`, `HARMFUL`, or `NEUTRAL`, default `NEUTRAL`
@@ -900,7 +900,7 @@ No parameters.
 
 **Result fields:** canonical creation fields plus `atomicRollback`, `effectId`, `giveCommand`, `clearCommand`, configured display/category/instant/color/icon/render/honey metadata, attribute-modifier count, `generatedOutputs`, and `validationResults`
 
-**Verification:** **Test:** create default, fully configured copied-icon, instant, and visual fixture effects; inspect canonical/generated Java, localization, icons, registry output, and packaged JAR entries; submit invalid colors/text/categories/particles/sounds/icons/modifiers/instant-only combinations, repeat elements, generated-output/icon-copy collisions, and forced post-store corruption; probe supported NeoForge 1.21.1 generation and unsupported datapack/Bedrock generators; build the workspace directly; verify effect application, active-effect NBT, icon visibility, and movement-speed modification through RCON; and record visible HUD icon/flame-particle feedback in-game — **Result:** 27/27 core positive/negative/collision/rollback probes, 21/21 cross-generator probes, direct workspace build, RCON effect assertions, exact 184/184 legacy matrix parity, and real-GPU visual proof passed with persistent evidence under `/home/ubuntu/devin-evidence/basic-potion-effect/`
+**Verification:** **Test:** create default, fully configured copied-icon, instant, and visual fixture effects; inspect canonical/generated Java, localization, icons, registry output, and packaged JAR entries; submit invalid colors/text/categories/particles/sounds/icons/modifiers/instant-only combinations, repeat elements, generated-output/icon-copy collisions, and forced post-store corruption; probe supported NeoForge 1.21.1 generation and unsupported datapack/Bedrock generators; build the workspace directly; verify effect application, active-effect NBT, icon visibility, and movement-speed modification through RCON; and record visible HUD icon/flame-particle feedback in-game — **Result:** 27/27 core positive/negative/collision/rollback probes, 7/7 review-edge probes, 21/21 cross-generator probes, direct workspace build, RCON effect assertions, exact 184/184 legacy matrix parity, and real-GPU visual proof passed with persistent evidence under `/home/ubuntu/devin-evidence/basic-potion-effect/`
 
 ### `mcpext_create_block_feature`
 
