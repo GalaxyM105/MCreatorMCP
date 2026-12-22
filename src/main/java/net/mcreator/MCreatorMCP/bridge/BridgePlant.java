@@ -148,7 +148,7 @@ final class BridgePlant {
             throw new IllegalArgumentException("tintType is ignored for crop-shaped plants unless isItemTinted=true because the built-in crop block model has no tintable faces");
 
         String suspiciousStewEffect = "SPEED";
-        int suspiciousStewDuration = validateInt("suspiciousStewDuration", input.suspiciousStewDuration, 0, 0, 100000);
+        int suspiciousStewDuration = validateInt("suspiciousStewDuration", input.suspiciousStewDuration, 100, 0, 100000);
         if ("normal".equals(plantType)) {
             suspiciousStewEffect = potionEffect(workspace, input.suspiciousStewEffect);
         } else if (input.suspiciousStewEffect != null || input.suspiciousStewDuration != null) {
@@ -217,8 +217,8 @@ final class BridgePlant {
                 input.isWaterloggable != null && input.isWaterloggable,
                 input.isReplaceable != null && input.isReplaceable,
                 input.ignitedByLava != null && input.ignitedByLava,
-                validateInt("flammability", input.flammability, 0, 0, 1024),
-                validateInt("fireSpreadSpeed", input.fireSpreadSpeed, 0, 0, 1024),
+                validateInt("flammability", input.flammability, 100, 0, 1024),
+                validateInt("fireSpreadSpeed", input.fireSpreadSpeed, 60, 0, 1024),
                 validateDouble("jumpFactor", input.jumpFactor, 1.0, -1000.0, 1000.0),
                 validateDouble("speedFactor", input.speedFactor, 1.0, -1000.0, 1000.0), placementType, canBePlacedOn,
                 dataListKey(workspace, "stepsounds", input.soundOnStep, "PLANT", "soundOnStep"),

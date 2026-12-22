@@ -36,7 +36,7 @@ public class CreatePlantTool extends MCreatorMcpTool<CreatePlantTool.Args> {
         @Nullable public Boolean isItemTinted;
         @SchemaDescription("Suspicious stew effect datalist key for normal plants. Defaults to SPEED")
         @Nullable public String suspiciousStewEffect;
-        @SchemaDescription("Suspicious stew effect duration for normal plants, from 0 to 100000")
+        @SchemaDescription("Suspicious stew effect duration for normal plants, from 0 to 100000. Defaults to 100")
         @Nullable public Integer suspiciousStewDuration;
         @SchemaDescription("Maximum growapable plant height from 1 to 14")
         @Nullable public Integer growapableMaxHeight;
@@ -62,7 +62,9 @@ public class CreatePlantTool extends MCreatorMcpTool<CreatePlantTool.Args> {
         @Nullable public Boolean isWaterloggable;
         @Nullable public Boolean isReplaceable;
         @Nullable public Boolean ignitedByLava;
+        @SchemaDescription("Flammability from 0 to 1024. Defaults to the canonical plant editor value 100")
         @Nullable public Integer flammability;
+        @SchemaDescription("Fire spread speed from 0 to 1024. Defaults to the canonical plant editor value 60")
         @Nullable public Integer fireSpreadSpeed;
         @Nullable public Double jumpFactor;
         @Nullable public Double speedFactor;
