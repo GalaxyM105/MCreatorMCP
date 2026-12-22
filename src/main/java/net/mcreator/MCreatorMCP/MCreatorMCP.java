@@ -53,6 +53,7 @@ import net.mcreator.MCreatorMCP.bridge.DeleteModelTool;
 import net.mcreator.MCreatorMCP.bridge.DeleteTextureTool;
 import net.mcreator.MCreatorMCP.bridge.DeleteTagTool;
 import net.mcreator.MCreatorMCP.bridge.CreateElementFolderTool;
+import net.mcreator.MCreatorMCP.bridge.CreateEnchantmentTool;
 import net.mcreator.MCreatorMCP.bridge.DiagnoseBuildErrorsTool;
 import net.mcreator.MCreatorMCP.bridge.EditAccessTransformerTool;
 import net.mcreator.MCreatorMCP.bridge.EditServerPropertiesTool;
@@ -186,6 +187,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateItemTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreatePlantTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateAdvancementTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateEnchantmentTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBiomeTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateDimensionTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateOreFeatureTool(event.getMCreatorMcp().currentMCreator()));
