@@ -320,11 +320,13 @@ final class BridgePotionEffect {
                     + expectedModifierCalls + " attribute modifier calls but found " + actualModifierCalls);
         if ((effect.onAddedSound != null && !effect.onAddedSound.isEmpty()) != source.contains("withSoundOnAdded"))
             throw new IllegalStateException("Basic potion-effect generated-output verification failed; generated on-added sound hook does not match the canonical definition");
-        if ((effect.particle != null && !effect.isInstant) != source.contains("mobEffectInstance ->"))
-            throw new IllegalStateException("Basic potion-effect generated-output verification failed; generated custom particle constructor does not match the canonical definition");
+        boolean generatedCustomParticle = source.contains("mobEffectInstance ->") || source.contains("createParticleOptions");
+        if ((effect.particle != null && !effect.isInstant) != generatedCustomParticle)
+            throw new IllegalStateException("Basic potion-effect generated-output verification failed; generated custom particle output does not match the canonical definition");
         if (effect.hasCustomRenderer() != source.contains("registerMobEffectExtensions"))
             throw new IllegalStateException("Basic potion-effect generated-output verification failed; generated render visibility hook does not match the canonical definition");
-        if (effect.isCuredbyHoney != source.contains("modifyItemComponents"))
+        boolean generatedHoneyCure = source.contains("modifyItemComponents") || source.contains("fillEffectCures");
+        if (effect.isCuredbyHoney != generatedHoneyCure)
             throw new IllegalStateException("Basic potion-effect generated-output verification failed; generated honey-cure hook does not match the canonical definition");
         verifyLocalization(mcreator, modElement, effect);
         verifyEffectIcon(mcreator, modElement, effect.icon == null ? null : effect.icon.getRawTextureName());
