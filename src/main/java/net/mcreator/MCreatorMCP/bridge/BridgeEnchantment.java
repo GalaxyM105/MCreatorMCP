@@ -11,6 +11,7 @@ import net.mcreator.element.parts.MItemBlock;
 import net.mcreator.element.types.Enchantment;
 import net.mcreator.generator.GeneratorFile;
 import net.mcreator.generator.GeneratorUtils;
+import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.minecraft.DataListEntry;
 import net.mcreator.minecraft.ElementUtil;
 import net.mcreator.minecraft.MCItem;
@@ -159,9 +160,11 @@ final class BridgeEnchantment {
             boolean tag = reference.isTag() || normalized.startsWith("TAG:");
             if (tag && rawItems.size() > 1)
                 throw new IllegalArgumentException("supportedItems must contain either one item tag or only concrete item entries");
-            if (rawItems.size() > 1 && reference.getDataListEntry().isPresent()
+            if (!tag && reference.getDataListEntry().isPresent()
                     && reference.getDataListEntry().get() instanceof MCItem mcItem && !mcItem.hasNoSubtypes())
-                throw new IllegalArgumentException("supportedItems[" + i + "] uses wildcard item/block data and cannot be combined with additional supported items: " + raw);
+                throw new IllegalArgumentException("supportedItems[" + i + "] must reference one concrete item/block, not wildcard or grouped item data: " + raw);
+            if (!tag && !normalized.startsWith("CUSTOM:"))
+                validateGeneratorSupportedConcreteItem(workspace, normalized, "supportedItems[" + i + "]", raw);
             if (!unique.add(normalized.toLowerCase(Locale.ROOT)))
                 throw new IllegalArgumentException("supportedItems contains duplicate reference: " + raw);
             result.add(normalized);
@@ -194,6 +197,17 @@ final class BridgeEnchantment {
             }
         }
         return result;
+    }
+
+    private static void validateGeneratorSupportedConcreteItem(Workspace workspace, String normalized, String field,
+            String raw) {
+        Map<?, ?> mappings = workspace.getGenerator().getMappings().getMapping("blocksitems");
+        if (mappings == null || !mappings.containsKey(normalized))
+            throw new IllegalArgumentException(field + " item/block is unsupported in the active generator: " + raw);
+        String mappedId = new NameMapper(workspace, "blocksitems").getMapping(normalized, 1);
+        if (mappedId == null || mappedId.isBlank() || mappedId.startsWith("#")
+                || "minecraft:air".equalsIgnoreCase(mappedId) || "air".equalsIgnoreCase(mappedId))
+            throw new IllegalArgumentException(field + " item/block is unsupported in the active generator: " + raw);
     }
 
     private static boolean referencesNewElement(Workspace workspace, @Nullable String input, String elementName) {
