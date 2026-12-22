@@ -304,16 +304,18 @@ final class BridgeAdvancement {
         if (input == null || input.isBlank())
             throw new IllegalArgumentException(field + " is required for recipe triggers and must reference an existing workspace recipe element");
         String raw = input.trim();
-        String customCandidate = stripCustomNamespace(workspace, raw);
-        ModElement element = customCandidate == null ? null : findElementOfType(workspace, customCandidate, ModElementType.RECIPE);
         GeneratorWrapper generatorWrapper = new GeneratorWrapper(workspace.getGenerator());
-        if (element == null) {
-            for (ModElement candidate : workspace.getModElementsByType(ModElementType.RECIPE)) {
-                if (raw.equalsIgnoreCase(generatorWrapper.getResourceLocationForModElement(candidate))) {
-                    element = candidate;
-                    break;
-                }
+        ModElement element = null;
+        for (ModElement candidate : workspace.getModElementsByType(ModElementType.RECIPE)) {
+            if (raw.equalsIgnoreCase(generatorWrapper.getResourceLocationForModElement(candidate))) {
+                element = candidate;
+                break;
             }
+        }
+        if (element == null && !hasExplicitResourceNamespace(raw)) {
+            String customCandidate = stripCustomNamespace(workspace, raw);
+            if (customCandidate != null)
+                element = findElementOfType(workspace, customCandidate, ModElementType.RECIPE);
         }
         if (element == null)
             throw new IllegalArgumentException(field + " references missing workspace recipe element: " + raw);
@@ -452,6 +454,13 @@ final class BridgeAdvancement {
         return null;
     }
 
+
+    private static boolean hasExplicitResourceNamespace(String raw) {
+        int separator = raw.indexOf(':');
+        if (separator < 0)
+            return false;
+        return !"custom".equalsIgnoreCase(raw.substring(0, separator));
+    }
 
     private static boolean hasExplicitCustomNamespace(Workspace workspace, String raw) {
         if (raw.startsWith("CUSTOM:"))
