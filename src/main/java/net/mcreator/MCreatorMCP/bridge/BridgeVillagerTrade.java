@@ -149,8 +149,8 @@ final class BridgeVillagerTrade {
             int level = validateInt(field + ".level", spec.level, 1, 1, maxLevel);
             if (wandering && spec.level != null && spec.level > 3)
                 throw new IllegalArgumentException(field + ".level must be 1, 2, or 3 for wandering traders");
-            if (wandering && level != 1 && isLegacyTradeFormat(workspace))
-                throw new IllegalArgumentException(field + ".level must be 1 for wandering traders in the legacy generator; levels 2 and 3 both collapse into the same rare-trade pool and cannot preserve uncommon/buying categories");
+            if (wandering && level == 3 && isLegacyTradeFormat(workspace))
+                throw new IllegalArgumentException(field + ".level must be 1 or 2 for wandering traders in the legacy generator; level 3 buying trades cannot be represented distinctly from level 2 uncommon trades in the legacy rare-trade pool");
             int maxTrades = validateInt(field + ".maxTrades", spec.maxTrades, 10, 1, 72000);
             int xp = validateInt(field + ".xp", spec.xp, 5, 1, 72000);
             double multiplier = validateMultiplier(field + ".priceMultiplier", spec.priceMultiplier);
