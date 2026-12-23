@@ -312,7 +312,9 @@ final class BridgeLootTable {
             return;
         Map<String, DataListEntry> blocksitems = DataListLoader.loadDataMap("blocksitems");
         DataListEntry entry = blocksitems == null ? null : blocksitems.get(normalized);
-        if (entry != null && !entry.isSupportedInWorkspace(workspace))
+        Map<?, ?> generatorMappings = workspace.getGenerator().getMappings().getMapping("blocksitems");
+        if ((generatorMappings != null && !generatorMappings.containsKey(normalized))
+                || (entry != null && !entry.isSupportedInWorkspace(workspace)))
             throw new IllegalArgumentException(field + " references an item/block unavailable in the active generator: "
                     + raw + " (" + normalized + "); choose an item mapped by this generator");
     }
