@@ -25,12 +25,14 @@ import javax.annotation.Nullable;
 import javax.imageio.ImageIO;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.module.ModuleDescriptor;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -90,6 +92,8 @@ final class BridgeVillagerProfession {
         WorkspaceMutationSnapshot mutationSnapshot = WorkspaceMutationSnapshot.capture(mcreator, profession);
         List<File> generatedSourceTextures = preflight.generatedTextureFiles(workspace);
         List<File> finalizedTextureCopies = finalizedTextureCopies(workspace, modElement);
+        List<File> preexistingGeneratedSourceTextures = existingFiles(generatedSourceTextures);
+        List<File> preexistingFinalizedTextureCopies = existingFiles(finalizedTextureCopies);
         boolean legacyFormat = isLegacyProfessionFormat(workspace);
         ManagedTagFileSnapshot managedTagBefore = ManagedTagFileSnapshot.capture(workspace, modElement);
         Map<String, Object> creationResult = null;
@@ -133,8 +137,8 @@ final class BridgeVillagerProfession {
             } catch (Exception rollbackFailure) {
                 e.addSuppressed(rollbackFailure);
             }
-            deleteRollbackArtifacts(finalizedTextureCopies, e);
-            deleteRollbackArtifacts(generatedSourceTextures, e);
+            deleteRollbackArtifacts(newFiles(finalizedTextureCopies, preexistingFinalizedTextureCopies), e);
+            deleteRollbackArtifacts(newFiles(generatedSourceTextures, preexistingGeneratedSourceTextures), e);
             throw new IllegalStateException("Basic villager-profession creation failed; rolled back " + rolledBack
                     + " created element(s): " + e.getMessage(), e);
         }
@@ -146,9 +150,14 @@ final class BridgeVillagerProfession {
         return result;
     }
 
+    private record GeneratedTexturePlan(String textureName, byte[] pngBytes, boolean vanillaTemplate) {
+    }
+
     private record Preflight(String displayName, String pointOfInterest, String actionSound, String hat,
             String colorHex, Color color, String professionTexture, String zombifiedProfessionTexture,
-            boolean generateProfessionTexture, boolean generateZombifiedProfessionTexture) {
+            boolean generateProfessionTexture, boolean generateZombifiedProfessionTexture,
+            @Nullable GeneratedTexturePlan professionTexturePlan,
+            @Nullable GeneratedTexturePlan zombifiedProfessionTexturePlan) {
         List<File> textureFiles(Workspace workspace) {
             List<File> result = new ArrayList<>();
             result.add(textureFile(workspace, professionTexture));
@@ -167,7 +176,7 @@ final class BridgeVillagerProfession {
     }
 
     private static Preflight preflight(Workspace workspace, CreateVillagerProfessionTool.Args input,
-            ModElement modElement) {
+            ModElement modElement) throws IOException {
         String displayName = input.displayName == null || input.displayName.isBlank()
                 ? spacedName(modElement.getName()) : input.displayName.trim();
         if (displayName.isEmpty())
@@ -192,23 +201,37 @@ final class BridgeVillagerProfession {
         String zombifiedTexture = generateZombified ? registryBase + "_zombified_profession.png"
                 : normalizeTextureReference(workspace, input.zombifiedProfessionTexture, "zombifiedProfessionTexture");
 
-        if (generateProfession && textureFile(workspace, professionTexture).exists())
-            throw new IllegalArgumentException("Generated villager-profession texture already exists and would be overwritten: "
-                    + displayWorkspacePath(workspace, textureFile(workspace, professionTexture)));
-        if (generateZombified && textureFile(workspace, zombifiedTexture).exists())
-            throw new IllegalArgumentException("Generated zombified villager-profession texture already exists and would be overwritten: "
-                    + displayWorkspacePath(workspace, textureFile(workspace, zombifiedTexture)));
+        GeneratedTexturePlan professionPlan = generateProfession
+                ? createGeneratedTexturePlan(workspace, professionTexture,
+                        "assets/minecraft/textures/entity/villager/profession/farmer.png", color, false)
+                : null;
+        GeneratedTexturePlan zombifiedPlan = generateZombified
+                ? createGeneratedTexturePlan(workspace, zombifiedTexture,
+                        "assets/minecraft/textures/entity/zombie_villager/profession/farmer.png", color, true)
+                : null;
+        if (professionPlan != null)
+            validateGeneratedTextureTarget(workspace, professionPlan, "Generated villager-profession");
+        if (zombifiedPlan != null)
+            validateGeneratedTextureTarget(workspace, zombifiedPlan, "Generated zombified villager-profession");
         if (!generateProfession)
             validateTextureFile(workspace, professionTexture, "professionTexture");
         if (!generateZombified)
             validateTextureFile(workspace, zombifiedTexture, "zombifiedProfessionTexture");
-        for (File copy : finalizedTextureCopies(workspace, modElement)) {
-            if (copy.exists())
+
+        byte[] professionBytes = professionPlan != null ? professionPlan.pngBytes()
+                : Files.readAllBytes(textureFile(workspace, professionTexture).toPath());
+        byte[] zombifiedBytes = zombifiedPlan != null ? zombifiedPlan.pngBytes()
+                : Files.readAllBytes(textureFile(workspace, zombifiedTexture).toPath());
+        List<File> copies = finalizedTextureCopies(workspace, modElement);
+        for (int i = 0; i < copies.size(); i++) {
+            File copy = copies.get(i);
+            byte[] expected = i == 0 ? professionBytes : zombifiedBytes;
+            if (copy.exists() && !Arrays.equals(Files.readAllBytes(copy.toPath()), expected))
                 throw new IllegalArgumentException("Villager-profession finalized texture output already exists and would be overwritten: "
                         + displayWorkspacePath(workspace, copy));
         }
         return new Preflight(displayName, pointOfInterest, actionSound, hat, colorHex, color,
-                professionTexture, zombifiedTexture, generateProfession, generateZombified);
+                professionTexture, zombifiedTexture, generateProfession, generateZombified, professionPlan, zombifiedPlan);
     }
 
     private static VillagerProfession buildProfession(Workspace workspace, ModElement modElement, Preflight preflight) {
@@ -309,37 +332,50 @@ final class BridgeVillagerProfession {
                 new File(other, "entity/zombie_villager/profession/" + registryName + ".png"));
     }
 
+    private static GeneratedTexturePlan createGeneratedTexturePlan(Workspace workspace, String textureName,
+            String vanillaEntry, Color color, boolean zombified) throws IOException {
+        BufferedImage template = readVanillaTexture(workspace, vanillaEntry);
+        boolean vanillaTemplate = template != null;
+        BufferedImage output = template == null ? proceduralTemplate(zombified, color) : recolor(template, color);
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        if (!ImageIO.write(output, "png", png))
+            throw new IOException("No PNG writer available for generated villager-profession texture");
+        return new GeneratedTexturePlan(textureName, png.toByteArray(), vanillaTemplate);
+    }
+
+    private static void validateGeneratedTextureTarget(Workspace workspace, GeneratedTexturePlan plan, String label)
+            throws IOException {
+        File target = textureFile(workspace, plan.textureName());
+        if (target.exists() && !Arrays.equals(Files.readAllBytes(target.toPath()), plan.pngBytes()))
+            throw new IllegalArgumentException(label + " texture already exists and would be overwritten: "
+                    + displayWorkspacePath(workspace, target));
+    }
+
     private static String writeGeneratedTextures(Workspace workspace, Preflight preflight) throws IOException {
         if (!preflight.generateProfessionTexture() && !preflight.generateZombifiedProfessionTexture())
             return "user-supplied";
         boolean usedVanillaTemplate = false;
-        if (preflight.generateProfessionTexture()) {
-            usedVanillaTemplate = writeGeneratedTexture(workspace, preflight.professionTexture(),
-                    "assets/minecraft/textures/entity/villager/profession/farmer.png", preflight.color(), false);
-        }
+        if (preflight.generateProfessionTexture())
+            usedVanillaTemplate = writeGeneratedTexture(workspace, preflight.professionTexturePlan());
         boolean usedVanillaZombifiedTemplate = false;
-        if (preflight.generateZombifiedProfessionTexture()) {
-            usedVanillaZombifiedTemplate = writeGeneratedTexture(workspace, preflight.zombifiedProfessionTexture(),
-                    "assets/minecraft/textures/entity/zombie_villager/profession/farmer.png", preflight.color(), true);
-        }
+        if (preflight.generateZombifiedProfessionTexture())
+            usedVanillaZombifiedTemplate = writeGeneratedTexture(workspace, preflight.zombifiedProfessionTexturePlan());
         return (preflight.generateProfessionTexture() ? usedVanillaTemplate : true)
                 && (preflight.generateZombifiedProfessionTexture() ? usedVanillaZombifiedTemplate : true)
                 ? "recolored-vanilla-profession-overlays" : "procedural-fallback-profession-overlays";
     }
 
-    private static boolean writeGeneratedTexture(Workspace workspace, String textureName, String vanillaEntry,
-            Color color, boolean zombified) throws IOException {
-        File target = textureFile(workspace, textureName);
-        if (target.exists())
-            throw new IllegalArgumentException("Generated villager-profession texture already exists and would be overwritten: "
-                    + displayWorkspacePath(workspace, target));
-        target.getParentFile().mkdirs();
-        BufferedImage template = readVanillaTexture(workspace, vanillaEntry);
-        boolean vanillaTemplate = template != null;
-        BufferedImage output = template == null ? proceduralTemplate(zombified, color) : recolor(template, color);
-        if (!ImageIO.write(output, "png", target))
-            throw new IOException("No PNG writer available for generated villager-profession texture");
-        return vanillaTemplate;
+    private static boolean writeGeneratedTexture(Workspace workspace, GeneratedTexturePlan plan) throws IOException {
+        File target = textureFile(workspace, plan.textureName());
+        if (target.exists()) {
+            if (!Arrays.equals(Files.readAllBytes(target.toPath()), plan.pngBytes()))
+                throw new IllegalArgumentException("Generated villager-profession texture changed before generation and would be overwritten: "
+                        + displayWorkspacePath(workspace, target));
+        } else {
+            target.getParentFile().mkdirs();
+            Files.write(target.toPath(), plan.pngBytes());
+        }
+        return plan.vanillaTemplate();
     }
 
     private static @Nullable BufferedImage readVanillaTexture(Workspace workspace, String entryName) {
@@ -717,6 +753,24 @@ final class BridgeVillagerProfession {
             }
             workspace.markDirty();
         }
+    }
+
+    private static List<File> existingFiles(List<File> files) {
+        List<File> result = new ArrayList<>();
+        for (File file : files) {
+            if (file.exists())
+                result.add(file);
+        }
+        return result;
+    }
+
+    private static List<File> newFiles(List<File> files, List<File> preexistingFiles) {
+        List<File> result = new ArrayList<>();
+        for (File file : files) {
+            if (!preexistingFiles.contains(file))
+                result.add(file);
+        }
+        return result;
     }
 
     private static void deleteRollbackArtifacts(List<File> files, Exception cause) {
