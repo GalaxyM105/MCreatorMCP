@@ -100,8 +100,7 @@ final class BridgeVillagerProfession {
             textureTemplateSource = writeGeneratedTextures(workspace, preflight);
             preview = previewGeneratedOutputs(mcreator, profession, legacyFormat);
             validateExpectedOutputs(modElement, profession, preview, legacyFormat);
-            if (!legacyFormat)
-                validateManagedTagFiles(workspace, modElement);
+            validateManagedTagFiles(workspace, modElement, legacyFormat);
 
             Map<String, Object> extra = new LinkedHashMap<>();
             extra.put("displayName", preflight.displayName());
@@ -452,12 +451,15 @@ final class BridgeVillagerProfession {
     }
 
 
-    private static void validateManagedTagFiles(Workspace workspace, ModElement modElement) throws IOException {
+    private static void validateManagedTagFiles(Workspace workspace, ModElement modElement, boolean legacyFormat)
+            throws IOException {
         List<TagElement> tags = new ArrayList<>();
         tags.add(TagElement.fromString("POINTS_OF_INTEREST:minecraft:acquirable_job_site"));
-        for (int level = 1; level <= 5; level++)
-            tags.add(TagElement.fromString("VILLAGER_TRADES:" + workspace.getWorkspaceSettings().getModID() + ":"
-                    + modElement.getRegistryName() + "/level_" + level));
+        if (!legacyFormat) {
+            for (int level = 1; level <= 5; level++)
+                tags.add(TagElement.fromString("VILLAGER_TRADES:" + workspace.getWorkspaceSettings().getModID() + ":"
+                        + modElement.getRegistryName() + "/level_" + level));
+        }
         for (TagElement tagElement : tags) {
             File tagFile = TagsUtils.getTagFileFor(workspace, tagElement);
             if (tagFile == null || !tagFile.isFile())
