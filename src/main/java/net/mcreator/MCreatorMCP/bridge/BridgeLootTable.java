@@ -70,6 +70,7 @@ final class BridgeLootTable {
             creationResult = BridgeElementCreation.storeNewElement(mcreator, modElement, lootTable, extra,
                     createdElements);
             verifyGeneratedOutputs(preview, lootTable, addon, legacyFormat);
+            verifyLegacyGlobalLootModifierRegistration(lootTable, legacyFormat);
         } catch (Exception e) {
             int rolledBack = BridgeBossEncounter.rollbackCreatedElements(mcreator, createdElements, e);
             throw new IllegalStateException("Basic loot-table creation failed; rolled back " + rolledBack
@@ -556,6 +557,30 @@ final class BridgeLootTable {
         if (!condition.has("loot_table_id") || !NameMapper.resolveModNamespace(lootTable.lootTableToModify,
                 lootTable.getModElement().getWorkspace()).equals(condition.get("loot_table_id").getAsString()))
             throw new IllegalStateException("Basic loot-table generated-output verification failed; loot-modifier target mismatch");
+    }
+
+    private static void verifyLegacyGlobalLootModifierRegistration(LootTable lootTable, boolean legacyFormat) {
+        if (!legacyFormat || !lootTable.hasLootModifier())
+            return;
+        Workspace workspace = lootTable.getModElement().getWorkspace();
+        File globalFile = new File(workspace.getWorkspaceFolder(),
+                "src/main/resources/data/neoforge/loot_modifiers/global_loot_modifiers.json");
+        if (!globalFile.isFile())
+            throw new IllegalStateException("Basic loot-table generated-output verification failed; missing legacy global loot-modifier registration");
+        try {
+            JsonObject json = JsonParser.parseString(Files.readString(globalFile.toPath())).getAsJsonObject();
+            String expected = workspace.getWorkspaceSettings().getModID() + ":"
+                    + lootTable.getModElement().getRegistryName();
+            if (json.has("entries") && json.get("entries").isJsonArray()) {
+                for (JsonElement entry : json.getAsJsonArray("entries")) {
+                    if (entry.isJsonPrimitive() && expected.equals(entry.getAsString()))
+                        return;
+                }
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("Basic loot-table generated-output verification failed; invalid legacy global loot-modifier registration", e);
+        }
+        throw new IllegalStateException("Basic loot-table generated-output verification failed; legacy global loot-modifier registration missing created modifier");
     }
 
     private static boolean generatedContentsEqual(GeneratorFile file, String actual) {
