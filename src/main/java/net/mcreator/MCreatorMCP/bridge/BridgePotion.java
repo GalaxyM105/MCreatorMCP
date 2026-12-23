@@ -42,6 +42,7 @@ final class BridgePotion {
 
         String elementName = BridgeElementCreation.prepareNewElement(mcreator, input.elementName, ModElementType.POTION);
         ModElement modElement = new ModElement(workspace, elementName, ModElementType.POTION);
+        rejectExistingLocalization(workspace, modElement);
         Preflight preflight = preflight(workspace, input, elementName);
         Potion potion = buildPotion(workspace, modElement, preflight);
         List<GeneratorFile> preview = previewGeneratedOutputs(mcreator, modElement, potion);
@@ -77,6 +78,20 @@ final class BridgePotion {
         result.put("lingeringGiveCommand", "give @p minecraft:lingering_potion[minecraft:potion_contents={potion:\"" + potionId + "\"}]");
         result.put("tippedArrowGiveCommand", "give @p minecraft:tipped_arrow[minecraft:potion_contents={potion:\"" + potionId + "\"}]");
         return result;
+    }
+
+    private static void rejectExistingLocalization(Workspace workspace, ModElement modElement) {
+        Set<String> keys = Set.of("item.minecraft.potion.effect." + modElement.getRegistryName(),
+                "item.minecraft.splash_potion.effect." + modElement.getRegistryName(),
+                "item.minecraft.lingering_potion.effect." + modElement.getRegistryName(),
+                "item.minecraft.tipped_arrow.effect." + modElement.getRegistryName());
+        for (Map.Entry<String, LinkedHashMap<String, String>> language : workspace.getLanguageMap().entrySet()) {
+            for (String key : keys) {
+                if (language.getValue().containsKey(key))
+                    throw new IllegalArgumentException("basic potion localization key already exists in " + language.getKey()
+                            + ": " + key);
+            }
+        }
     }
 
     private record EffectPlan(String effect, int duration, boolean infinite, int amplifier, boolean ambient,
