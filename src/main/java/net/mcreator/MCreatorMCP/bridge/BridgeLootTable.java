@@ -300,7 +300,9 @@ final class BridgeLootTable {
         String normalized = BridgeGuiCreation.normalizeItemBlockReference(workspace, raw, field);
         if (normalized.isBlank())
             normalized = "Blocks.AIR";
-        if (normalized.startsWith("TAG:") || new MItemBlock(workspace, normalized).isTag())
+        MItemBlock itemBlock = new MItemBlock(workspace, normalized);
+        if (normalized.startsWith("TAG:") || itemBlock.isTag() || itemBlock.getMappedValue(0).startsWith("#")
+                || itemBlock.getMappedValue(1).startsWith("#"))
             throw new IllegalArgumentException(field + " must reference a concrete item or item-form block, not a tag");
         validateWorkspaceSupportedItemReference(workspace, normalized, field, raw);
         return normalized;
