@@ -15,6 +15,7 @@ import net.mcreator.minecraft.DataListLoader;
 import net.mcreator.ui.MCreator;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
+import net.mcreator.workspace.elements.TagElement;
 
 import javax.annotation.Nullable;
 import java.io.File;
@@ -55,6 +56,8 @@ final class BridgeVillagerTrade {
         boolean legacyFormat = isLegacyTradeFormat(workspace);
         List<GeneratorFile> preview = previewGeneratedOutputs(mcreator, villagerTrade, legacyFormat);
         validateExpectedOutputs(modElement, villagerTrade, preview, legacyFormat);
+        if (!legacyFormat)
+            validateManagedTradeTagFiles(workspace, preview, villagerTrade);
         LegacyTradeInitSnapshot legacyBefore = legacyFormat ? LegacyTradeInitSnapshot.capture(workspace) : null;
 
         List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
@@ -146,6 +149,8 @@ final class BridgeVillagerTrade {
             int level = validateInt(field + ".level", spec.level, 1, 1, maxLevel);
             if (wandering && spec.level != null && spec.level > 3)
                 throw new IllegalArgumentException(field + ".level must be 1, 2, or 3 for wandering traders");
+            if (wandering && level != 1 && isLegacyTradeFormat(workspace))
+                throw new IllegalArgumentException(field + ".level must be 1 for wandering traders in the legacy generator; levels 2 and 3 both collapse into the same rare-trade pool and cannot preserve uncommon/buying categories");
             int maxTrades = validateInt(field + ".maxTrades", spec.maxTrades, 10, 1, 72000);
             int xp = validateInt(field + ".xp", spec.xp, 5, 1, 72000);
             double multiplier = validateMultiplier(field + ".priceMultiplier", spec.priceMultiplier);
@@ -169,29 +174,32 @@ final class BridgeVillagerTrade {
             return "CUSTOM:" + custom.getName();
         }
 
+        String key = raw;
+        int colon = key.indexOf(':');
+        boolean vanillaNamespace = colon < 0 || "minecraft".equalsIgnoreCase(key.substring(0, colon));
+        if (vanillaNamespace) {
+            if (colon >= 0)
+                key = key.substring(colon + 1);
+            key = key.trim().replace('-', '_').replace(' ', '_').toUpperCase(Locale.ROOT);
+            Map<?, ?> mappings = workspace.getGenerator().getMappings().getMapping("villagerprofessions");
+            if (mappings != null && mappings.containsKey(key)) {
+                for (DataListEntry entry : DataListLoader.loadDataList("villagerprofessions")) {
+                    if (key.equals(entry.getName()) && !entry.isSupportedInWorkspace(workspace))
+                        throw new IllegalArgumentException("profession is unsupported in the active workspace: " + raw);
+                }
+                return key;
+            }
+        }
+
         for (ModElement element : workspace.getModElementsByType(ModElementType.VILLAGERPROFESSION)) {
             if (raw.equalsIgnoreCase(element.getName()) || raw.equalsIgnoreCase(element.getRegistryName())
                     || raw.equalsIgnoreCase(workspace.getWorkspaceSettings().getModID() + ":" + element.getRegistryName()))
                 return "CUSTOM:" + element.getName();
         }
 
-        String key = raw;
-        int colon = key.indexOf(':');
-        if (colon >= 0) {
-            String namespace = key.substring(0, colon);
-            if (!"minecraft".equalsIgnoreCase(namespace))
-                throw new IllegalArgumentException("profession must be a vanilla profession, wandering_trader, or an existing custom villager profession: " + raw);
-            key = key.substring(colon + 1);
-        }
-        key = key.trim().replace('-', '_').replace(' ', '_').toUpperCase(Locale.ROOT);
-        Map<?, ?> mappings = workspace.getGenerator().getMappings().getMapping("villagerprofessions");
-        if (mappings == null || !mappings.containsKey(key))
-            throw new IllegalArgumentException("profession is unavailable in the active generator: " + raw);
-        for (DataListEntry entry : DataListLoader.loadDataList("villagerprofessions")) {
-            if (key.equals(entry.getName()) && !entry.isSupportedInWorkspace(workspace))
-                throw new IllegalArgumentException("profession is unsupported in the active workspace: " + raw);
-        }
-        return key;
+        if (colon >= 0 && !vanillaNamespace)
+            throw new IllegalArgumentException("profession must be a vanilla profession, wandering_trader, or an existing custom villager profession: " + raw);
+        throw new IllegalArgumentException("profession is unavailable in the active generator: " + raw);
     }
 
     private static @Nullable ModElement findProfessionElement(Workspace workspace, String reference) {
@@ -421,15 +429,35 @@ final class BridgeVillagerTrade {
         return mapped.contains(":") ? mapped : "minecraft:" + mapped;
     }
 
-    private static void verifyManagedTradeTags(Workspace workspace, List<GeneratorFile> previewFiles,
-            VillagerTrade villagerTrade) throws IOException {
-        if (previewFiles.isEmpty())
-            throw new IllegalStateException("Basic villager-trade generated-output verification failed; no trade outputs available for tag verification");
-        String firstPath = previewFiles.get(0).getFile().getPath().replace(File.separatorChar, '/');
-        int dataIndex = firstPath.indexOf("/data/");
+    private record ManagedTradeTag(TagElement tagElement, File file, List<String> createdValues) {
+    }
+
+    private static File generatedDataRoot(Workspace workspace, File generatedFile) {
+        try {
+            java.nio.file.Path workspaceRoot = workspace.getFolderManager().getWorkspaceFolder().toPath()
+                    .toAbsolutePath().normalize();
+            java.nio.file.Path outputPath = generatedFile.toPath().toAbsolutePath().normalize();
+            if (outputPath.startsWith(workspaceRoot)) {
+                java.nio.file.Path relative = workspaceRoot.relativize(outputPath);
+                for (int i = 0; i < relative.getNameCount(); i++) {
+                    if ("data".equals(relative.getName(i).toString()))
+                        return workspaceRoot.resolve(relative.subpath(0, i + 1)).toFile();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        String path = generatedFile.getPath().replace(File.separatorChar, '/');
+        int dataIndex = path.lastIndexOf("/data/");
         if (dataIndex < 0)
             throw new IllegalStateException("Basic villager-trade generated-output verification failed; could not locate generated data root");
-        File dataRoot = new File(firstPath.substring(0, dataIndex) + "/data");
+        return new File(path.substring(0, dataIndex) + "/data");
+    }
+
+    private static List<ManagedTradeTag> managedTradeTags(Workspace workspace, List<GeneratorFile> previewFiles,
+            VillagerTrade villagerTrade) {
+        if (previewFiles.isEmpty())
+            throw new IllegalStateException("Basic villager-trade generated-output verification failed; no trade outputs available for tag verification");
+        File dataRoot = generatedDataRoot(workspace, previewFiles.get(0).getFile());
         String modid = workspace.getWorkspaceSettings().getModID();
         String profession = villagerTrade.villagerProfession.getMappedValue();
         String professionNamespace = "minecraft";
@@ -439,9 +467,11 @@ final class BridgeVillagerTrade {
             professionNamespace = profession.substring(0, namespaceSeparator);
             professionPath = profession.substring(namespaceSeparator + 1);
         }
-        Map<File, List<String>> expectedValuesByTag = new LinkedHashMap<>();
+        Map<File, List<String>> createdValuesByFile = new LinkedHashMap<>();
+        Map<File, TagElement> tagElementByFile = new LinkedHashMap<>();
         for (int i = 0; i < villagerTrade.trades.size(); i++) {
             VillagerTrade.TradeEntry trade = villagerTrade.trades.get(i);
+            String resourcePath;
             String tagPath;
             if (villagerTrade.isWanderingTrader()) {
                 String category = switch (trade.level) {
@@ -450,17 +480,79 @@ final class BridgeVillagerTrade {
                 case 3 -> "buying";
                 default -> throw new IllegalStateException("Unsupported wandering-trader level in generated output: " + trade.level);
                 };
+                resourcePath = "minecraft:wandering_trader/" + category;
                 tagPath = "minecraft/tags/villager_trade/wandering_trader/" + category + ".json";
             } else {
+                resourcePath = professionNamespace + ":" + professionPath + "/level_" + trade.level;
                 tagPath = professionNamespace + "/tags/villager_trade/" + professionPath + "/level_" + trade.level + ".json";
             }
             File tagFile = new File(dataRoot, tagPath);
-            expectedValuesByTag.computeIfAbsent(tagFile, key -> new ArrayList<>())
+            tagElementByFile.putIfAbsent(tagFile, TagElement.fromString("VILLAGER_TRADES:" + resourcePath));
+            createdValuesByFile.computeIfAbsent(tagFile, key -> new ArrayList<>())
                     .add(modid + ":" + villagerTrade.professionFolder() + "/" + trade.level + "/"
                             + villagerTrade.getModElement().getRegistryName() + "_" + i);
         }
-        for (Map.Entry<File, List<String>> expectation : expectedValuesByTag.entrySet()) {
-            File tagFile = expectation.getKey();
+        List<ManagedTradeTag> result = new ArrayList<>();
+        for (Map.Entry<File, List<String>> entry : createdValuesByFile.entrySet())
+            result.add(new ManagedTradeTag(tagElementByFile.get(entry.getKey()), entry.getKey(), entry.getValue()));
+        return result;
+    }
+
+    private static String generatedValueForTagEntry(Workspace workspace, TagElement tagElement, TagElement.Entry entry) {
+        String tagName = tagElement.getName();
+        int separator = tagName.indexOf('/');
+        String professionFolder = separator >= 0 ? tagName.substring(0, separator) : tagName;
+        String suffix = separator >= 0 ? tagName.substring(separator + 1) : tagName;
+        String tradeFolder = switch (suffix) {
+        case "common" -> "1";
+        case "uncommon" -> "2";
+        case "buying" -> "3";
+        default -> suffix.isEmpty() ? suffix : suffix.substring(suffix.length() - 1);
+        };
+        return workspace.getWorkspaceSettings().getModID() + ":" + professionFolder + "/" + tradeFolder + "/" + entry.name();
+    }
+
+    private static void validateManagedTradeTagFiles(Workspace workspace, List<GeneratorFile> previewFiles,
+            VillagerTrade villagerTrade) throws IOException {
+        for (ManagedTradeTag managedTag : managedTradeTags(workspace, previewFiles, villagerTrade)) {
+            File tagFile = managedTag.file();
+            if (!tagFile.isFile())
+                continue;
+            JsonObject tag;
+            try {
+                tag = JsonParser.parseString(Files.readString(tagFile.toPath())).getAsJsonObject();
+            } catch (Exception e) {
+                throw new IllegalArgumentException("basic villager trade generated-output collision: existing villager-trade tag is not valid JSON: "
+                        + tagFile.getAbsolutePath());
+            }
+            boolean canonicalShape = tag.has("replace") && tag.get("replace").isJsonPrimitive()
+                    && tag.get("replace").getAsJsonPrimitive().isBoolean() && !tag.get("replace").getAsBoolean()
+                    && tag.has("values") && tag.get("values").isJsonArray() && tag.size() == 2;
+            if (!canonicalShape)
+                throw new IllegalArgumentException("basic villager-trade generated-output collision: existing villager-trade tag has external content or replace semantics that canonical regeneration would overwrite: "
+                        + tagFile.getAbsolutePath());
+            List<TagElement.Entry> workspaceEntries = workspace.getTagElements().get(managedTag.tagElement());
+            List<String> representableValues = new ArrayList<>();
+            if (workspaceEntries != null) {
+                for (TagElement.Entry entry : workspaceEntries)
+                    representableValues.add(generatedValueForTagEntry(workspace, managedTag.tagElement(), entry));
+            }
+            for (JsonElement value : tag.getAsJsonArray("values")) {
+                if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString())
+                    throw new IllegalArgumentException("basic villager-trade generated-output collision: existing villager-trade tag contains non-string external content that canonical regeneration would overwrite: "
+                            + tagFile.getAbsolutePath());
+                String existingValue = value.getAsString();
+                if (!representableValues.contains(existingValue))
+                    throw new IllegalArgumentException("basic villager-trade generated-output collision: existing villager-trade tag entry is not represented in workspace tag metadata and canonical regeneration would overwrite it: "
+                            + existingValue + " in " + tagFile.getAbsolutePath());
+            }
+        }
+    }
+
+    private static void verifyManagedTradeTags(Workspace workspace, List<GeneratorFile> previewFiles,
+            VillagerTrade villagerTrade) throws IOException {
+        for (ManagedTradeTag expectation : managedTradeTags(workspace, previewFiles, villagerTrade)) {
+            File tagFile = expectation.file();
             if (!tagFile.isFile())
                 throw new IllegalStateException("Basic villager-trade generated-output verification failed; missing villager-trade tag: "
                         + tagFile.getAbsolutePath());
@@ -482,7 +574,7 @@ final class BridgeVillagerTrade {
                 if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString())
                     actualValues.add(value.getAsString());
             }
-            for (String expectedValue : expectation.getValue()) {
+            for (String expectedValue : expectation.createdValues()) {
                 if (!actualValues.contains(expectedValue))
                     throw new IllegalStateException("Basic villager-trade generated-output verification failed; villager-trade tag "
                             + tagFile.getAbsolutePath() + " does not reference " + expectedValue);

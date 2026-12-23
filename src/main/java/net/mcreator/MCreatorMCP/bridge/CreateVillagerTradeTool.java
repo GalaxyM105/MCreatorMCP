@@ -16,7 +16,7 @@ public class CreateVillagerTradeTool extends MCreatorMcpTool<CreateVillagerTrade
     public static class Args {
         @SchemaDescription("CamelCase name for the new villager-trade element")
         public String elementName;
-        @SchemaDescription("Villager profession: a vanilla profession name or minecraft ID, wandering_trader, or an existing custom villager-profession element/reference. Defaults to farmer")
+        @SchemaDescription("Villager profession: a vanilla profession name or minecraft ID, wandering_trader, or an existing custom villager-profession element/reference. Vanilla names take precedence; use CUSTOM: or a mod-id reference for a same-named custom profession. Defaults to farmer")
         @Nullable public String profession;
         @SchemaDescription("Trade entries. At least one entry is required; up to 64 entries may be defined in one element")
         public List<TradeSpec> trades;
