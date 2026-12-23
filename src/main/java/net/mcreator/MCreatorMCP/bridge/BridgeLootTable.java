@@ -79,7 +79,8 @@ final class BridgeLootTable {
         Map<String, Object> result = new LinkedHashMap<>();
         result.putAll(creationResult);
         result.put("atomicRollback", true);
-        result.put("lootCommand", "loot give @p loot " + lootTable.getResourceLocation());
+        if (!addon)
+            result.put("lootCommand", "loot give @p loot " + lootTable.getResourceLocation());
         return result;
     }
 
