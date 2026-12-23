@@ -403,6 +403,10 @@ final class BridgeBiome {
         for (DataListEntry entry : entries) {
             if (!entry.getName().startsWith("CUSTOM:"))
                 continue;
+            if (entry instanceof DataListEntry.Custom custom
+                    && entry.getName().equals("CUSTOM:" + custom.getModElement().getName())
+                    && custom.getModElement().getRegistryName().equalsIgnoreCase(reference))
+                return entry.getName();
             String elementName = entry.getName().substring("CUSTOM:".length());
             if (RegistryNameFixer.fromCamelCase(elementName).equalsIgnoreCase(reference))
                 return entry.getName();
