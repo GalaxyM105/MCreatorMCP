@@ -94,6 +94,7 @@ final class BridgeVillagerProfession {
         List<File> finalizedTextureCopies = finalizedTextureCopies(workspace, modElement);
         List<File> preexistingGeneratedSourceTextures = existingFiles(generatedSourceTextures);
         List<File> preexistingFinalizedTextureCopies = existingFiles(finalizedTextureCopies);
+        List<ManagedFile> preexistingFinalizedTextureSnapshot = snapshotExistingFiles(preexistingFinalizedTextureCopies);
         boolean legacyFormat = isLegacyProfessionFormat(workspace);
         ManagedTagFileSnapshot managedTagBefore = ManagedTagFileSnapshot.capture(workspace, modElement);
         Map<String, Object> creationResult = null;
@@ -134,6 +135,8 @@ final class BridgeVillagerProfession {
             try {
                 mutationSnapshot.restore(workspace);
                 managedTagBefore.restore();
+                for (ManagedFile textureCopy : preexistingFinalizedTextureSnapshot)
+                    textureCopy.restore();
             } catch (Exception rollbackFailure) {
                 e.addSuppressed(rollbackFailure);
             }
@@ -761,6 +764,13 @@ final class BridgeVillagerProfession {
             if (file.exists())
                 result.add(file);
         }
+        return result;
+    }
+
+    private static List<ManagedFile> snapshotExistingFiles(List<File> files) throws IOException {
+        List<ManagedFile> result = new ArrayList<>();
+        for (File file : files)
+            result.add(ManagedFile.capture(file));
         return result;
     }
 
