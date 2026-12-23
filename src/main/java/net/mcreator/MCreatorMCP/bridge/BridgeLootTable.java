@@ -365,13 +365,10 @@ final class BridgeLootTable {
             boolean addon) {
         int baseOutputs = 0;
         int modifierOutputs = 0;
-        String expectedBaseName = lootTable.getName().substring(lootTable.getName().lastIndexOf('/') + 1) + ".json";
         for (GeneratorFile file : preview) {
             String path = file.getFile().getPath().replace(File.separatorChar, '/');
-            boolean base = expectedBaseName.equals(file.getFile().getName())
-                    && path.contains(addon ? "/loot_tables/" : "/loot_table/");
-            boolean modifier = (modElement.getRegistryName() + ".json").equals(file.getFile().getName())
-                    && path.contains("/loot_modifiers/");
+            boolean base = isBaseLootTableOutput(file, lootTable, addon);
+            boolean modifier = !base && isLootModifierOutput(file, modElement);
             if (base) {
                 baseOutputs++;
                 if (file.writer() != GeneratorFile.Writer.JSON)
@@ -392,6 +389,19 @@ final class BridgeLootTable {
             throw new IllegalArgumentException("The active generator does not emit the expected loot-modifier output set");
     }
 
+    private static boolean isBaseLootTableOutput(GeneratorFile file, LootTable lootTable, boolean addon) {
+        String expectedBaseName = lootTable.getName().substring(lootTable.getName().lastIndexOf('/') + 1) + ".json";
+        String path = file.getFile().getPath().replace(File.separatorChar, '/');
+        return expectedBaseName.equals(file.getFile().getName())
+                && path.contains(addon ? "/loot_tables/" : "/loot_table/");
+    }
+
+    private static boolean isLootModifierOutput(GeneratorFile file, ModElement modElement) {
+        String path = file.getFile().getPath().replace(File.separatorChar, '/');
+        return (modElement.getRegistryName() + ".json").equals(file.getFile().getName())
+                && path.contains("/loot_modifiers/");
+    }
+
     private static void verifyGeneratedOutputs(List<GeneratorFile> previewFiles, LootTable lootTable, boolean addon,
             boolean legacyFormat) throws IOException {
         for (GeneratorFile file : previewFiles) {
@@ -405,7 +415,8 @@ final class BridgeLootTable {
                         + target.getAbsolutePath());
             String path = target.getPath().replace(File.separatorChar, '/');
             JsonObject json = JsonParser.parseString(actual).getAsJsonObject();
-            if (path.contains("/loot_modifiers/"))
+            if (!isBaseLootTableOutput(file, lootTable, addon)
+                    && isLootModifierOutput(file, lootTable.getModElement()))
                 verifyLootModifierJson(json, lootTable, legacyFormat);
             else
                 verifyLootTableJson(json, lootTable, addon, legacyFormat, target.getAbsolutePath());
