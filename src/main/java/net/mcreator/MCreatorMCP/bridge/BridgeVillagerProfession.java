@@ -539,14 +539,15 @@ final class BridgeVillagerProfession {
         if (file == null || !file.isFile())
             throw new IllegalStateException("Basic villager-profession generated-output verification failed; missing profession registration Java output");
         String content = Files.readString(file.toPath());
-        String registryToken = "\"" + modElement.getRegistryName() + "\"";
-        int registrations = countOccurrences(content, registryToken);
+        Pattern registrationPattern = Pattern.compile("registerProfession\\s*\\(\\s*\""
+                + Pattern.quote(modElement.getRegistryName()) + "\"");
+        java.util.regex.Matcher registrationMatcher = registrationPattern.matcher(content);
+        int registrations = 0;
+        while (registrationMatcher.find())
+            registrations++;
         if (registrations != 1)
             throw new IllegalStateException("Basic villager-profession generated-output verification failed; expected one profession registration but found "
                     + registrations);
-        if (!content.contains("\"" + modElement.getRegistryName() + "\""))
-            throw new IllegalStateException("Basic villager-profession generated-output verification failed; missing profession registry name "
-                    + modElement.getRegistryName());
         if (!content.contains("PROFESSIONS.register") || !content.contains("POINT_OF_INTEREST_TYPE"))
             throw new IllegalStateException("Basic villager-profession generated-output verification failed; missing profession/POI registration logic");
         String actionSoundToken = "\"" + profession.actionSound.getMappedValue() + "\"";
