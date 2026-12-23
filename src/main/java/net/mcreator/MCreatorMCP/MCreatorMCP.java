@@ -38,6 +38,7 @@ import net.mcreator.MCreatorMCP.bridge.ConvertBlockbenchModelTool;
 import net.mcreator.MCreatorMCP.bridge.ConvertObjModelTool;
 import net.mcreator.MCreatorMCP.bridge.CreateOreFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateParticleEffectTool;
+import net.mcreator.MCreatorMCP.bridge.CreateLootTableTool;
 import net.mcreator.MCreatorMCP.bridge.CreatePlantTool;
 import net.mcreator.MCreatorMCP.bridge.CreatePotionEffectTool;
 import net.mcreator.MCreatorMCP.bridge.CreatePotionTool;
@@ -192,6 +193,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateEnchantmentTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreatePotionEffectTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreatePotionTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateLootTableTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBiomeTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateDimensionTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateOreFeatureTool(event.getMCreatorMcp().currentMCreator()));
