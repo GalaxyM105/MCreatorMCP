@@ -651,7 +651,7 @@ final class BridgeGuiCreation {
                 for (String key : blocksitems.keySet()) {
                     if (!key.startsWith(prefix))
                         continue;
-                    String mappedId = mapper.getMapping(key, 1);
+                    String mappedId = generatorMappedItemBlockId(mapper, key);
                     if (mappedId != null && !mappedId.startsWith("#") && (path.equalsIgnoreCase(mappedId)
                             || ("minecraft:" + path).equalsIgnoreCase(mappedId)))
                         return validatedInputLimitKey(blocksitems, key, field, raw, allowBlockWithoutItem);
@@ -677,6 +677,17 @@ final class BridgeGuiCreation {
         }
         throw new IllegalArgumentException(field + " item/block reference not found: " + raw
                 + "; use a datalist key, workspace element name, vanilla minecraft: ID, or TAG: reference");
+    }
+
+    private static String generatorMappedItemBlockId(NameMapper mapper, String key) {
+        String mapped = mapper.getMapping(key, 1);
+        if (mapped != null && !key.equals(mapped))
+            return mapped;
+        String firstMapping = mapper.getMapping(key, 0);
+        if (firstMapping != null && !key.equals(firstMapping) && !firstMapping.startsWith("Blocks.")
+                && !firstMapping.startsWith("Items."))
+            return firstMapping;
+        return mapped;
     }
 
     private static String validatedInputLimitKey(Map<String, DataListEntry> blocksitems, String key, String field,
