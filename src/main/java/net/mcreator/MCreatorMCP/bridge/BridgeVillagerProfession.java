@@ -76,6 +76,11 @@ final class BridgeVillagerProfession {
 
     static Map<String, Object> createVillagerProfession(MCreator mcreator, CreateVillagerProfessionTool.Args input)
             throws Exception {
+        return createVillagerProfession(mcreator, input, new ArrayList<>());
+    }
+
+    static Map<String, Object> createVillagerProfession(MCreator mcreator, CreateVillagerProfessionTool.Args input,
+            List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         if (input == null)
             throw new IllegalArgumentException("Input must not be null");
         Workspace workspace = mcreator.getWorkspace();
@@ -89,7 +94,7 @@ final class BridgeVillagerProfession {
         validatePointOfInterestAvailable(workspace, preflight.pointOfInterest());
 
         VillagerProfession profession = buildProfession(workspace, modElement, preflight);
-        WorkspaceMutationSnapshot mutationSnapshot = WorkspaceMutationSnapshot.capture(mcreator, profession);
+        WorkspaceMutationSnapshot mutationSnapshot = WorkspaceMutationSnapshot.capture(mcreator, modElement, profession);
         List<File> generatedSourceTextures = preflight.generatedTextureFiles(workspace);
         List<File> finalizedTextureCopies = finalizedTextureCopies(workspace, modElement);
         List<File> preexistingGeneratedSourceTextures = existingFiles(generatedSourceTextures);
@@ -99,7 +104,6 @@ final class BridgeVillagerProfession {
         ManagedTagFileSnapshot managedTagBefore = ManagedTagFileSnapshot.capture(workspace, modElement);
         Map<String, Object> creationResult = null;
         List<GeneratorFile> preview = List.of();
-        List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
         String textureTemplateSource = null;
         try {
             textureTemplateSource = writeGeneratedTextures(workspace, preflight);
@@ -133,7 +137,7 @@ final class BridgeVillagerProfession {
         } catch (Exception e) {
             int rolledBack = BridgeBossEncounter.rollbackCreatedElements(mcreator, createdElements, e);
             try {
-                mutationSnapshot.restore(workspace);
+                mutationSnapshot.restore(workspace, modElement, createdElements);
                 managedTagBefore.restore();
                 for (ManagedFile textureCopy : preexistingFinalizedTextureSnapshot)
                     textureCopy.restore();
@@ -176,6 +180,14 @@ final class BridgeVillagerProfession {
                 result.add(textureFile(workspace, zombifiedProfessionTexture));
             return result;
         }
+    }
+
+    static void validateInput(Workspace workspace, CreateVillagerProfessionTool.Args input, String elementName)
+            throws IOException {
+        ModElement probeElement = new ModElement(workspace, elementName, ModElementType.VILLAGERPROFESSION);
+        Preflight preflight = preflight(workspace, input, probeElement);
+        validatePointOfInterestAvailable(workspace, preflight.pointOfInterest());
+        validateManagedTagFiles(workspace, probeElement, isLegacyProfessionFormat(workspace));
     }
 
     private static Preflight preflight(Workspace workspace, CreateVillagerProfessionTool.Args input,
@@ -721,13 +733,12 @@ final class BridgeVillagerProfession {
         }
     }
 
-    private record WorkspaceMutationSnapshot(Map<TagElement, List<TagElement.Entry>> tagElements,
+    private record WorkspaceMutationSnapshot(BridgeTagSnapshot tagSnapshot,
             List<String> localizationKeys, Map<String, Map<String, String>> localizationValuesByLanguage) {
-        static WorkspaceMutationSnapshot capture(MCreator mcreator, VillagerProfession profession) {
+        static WorkspaceMutationSnapshot capture(MCreator mcreator, ModElement modElement, VillagerProfession profession) {
             Workspace workspace = mcreator.getWorkspace();
-            Map<TagElement, List<TagElement.Entry>> tags = new LinkedHashMap<>();
-            for (Map.Entry<TagElement, ArrayList<TagElement.Entry>> entry : workspace.getTagElements().entrySet())
-                tags.put(entry.getKey(), new ArrayList<>(entry.getValue()));
+            BridgeTagSnapshot tagSnapshot = BridgeTagSnapshot.captureForVillagerProfession(workspace,
+                    modElement.getRegistryName());
             List<String> localizationKeys = List.copyOf(mcreator.getGenerator().getElementLocalizationKeys(profession));
             Map<String, Map<String, String>> localizations = new LinkedHashMap<>();
             for (Map.Entry<String, LinkedHashMap<String, String>> language : workspace.getLanguageMap().entrySet()) {
@@ -738,13 +749,15 @@ final class BridgeVillagerProfession {
                 }
                 localizations.put(language.getKey(), values);
             }
-            return new WorkspaceMutationSnapshot(tags, localizationKeys, localizations);
+            return new WorkspaceMutationSnapshot(tagSnapshot, localizationKeys, localizations);
         }
 
-        void restore(Workspace workspace) {
-            workspace.getTagElements().clear();
-            for (Map.Entry<TagElement, List<TagElement.Entry>> entry : tagElements.entrySet())
-                workspace.getTagElements().put(entry.getKey(), new ArrayList<>(entry.getValue()));
+        void restore(Workspace workspace, ModElement modElement, List<BridgeElementCreation.CreatedElement> createdElements) {
+            Set<String> rollbackOwners = new java.util.HashSet<>();
+            rollbackOwners.add(modElement.getName());
+            for (BridgeElementCreation.CreatedElement createdElement : createdElements)
+                rollbackOwners.add(createdElement.modElement().getName());
+            tagSnapshot.restore(workspace, rollbackOwners);
             for (Map.Entry<String, LinkedHashMap<String, String>> language : workspace.getLanguageMap().entrySet()) {
                 Map<String, String> values = localizationValuesByLanguage.getOrDefault(language.getKey(), Map.of());
                 for (String key : localizationKeys) {

@@ -49,6 +49,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateRecipeChainTool;
 import net.mcreator.MCreatorMCP.bridge.CreateSoundEventTool;
 import net.mcreator.MCreatorMCP.bridge.CreateStructureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateTextureSetTool;
+import net.mcreator.MCreatorMCP.bridge.CreateVillagerEconomyTool;
 import net.mcreator.MCreatorMCP.bridge.CreateVillagerProfessionTool;
 import net.mcreator.MCreatorMCP.bridge.CreateVillagerTradeTool;
 import net.mcreator.MCreatorMCP.bridge.CreateWorkspaceTool;
@@ -197,6 +198,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreatePotionTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateLootTableTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateVillagerProfessionTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateVillagerEconomyTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateVillagerTradeTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBiomeTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateDimensionTool(event.getMCreatorMcp().currentMCreator()));
