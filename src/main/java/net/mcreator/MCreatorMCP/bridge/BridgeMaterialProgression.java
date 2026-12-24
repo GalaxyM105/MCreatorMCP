@@ -15,6 +15,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -52,8 +53,7 @@ final class BridgeMaterialProgression {
                 includeEquipmentRecipes);
         BridgeTagSnapshot tagSnapshot = BridgeTagSnapshot.capture(workspace, plan.repairTags());
         List<ManagedFile> managedFiles = new ArrayList<>();
-        for (File file : plan.artifactFiles())
-            managedFiles.add(ManagedFile.capture(file));
+        Map<File, Boolean> artifactPresentBeforeEquipment = new HashMap<>();
 
         List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
         Map<String, Object> oreResult = null;
@@ -61,6 +61,8 @@ final class BridgeMaterialProgression {
         Map<String, Object> toolResult = null;
         try {
             oreResult = BridgeOreMaterial.createOreMaterial(mcreator, oreArgs, createdElements);
+            for (File file : plan.artifactFiles())
+                artifactPresentBeforeEquipment.put(file, file.isFile());
             String processedReference = "CUSTOM:" + oreResult.get("processedItemElementName");
 
             if (createArmor) {
@@ -83,6 +85,7 @@ final class BridgeMaterialProgression {
                 armorArgs.knockbackResistance = input.armorKnockbackResistance;
                 armorArgs.immuneToFire = input.armorImmuneToFire;
                 armorResult = BridgeArmorSet.createArmorSet(mcreator, armorArgs, createdElements);
+                markWrittenArtifacts(plan.artifactFiles(), artifactPresentBeforeEquipment, managedFiles);
             }
 
             if (createTools) {
@@ -105,6 +108,7 @@ final class BridgeMaterialProgression {
                 toolArgs.blockDropsTier = input.toolBlockDropsTier;
                 toolArgs.immuneToFire = input.toolImmuneToFire;
                 toolResult = BridgeToolSet.createToolSet(mcreator, toolArgs, createdElements);
+                markWrittenArtifacts(plan.artifactFiles(), artifactPresentBeforeEquipment, managedFiles);
             }
 
             verifyProgression(workspace, materialName, processedReference, plan, createArmor, createTools,
@@ -126,6 +130,7 @@ final class BridgeMaterialProgression {
                 result.put("toolSet", toolResult);
             return result;
         } catch (Exception e) {
+            markWrittenArtifacts(plan.artifactFiles(), artifactPresentBeforeEquipment, managedFiles);
             Set<String> rollbackOwners = new HashSet<>();
             for (BridgeElementCreation.CreatedElement createdElement : createdElements)
                 rollbackOwners.add(createdElement.modElement().getName());
@@ -423,6 +428,16 @@ final class BridgeMaterialProgression {
         return args;
     }
 
+    private static void markWrittenArtifacts(List<File> files, Map<File, Boolean> presentBeforeEquipment,
+            List<ManagedFile> managedFiles) {
+        for (File file : files) {
+            Boolean presentBefore = presentBeforeEquipment.get(file);
+            if (presentBefore != null && !presentBefore && file.isFile()
+                    && managedFiles.stream().noneMatch(managed -> managed.file().equals(file)))
+                managedFiles.add(ManagedFile.ownedNew(file));
+        }
+    }
+
     private static void addArtifactFile(Workspace workspace, List<File> files, File file, String description) {
         if (file.exists())
             throw new IllegalArgumentException(description + " already exists and would be overwritten: "
@@ -469,25 +484,19 @@ final class BridgeMaterialProgression {
         }
     }
 
-    private record ManagedFile(File file, boolean existed, byte[] contents) {
-        static ManagedFile capture(File file) throws IOException {
-            return new ManagedFile(file, file.isFile(), file.isFile() ? Files.readAllBytes(file.toPath()) : new byte[0]);
+    private record ManagedFile(File file) {
+        static ManagedFile ownedNew(File file) {
+            return new ManagedFile(file);
         }
 
         void restore() throws IOException {
-            if (!existed) {
-                Files.deleteIfExists(file.toPath());
-                File parent = file.getParentFile();
-                if (parent != null && parent.isDirectory()) {
-                    File[] children = parent.listFiles();
-                    if (children != null && children.length == 0)
-                        Files.deleteIfExists(parent.toPath());
-                }
-                return;
+            Files.deleteIfExists(file.toPath());
+            File parent = file.getParentFile();
+            if (parent != null && parent.isDirectory()) {
+                File[] children = parent.listFiles();
+                if (children != null && children.length == 0)
+                    Files.deleteIfExists(parent.toPath());
             }
-            if (file.getParentFile() != null)
-                file.getParentFile().mkdirs();
-            Files.write(file.toPath(), contents);
         }
     }
 }
