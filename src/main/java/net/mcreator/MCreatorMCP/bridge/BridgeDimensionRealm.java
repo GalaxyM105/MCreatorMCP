@@ -44,6 +44,8 @@ final class BridgeDimensionRealm {
         if (includeFeature)
             requireCovered(mcreator, ModElementType.FEATURE, "feature");
         validateInputConsistency(input, includeFeature);
+        if (includeFeature)
+            validateFeatureApplicability(workspace, input);
 
         String realmName = BridgeOreMaterial.normalizeMaterialBaseName(requireText(input.realmName, "realmName"));
         Names names = Names.resolve(mcreator, realmName, input, includeFeature);
@@ -232,6 +234,55 @@ final class BridgeDimensionRealm {
         if (input.spawnParticles != null)
             return input.spawnParticles;
         return input.particle != null && !input.particle.isBlank();
+    }
+
+    private static void validateFeatureApplicability(Workspace workspace, CreateDimensionRealmTool.Args input) {
+        String featureType = input.featureType == null || input.featureType.isBlank()
+                ? "block_column" : input.featureType.trim().toLowerCase(Locale.ROOT);
+        if (!Set.of("simple_block", "block_column").contains(featureType))
+            throw new IllegalArgumentException("featureType must be one of simple_block, block_column; got: "
+                    + input.featureType);
+        if ("simple_block".equals(featureType)) {
+            if (input.featureColumnHeight != null)
+                throw new IllegalArgumentException("featureColumnHeight applies only when featureType is block_column");
+            if (input.featureDirection != null)
+                throw new IllegalArgumentException("featureDirection applies only when featureType is block_column");
+            if (input.featurePrioritizeTip != null)
+                throw new IllegalArgumentException("featurePrioritizeTip applies only when featureType is block_column");
+        } else if (input.featureScheduleTick != null) {
+            throw new IllegalArgumentException("featureScheduleTick applies only when featureType is simple_block");
+        }
+        validateRange("featureCountPerChunk", input.featureCountPerChunk, 1, 64);
+        validateRange("featureMinY", input.featureMinY, -2032, 2031);
+        validateRange("featureMaxY", input.featureMaxY, -2032, 2031);
+        int minY = input.featureMinY == null ? 64 : input.featureMinY;
+        int maxY = input.featureMaxY == null ? 96 : input.featureMaxY;
+        if (minY > maxY)
+            throw new IllegalArgumentException("featureMinY must be less than or equal to featureMaxY");
+        if (input.featureHeightDistribution != null) {
+            String distribution = input.featureHeightDistribution.trim().toLowerCase(Locale.ROOT);
+            if (!Set.of("uniform", "triangular").contains(distribution))
+                throw new IllegalArgumentException("featureHeightDistribution must be one of uniform, triangular; got: "
+                        + input.featureHeightDistribution);
+        }
+        if ("block_column".equals(featureType)) {
+            validateRange("featureColumnHeight", input.featureColumnHeight, 1, 64);
+            if (input.featureDirection != null) {
+                String direction = input.featureDirection.trim().toUpperCase(Locale.ROOT);
+                if (!Set.of("DOWN", "UP", "NORTH", "SOUTH", "WEST", "EAST").contains(direction))
+                    throw new IllegalArgumentException("featureDirection must be one of DOWN, UP, NORTH, SOUTH, WEST, EAST; got: "
+                            + input.featureDirection);
+                BridgeBlockFeature.validateDirectionSupport(workspace, direction);
+            }
+        }
+        BridgeBlockFeature.normalizeGenerationStep(workspace,
+                input.featureGenerationStep == null || input.featureGenerationStep.isBlank()
+                        ? "VEGETAL_DECORATION" : input.featureGenerationStep);
+    }
+
+    private static void validateRange(String field, @Nullable Integer value, int min, int max) {
+        if (value != null && (value < min || value > max))
+            throw new IllegalArgumentException(field + " must be between " + min + " and " + max + "; got: " + value);
     }
 
     private static void rejectIgnored(@Nullable Object value, String field, String ownerField) {

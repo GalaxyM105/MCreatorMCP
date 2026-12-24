@@ -179,7 +179,7 @@ final class BridgeBlockFeature {
         return value;
     }
 
-    private static String normalizeGenerationStep(Workspace workspace, @Nullable String input) {
+    static String normalizeGenerationStep(Workspace workspace, @Nullable String input) {
         String value = input == null || input.isBlank() ? "UNDERGROUND_DECORATION" : input.trim()
                 .toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
         Map<String, ?> generationSteps = DataListLoader.loadDataMap("generationsteps");
@@ -293,7 +293,7 @@ final class BridgeBlockFeature {
         return false;
     }
 
-    private static void validateDirectionSupport(Workspace workspace, String direction) {
+    static void validateDirectionSupport(Workspace workspace, String direction) {
         Object directionMappings = workspace.getGenerator().getMappings().getMapping("directions");
         if (!(directionMappings instanceof Map<?, ?> mapping)) {
             throw new IllegalArgumentException("direction is not supported by the active generator: " + direction);
