@@ -23,7 +23,6 @@ import net.mcreator.minecraft.MCItem;
 import net.mcreator.minecraft.RegistryNameFixer;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.mcp.tools.utils.ModElementNameValidation;
-import net.mcreator.ui.validation.validators.JavaMemberNameValidator;
 import net.mcreator.ui.workspace.resources.TextureType;
 import net.mcreator.util.StringUtils;
 import net.mcreator.workspace.Workspace;
@@ -62,6 +61,11 @@ final class BridgeToolSet {
     }
 
     static Map<String, Object> createToolSet(MCreator mcreator, CreateToolSetTool.Args input) throws Exception {
+        return createToolSet(mcreator, input, null);
+    }
+
+    static Map<String, Object> createToolSet(MCreator mcreator, CreateToolSetTool.Args input,
+            @Nullable List<BridgeElementCreation.CreatedElement> sharedCreatedElements) throws Exception {
         if (input == null)
             throw new IllegalArgumentException("Input must not be null");
         Workspace workspace = mcreator.getWorkspace();
@@ -90,7 +94,8 @@ final class BridgeToolSet {
         validateRecipeInputCollisions(workspace, recipeSpecs, preflight.material(), stick);
 
         List<File> textureFiles = textureFiles(workspace, toolSpecs);
-        List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
+        List<BridgeElementCreation.CreatedElement> createdElements = sharedCreatedElements == null
+                ? new ArrayList<>() : sharedCreatedElements;
         List<Map<String, Object>> toolResults = new ArrayList<>();
         List<Map<String, Object>> recipeResults = new ArrayList<>();
         List<ToolBuild> builds = new ArrayList<>();
@@ -494,11 +499,6 @@ final class BridgeToolSet {
             throw new IllegalArgumentException("Invalid mod element name");
         if (!JavaConventions.isValidJavaIdentifier(canonical))
             throw new IllegalArgumentException("Invalid mod element name: not a valid Java identifier");
-        if (JavaConventions.isStringReservedJavaWord(canonical))
-            throw new IllegalArgumentException("Invalid mod element name: contains reserved Java keyword");
-        if (JavaMemberNameValidator.VANILLA_NAMES.contains(canonical))
-            throw new IllegalArgumentException(
-                    "Invalid mod element name: do not use vanilla names, this can cause build problems");
         if (JavaConventions.containsInvalidJavaNameCharacters(canonical))
             throw new IllegalArgumentException("Invalid mod element name: contains characters that are not allowed");
         if (!StringUtils.isUppercaseLetter(canonical.charAt(0)))
