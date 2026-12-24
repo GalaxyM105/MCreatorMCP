@@ -44,6 +44,12 @@ final class BridgeRecipeChain {
 
     static Map<String, Object> createRecipeChain(MCreator mcreator, String recipeName,
             List<CreateRecipeChainTool.RecipeStep> recipeSteps) throws Exception {
+        return createRecipeChain(mcreator, recipeName, recipeSteps, new ArrayList<>());
+    }
+
+    static Map<String, Object> createRecipeChain(MCreator mcreator, String recipeName,
+            List<CreateRecipeChainTool.RecipeStep> recipeSteps,
+            List<BridgeElementCreation.CreatedElement> sharedCreatedElements) throws Exception {
         Workspace workspace = mcreator.getWorkspace();
         if (!mcreator.getGeneratorStats().isModElementTypeCovered(ModElementType.RECIPE))
             throw new IllegalArgumentException("The active generator does not support recipe elements");
@@ -88,7 +94,8 @@ final class BridgeRecipeChain {
                 extra.put("inputs", prepared.inputReferences());
                 extra.put("output", prepared.output());
                 extra.put("outputCount", prepared.outputCount());
-                Map<String, Object> creation = BridgeElementCreation.storeNewElement(mcreator, modElement, recipe, extra);
+                Map<String, Object> creation = BridgeElementCreation.storeNewElement(mcreator, modElement, recipe, extra,
+                        sharedCreatedElements);
                 createdElements.add(modElement);
 
                 Map<String, Object> recipeResult = new LinkedHashMap<>();
@@ -320,6 +327,9 @@ final class BridgeRecipeChain {
         for (String candidateKey : preview.fileKeys()) {
             if (!batchGeneratedFileKeys.add(candidateKey))
                 throw new IllegalArgumentException("recipes[" + index + "] duplicates a generated recipe output in this chain: "
+                        + displayWorkspacePath(workspace, candidateKey));
+            if (new File(candidateKey).exists())
+                throw new IllegalArgumentException("recipes[" + index + "] generated recipe output already exists and would be overwritten: "
                         + displayWorkspacePath(workspace, candidateKey));
         }
     }

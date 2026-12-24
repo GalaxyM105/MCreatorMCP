@@ -39,6 +39,11 @@ final class BridgeLootTable {
     }
 
     static Map<String, Object> createLootTable(MCreator mcreator, CreateLootTableTool.Args input) throws Exception {
+        return createLootTable(mcreator, input, new ArrayList<>());
+    }
+
+    static Map<String, Object> createLootTable(MCreator mcreator, CreateLootTableTool.Args input,
+            List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         if (input == null)
             throw new IllegalArgumentException("Input must not be null");
         Workspace workspace = mcreator.getWorkspace();
@@ -57,7 +62,6 @@ final class BridgeLootTable {
         boolean legacyFormat = isLegacyLootJsonFormat(workspace);
         validateExpectedOutputs(modElement, lootTable, preview, addon);
 
-        List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
         Map<String, Object> extra = new LinkedHashMap<>();
         extra.put("resourceLocation", lootTable.getResourceLocation());
         extra.put("lootTableType", lootTable.type);
