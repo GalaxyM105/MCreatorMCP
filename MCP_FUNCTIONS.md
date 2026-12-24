@@ -975,7 +975,7 @@ No parameters.
 - `currencyDisplayName` (`string`, optional) — defaults to a spaced currency-element name
 - `currencyRarity` (`string`, optional) — `COMMON`, `UNCOMMON`, `RARE`, or `EPIC`; default `UNCOMMON`
 - `currencyStackSize` (`integer`, optional) — 1-99, default 64
-- `professionName` (`string`, optional) — custom profession element name; defaults to `<economyName>Broker`
+- `professionName` (`string`, optional) — custom profession element name; defaults to `<economyName>Profession`
 - `professionDisplayName` (`string`, optional) — defaults to a spaced profession-element name
 - `pointOfInterest` (`string`, optional) — concrete non-tag vanilla/custom workstation block, default `minecraft:crafting_table`; vanilla POI blocks and blocks already used by custom professions are rejected
 - `actionSound` (`string`, optional) — vanilla/custom profession action sound, default `entity.villager.work_librarian`
