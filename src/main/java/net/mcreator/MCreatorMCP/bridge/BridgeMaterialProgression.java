@@ -45,6 +45,17 @@ final class BridgeMaterialProgression {
             requireCovered(mcreator, ModElementType.TOOL, "tool");
         boolean includeEquipmentRecipes = input.includeEquipmentRecipes == null || input.includeEquipmentRecipes;
         validateIgnoredEquipmentInputs(input, createArmor, createTools);
+        if (createArmor && input.enableHelmet != null && !input.enableHelmet
+                && input.enableBody != null && !input.enableBody
+                && input.enableLeggings != null && !input.enableLeggings
+                && input.enableBoots != null && !input.enableBoots)
+            throw new IllegalArgumentException("At least one armor piece must be enabled when createArmor=true");
+        if (createTools && input.enableSword != null && !input.enableSword
+                && input.enablePickaxe != null && !input.enablePickaxe
+                && input.enableAxe != null && !input.enableAxe
+                && input.enableShovel != null && !input.enableShovel
+                && input.enableHoe != null && !input.enableHoe)
+            throw new IllegalArgumentException("At least one tool type must be enabled when createTools=true");
 
         String materialName = BridgeOreMaterial.normalizeMaterialBaseName(requireText(input.materialName, "materialName"));
         CreateOreMaterialTool.Args oreArgs = oreArgs(input);
