@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 102 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle and generator switching, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, safe asset deletion, HUD/GUI creation, particle/sound asset creation, atomic texture-set creation, texture processing/model conversion/binding/animation helpers, worldgen/dimension helpers, AI/procedure helpers, projectile creation, recipe-chain orchestration, project/runtime configuration, high-level fishing/boss/projectile-wand/armor-set/villager-economy orchestration, and export packaging tools)
+- **Built-in MCP extension tools:** 103 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle and generator switching, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, safe asset deletion, HUD/GUI creation, particle/sound asset creation, atomic texture-set creation, texture processing/model conversion/binding/animation helpers, worldgen/dimension helpers, AI/procedure helpers, projectile creation, recipe-chain orchestration, project/runtime configuration, high-level fishing/boss/projectile-wand/armor-set/villager-economy/ore-material orchestration, and export packaging tools)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -987,6 +987,38 @@ No parameters.
 **Result fields:** `success`, normalized economy/currency/profession/trade names, `currencyResourceLocation`, profession resource location, generated output counts/paths, trade count, currency-reference count, validation results, and composed rollback metadata.
 
 **Verification:** **Test:** create a fully configured ArcaneMarket economy using a sun-coin currency, crafting-table workstation, emerald buying trade, and currency selling trade; create a DefaultMarket economy exercising derived names/defaults, secondary-price inputs, and all currency-alias forms; inspect canonical definitions, generated JSON/Java/tags/textures/localization, and packaged JAR contents; submit duplicate/collision names, missing textures, trades without currency references, invalid tags/levels/counts/POIs/sounds/colors, missing custom item references, and generated-output collisions; force item/profession/trade post-store rollback, inspect `.mcreator` tag metadata, verify concurrent unrelated tag edits survive rollback, and verify preexisting unrelated empty external tags survive rollback; probe NeoForge 1.21.1 legacy output and datapack/Bedrock premutation rejection; build directly, open the trade GUI, and verify exact merchant offers through RCON — **Result:** 28/28 core probes, 24/24 cross-generator probes, 8/8 canonical/generated/JAR checks, direct workspace builds, RCON merchant-offer assertions, exact legacy matrix parity, and real-GPU visual proof passed with persistent evidence under `/home/ubuntu/devin-evidence/villager-economy/`
+
+### `mcpext_create_ore_material`
+
+**Description:** Compose a custom ore block, raw material item, processed material item, block loot table, ore-generation feature, and optional furnace/blast-furnace recipes into one cohesive ore-material progression through MCreator's canonical schema-driven validation/generation pipelines. This is a typed high-level orchestration feature, not a loose legacy duplicate registered into built-in MCP. It validates generator item/block/loot-table/feature/recipe support, complete ore-feature biome attachment before mutation, existing block/item textures, normalized collision-free element names, rarity/creative-tab/mining/drop/generation/cooking inputs, exact vanilla/custom references, and generated-output collisions through the composed canonical helpers. The orchestrator creates items first, then the ore block, silk-aware block loot table, natural ore feature, and cooking recipes in dependency order; verifies canonical element wiring, generated JSON, localization, and recipe references semantically; rejects disabled-recipe inputs that would be ignored; and rolls back every element created by the call atomically when any composed step fails. Unsupported datapack and Bedrock generators reject before mutation. Legacy endpoint behavior remains unchanged.
+
+**Parameters:**
+- `materialName` (`string`, required) — CamelCase base material name used to derive default element names
+- `oreTexture` / `rawItemTexture` / `processedItemTexture` (`string`, required) — existing workspace block/item texture names without `.png`
+- `oreElementName` / `rawItemElementName` / `processedItemElementName` / `lootTableElementName` / `featureElementName` / `smeltingRecipeElementName` / `blastingRecipeElementName` (`string`, optional) — collision-free CamelCase element names; defaults are `<material>Ore`, `Raw<material>`, `<material>Ingot`, `<material>OreLoot`, `<material>OreFeature`, `<material>Smelting`, and `<material>Blasting`
+- `oreDisplayName` / `rawItemDisplayName` / `processedItemDisplayName` (`string`, optional) — display names; default to readable element names
+- `materialRarity` (`string`, optional) — `COMMON`, `UNCOMMON`, `RARE`, or `EPIC`, default `COMMON`
+- `oreCreativeTab` (`string`, optional) — creative-tab datalist key, default `DECORATIONS`
+- `oreHardness` / `oreResistance` (`number`, optional) — finite 0-64000, defaults 3/3
+- `vanillaToolTier` (`string`, optional) — `NONE`, `STONE`, `IRON`, or `DIAMOND`, default `STONE`
+- `requiresCorrectTool` (`boolean`, optional) — default true
+- `oreXpAmountMin` / `oreXpAmountMax` (`integer`, optional) — 0-1024 with min <= max; max defaults to min
+- `rawDropCountMin` / `rawDropCountMax` (`integer`, optional) — 1-64 with min <= max; defaults 1/min
+- `affectedByFortune` / `explosionDecay` / `silkTouchDropsOre` (`boolean`, optional) — default true; when silk mode is enabled the ore block drops with Silk Touch and raw material drops without it
+- `targetTag` (`string`, optional) — vanilla or existing workspace replacement block tag, default `stone_ore_replaceables`
+- `veinSize` (`integer`, optional) — 1-64, default 9
+- `discardChanceOnAirExposure` (`number`, optional) — finite 0-1, default 0
+- `countPerChunk` (`integer`, optional) — 1-64, default 10
+- `minY` / `maxY` (`integer`, optional) — absolute Y bounds from -2032 to 2031, defaults 0/64; min must not exceed max
+- `heightDistribution` (`string`, optional) — `uniform` or `triangular`, default `uniform`
+- `restrictionBiomes` (`array[string]`, optional) — individual vanilla or custom biome references restricting natural generation
+- `createSmeltingRecipe` / `createBlastingRecipe` (`boolean`, optional) — default true; at least one must remain enabled, and inputs belonging to a disabled recipe type are rejected
+- `smeltingXp` / `blastingXp` (`number`, optional) — finite 0-256; defaults 0.7/smelting XP
+- `smeltingCookingTime` / `blastingCookingTime` (`integer`, optional) — 0-1000000 ticks, defaults 200/100
+
+**Result fields:** `created`, `atomicRollback`, normalized material/element names, ore/raw/processed item IDs, loot-table and feature resource locations, recipe element names, `silkTouchDropsOre`, `compositionVerified`, and the nested canonical creation results for each composed element.
+
+**Verification:** **Test:** create fully configured Sunstone and smelting-only Moonstone ore materials; inspect canonical/generated loot, feature, biome-modifier, recipe, Java, localization, and packaged JAR outputs; probe missing textures, invalid rarity/tier/ranges/distribution/generation inputs, duplicate/colliding names, disabled or absent recipes, late feature-validation failure, loot/recipe generated-output collisions, and atomic rollback; probe NeoForge 1.21.1 output plus datapack/Bedrock premutation rejection; build directly and run RCON feature/loot/recipe/furnace verification — **Result:** final verification results are recorded in `DEVIN_PROGRESS.md` and `TEST_RESULTS.md` with persistent evidence under `/home/ubuntu/devin-evidence/ore-material/`
 
 ### `mcpext_create_block_feature`
 
