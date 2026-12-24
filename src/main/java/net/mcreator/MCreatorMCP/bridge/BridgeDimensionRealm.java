@@ -46,7 +46,7 @@ final class BridgeDimensionRealm {
         String worldGenType = normalizeWorldGenType(input.worldGenType);
         validateInputConsistency(input, includeFeature);
         if (includeFeature)
-            validateFeatureApplicability(workspace, input);
+            validateFeatureApplicability(workspace, input, worldGenType);
 
         String realmName = BridgeOreMaterial.normalizeMaterialBaseName(requireText(input.realmName, "realmName"));
         Names names = Names.resolve(mcreator, realmName, input, includeFeature);
@@ -237,7 +237,8 @@ final class BridgeDimensionRealm {
         return input.particle != null && !input.particle.isBlank();
     }
 
-    private static void validateFeatureApplicability(Workspace workspace, CreateDimensionRealmTool.Args input) {
+    private static void validateFeatureApplicability(Workspace workspace, CreateDimensionRealmTool.Args input,
+            String worldGenType) {
         String featureType = input.featureType == null || input.featureType.isBlank()
                 ? "block_column" : input.featureType.trim().toLowerCase(Locale.ROOT);
         if (!Set.of("simple_block", "block_column").contains(featureType))
@@ -260,6 +261,12 @@ final class BridgeDimensionRealm {
         int maxY = input.featureMaxY == null ? 96 : input.featureMaxY;
         if (minY > maxY)
             throw new IllegalArgumentException("featureMinY must be less than or equal to featureMaxY");
+        boolean normalWorldGen = "Normal world gen".equals(worldGenType);
+        int worldMinY = normalWorldGen ? -64 : 0;
+        int worldMaxY = worldMinY + (normalWorldGen ? 384 : 256) - 1;
+        if (maxY < worldMinY || minY > worldMaxY)
+            throw new IllegalArgumentException("featureMinY/featureMaxY must overlap the " + worldGenType
+                    + " build height range " + worldMinY + ".." + worldMaxY + "; got " + minY + ".." + maxY);
         if (input.featureHeightDistribution != null) {
             String distribution = input.featureHeightDistribution.trim().toLowerCase(Locale.ROOT);
             if (!Set.of("uniform", "triangular").contains(distribution))
