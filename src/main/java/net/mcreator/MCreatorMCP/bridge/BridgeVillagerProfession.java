@@ -187,6 +187,7 @@ final class BridgeVillagerProfession {
         ModElement probeElement = new ModElement(workspace, elementName, ModElementType.VILLAGERPROFESSION);
         Preflight preflight = preflight(workspace, input, probeElement);
         validatePointOfInterestAvailable(workspace, preflight.pointOfInterest());
+        validateManagedTagFiles(workspace, probeElement, isLegacyProfessionFormat(workspace));
     }
 
     private static Preflight preflight(Workspace workspace, CreateVillagerProfessionTool.Args input,
