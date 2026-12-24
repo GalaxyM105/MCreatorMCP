@@ -56,6 +56,11 @@ final class BridgeBlock {
     }
 
     static Map<String, Object> createBlock(MCreator mcreator, CreateBlockTool.Args input) throws Exception {
+        return createBlock(mcreator, input, new ArrayList<>());
+    }
+
+    static Map<String, Object> createBlock(MCreator mcreator, CreateBlockTool.Args input,
+            List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         if (input == null)
             throw new IllegalArgumentException("Input must not be null");
         Workspace workspace = mcreator.getWorkspace();
@@ -71,7 +76,6 @@ final class BridgeBlock {
         List<GeneratorFile> preview = previewGeneratedOutputs(mcreator, block, "basic block");
         validateExpectedOutputs(modElement, preview);
 
-        List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
         Map<String, Object> extra = new LinkedHashMap<>();
         extra.put("displayName", block.name);
         extra.put("texture", preflight.texture().getRawTextureName());

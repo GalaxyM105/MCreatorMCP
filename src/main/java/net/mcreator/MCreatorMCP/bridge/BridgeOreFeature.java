@@ -39,6 +39,11 @@ final class BridgeOreFeature {
     }
 
     static Map<String, Object> createOreFeature(MCreator mcreator, CreateOreFeatureTool.Args input) throws Exception {
+        return createOreFeature(mcreator, input, new ArrayList<>());
+    }
+
+    static Map<String, Object> createOreFeature(MCreator mcreator, CreateOreFeatureTool.Args input,
+            List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         Workspace workspace = mcreator.getWorkspace();
         if (!mcreator.getGeneratorStats().isModElementTypeCovered(ModElementType.FEATURE))
             throw new IllegalArgumentException("The active generator does not support feature elements");
@@ -84,14 +89,31 @@ final class BridgeOreFeature {
         extra.put("restrictionBiomeCount", feature.restrictionBiomes.size());
         extra.put("generatedOutputs", workspaceRelativePaths(workspace, previewFiles));
 
-        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, feature, extra);
         try {
+            Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, feature, extra,
+                    createdElements);
             verifyGeneratedOutputs(previewFiles);
             return result;
         } catch (Exception e) {
-            BridgeElementLifecycle.removeNewElementAndRestoreBase(mcreator, modElement, e);
-            throw e;
+            int rolledBack = BridgeBossEncounter.rollbackCreatedElements(mcreator, createdElements, e);
+            throw new IllegalStateException("Ore feature creation failed; rolled back " + rolledBack
+                    + " created element(s): " + e.getMessage(), e);
         }
+    }
+
+    static void validateOreGeneratorSupport(MCreator mcreator) {
+        Workspace workspace = mcreator.getWorkspace();
+        if (!mcreator.getGeneratorStats().isModElementTypeCovered(ModElementType.FEATURE))
+            throw new IllegalArgumentException("The active generator does not support feature elements");
+        ModElement probeElement = new ModElement(workspace, "OreGeneratorSupportProbe", ModElementType.FEATURE);
+        Feature probe = new Feature(probeElement);
+        probe.generationStep = new GenerationStep(workspace, "UNDERGROUND_ORES");
+        probe.restrictionBiomes = new ArrayList<>();
+        probe.skipPlacement = false;
+        probe.generateCondition = null;
+        probe.featurexml = oreFeatureXml("Blocks.IRON_ORE", "stone_ore_replaceables", 9, 0.0, 10, 0, 64,
+                "uniform");
+        validateOreFeatureOutputs(probeElement, dryRunFeatureGeneration(mcreator, probe));
     }
 
     private static String oreFeatureXml(String oreBlock, String targetTag, int veinSize, double discardChance,
