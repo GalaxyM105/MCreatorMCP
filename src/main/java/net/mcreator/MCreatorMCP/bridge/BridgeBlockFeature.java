@@ -38,6 +38,11 @@ final class BridgeBlockFeature {
     }
 
     static Map<String, Object> createBlockFeature(MCreator mcreator, CreateBlockFeatureTool.Args input) throws Exception {
+        return createBlockFeature(mcreator, input, new ArrayList<>());
+    }
+
+    static Map<String, Object> createBlockFeature(MCreator mcreator, CreateBlockFeatureTool.Args input,
+            List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         Workspace workspace = mcreator.getWorkspace();
         if (!mcreator.getGeneratorStats().isModElementTypeCovered(ModElementType.FEATURE))
             throw new IllegalArgumentException("The active generator does not support feature elements");
@@ -105,7 +110,7 @@ final class BridgeBlockFeature {
         }
         extra.put("generatedOutputs", workspaceRelativePaths(workspace, previewFiles));
 
-        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, feature, extra);
+        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, feature, extra, createdElements);
         try {
             verifyGeneratedOutputs(previewFiles);
             return result;

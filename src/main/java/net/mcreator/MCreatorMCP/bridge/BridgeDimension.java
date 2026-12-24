@@ -47,6 +47,11 @@ final class BridgeDimension {
     }
 
     static Map<String, Object> createDimension(MCreator mcreator, CreateDimensionTool.Args input) throws Exception {
+        return createDimension(mcreator, input, new ArrayList<>());
+    }
+
+    static Map<String, Object> createDimension(MCreator mcreator, CreateDimensionTool.Args input,
+            List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         Workspace workspace = mcreator.getWorkspace();
         if (!mcreator.getGeneratorStats().isModElementTypeCovered(ModElementType.DIMENSION))
             throw new IllegalArgumentException("The active generator does not support dimension elements");
@@ -123,7 +128,7 @@ final class BridgeDimension {
             extra.put("igniterName", dimension.igniterName);
         extra.put("generatedOutputs", workspaceRelativePaths(workspace, previewFiles));
 
-        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, dimension, extra);
+        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, dimension, extra, createdElements);
         try {
             verifyGeneratedOutputs(previewFiles);
             return result;
