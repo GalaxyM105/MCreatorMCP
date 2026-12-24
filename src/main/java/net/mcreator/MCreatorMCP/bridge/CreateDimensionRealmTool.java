@@ -75,7 +75,7 @@ public class CreateDimensionRealmTool extends MCreatorMcpTool<CreateDimensionRea
         @Nullable public String mainFillerBlock;
         @SchemaDescription("Dimension default fluid block. Defaults to water")
         @Nullable public String fluidBlock;
-        @SchemaDescription("Dimension sea level from -1024 to 1024. Defaults to 63")
+        @SchemaDescription("Dimension sea level from -1024 to 1024. Defaults to -1024 for void realms so they stay empty, otherwise 63")
         @Nullable public Integer seaLevel;
         @SchemaDescription("Use custom dimension visual effects. Defaults to true")
         @Nullable public Boolean useCustomEffects;
@@ -101,7 +101,7 @@ public class CreateDimensionRealmTool extends MCreatorMcpTool<CreateDimensionRea
         @Nullable public Boolean doesWaterVaporize;
         @SchemaDescription("Use a fixed time-of-day. Defaults to false")
         @Nullable public Boolean hasFixedTime;
-        @SchemaDescription("Fixed time value from 0 to 24000. Defaults to 0")
+        @SchemaDescription("Fixed time value from 0 to 24000. Requires hasFixedTime=true. On Minecraft 26.3+ generators fixed time is compatible only with NORMAL custom skies or built-in overworld effects")
         @Nullable public Integer fixedTimeValue;
         @SchemaDescription("Dimension coordinate scale from 0.01 to 1000. Defaults to 1")
         @Nullable public Double coordinateScale;
@@ -131,9 +131,9 @@ public class CreateDimensionRealmTool extends MCreatorMcpTool<CreateDimensionRea
         @Nullable public String featureBlock;
         @SchemaDescription("Feature placement attempts per chunk from 1 to 64. Defaults to 16")
         @Nullable public Integer featureCountPerChunk;
-        @SchemaDescription("Feature minimum absolute Y level from -2032 to 2031. Defaults to 64")
+        @SchemaDescription("Feature minimum absolute Y level from -2032 to 2031. Defaults to 64; the final range must overlap the selected world type build height")
         @Nullable public Integer featureMinY;
-        @SchemaDescription("Feature maximum absolute Y level from -2032 to 2031. Defaults to 96")
+        @SchemaDescription("Feature maximum absolute Y level from -2032 to 2031. Defaults to 96; the final range must overlap the selected world type build height")
         @Nullable public Integer featureMaxY;
         @SchemaDescription("Feature height distribution: uniform or triangular. Defaults to uniform")
         @Nullable public String featureHeightDistribution;
