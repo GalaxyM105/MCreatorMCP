@@ -12,7 +12,6 @@ import net.mcreator.ui.MCreator;
 import net.mcreator.ui.workspace.resources.TextureType;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
-import net.mcreator.workspace.elements.TagElement;
 
 import javax.annotation.Nullable;
 import java.io.File;
@@ -73,7 +72,9 @@ final class BridgeVillagerEconomy {
         BridgeVillagerProfession.validateInput(workspace, professionArgs, names.professionName());
 
         List<ManagedFile> professionResourceArtifacts = snapshotProfessionResourceArtifacts(workspace, names.professionName());
-        TagSnapshot tagSnapshot = TagSnapshot.capture(workspace);
+        String professionRegistryName = new ModElement(workspace, names.professionName(),
+                ModElementType.VILLAGERPROFESSION).getRegistryName();
+        BridgeTagSnapshot tagSnapshot = BridgeTagSnapshot.captureForVillagerProfession(workspace, professionRegistryName);
         List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
         Map<String, Object> itemResult;
         Map<String, Object> professionResult;
@@ -130,9 +131,12 @@ final class BridgeVillagerEconomy {
             result.put("tradeElement", tradeResult);
             return result;
         } catch (Exception e) {
+            Set<String> rollbackOwners = new java.util.HashSet<>();
+            for (BridgeElementCreation.CreatedElement createdElement : createdElements)
+                rollbackOwners.add(createdElement.modElement().getName());
             BridgeBossEncounter.rollbackCreatedElements(mcreator, createdElements, e);
             try {
-                tagSnapshot.restore(workspace);
+                tagSnapshot.restore(workspace, rollbackOwners);
                 for (ManagedFile file : professionResourceArtifacts)
                     file.restore();
             } catch (Exception rollbackFailure) {
@@ -202,21 +206,6 @@ final class BridgeVillagerEconomy {
             int countOffer, int level, int maxTrades, int xp, double priceMultiplier, boolean usesCurrency) {
     }
 
-    private record TagSnapshot(Map<TagElement, List<TagElement.Entry>> tagElements) {
-        static TagSnapshot capture(Workspace workspace) {
-            Map<TagElement, List<TagElement.Entry>> tags = new LinkedHashMap<>();
-            for (Map.Entry<TagElement, ArrayList<TagElement.Entry>> entry : workspace.getTagElements().entrySet())
-                tags.put(entry.getKey(), new ArrayList<>(entry.getValue()));
-            return new TagSnapshot(tags);
-        }
-
-        void restore(Workspace workspace) {
-            workspace.getTagElements().clear();
-            for (Map.Entry<TagElement, List<TagElement.Entry>> entry : tagElements.entrySet())
-                workspace.getTagElements().put(entry.getKey(), new ArrayList<>(entry.getValue()));
-            workspace.markDirty();
-        }
-    }
 
     private record ManagedFile(File file, boolean existed, byte[] contents) {
         static ManagedFile capture(File file) throws IOException {
