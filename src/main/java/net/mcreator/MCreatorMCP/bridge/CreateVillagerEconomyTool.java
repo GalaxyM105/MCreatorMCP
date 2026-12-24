@@ -24,7 +24,7 @@ public class CreateVillagerEconomyTool extends MCreatorMcpTool<CreateVillagerEco
         @Nullable public String currencyDisplayName;
         @SchemaDescription("Currency rarity: COMMON, UNCOMMON, RARE, or EPIC. Defaults to UNCOMMON")
         @Nullable public String currencyRarity;
-        @SchemaDescription("Currency stack size from 1 to 99. Defaults to 64")
+        @SchemaDescription("Currency stack size from 1 to 99. Defaults to 64. Currency-alias price counts may not exceed this stack size")
         @Nullable public Integer currencyStackSize;
         @SchemaDescription("CamelCase name for the custom villager profession. Defaults to economyName + Profession")
         @Nullable public String professionName;
