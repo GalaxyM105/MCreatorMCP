@@ -37,6 +37,11 @@ final class BridgeOreMaterial {
     }
 
     static Map<String, Object> createOreMaterial(MCreator mcreator, CreateOreMaterialTool.Args input) throws Exception {
+        return createOreMaterial(mcreator, input, new ArrayList<>());
+    }
+
+    static Map<String, Object> createOreMaterial(MCreator mcreator, CreateOreMaterialTool.Args input,
+            List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         if (input == null)
             throw new IllegalArgumentException("Input must not be null");
         Workspace workspace = mcreator.getWorkspace();
@@ -87,7 +92,6 @@ final class BridgeOreMaterial {
         oreArgs.xpAmountMin = config.oreXpAmountMin();
         oreArgs.xpAmountMax = config.oreXpAmountMax();
 
-        List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
         Map<String, Object> rawItemResult;
         Map<String, Object> processedItemResult;
         Map<String, Object> oreResult;
@@ -436,7 +440,7 @@ final class BridgeOreMaterial {
             throw new IllegalArgumentException("The active generator does not support " + label + " elements");
     }
 
-    private static String normalizeMaterialBaseName(String input) {
+    static String normalizeMaterialBaseName(String input) {
         String canonical = JavaConventions.convertToValidClassName(input.trim());
         if (canonical == null || canonical.isEmpty())
             throw new IllegalArgumentException("Invalid mod element name");

@@ -54,6 +54,11 @@ final class BridgeArmorSet {
     }
 
     static Map<String, Object> createArmorSet(MCreator mcreator, CreateArmorSetTool.Args input) throws Exception {
+        return createArmorSet(mcreator, input, null);
+    }
+
+    static Map<String, Object> createArmorSet(MCreator mcreator, CreateArmorSetTool.Args input,
+            @Nullable List<BridgeElementCreation.CreatedElement> sharedCreatedElements) throws Exception {
         if (input == null)
             throw new IllegalArgumentException("Input must not be null");
         Workspace workspace = mcreator.getWorkspace();
@@ -96,7 +101,8 @@ final class BridgeArmorSet {
             throw new IllegalArgumentException("The active generator does not emit expected armor item model outputs");
 
         List<File> textureFiles = textureFiles(workspace, preflight.textureBase());
-        List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
+        List<BridgeElementCreation.CreatedElement> createdElements = sharedCreatedElements == null
+                ? new ArrayList<>() : sharedCreatedElements;
         boolean texturesWritten = false;
         Map<String, Object> armorResult;
         List<Map<String, Object>> recipeResults = new ArrayList<>();
