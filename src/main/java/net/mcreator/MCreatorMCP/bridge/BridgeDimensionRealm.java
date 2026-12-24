@@ -82,7 +82,7 @@ final class BridgeDimensionRealm {
             featureArgs.maxY = input.featureMaxY == null ? 96 : input.featureMaxY;
             featureArgs.heightDistribution = input.featureHeightDistribution;
             featureArgs.generationStep = input.featureGenerationStep == null || input.featureGenerationStep.isBlank()
-                    ? "SURFACE_DECORATION" : input.featureGenerationStep;
+                    ? "VEGETAL_DECORATION" : input.featureGenerationStep;
             featureArgs.restrictionBiomes = List.of("CUSTOM:" + names.biomeName());
             featureArgs.scheduleTick = input.featureScheduleTick;
             featureArgs.columnHeight = input.featureColumnHeight;

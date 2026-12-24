@@ -137,7 +137,7 @@ public class CreateDimensionRealmTool extends MCreatorMcpTool<CreateDimensionRea
         @Nullable public Integer featureMaxY;
         @SchemaDescription("Feature height distribution: uniform or triangular. Defaults to uniform")
         @Nullable public String featureHeightDistribution;
-        @SchemaDescription("Feature generation step. Defaults to SURFACE_DECORATION")
+        @SchemaDescription("Feature generation step. Defaults to VEGETAL_DECORATION")
         @Nullable public String featureGenerationStep;
         @SchemaDescription("For simple_block only: whether the placed block schedules a block tick. Defaults to false")
         @Nullable public Boolean featureScheduleTick;
