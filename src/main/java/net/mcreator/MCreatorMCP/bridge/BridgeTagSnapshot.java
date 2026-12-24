@@ -26,6 +26,12 @@ final class BridgeTagSnapshot {
         for (int level = 1; level <= 5; level++)
             managedTags.add(TagElement.fromString("VILLAGER_TRADES:" + workspace.getWorkspaceSettings().getModID()
                     + ":" + professionRegistryName + "/level_" + level));
+        String modid = workspace.getWorkspaceSettings().getModID();
+        for (Map.Entry<TagElement, ArrayList<TagElement.Entry>> tag : workspace.getTagElements().entrySet()) {
+            if (tag.getValue().isEmpty() && !tag.getKey().getMinecraftNamespace(workspace).equals(modid)
+                    && !managedTags.contains(tag.getKey()))
+                managedTags.add(tag.getKey());
+        }
         return capture(workspace, managedTags);
     }
 
