@@ -57,6 +57,7 @@ final class BridgeKeybind {
 
         String elementName = BridgeElementCreation.prepareNewElement(mcreator, input.elementName, ModElementType.KEYBIND);
         Preflight preflight = preflight(mcreator, input, elementName);
+        rejectSharedRegistrationCollisionIfFirstKeybind(mcreator);
         List<ProcedurePlan> procedurePlans = prepareCommandProcedures(mcreator, preflight);
 
         ModElement modElement = new ModElement(workspace, elementName, ModElementType.KEYBIND);
@@ -349,10 +350,12 @@ final class BridgeKeybind {
         List<GeneratorFile> files = BridgeElementCreation.dryRunGeneratedOutputs(mcreator, keyBinding, "key binding");
         if (files.isEmpty())
             throw new IllegalArgumentException("The active generator emits no output for key binding elements");
+        rejectSharedRegistrationCollisionIfFirstKeybind(mcreator);
+        boolean hasExistingKeybinds = hasExistingKeybinds(mcreator.getWorkspace());
         List<GeneratorFile> collisionChecked = new ArrayList<>();
         String sharedName = mcreator.getWorkspace().getWorkspaceSettings().getJavaModName() + "KeyMappings.java";
         for (GeneratorFile file : files) {
-            if (!sharedName.equals(file.getFile().getName()))
+            if (!hasExistingKeybinds || !sharedName.equals(file.getFile().getName()))
                 collisionChecked.add(file);
         }
         BridgeElementCreation.rejectExistingGeneratedOutputs(mcreator.getWorkspace(), collisionChecked, "key binding");
@@ -421,9 +424,9 @@ final class BridgeKeybind {
         File sourceRoot = GeneratorUtils.getSourceRoot(workspace, workspace.getGeneratorConfiguration());
         if (sourceRoot == null)
             throw new IllegalStateException("Key binding generated-output verification failed; the active generator has no source root");
-        String packagePath = workspace.getWorkspaceSettings().getModElementsPackage().replace('.', File.separatorChar);
-        File registrationFile = new File(sourceRoot, packagePath + File.separator + "init" + File.separator
-                + workspace.getWorkspaceSettings().getJavaModName() + "KeyMappings.java");
+        File registrationFile = sharedKeyMappingFile(workspace);
+        if (registrationFile == null)
+            throw new IllegalStateException("Key binding generated-output verification failed; the active generator has no key-mapping registration path");
         if (!registrationFile.isFile())
             throw new IllegalStateException("Key binding generated-output verification failed; missing generated key-mapping registration: "
                     + registrationFile.getAbsolutePath());
@@ -456,6 +459,43 @@ final class BridgeKeybind {
                 throw new IllegalStateException("Key binding generated-output verification failed; missing custom key category reference "
                         + expected);
         }
+    }
+
+    private static boolean hasExistingKeybinds(Workspace workspace) {
+        for (ModElement existing : workspace.getModElements()) {
+            if (existing.getType() == ModElementType.KEYBIND)
+                return true;
+        }
+        return false;
+    }
+
+    private static void rejectSharedRegistrationCollisionIfFirstKeybind(MCreator mcreator) {
+        Workspace workspace = mcreator.getWorkspace();
+        if (hasExistingKeybinds(workspace))
+            return;
+        File sharedTarget = sharedKeyMappingFile(workspace);
+        if (sharedTarget != null && sharedTarget.exists() && !isGeneratedSharedRegistration(workspace, sharedTarget))
+            throw new IllegalArgumentException("Generated key binding output already exists and would be overwritten: "
+                    + workspace.getFolderManager().getWorkspaceFolder().toPath().relativize(sharedTarget.toPath()));
+    }
+
+    private static boolean isGeneratedSharedRegistration(Workspace workspace, File file) {
+        try {
+            String source = Files.readString(file.toPath());
+            return source.contains("This file will be REGENERATED on each build.")
+                    && source.contains("class " + workspace.getWorkspaceSettings().getJavaModName() + "KeyMappings");
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static @Nullable File sharedKeyMappingFile(Workspace workspace) {
+        File sourceRoot = GeneratorUtils.getSourceRoot(workspace, workspace.getGeneratorConfiguration());
+        if (sourceRoot == null)
+            return null;
+        String packagePath = workspace.getWorkspaceSettings().getModElementsPackage().replace('.', File.separatorChar);
+        return new File(sourceRoot, packagePath + File.separator + "init" + File.separator
+                + workspace.getWorkspaceSettings().getJavaModName() + "KeyMappings.java");
     }
 
     private static boolean usesModernKeyCategories(Workspace workspace) {
