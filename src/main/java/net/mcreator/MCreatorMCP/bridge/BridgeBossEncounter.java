@@ -247,8 +247,8 @@ final class BridgeBossEncounter {
         String owner = element.getName();
         List<TagElement> emptyTags = new ArrayList<>();
         for (Map.Entry<TagElement, ArrayList<TagElement.Entry>> tag : workspace.getTagElements().entrySet()) {
-            tag.getValue().removeIf(entry -> owner.equals(entry.owner()));
-            if (tag.getValue().isEmpty())
+            boolean removedOwnedEntry = tag.getValue().removeIf(entry -> owner.equals(entry.owner()));
+            if (removedOwnedEntry && tag.getValue().isEmpty())
                 emptyTags.add(tag.getKey());
         }
         String modid = workspace.getWorkspaceSettings().getModID();
