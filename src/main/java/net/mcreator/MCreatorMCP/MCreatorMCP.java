@@ -34,6 +34,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateHudOverlayTool;
 import net.mcreator.MCreatorMCP.bridge.CreateInteractiveGuiTool;
 import net.mcreator.MCreatorMCP.bridge.CreateItemTool;
 import net.mcreator.MCreatorMCP.bridge.CreateJsonModelTool;
+import net.mcreator.MCreatorMCP.bridge.CreateKeybindTool;
 import net.mcreator.MCreatorMCP.bridge.CreateLootTableTool;
 import net.mcreator.MCreatorMCP.bridge.CreateMcfunctionTool;
 import net.mcreator.MCreatorMCP.bridge.ConvertBlockbenchModelTool;
@@ -199,6 +200,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateEnchantmentTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreatePotionEffectTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreatePotionTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateKeybindTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateLootTableTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateVillagerProfessionTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateVillagerEconomyTool(event.getMCreatorMcp().currentMCreator()));
