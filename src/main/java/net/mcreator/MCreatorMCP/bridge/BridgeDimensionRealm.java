@@ -44,7 +44,7 @@ final class BridgeDimensionRealm {
         if (includeFeature)
             requireCovered(mcreator, ModElementType.FEATURE, "feature");
         String worldGenType = normalizeWorldGenType(input.worldGenType);
-        validateInputConsistency(input, includeFeature);
+        validateInputConsistency(mcreator, input, includeFeature);
         if (includeFeature)
             validateFeatureApplicability(workspace, input, worldGenType);
 
@@ -197,7 +197,8 @@ final class BridgeDimensionRealm {
         }
     }
 
-    private static void validateInputConsistency(CreateDimensionRealmTool.Args input, boolean includeFeature) {
+    private static void validateInputConsistency(MCreator mcreator, CreateDimensionRealmTool.Args input,
+            boolean includeFeature) {
         if (!includeFeature) {
             rejectIgnored(input.featureName, "featureName", "includeFeature");
             rejectIgnored(input.featureType, "featureType", "includeFeature");
@@ -224,6 +225,22 @@ final class BridgeDimensionRealm {
             rejectIgnored(input.sunHeightAffectsFog, "sunHeightAffectsFog", "useCustomEffects");
             rejectIgnored(input.hasFog, "hasFog", "useCustomEffects");
         }
+        if (!Boolean.TRUE.equals(input.hasFixedTime) && input.fixedTimeValue != null)
+            throw new IllegalArgumentException("fixedTimeValue requires hasFixedTime=true");
+        if (Boolean.TRUE.equals(input.hasFixedTime) && usesTimelineDimensionEffects(mcreator)) {
+            if (customEffects) {
+                String skyType = normalizeSkyType(input.skyType);
+                if (!"NORMAL".equals(skyType))
+                    throw new IllegalArgumentException("hasFixedTime cannot be honored when useCustomEffects=true and skyType is "
+                            + skyType + " on Minecraft 26.3+ generators; use skyType NORMAL or omit hasFixedTime");
+            } else {
+                String defaultEffects = normalizeDefaultEffects(input.defaultEffects);
+                if (!"overworld".equals(defaultEffects))
+                    throw new IllegalArgumentException("hasFixedTime cannot be honored when defaultEffects is " + defaultEffects
+                            + " on Minecraft 26.3+ generators because the built-in effects define their own fixed timeline; "
+                            + "use defaultEffects=overworld or compatible custom effects");
+            }
+        }
         boolean spawnParticles = inferredSpawnParticles(input);
         if (!spawnParticles && input.particlesProbability != null)
             throw new IllegalArgumentException("particlesProbability requires spawnParticles=true or particle");
@@ -235,6 +252,36 @@ final class BridgeDimensionRealm {
         if (input.spawnParticles != null)
             return input.spawnParticles;
         return input.particle != null && !input.particle.isBlank();
+    }
+
+    private static boolean usesTimelineDimensionEffects(MCreator mcreator) {
+        String version = mcreator.getGeneratorConfiguration().getGeneratorMinecraftVersion();
+        int separator = version.indexOf('.');
+        try {
+            int major = Integer.parseInt(separator < 0 ? version : version.substring(0, separator));
+            return major >= 26;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    private static String normalizeSkyType(@Nullable String input) {
+        String value = input == null || input.isBlank() ? "NORMAL" : input.trim()
+                .toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
+        if (!Set.of("NORMAL", "NONE", "END").contains(value))
+            throw new IllegalArgumentException("skyType must be one of NORMAL, NONE, END; got: " + input);
+        return value;
+    }
+
+    private static String normalizeDefaultEffects(@Nullable String input) {
+        String value = input == null || input.isBlank() ? "overworld" : input.trim().toLowerCase(Locale.ROOT);
+        if ("nether".equals(value))
+            value = "the_nether";
+        if ("end".equals(value))
+            value = "the_end";
+        if (!Set.of("overworld", "the_nether", "the_end").contains(value))
+            throw new IllegalArgumentException("defaultEffects must be one of overworld, the_nether, the_end; got: " + input);
+        return value;
     }
 
     private static void validateFeatureApplicability(Workspace workspace, CreateDimensionRealmTool.Args input,
