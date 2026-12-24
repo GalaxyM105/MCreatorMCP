@@ -6,8 +6,9 @@ import net.mcreator.element.parts.TextureHolder;
 import net.mcreator.element.types.VillagerTrade;
 import net.mcreator.minecraft.DataListEntry;
 import net.mcreator.minecraft.DataListLoader;
+import net.mcreator.java.JavaConventions;
+import net.mcreator.util.StringUtils;
 import net.mcreator.ui.MCreator;
-import net.mcreator.ui.mcp.tools.utils.ModElementNameValidation;
 import net.mcreator.ui.workspace.resources.TextureType;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
@@ -145,8 +146,7 @@ final class BridgeVillagerEconomy {
         static Names resolve(MCreator mcreator, CreateVillagerEconomyTool.Args input) {
             if (input.economyName == null || input.economyName.isBlank())
                 throw new IllegalArgumentException("economyName must not be empty");
-            String economyName = ModElementNameValidation.normalizeAndValidateName(mcreator.getWorkspace(),
-                    input.economyName);
+            String economyName = normalizeEconomyBaseName(input.economyName);
             String currencyItemName = uniqueElement(mcreator,
                     input.currencyItemName == null || input.currencyItemName.isBlank()
                             ? economyName + "Currency" : input.currencyItemName,
@@ -175,6 +175,26 @@ final class BridgeVillagerEconomy {
                 throw new IllegalArgumentException(field + " resolves to an existing mod element: " + name);
             return name;
         }
+    }
+
+
+    private static String normalizeEconomyBaseName(String input) {
+        String canonical = JavaConventions.convertToValidClassName(input.trim());
+        if (canonical == null || canonical.isEmpty())
+            throw new IllegalArgumentException("Invalid mod element name");
+        if (!JavaConventions.isValidJavaIdentifier(canonical))
+            throw new IllegalArgumentException("Invalid mod element name: not a valid Java identifier");
+        if (JavaConventions.isStringReservedJavaWord(canonical))
+            throw new IllegalArgumentException("Invalid mod element name: contains reserved Java keyword");
+        if (net.mcreator.ui.validation.validators.JavaMemberNameValidator.VANILLA_NAMES.contains(canonical))
+            throw new IllegalArgumentException(
+                    "Invalid mod element name: do not use vanilla names, this can cause build problems");
+        if (JavaConventions.containsInvalidJavaNameCharacters(canonical))
+            throw new IllegalArgumentException("Invalid mod element name: contains characters that are not allowed");
+        if (!StringUtils.isUppercaseLetter(canonical.charAt(0)))
+            throw new IllegalArgumentException(
+                    "Invalid mod element name: must start with an uppercase letter (CamelCase)");
+        return canonical;
     }
 
     private record TradeValues(String price1, int countPrice1, String price2, int countPrice2, String offer,
