@@ -53,7 +53,7 @@ public class CreateVillagerEconomyTool extends MCreatorMcpTool<CreateVillagerEco
     }
 
     @Override public String getDescription() {
-        return "Atomically composes a custom currency item, villager profession, and profession-bound trade table through MCreator's canonical schema-driven element pipeline. It validates generator support, collision-free derived names, currency texture/rarity/stack values, workstation/sound/hat/color inputs, trade references/counts/levels, and generated-output collisions before mutation; resolves the reserved currency alias to the created item; verifies the composed currency-profession-trade wiring semantically; and rolls back created elements plus helper-owned profession texture artifacts atomically on failure.";
+        return "Atomically composes a custom currency item, villager profession, and profession-bound trade table through MCreator's canonical schema-driven element pipeline. It validates generator support, collision-free derived names, currency texture/rarity/stack values, workstation/sound/hat/color inputs, trade references/counts/levels, and generated-output collisions through the composed canonical helpers before each element is stored; resolves the reserved currency alias to the created item; verifies the composed currency-profession-trade wiring semantically; and rolls back created elements plus helper-owned profession texture artifacts atomically on failure.";
     }
 
     @Override protected Boolean getReadOnlyHint() {
