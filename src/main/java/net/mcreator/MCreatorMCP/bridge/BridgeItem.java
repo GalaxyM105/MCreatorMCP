@@ -49,6 +49,11 @@ final class BridgeItem {
     }
 
     static Map<String, Object> createItem(MCreator mcreator, CreateItemTool.Args input) throws Exception {
+        return createItem(mcreator, input, new ArrayList<>());
+    }
+
+    static Map<String, Object> createItem(MCreator mcreator, CreateItemTool.Args input,
+            List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         if (input == null)
             throw new IllegalArgumentException("Input must not be null");
         Workspace workspace = mcreator.getWorkspace();
@@ -66,7 +71,6 @@ final class BridgeItem {
         List<GeneratorFile> preview = previewGeneratedOutputs(mcreator, item);
         validateExpectedOutputs(modElement, preview);
 
-        List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
         Map<String, Object> extra = new LinkedHashMap<>();
         extra.put("displayName", item.name);
         extra.put("texture", item.texture.getRawTextureName());
@@ -107,6 +111,11 @@ final class BridgeItem {
             boolean stayInGridWhenCrafting, boolean damageOnCrafting, boolean enableMeleeDamage, double damageVsEntity,
             double attackSpeed, boolean isFood, int nutritionalValue, double saturation, String eatResultItem,
             boolean isMeat, boolean isAlwaysEdible, ItemUseAnimation useAnimation) {
+    }
+
+    static void validateInput(MCreator mcreator, CreateItemTool.Args input) {
+        preflight(mcreator, input);
+        validateRegistrationCollisions(mcreator.getWorkspace(), input.elementName);
     }
 
     private static Preflight preflight(MCreator mcreator, CreateItemTool.Args input) {

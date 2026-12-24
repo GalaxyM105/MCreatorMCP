@@ -38,6 +38,11 @@ final class BridgeVillagerTrade {
 
     static Map<String, Object> createVillagerTrade(MCreator mcreator, CreateVillagerTradeTool.Args input)
             throws Exception {
+        return createVillagerTrade(mcreator, input, new ArrayList<>());
+    }
+
+    static Map<String, Object> createVillagerTrade(MCreator mcreator, CreateVillagerTradeTool.Args input,
+            List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         if (input == null)
             throw new IllegalArgumentException("Input must not be null");
         Workspace workspace = mcreator.getWorkspace();
@@ -60,7 +65,6 @@ final class BridgeVillagerTrade {
             validateManagedTradeTagFiles(workspace, preview, villagerTrade);
         LegacyTradeInitSnapshot legacyBefore = legacyFormat ? LegacyTradeInitSnapshot.capture(workspace) : null;
 
-        List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
         Map<String, Object> extra = new LinkedHashMap<>();
         extra.put("profession", preflight.profession());
         extra.put("wanderingTrader", villagerTrade.isWanderingTrader());

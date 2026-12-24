@@ -76,6 +76,11 @@ final class BridgeVillagerProfession {
 
     static Map<String, Object> createVillagerProfession(MCreator mcreator, CreateVillagerProfessionTool.Args input)
             throws Exception {
+        return createVillagerProfession(mcreator, input, new ArrayList<>());
+    }
+
+    static Map<String, Object> createVillagerProfession(MCreator mcreator, CreateVillagerProfessionTool.Args input,
+            List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         if (input == null)
             throw new IllegalArgumentException("Input must not be null");
         Workspace workspace = mcreator.getWorkspace();
@@ -99,7 +104,6 @@ final class BridgeVillagerProfession {
         ManagedTagFileSnapshot managedTagBefore = ManagedTagFileSnapshot.capture(workspace, modElement);
         Map<String, Object> creationResult = null;
         List<GeneratorFile> preview = List.of();
-        List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
         String textureTemplateSource = null;
         try {
             textureTemplateSource = writeGeneratedTextures(workspace, preflight);
@@ -176,6 +180,13 @@ final class BridgeVillagerProfession {
                 result.add(textureFile(workspace, zombifiedProfessionTexture));
             return result;
         }
+    }
+
+    static void validateInput(Workspace workspace, CreateVillagerProfessionTool.Args input, String elementName)
+            throws IOException {
+        ModElement probeElement = new ModElement(workspace, elementName, ModElementType.VILLAGERPROFESSION);
+        Preflight preflight = preflight(workspace, input, probeElement);
+        validatePointOfInterestAvailable(workspace, preflight.pointOfInterest());
     }
 
     private static Preflight preflight(Workspace workspace, CreateVillagerProfessionTool.Args input,
