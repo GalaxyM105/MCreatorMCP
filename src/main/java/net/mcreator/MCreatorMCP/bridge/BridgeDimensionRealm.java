@@ -43,6 +43,7 @@ final class BridgeDimensionRealm {
         boolean includeFeature = input.includeFeature == null || input.includeFeature;
         if (includeFeature)
             requireCovered(mcreator, ModElementType.FEATURE, "feature");
+        String worldGenType = normalizeWorldGenType(input.worldGenType);
         validateInputConsistency(input, includeFeature);
         if (includeFeature)
             validateFeatureApplicability(workspace, input);
@@ -99,12 +100,12 @@ final class BridgeDimensionRealm {
         boolean customEffects = input.useCustomEffects == null || input.useCustomEffects;
         CreateDimensionTool.Args dimensionArgs = new CreateDimensionTool.Args();
         dimensionArgs.elementName = names.dimensionName();
-        dimensionArgs.worldGenType = input.worldGenType;
+        dimensionArgs.worldGenType = worldGenType;
         dimensionArgs.mainFillerBlock = input.mainFillerBlock == null || input.mainFillerBlock.isBlank()
                 ? "minecraft:end_stone" : input.mainFillerBlock;
         dimensionArgs.fluidBlock = input.fluidBlock;
         dimensionArgs.biomes = List.of("CUSTOM:" + names.biomeName());
-        dimensionArgs.seaLevel = input.seaLevel;
+        dimensionArgs.seaLevel = input.seaLevel == null && "Void gen".equals(worldGenType) ? -1024 : input.seaLevel;
         dimensionArgs.useCustomEffects = customEffects;
         dimensionArgs.defaultEffects = input.defaultEffects;
         dimensionArgs.hasClouds = input.hasClouds;
@@ -355,6 +356,18 @@ final class BridgeDimensionRealm {
         if (value == null || value.isBlank())
             throw new IllegalArgumentException(field + " must not be empty");
         return value.trim();
+    }
+
+    private static String normalizeWorldGenType(@Nullable String input) {
+        String value = input == null || input.isBlank() ? "normal" : input.trim();
+        return switch (value.toLowerCase(Locale.ROOT).replace('-', '_').replace(' ', '_')) {
+            case "normal", "normal_world_gen", "overworld" -> "Normal world gen";
+            case "nether", "nether_like_gen", "the_nether" -> "Nether like gen";
+            case "end", "end_like_gen", "the_end" -> "End like gen";
+            case "void", "void_gen" -> "Void gen";
+            default -> throw new IllegalArgumentException(
+                    "worldGenType must be normal, nether, end, or void; got: " + input);
+        };
     }
 
     private static String defaulted(@Nullable String value, String fallback) {
