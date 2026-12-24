@@ -156,7 +156,8 @@ final class BridgePainting {
 
     private static TexturePlan texturePlan(Workspace workspace, String textureName, File source, boolean generated,
             byte[] sourceBytes, boolean sourceExisted, String registryName) throws IOException {
-        File target = textureFile(workspace, registryName);
+        File target = new File(workspace.getFolderManager().getTexturesFolder(TextureType.OTHER),
+                "painting/" + registryName + ".png");
         validateInsideWorkspace(workspace, target, "canonical painting texture");
         boolean sameFile = sameFile(source, target);
         boolean targetExisted = target.isFile();
