@@ -132,6 +132,9 @@ final class BridgeVillagerEconomy {
             return result;
         } catch (Exception e) {
             Set<String> rollbackOwners = new java.util.HashSet<>();
+            rollbackOwners.add(names.currencyItemName());
+            rollbackOwners.add(names.professionName());
+            rollbackOwners.add(names.tradeElementName());
             for (BridgeElementCreation.CreatedElement createdElement : createdElements)
                 rollbackOwners.add(createdElement.modElement().getName());
             BridgeBossEncounter.rollbackCreatedElements(mcreator, createdElements, e);

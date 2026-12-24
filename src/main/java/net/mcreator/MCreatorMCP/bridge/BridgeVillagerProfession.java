@@ -137,7 +137,7 @@ final class BridgeVillagerProfession {
         } catch (Exception e) {
             int rolledBack = BridgeBossEncounter.rollbackCreatedElements(mcreator, createdElements, e);
             try {
-                mutationSnapshot.restore(workspace, createdElements);
+                mutationSnapshot.restore(workspace, modElement, createdElements);
                 managedTagBefore.restore();
                 for (ManagedFile textureCopy : preexistingFinalizedTextureSnapshot)
                     textureCopy.restore();
@@ -752,8 +752,9 @@ final class BridgeVillagerProfession {
             return new WorkspaceMutationSnapshot(tagSnapshot, localizationKeys, localizations);
         }
 
-        void restore(Workspace workspace, List<BridgeElementCreation.CreatedElement> createdElements) {
+        void restore(Workspace workspace, ModElement modElement, List<BridgeElementCreation.CreatedElement> createdElements) {
             Set<String> rollbackOwners = new java.util.HashSet<>();
+            rollbackOwners.add(modElement.getName());
             for (BridgeElementCreation.CreatedElement createdElement : createdElements)
                 rollbackOwners.add(createdElement.modElement().getName());
             tagSnapshot.restore(workspace, rollbackOwners);
