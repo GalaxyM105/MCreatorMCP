@@ -442,11 +442,6 @@ final class BridgeOreMaterial {
             throw new IllegalArgumentException("Invalid mod element name");
         if (!JavaConventions.isValidJavaIdentifier(canonical))
             throw new IllegalArgumentException("Invalid mod element name: not a valid Java identifier");
-        if (JavaConventions.isStringReservedJavaWord(canonical))
-            throw new IllegalArgumentException("Invalid mod element name: contains reserved Java keyword");
-        if (net.mcreator.ui.validation.validators.JavaMemberNameValidator.VANILLA_NAMES.contains(canonical))
-            throw new IllegalArgumentException(
-                    "Invalid mod element name: do not use vanilla names, this can cause build problems");
         if (JavaConventions.containsInvalidJavaNameCharacters(canonical))
             throw new IllegalArgumentException("Invalid mod element name: contains characters that are not allowed");
         if (!StringUtils.isUppercaseLetter(canonical.charAt(0)))
