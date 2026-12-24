@@ -42,6 +42,7 @@ import net.mcreator.MCreatorMCP.bridge.ConvertObjModelTool;
 import net.mcreator.MCreatorMCP.bridge.CreateOreFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateOreMaterialTool;
 import net.mcreator.MCreatorMCP.bridge.CreateMaterialProgressionTool;
+import net.mcreator.MCreatorMCP.bridge.CreatePaintingTool;
 import net.mcreator.MCreatorMCP.bridge.CreateParticleEffectTool;
 import net.mcreator.MCreatorMCP.bridge.CreatePlantTool;
 import net.mcreator.MCreatorMCP.bridge.CreatePotionEffectTool;
@@ -186,6 +187,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new UpdateCreativeTabOrderTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateHudOverlayTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateInteractiveGuiTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreatePaintingTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateParticleEffectTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateSoundEventTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateProjectileTool(event.getMCreatorMcp().currentMCreator()));
