@@ -1014,7 +1014,7 @@ No parameters.
 - `restrictionBiomes` (`array[string]`, optional) — individual vanilla or custom biome references restricting natural generation
 - `createSmeltingRecipe` / `createBlastingRecipe` (`boolean`, optional) — default true; at least one must remain enabled, and inputs belonging to a disabled recipe type are rejected
 - `smeltingXp` / `blastingXp` (`number`, optional) — finite 0-256; defaults 0.7/smelting XP
-- `smeltingCookingTime` / `blastingCookingTime` (`integer`, optional) — 0-1000000 ticks, defaults 200/100
+- `smeltingCookingTime` / `blastingCookingTime` (`integer`, optional) — 1-1000000 ticks, defaults 200/100
 
 **Result fields:** `created`, `atomicRollback`, normalized material/element names, ore/raw/processed item IDs, loot-table and feature resource locations, recipe element names, `silkTouchDropsOre`, `compositionVerified`, and the nested canonical creation results for each composed element.
 

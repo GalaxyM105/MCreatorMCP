@@ -297,8 +297,8 @@ final class BridgeOreMaterial {
             boolean blasting = input.createBlastingRecipe == null || input.createBlastingRecipe;
             double smeltingXp = validateDouble("smeltingXp", input.smeltingXp, 0.7, 0.0, 256.0);
             double blastingXp = validateDouble("blastingXp", input.blastingXp, smeltingXp, 0.0, 256.0);
-            int smeltingTime = validateInt("smeltingCookingTime", input.smeltingCookingTime, 200, 0, 1000000);
-            int blastingTime = validateInt("blastingCookingTime", input.blastingCookingTime, 100, 0, 1000000);
+            int smeltingTime = validateInt("smeltingCookingTime", input.smeltingCookingTime, 200, 1, 1000000);
+            int blastingTime = validateInt("blastingCookingTime", input.blastingCookingTime, 100, 1, 1000000);
             return new Config(rarity, hardness, resistance, toolTier,
                     input.requiresCorrectTool == null || input.requiresCorrectTool, xpMin, xpMax, dropMin, dropMax,
                     input.affectedByFortune == null || input.affectedByFortune,

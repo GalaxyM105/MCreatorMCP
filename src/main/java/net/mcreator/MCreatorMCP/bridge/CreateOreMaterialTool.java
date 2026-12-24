@@ -98,9 +98,9 @@ public class CreateOreMaterialTool extends MCreatorMcpTool<CreateOreMaterialTool
         @Nullable public Double smeltingXp;
         @SchemaDescription("Blasting experience reward from 0 to 256. Defaults to smeltingXp")
         @Nullable public Double blastingXp;
-        @SchemaDescription("Smelting time in ticks from 0 to 1000000. Defaults to 200")
+        @SchemaDescription("Smelting time in ticks from 1 to 1000000. Defaults to 200")
         @Nullable public Integer smeltingCookingTime;
-        @SchemaDescription("Blasting time in ticks from 0 to 1000000. Defaults to 100")
+        @SchemaDescription("Blasting time in ticks from 1 to 1000000. Defaults to 100")
         @Nullable public Integer blastingCookingTime;
     }
 
