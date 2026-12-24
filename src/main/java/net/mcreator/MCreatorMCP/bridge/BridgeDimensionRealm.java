@@ -105,7 +105,10 @@ final class BridgeDimensionRealm {
                 ? "minecraft:end_stone" : input.mainFillerBlock;
         dimensionArgs.fluidBlock = input.fluidBlock;
         dimensionArgs.biomes = List.of("CUSTOM:" + names.biomeName());
-        dimensionArgs.seaLevel = input.seaLevel == null && "Void gen".equals(worldGenType) ? -1024 : input.seaLevel;
+        Integer seaLevel = input.seaLevel;
+        if (seaLevel == null && "Void gen".equals(worldGenType))
+            seaLevel = -1024;
+        dimensionArgs.seaLevel = seaLevel;
         dimensionArgs.useCustomEffects = customEffects;
         dimensionArgs.defaultEffects = input.defaultEffects;
         dimensionArgs.hasClouds = input.hasClouds;
