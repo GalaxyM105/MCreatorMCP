@@ -27,6 +27,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateBlockFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBossArenaTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBossEncounterTool;
 import net.mcreator.MCreatorMCP.bridge.CreateDimensionTool;
+import net.mcreator.MCreatorMCP.bridge.CreateDimensionRealmTool;
 import net.mcreator.MCreatorMCP.bridge.CreateCustomFishingMechanicTool;
 import net.mcreator.MCreatorMCP.bridge.CreateFluidTool;
 import net.mcreator.MCreatorMCP.bridge.CreateHudOverlayTool;
@@ -204,6 +205,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateVillagerTradeTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBiomeTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateDimensionTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateDimensionRealmTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateOreFeatureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateOreMaterialTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateMaterialProgressionTool(event.getMCreatorMcp().currentMCreator()));

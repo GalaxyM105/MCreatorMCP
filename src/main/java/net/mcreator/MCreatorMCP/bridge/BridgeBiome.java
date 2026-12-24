@@ -51,6 +51,11 @@ final class BridgeBiome {
     }
 
     static Map<String, Object> createBiome(MCreator mcreator, CreateBiomeTool.Args input) throws Exception {
+        return createBiome(mcreator, input, new ArrayList<>());
+    }
+
+    static Map<String, Object> createBiome(MCreator mcreator, CreateBiomeTool.Args input,
+            List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         Workspace workspace = mcreator.getWorkspace();
         if (!mcreator.getGeneratorStats().isModElementTypeCovered(ModElementType.BIOME))
             throw new IllegalArgumentException("The active generator does not support biome elements");
@@ -119,7 +124,7 @@ final class BridgeBiome {
         extra.put("defaultFeatureCount", biome.defaultFeatures.size());
         extra.put("spawnEntryCount", biome.spawnEntries.size());
         extra.put("generatedOutputs", workspaceRelativePaths(workspace, previewFiles));
-        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, biome, extra);
+        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, biome, extra, createdElements);
         try {
             verifyGeneratedOutputs(previewFiles);
             return result;

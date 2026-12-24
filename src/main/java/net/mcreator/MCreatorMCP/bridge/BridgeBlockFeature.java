@@ -38,6 +38,11 @@ final class BridgeBlockFeature {
     }
 
     static Map<String, Object> createBlockFeature(MCreator mcreator, CreateBlockFeatureTool.Args input) throws Exception {
+        return createBlockFeature(mcreator, input, new ArrayList<>());
+    }
+
+    static Map<String, Object> createBlockFeature(MCreator mcreator, CreateBlockFeatureTool.Args input,
+            List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         Workspace workspace = mcreator.getWorkspace();
         if (!mcreator.getGeneratorStats().isModElementTypeCovered(ModElementType.FEATURE))
             throw new IllegalArgumentException("The active generator does not support feature elements");
@@ -105,7 +110,7 @@ final class BridgeBlockFeature {
         }
         extra.put("generatedOutputs", workspaceRelativePaths(workspace, previewFiles));
 
-        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, feature, extra);
+        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, feature, extra, createdElements);
         try {
             verifyGeneratedOutputs(previewFiles);
             return result;
@@ -174,19 +179,23 @@ final class BridgeBlockFeature {
         return value;
     }
 
-    private static String normalizeGenerationStep(Workspace workspace, @Nullable String input) {
+    static String normalizeGenerationStep(Workspace workspace, @Nullable String input) {
+        return normalizeGenerationStep(workspace, input, "generationStep");
+    }
+
+    static String normalizeGenerationStep(Workspace workspace, @Nullable String input, String field) {
         String value = input == null || input.isBlank() ? "UNDERGROUND_DECORATION" : input.trim()
                 .toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
         Map<String, ?> generationSteps = DataListLoader.loadDataMap("generationsteps");
         if (generationSteps == null || !generationSteps.containsKey(value))
-            throw new IllegalArgumentException("generationStep must be one of "
+            throw new IllegalArgumentException(field + " must be one of "
                     + (generationSteps == null ? "<none>" : String.join(", ", generationSteps.keySet())) + "; got: " + input);
         Object generationStepMappings = workspace.getGenerator().getMappings().getMapping("generationsteps");
         if (!(generationStepMappings instanceof Map<?, ?> mapping))
-            throw new IllegalArgumentException("generationStep is not supported by the active generator: " + input);
+            throw new IllegalArgumentException(field + " is not supported by the active generator: " + input);
         Object mapped = mapping.get(value);
         if (mapped == null || mapped.toString().isBlank())
-            throw new IllegalArgumentException("generationStep is not supported by the active generator: " + input);
+            throw new IllegalArgumentException(field + " is not supported by the active generator: " + input);
         return value;
     }
 
@@ -288,7 +297,7 @@ final class BridgeBlockFeature {
         return false;
     }
 
-    private static void validateDirectionSupport(Workspace workspace, String direction) {
+    static void validateDirectionSupport(Workspace workspace, String direction) {
         Object directionMappings = workspace.getGenerator().getMappings().getMapping("directions");
         if (!(directionMappings instanceof Map<?, ?> mapping)) {
             throw new IllegalArgumentException("direction is not supported by the active generator: " + direction);
