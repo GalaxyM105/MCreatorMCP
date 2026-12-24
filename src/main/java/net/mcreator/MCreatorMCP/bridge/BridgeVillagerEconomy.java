@@ -347,6 +347,7 @@ final class BridgeVillagerEconomy {
         files.add(workspace.getFolderManager().getTextureFile(registryName + "_zombified_profession", TextureType.ENTITY));
         File other = workspace.getFolderManager().getTexturesFolder(TextureType.OTHER);
         files.add(new File(other, "entity/villager/profession/" + registryName + ".png"));
+        files.add(new File(other, "entity/villager/profession/" + registryName + ".png.mcmeta"));
         files.add(new File(other, "entity/zombie_villager/profession/" + registryName + ".png"));
         File resources = new File(workspace.getFolderManager().getWorkspaceFolder(), "src/main/resources");
         for (int level = 1; level <= 5; level++) {
