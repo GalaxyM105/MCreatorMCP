@@ -1,6 +1,7 @@
 package net.mcreator.MCreatorMCP.bridge;
 
 import net.mcreator.element.ModElementType;
+import net.mcreator.generator.GeneratorFlavor;
 import net.mcreator.element.parts.BiomeEntry;
 import net.mcreator.element.parts.TextureHolder;
 import net.mcreator.element.types.Biome;
@@ -36,6 +37,9 @@ final class BridgeDimensionRealm {
         Workspace workspace = mcreator.getWorkspace();
         requireCovered(mcreator, ModElementType.BIOME, "biome");
         requireCovered(mcreator, ModElementType.DIMENSION, "dimension");
+        if (mcreator.getGeneratorConfiguration().getGeneratorFlavor().getBaseLanguage() != GeneratorFlavor.BaseLanguage.JAVA)
+            throw new IllegalArgumentException("mcpext_create_dimension_realm requires a Java mod generator because "
+                    + "the composed realm includes a custom portal and igniter");
         boolean includeFeature = input.includeFeature == null || input.includeFeature;
         if (includeFeature)
             requireCovered(mcreator, ModElementType.FEATURE, "feature");
