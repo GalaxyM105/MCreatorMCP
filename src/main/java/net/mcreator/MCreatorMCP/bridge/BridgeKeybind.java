@@ -39,6 +39,8 @@ final class BridgeKeybind {
     private static final int MAX_COMMAND_LENGTH = 512;
     private static final Set<String> BUILT_IN_CATEGORIES = Set.of("movement", "misc", "multiplayer", "gameplay",
             "inventory", "creative", "spectator", "debug");
+    private static final Set<String> LEGACY_BUILT_IN_CATEGORIES = Set.of("movement", "misc", "multiplayer", "gameplay",
+            "inventory", "creative", "ui");
     private static final Pattern CUSTOM_CATEGORY = Pattern.compile("[a-z0-9_]+");
     private static final String PRESS_DEPENDENCIES = "x:number/y:number/z:number/world:world/entity:entity";
     private static final String RELEASE_DEPENDENCIES = "x:number/y:number/z:number/world:world/entity:entity/pressedms:number";
@@ -435,10 +437,36 @@ final class BridgeKeybind {
         if (!source.contains('"' + translationKey + '"'))
             throw new IllegalStateException("Key binding generated-output verification failed; missing key mapping translation key "
                     + translationKey);
-        if (!BUILT_IN_CATEGORIES.contains(keyBinding.keyBindingCategoryKey)
-                && !source.contains("CATEGORY_" + keyBinding.keyBindingCategoryKey.toUpperCase(Locale.ROOT)))
-            throw new IllegalStateException("Key binding generated-output verification failed; missing custom key category "
-                    + keyBinding.keyBindingCategoryKey);
+        boolean modernCategories = usesModernKeyCategories(workspace);
+        boolean builtIn = modernCategories ? BUILT_IN_CATEGORIES.contains(keyBinding.keyBindingCategoryKey)
+                : LEGACY_BUILT_IN_CATEGORIES.contains(keyBinding.keyBindingCategoryKey);
+        if (builtIn) {
+            String expected = modernCategories
+                    ? "KeyMapping.Category." + keyBinding.keyBindingCategoryKey.toUpperCase(Locale.ROOT)
+                    : "\"key.categories." + keyBinding.keyBindingCategoryKey + "\"";
+            if (!source.contains(expected))
+                throw new IllegalStateException("Key binding generated-output verification failed; missing built-in key category reference "
+                        + expected);
+        } else {
+            String expected = modernCategories
+                    ? "CATEGORY_" + keyBinding.keyBindingCategoryKey.toUpperCase(Locale.ROOT)
+                    : "\"key.category." + workspace.getWorkspaceSettings().getModID() + "."
+                            + keyBinding.keyBindingCategoryKey + "\"";
+            if (!source.contains(expected))
+                throw new IllegalStateException("Key binding generated-output verification failed; missing custom key category reference "
+                        + expected);
+        }
+    }
+
+    private static boolean usesModernKeyCategories(Workspace workspace) {
+        String version = workspace.getGeneratorConfiguration().getGeneratorMinecraftVersion();
+        int separator = version.indexOf('.');
+        try {
+            int major = Integer.parseInt(separator < 0 ? version : version.substring(0, separator));
+            return major >= 26;
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 
     private static void verifyLocalization(Workspace workspace, ModElement modElement, KeyBinding keyBinding)
