@@ -277,7 +277,8 @@ final class BridgeDimensionRealm {
         }
         BridgeBlockFeature.normalizeGenerationStep(workspace,
                 input.featureGenerationStep == null || input.featureGenerationStep.isBlank()
-                        ? "VEGETAL_DECORATION" : input.featureGenerationStep);
+                        ? "VEGETAL_DECORATION" : input.featureGenerationStep,
+                "featureGenerationStep");
     }
 
     private static void validateRange(String field, @Nullable Integer value, int min, int max) {
