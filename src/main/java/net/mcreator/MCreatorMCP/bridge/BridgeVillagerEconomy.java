@@ -50,7 +50,8 @@ final class BridgeVillagerEconomy {
         Names names = Names.resolve(mcreator, input);
         validateCurrencyInputs(workspace, input);
         validateProfessionInputs(input);
-        List<TradeValues> trades = preflightTrades(mcreator, input.trades, names.currencyItemName());
+        int currencyStackSize = validateInt("currencyStackSize", input.currencyStackSize, 64, 1, 99);
+        List<TradeValues> trades = preflightTrades(mcreator, input.trades, names.currencyItemName(), currencyStackSize);
 
         CreateItemTool.Args itemArgs = new CreateItemTool.Args();
         itemArgs.elementName = names.currencyItemName();
@@ -59,7 +60,7 @@ final class BridgeVillagerEconomy {
         itemArgs.modelType = "Normal";
         itemArgs.creativeTab = "MATERIALS";
         itemArgs.rarity = normalizedChoice("currencyRarity", input.currencyRarity, "UNCOMMON", RARITIES);
-        itemArgs.stackSize = validateInt("currencyStackSize", input.currencyStackSize, 64, 1, 99);
+        itemArgs.stackSize = currencyStackSize;
         BridgeItem.validateInput(mcreator, itemArgs);
 
         CreateVillagerProfessionTool.Args professionArgs = new CreateVillagerProfessionTool.Args();
@@ -273,7 +274,7 @@ final class BridgeVillagerEconomy {
     }
 
     private static List<TradeValues> preflightTrades(MCreator mcreator,
-            @Nullable List<CreateVillagerTradeTool.TradeSpec> specs, String currencyItemName) {
+            @Nullable List<CreateVillagerTradeTool.TradeSpec> specs, String currencyItemName, int currencyStackSize) {
         Workspace workspace = mcreator.getWorkspace();
         if (specs == null || specs.isEmpty())
             throw new IllegalArgumentException("trades must contain at least one entry");
@@ -300,6 +301,10 @@ final class BridgeVillagerEconomy {
             double multiplier = spec.priceMultiplier == null ? 0.05 : spec.priceMultiplier;
             if (!Double.isFinite(multiplier) || multiplier < 0 || multiplier > 1)
                 throw new IllegalArgumentException(field + ".priceMultiplier must be between 0 and 1");
+            if ((price1.currency() && countPrice1 > currencyStackSize)
+                    || (price2.currency() && countPrice2 > currencyStackSize))
+                throw new IllegalArgumentException(field + " currency price count may not exceed currencyStackSize "
+                        + currencyStackSize);
             boolean usesCurrency = price1.currency() || price2.currency() || offer.currency();
             anyCurrency |= usesCurrency;
             result.add(new TradeValues(price1.value(), countPrice1, price2.value(), countPrice2, offer.value(),
