@@ -15,7 +15,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,7 +52,6 @@ final class BridgeMaterialProgression {
                 includeEquipmentRecipes);
         BridgeTagSnapshot tagSnapshot = BridgeTagSnapshot.capture(workspace, plan.repairTags());
         List<ManagedFile> managedFiles = new ArrayList<>();
-        Map<File, Boolean> artifactPresentBeforeEquipment = new HashMap<>();
 
         List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
         Map<String, Object> oreResult = null;
@@ -61,8 +59,6 @@ final class BridgeMaterialProgression {
         Map<String, Object> toolResult = null;
         try {
             oreResult = BridgeOreMaterial.createOreMaterial(mcreator, oreArgs, createdElements);
-            for (File file : plan.artifactFiles())
-                artifactPresentBeforeEquipment.put(file, file.isFile());
             String processedReference = "CUSTOM:" + oreResult.get("processedItemElementName");
 
             if (createArmor) {
@@ -85,7 +81,7 @@ final class BridgeMaterialProgression {
                 armorArgs.knockbackResistance = input.armorKnockbackResistance;
                 armorArgs.immuneToFire = input.armorImmuneToFire;
                 armorResult = BridgeArmorSet.createArmorSet(mcreator, armorArgs, createdElements);
-                markWrittenArtifacts(plan.artifactFiles(), artifactPresentBeforeEquipment, managedFiles);
+                markWrittenArtifacts(plan.armorArtifactFiles(), managedFiles);
             }
 
             if (createTools) {
@@ -108,7 +104,7 @@ final class BridgeMaterialProgression {
                 toolArgs.blockDropsTier = input.toolBlockDropsTier;
                 toolArgs.immuneToFire = input.toolImmuneToFire;
                 toolResult = BridgeToolSet.createToolSet(mcreator, toolArgs, createdElements);
-                markWrittenArtifacts(plan.artifactFiles(), artifactPresentBeforeEquipment, managedFiles);
+                markWrittenArtifacts(plan.toolArtifactFiles(), managedFiles);
             }
 
             verifyProgression(workspace, materialName, processedReference, plan, createArmor, createTools,
@@ -130,7 +126,6 @@ final class BridgeMaterialProgression {
                 result.put("toolSet", toolResult);
             return result;
         } catch (Exception e) {
-            markWrittenArtifacts(plan.artifactFiles(), artifactPresentBeforeEquipment, managedFiles);
             Set<String> rollbackOwners = new HashSet<>();
             for (BridgeElementCreation.CreatedElement createdElement : createdElements)
                 rollbackOwners.add(createdElement.modElement().getName());
@@ -149,8 +144,8 @@ final class BridgeMaterialProgression {
     }
 
     private record ProgressionPlan(List<String> elementNames, List<TagElement> repairTags, List<File> artifactFiles,
-            List<String> armorRecipeNames, List<String> armorOutputs, List<String> toolElementNames,
-            List<String> toolRecipeNames) {
+            List<File> armorArtifactFiles, List<File> toolArtifactFiles, List<String> armorRecipeNames,
+            List<String> armorOutputs, List<String> toolElementNames, List<String> toolRecipeNames) {
     }
 
     private static ProgressionPlan preflight(MCreator mcreator, String materialName,
@@ -177,6 +172,8 @@ final class BridgeMaterialProgression {
         List<String> toolRecipeNames = new ArrayList<>();
         List<TagElement> repairTags = new ArrayList<>();
         List<File> artifactFiles = new ArrayList<>();
+        List<File> armorArtifactFiles = new ArrayList<>();
+        List<File> toolArtifactFiles = new ArrayList<>();
         String textureBase = RegistryNameFixer.fromCamelCase(materialName);
         if (textureBase == null || textureBase.isBlank())
             throw new IllegalArgumentException("materialName does not produce valid equipment texture names");
@@ -204,9 +201,9 @@ final class BridgeMaterialProgression {
                 allNames.addAll(armorRecipeNames);
             }
             for (File file : workspace.getFolderManager().getArmorTextureFilesForName(textureBase))
-                addArtifactFile(workspace, artifactFiles, file, "Armor texture output");
+                addOwnedArtifactFile(workspace, artifactFiles, armorArtifactFiles, file, "Armor texture output");
             for (String suffix : List.of("_helmet", "_chestplate", "_leggings", "_boots"))
-                addArtifactFile(workspace, artifactFiles,
+                addOwnedArtifactFile(workspace, artifactFiles, armorArtifactFiles,
                         workspace.getFolderManager().getTextureFile(textureBase + suffix, TextureType.ITEM),
                         "Armor texture output");
             ModElement armorElement = new ModElement(workspace, armorElementName, ModElementType.ARMOR);
@@ -217,7 +214,8 @@ final class BridgeMaterialProgression {
             File armorRepairFile = new File(workspace.getWorkspaceFolder(), "src/main/resources/data/"
                     + workspace.getWorkspaceSettings().getModID() + "/tags/item/"
                     + armorElement.getRegistryName() + "_repair_items.json");
-            addArtifactFile(workspace, artifactFiles, armorRepairFile, "Armor repair-tag output");
+            addOwnedArtifactFile(workspace, artifactFiles, armorArtifactFiles, armorRepairFile,
+                    "Armor repair-tag output");
         }
 
         if (createTools) {
@@ -242,8 +240,9 @@ final class BridgeMaterialProgression {
                     toolRecipeNames.add(recipeName);
                     allNames.add(recipeName);
                 }
-                addArtifactFile(workspace, artifactFiles, workspace.getFolderManager().getTextureFile(
-                        textureBase + "_" + textureSuffixes.get(kind), TextureType.ITEM), "Tool texture output");
+                addOwnedArtifactFile(workspace, artifactFiles, toolArtifactFiles,
+                        workspace.getFolderManager().getTextureFile(textureBase + "_" + textureSuffixes.get(kind),
+                                TextureType.ITEM), "Tool texture output");
                 ModElement toolElement = new ModElement(workspace, toolElementName, ModElementType.TOOL);
                 TagElement repairTag = TagElement.fromString("ITEMS:" + workspace.getWorkspaceSettings().getModID()
                         + ":" + toolElement.getRegistryName() + "_repair_items");
@@ -255,7 +254,8 @@ final class BridgeMaterialProgression {
                 validateNewTagTarget(workspace, modNamespaceRepairTag);
                 File repairFile = TagsUtils.getTagFileFor(workspace, repairTag);
                 if (repairFile != null)
-                    addArtifactFile(workspace, artifactFiles, repairFile, "Tool repair-tag output");
+                    addOwnedArtifactFile(workspace, artifactFiles, toolArtifactFiles, repairFile,
+                            "Tool repair-tag output");
             }
         }
 
@@ -265,8 +265,8 @@ final class BridgeMaterialProgression {
                 throw new IllegalArgumentException("Material progression derived element names must be distinct; duplicate: " + name);
         }
         return new ProgressionPlan(List.copyOf(allNames), List.copyOf(repairTags), List.copyOf(artifactFiles),
-                List.copyOf(armorRecipeNames), List.copyOf(armorOutputs), List.copyOf(toolElementNames),
-                List.copyOf(toolRecipeNames));
+                List.copyOf(armorArtifactFiles), List.copyOf(toolArtifactFiles), List.copyOf(armorRecipeNames),
+                List.copyOf(armorOutputs), List.copyOf(toolElementNames), List.copyOf(toolRecipeNames));
     }
 
     private static List<String> preflightOreNames(MCreator mcreator, CreateOreMaterialTool.Args input) {
@@ -428,14 +428,18 @@ final class BridgeMaterialProgression {
         return args;
     }
 
-    private static void markWrittenArtifacts(List<File> files, Map<File, Boolean> presentBeforeEquipment,
-            List<ManagedFile> managedFiles) {
+    private static void markWrittenArtifacts(List<File> files, List<ManagedFile> managedFiles) {
         for (File file : files) {
-            Boolean presentBefore = presentBeforeEquipment.get(file);
-            if (presentBefore != null && !presentBefore && file.isFile()
-                    && managedFiles.stream().noneMatch(managed -> managed.file().equals(file)))
+            if (file.isFile() && managedFiles.stream().noneMatch(managed -> managed.file().equals(file)))
                 managedFiles.add(ManagedFile.ownedNew(file));
         }
+    }
+
+    private static void addOwnedArtifactFile(Workspace workspace, List<File> files, List<File> ownedFiles, File file,
+            String description) {
+        addArtifactFile(workspace, files, file, description);
+        if (!ownedFiles.contains(file))
+            ownedFiles.add(file);
     }
 
     private static void addArtifactFile(Workspace workspace, List<File> files, File file, String description) {
