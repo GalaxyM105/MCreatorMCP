@@ -20,6 +20,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateToolSetTool;
 import net.mcreator.MCreatorMCP.bridge.BindAnimationTool;
 import net.mcreator.MCreatorMCP.bridge.BindCustomModelTool;
 import net.mcreator.MCreatorMCP.bridge.CreateArmorTrimTool;
+import net.mcreator.MCreatorMCP.bridge.CreateCommandTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBackupTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBannerPatternTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBedrockBehaviorJsonTool;
@@ -173,6 +174,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateElementFolderTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new MoveElementsToFolderTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateArmorTrimTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateCommandTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBackupTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBannerPatternTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ListBackupsTool(event.getMCreatorMcp().currentMCreator()));
