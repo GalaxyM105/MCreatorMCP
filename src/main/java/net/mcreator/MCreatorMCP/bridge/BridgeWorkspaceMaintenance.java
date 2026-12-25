@@ -60,7 +60,12 @@ final class BridgeWorkspaceMaintenance {
         for (Map.Entry<ModElement, GeneratableElement> entry : preloadedElements.entrySet()) {
             if (entry.getValue() instanceof net.mcreator.element.types.Procedure procedure) {
                 try {
-                    procedure.getAdditionalTemplateData().provideAdditionalData(new HashMap<>());
+                    Map<String, Object> templateData = new HashMap<>();
+                    templateData.put("data", procedure);
+                    templateData.put("registryname", entry.getKey().getRegistryName());
+                    templateData.put("REGISTRYNAME", entry.getKey().getRegistryNameUpper());
+                    templateData.put("name", entry.getKey().getName());
+                    procedure.getAdditionalTemplateData().provideAdditionalData(templateData);
                     procedureMetadataPrimedCount++;
                 } catch (Exception e) {
                     throw new IllegalArgumentException("Cannot regenerate code because procedure dependency metadata failed to compile for "
