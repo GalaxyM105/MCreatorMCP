@@ -56,6 +56,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateProjectileTool;
 import net.mcreator.MCreatorMCP.bridge.CreateProjectileWandTool;
 import net.mcreator.MCreatorMCP.bridge.CreateRecipeChainTool;
 import net.mcreator.MCreatorMCP.bridge.CreateSoundEventTool;
+import net.mcreator.MCreatorMCP.bridge.CreateSpecialEntityTool;
 import net.mcreator.MCreatorMCP.bridge.CreateStructureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateTextureSetTool;
 import net.mcreator.MCreatorMCP.bridge.CreateVillagerEconomyTool;
@@ -177,6 +178,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateArmorTrimTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateCommandTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateCreativeTabTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateSpecialEntityTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBackupTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBannerPatternTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ListBackupsTool(event.getMCreatorMcp().currentMCreator()));
