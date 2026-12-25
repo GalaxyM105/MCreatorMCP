@@ -1748,7 +1748,7 @@ Boss-combat verification: final probes created `ProbeBoss` with a purple notched
 
 ### `mcpext_rename_element`
 
-**Description:** Safely rename an unreferenced generated mod element by canonical clone-then-remove orchestration. Annotated references, unannotated custom serialized references, resource-location references, and locked-code references are rejected instead of being silently broken; element translations migrate to the new registry keys.
+**Description:** Safely rename an unreferenced generated mod element by canonical clone-then-remove orchestration. Annotated references, unannotated custom serialized references, resource-location references, and locked-code references are rejected instead of being silently broken; element translations migrate to the new registry keys, and shared base files are regenerated after source removal so global generated outputs do not retain the old registry name.
 
 **Parameters:**
 - `elementName` (`string`, required) — existing element name
@@ -1756,7 +1756,7 @@ Boss-combat verification: final probes created `ProbeBoss` with a purple notched
 
 **Result fields:** `renamed`, `oldElementName`, `elementName`, `elementType`, `folderPath`, `codeLocked`, `referencesChecked`
 
-**Verification:** **Test:** rename `CloneStone` to `RenamedStone` — **Result:** the old source file was removed, `RenamedStoneBlock.java` was generated, upstream readback found only the new name, custom translations moved to the renamed registry key, hidden drop/locked-code references were rejected, and the compatibility workspace was restored afterward
+**Verification:** **Test:** rename `CloneStone` to `RenamedStone` — **Result:** the old source file was removed, `RenamedStoneBlock.java` was generated, upstream readback found only the new name, custom translations moved to the renamed registry key, shared base outputs regenerated after source removal, hidden drop/locked-code references were rejected, and the compatibility workspace was restored afterward
 
 ### `mcpext_export_element`
 
