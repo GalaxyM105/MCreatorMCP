@@ -108,9 +108,12 @@ final class BridgeArmorTrim {
         String name = input.name == null || input.name.isBlank() ? displayName(elementName) : input.name.trim();
         validateText("name", name, 256);
 
-        String normalizedItem = BridgeGuiCreation.normalizeItemBlockReference(workspace, input.item, "item");
-        if (normalizedItem.isEmpty())
+        String normalizedItem;
+        if (input.item == null || input.item.isBlank()) {
             normalizedItem = BridgeGuiCreation.normalizeItemBlockReference(workspace, "minecraft:paper", "item");
+        } else {
+            normalizedItem = BridgeGuiCreation.normalizeItemBlockReference(workspace, input.item, "item");
+        }
         if (normalizedItem.isEmpty() || normalizedItem.startsWith("TAG:"))
             throw new IllegalArgumentException("item must be a concrete item or block with an item form");
         if (isVanillaArmorTrimTemplate(mcreator, workspace, normalizedItem))
