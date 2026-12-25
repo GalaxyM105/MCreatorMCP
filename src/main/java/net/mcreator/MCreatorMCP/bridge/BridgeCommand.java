@@ -1,7 +1,12 @@
 package net.mcreator.MCreatorMCP.bridge;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.mcreator.blockly.BlocklyCompileNote;
+import net.mcreator.ui.blockly.BlocklyEditorType;
+import net.mcreator.blockly.data.BlocklyLoader;
+import net.mcreator.blockly.data.ToolboxBlock;
 import net.mcreator.blockly.data.Dependency;
 import net.mcreator.blockly.java.BlocklyToProcedure;
 import net.mcreator.element.GeneratableElement;
@@ -27,11 +32,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.regex.Matcher;
 
 final class BridgeCommand {
 
     private static final int MAX_COMMAND_LENGTH = 512;
     private static final Pattern COMMAND_LITERAL = Pattern.compile("[a-z0-9_]+");
+    private static final Pattern BLOCK_TYPE = Pattern.compile("<(?:block|shadow)\\b[^>]*\\btype=\"([^\"]+)\"");
     private static final Set<String> TYPES = Set.of("STANDARD", "CLIENTSIDE", "SINGLEPLAYER_ONLY", "MULTIPLAYER_ONLY");
     private static final String COMMAND_DEPENDENCIES = "x:number/y:number/z:number/world:world/entity:entity/arguments:cmdcontext";
 
@@ -132,7 +139,7 @@ final class BridgeCommand {
             throw new IllegalArgumentException("Command and generated procedure element names must be distinct: " + procedureName);
 
         String existingProcedure = existingSupplied
-                ? validateExistingProcedure(workspace, input.procedure) : null;
+                ? validateExistingProcedure(workspace, input.procedure, type) : null;
         return new Preflight(commandName, type, permissionLevel, existingProcedure, actionCommand, procedureName,
                 existingProcedure != null ? existingProcedure : procedureName);
     }
@@ -192,7 +199,7 @@ final class BridgeCommand {
         return elementName;
     }
 
-    private static String validateExistingProcedure(Workspace workspace, String raw) {
+    private static String validateExistingProcedure(Workspace workspace, String raw, String commandType) {
         String name = stripCustomPrefix(raw.trim());
         ModElement procedureElement = workspace.getModElementByName(name);
         if (procedureElement == null)
@@ -217,7 +224,52 @@ final class BridgeCommand {
         if (!missing.isEmpty())
             throw new IllegalArgumentException("procedure " + name + " requires unavailable command dependencies: "
                     + String.join(", ", missing));
+        if ("CLIENTSIDE".equals(commandType)) {
+            List<String> serverOnlyBlocks = serverOnlyProcedureBlocks(workspace, procedureElement);
+            if (!serverOnlyBlocks.isEmpty())
+                throw new IllegalArgumentException("procedure " + name
+                        + " cannot be used with CLIENTSIDE commands because it contains server-side procedure blocks: "
+                        + String.join(", ", serverOnlyBlocks));
+        }
         return procedureElement.getName();
+    }
+
+    private static List<String> serverOnlyProcedureBlocks(Workspace workspace, ModElement procedureElement) {
+        if (!(procedureElement.getGeneratableElement() instanceof net.mcreator.element.types.Procedure procedure)
+                || procedure.procedurexml == null)
+            return List.of();
+        Map<String, ToolboxBlock> blocks = BlocklyLoader.INSTANCE.getBlockLoader(BlocklyEditorType.PROCEDURE)
+                .getDefinedBlocks();
+        List<String> result = new ArrayList<>();
+        Matcher matcher = BLOCK_TYPE.matcher(procedure.procedurexml);
+        while (matcher.find()) {
+            String type = matcher.group(1);
+            ToolboxBlock block = blocks.get(type);
+            if (block != null && hasServerImage(block.getBlocklyJSON()) && !result.contains(type))
+                result.add(type);
+        }
+        return result;
+    }
+
+    private static boolean hasServerImage(JsonElement element) {
+        if (element == null)
+            return false;
+        if (element.isJsonObject()) {
+            JsonObject object = element.getAsJsonObject();
+            if (object.has("type") && "field_image".equals(object.get("type").getAsString()) && object.has("src")
+                    && object.get("src").getAsString().contains("server.png"))
+                return true;
+            for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
+                if (hasServerImage(entry.getValue()))
+                    return true;
+            }
+        } else if (element.isJsonArray()) {
+            for (JsonElement child : element.getAsJsonArray()) {
+                if (hasServerImage(child))
+                    return true;
+            }
+        }
+        return false;
     }
 
     private static String buildPositionedEntityCommandXml(String actionCommand) {
