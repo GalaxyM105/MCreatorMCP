@@ -72,6 +72,7 @@ final class BridgeSpecialEntity {
             throw new IllegalArgumentException("The active generator does not support the entity/item texture types required by special entities");
 
         String elementName = BridgeElementCreation.prepareNewElement(mcreator, input.elementName, ModElementType.SPECIALENTITY);
+        rejectDetachedElementDefinition(workspace, elementName);
         ModElement modElement = new ModElement(workspace, elementName, ModElementType.SPECIALENTITY);
         Preflight preflight = preflight(mcreator, modElement, input);
         validateRegistrationCollisions(workspace, modElement);
@@ -136,6 +137,15 @@ final class BridgeSpecialEntity {
                         + " created element(s): " + e.getMessage(), e);
             throw e;
         }
+    }
+
+    private static void rejectDetachedElementDefinition(Workspace workspace, String elementName) {
+        File elementsFolder = new File(workspace.getWorkspaceFolder(), "elements");
+        String fileName = elementName + ".mod.json";
+        File[] matches = elementsFolder.listFiles((directory, name) -> name.equalsIgnoreCase(fileName));
+        if (matches != null && matches.length > 0)
+            throw new IllegalArgumentException("A detached special entity definition already exists and would be overwritten: "
+                    + displayWorkspacePath(workspace, matches[0]));
     }
 
     private record TexturePlan(String textureName, File file, boolean generated, byte[] bytes, boolean existedBefore) {
