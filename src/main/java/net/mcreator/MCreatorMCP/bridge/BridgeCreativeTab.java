@@ -27,6 +27,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 final class BridgeCreativeTab {
 
@@ -357,15 +359,39 @@ final class BridgeCreativeTab {
         }
         int displayItemsStart = registration.indexOf(".displayItems(");
         String displayItems = displayItemsStart >= 0 ? registration.substring(displayItemsStart) : registration;
-        int previousIndex = -1;
+        List<String> acceptEntries = new ArrayList<>();
+        Matcher acceptMatcher = Pattern.compile("tabData\\.accept\\((.*?)\\);").matcher(displayItems);
+        while (acceptMatcher.find())
+            acceptEntries.add(acceptMatcher.group(1));
+
+        int expectedEntryCount = 0;
         for (ModElement target : preflight.initialElements()) {
-            int index = displayItems.indexOf(target.getRegistryNameUpper());
-            if (index < 0)
-                throw new IllegalStateException("Creative tab registration verification failed; missing initial element "
-                        + target.getName() + " in generated tab contents");
-            if (index < previousIndex)
-                throw new IllegalStateException("Creative tab registration verification failed; generated tab contents do not preserve requested ordering");
-            previousIndex = index;
+            GeneratableElement generatableElement = target.getGeneratableElement();
+            if (!(generatableElement instanceof ITabContainedElement tabContainedElement)
+                    || tabContainedElement.getCreativeTabItems() == null)
+                throw new IllegalStateException("Creative tab registration verification failed; initial element no longer produces tab items: "
+                        + target.getName());
+            expectedEntryCount += tabContainedElement.getCreativeTabItems().size();
+        }
+        if (acceptEntries.size() != expectedEntryCount)
+            throw new IllegalStateException("Creative tab registration verification failed; generated tab item count "
+                    + acceptEntries.size() + " does not match expected count " + expectedEntryCount);
+
+        int cursor = 0;
+        for (ModElement target : preflight.initialElements()) {
+            ITabContainedElement tabContainedElement = (ITabContainedElement) target.getGeneratableElement();
+            int itemCount = tabContainedElement.getCreativeTabItems().size();
+            boolean found = false;
+            for (int i = cursor; i < cursor + itemCount; i++) {
+                if (acceptEntries.get(i).contains(target.getRegistryNameUpper())) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found)
+                throw new IllegalStateException("Creative tab registration verification failed; generated tab contents do not preserve requested ordering for "
+                        + target.getName());
+            cursor += itemCount;
         }
     }
 
