@@ -6,14 +6,18 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import net.mcreator.element.ModElementType;
+import net.mcreator.element.NamespacedGeneratableElement;
 import net.mcreator.element.parts.TextureHolder;
 import net.mcreator.element.types.BannerPattern;
 import net.mcreator.generator.GeneratorFile;
 import net.mcreator.generator.GeneratorUtils;
+import net.mcreator.generator.mapping.NameMapper;
+import net.mcreator.minecraft.TagType;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.workspace.resources.TextureType;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
+import net.mcreator.workspace.elements.TagElement;
 
 import javax.annotation.Nullable;
 import javax.imageio.ImageIO;
@@ -229,28 +233,72 @@ final class BridgeBannerPattern {
                     + tagFile.getAbsolutePath());
 
         String modid = workspace.getWorkspaceSettings().getModID();
-        Set<String> canonicalValues = new HashSet<>();
-        for (ModElement candidate : workspace.getModElements()) {
-            if (candidate.getType() != ModElementType.BANNERPATTERN)
-                continue;
-            boolean candidateRequiresItem = true;
-            if (candidate.getGeneratableElement() instanceof BannerPattern candidatePattern)
-                candidateRequiresItem = candidatePattern.requireItem;
-            if (!candidateRequiresItem)
-                canonicalValues.add(modid + ":" + candidate.getRegistryName());
-        }
+        Set<String> preservedStringValues = new HashSet<>();
+        Set<String> preservedOptionalValues = new HashSet<>();
+        collectPreservedTagOutputs(workspace, preservedStringValues, preservedOptionalValues);
         if (!requireItem)
-            canonicalValues.add(modid + ":" + registryName);
+            preservedStringValues.add(modid + ":" + registryName);
 
+        Set<String> seenValues = new HashSet<>();
         for (JsonElement value : tag.getAsJsonArray("values")) {
-            if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString())
+            if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
+                String existingValue = value.getAsString();
+                if (!seenValues.add("string:" + existingValue))
+                    throw new IllegalArgumentException("basic banner-pattern generated-output collision: existing no-item-required tag contains duplicate content that canonical regeneration would remove: "
+                            + existingValue + " in " + tagFile.getAbsolutePath());
+                if (!preservedStringValues.contains(existingValue))
+                    throw new IllegalArgumentException("basic banner-pattern generated-output collision: existing no-item-required tag entry is not preserved workspace tag content and regeneration would overwrite it: "
+                            + existingValue + " in " + tagFile.getAbsolutePath());
+            } else if (value.isJsonObject()) {
+                JsonObject entryObject = value.getAsJsonObject();
+                boolean optionalShape = entryObject.size() == 2 && entryObject.has("id")
+                        && entryObject.get("id").isJsonPrimitive() && entryObject.get("id").getAsJsonPrimitive().isString()
+                        && entryObject.has("required") && entryObject.get("required").isJsonPrimitive()
+                        && entryObject.get("required").getAsJsonPrimitive().isBoolean()
+                        && !entryObject.get("required").getAsBoolean();
+                String existingValue = optionalShape ? entryObject.get("id").getAsString() : null;
+                if (!optionalShape || !seenValues.add("optional:" + existingValue) || !preservedOptionalValues.contains(existingValue))
+                    throw new IllegalArgumentException("basic banner-pattern generated-output collision: existing no-item-required tag object entry is not preserved workspace tag content and regeneration would overwrite it: "
+                            + value + " in " + tagFile.getAbsolutePath());
+            } else {
                 throw new IllegalArgumentException("basic banner-pattern generated-output collision: existing no-item-required tag contains non-string external content that canonical regeneration would overwrite: "
                         + tagFile.getAbsolutePath());
-            String existingValue = value.getAsString();
-            if (!canonicalValues.contains(existingValue))
-                throw new IllegalArgumentException("basic banner-pattern generated-output collision: existing no-item-required tag entry is not canonical workspace-generated content and regeneration would overwrite it: "
-                        + existingValue + " in " + tagFile.getAbsolutePath());
+            }
         }
+    }
+
+    private static void collectPreservedTagOutputs(Workspace workspace, Set<String> stringValues,
+            Set<String> optionalValues) {
+        TagElement tagElement = new TagElement(TagType.BANNER_PATTERNS, "minecraft:no_item_required");
+        List<TagElement.Entry> entries = workspace.getTagElements().get(tagElement);
+        if (entries == null)
+            return;
+        for (TagElement.Entry entry : entries) {
+            String rawValue = entry.name();
+            if (rawValue == null || rawValue.isBlank())
+                continue;
+            String outputValue = tagOutputValue(workspace, rawValue);
+            if (rawValue.startsWith(NameMapper.EXTERNAL_PREFIX) || rawValue.startsWith("TAG:") || rawValue.startsWith("#"))
+                optionalValues.add(outputValue);
+            else
+                stringValues.add(outputValue);
+        }
+    }
+
+    private static String tagOutputValue(Workspace workspace, String rawValue) {
+        String elementName = rawValue.startsWith(NameMapper.MCREATOR_PREFIX) ?
+                rawValue.substring(NameMapper.MCREATOR_PREFIX.length()) : rawValue;
+        elementName = elementName.replace(":Flowing", "");
+        int lastDot = elementName.lastIndexOf('.');
+        if (lastDot >= 0)
+            elementName = elementName.substring(0, lastDot);
+        ModElement element = workspace.getModElementByName(elementName);
+        if (element != null) {
+            if (element.getGeneratableElement() instanceof NamespacedGeneratableElement namespaced)
+                return namespaced.getResourceLocation();
+            return workspace.getWorkspaceSettings().getModID() + ":" + element.getRegistryName();
+        }
+        return workspace.getWorkspaceSettings().getModID() + ":" + NameMapper.UNKNOWN_ELEMENT;
     }
 
     private static BannerPattern buildBannerPattern(Workspace workspace, ModElement modElement, Preflight preflight) {
