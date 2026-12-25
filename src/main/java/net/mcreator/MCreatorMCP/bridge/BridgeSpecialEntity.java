@@ -408,6 +408,15 @@ final class BridgeSpecialEntity {
     }
 
     private static String tagOutputValue(Workspace workspace, TagType type, String rawValue) {
+        if (rawValue.startsWith(NameMapper.MCREATOR_PREFIX)) {
+            String elementName = rawValue.substring(NameMapper.MCREATOR_PREFIX.length()).replace(":Flowing", "");
+            int lastDot = elementName.lastIndexOf('.');
+            if (lastDot >= 0)
+                elementName = elementName.substring(0, lastDot);
+            ModElement element = workspace.getModElementByName(elementName);
+            return workspace.getWorkspaceSettings().getModID() + ":"
+                    + (element == null ? NameMapper.UNKNOWN_ELEMENT : element.getRegistryName());
+        }
         MappableElement mappable = type.getMappableElementProvider().apply(workspace, rawValue);
         int mappingTable = type == TagType.ITEMS ? 1 : type == TagType.ENTITIES ? 2 : 0;
         String mapped = mappable.getMappedValue(mappingTable);
