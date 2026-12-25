@@ -19,7 +19,7 @@ public class CreateCommandTool extends MCreatorMcpTool<CreateCommandTool.Args> {
         @Nullable public String commandName;
         @SchemaDescription("Command availability type: STANDARD, CLIENTSIDE, SINGLEPLAYER_ONLY, or MULTIPLAYER_ONLY. Defaults to STANDARD")
         @Nullable public String type;
-        @SchemaDescription("Permission requirement: No requirement or a numeric level 0 through 4. Defaults to MCreator's restrictive level 4")
+        @SchemaDescription("Permission requirement: No requirement or a numeric level 1 through 4. Defaults to MCreator's restrictive level 4")
         @Nullable public String permissionLevel;
         @SchemaDescription("Optional existing non-returning procedure element to execute. It may use x/y/z/world/entity/arguments dependencies")
         @Nullable public String procedure;

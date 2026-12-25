@@ -163,9 +163,9 @@ final class BridgeCommand {
         String normalized = input.trim();
         if ("No requirement".equalsIgnoreCase(normalized))
             return "No requirement";
-        if (normalized.matches("[0-4]"))
+        if (normalized.matches("[1-4]"))
             return normalized;
-        throw new IllegalArgumentException("permissionLevel must be 'No requirement' or a numeric level 0 through 4; got: "
+        throw new IllegalArgumentException("permissionLevel must be 'No requirement' or a numeric level 1 through 4; got: "
                 + input);
     }
 
