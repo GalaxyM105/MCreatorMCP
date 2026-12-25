@@ -18,7 +18,7 @@ public class CreateCreativeTabTool extends MCreatorMcpTool<CreateCreativeTabTool
         public String elementName;
         @SchemaDescription("Display name shown in the creative inventory. Defaults to the element name split into words")
         @Nullable public String displayName;
-        @SchemaDescription("Concrete item or item-form block used as the tab icon. Accepts datalist keys, vanilla minecraft IDs, or workspace custom item/block elements. Defaults to Blocks.STONE")
+        @SchemaDescription("Concrete item or item-form block used as the tab icon. Accepts datalist keys, vanilla minecraft IDs, or workspace custom item/block elements. Defaults to Blocks.STONE#0")
         @Nullable public String icon;
         @SchemaDescription("Whether the tab includes a search bar. Defaults to false")
         @Nullable public Boolean showSearch;

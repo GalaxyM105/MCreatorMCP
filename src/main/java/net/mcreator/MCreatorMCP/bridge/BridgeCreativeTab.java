@@ -6,7 +6,7 @@ import net.mcreator.element.parts.MItemBlock;
 import net.mcreator.element.parts.TabEntry;
 import net.mcreator.element.types.Tab;
 import net.mcreator.element.types.interfaces.ITabContainedElement;
-import net.mcreator.generator.GeneratorFile;
+import net.mcreator.generator.GeneratorUtils;
 import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.component.util.ThreadUtil;
@@ -74,12 +74,11 @@ final class BridgeCreativeTab {
                         workspace, preflight.tabKey()), null);
             }
 
-            List<GeneratorFile> preview = BridgeElementCreation.dryRunGeneratedOutputs(mcreator, tab, "creative tab");
-            verifyGeneratedOutputs(preview);
+            File sharedOutput = sharedTabsFile(workspace);
             verifyLocalization(workspace, localizationKey, tab.name);
             boolean registrationVerified = !preflight.initialElements().isEmpty();
             if (registrationVerified)
-                verifyRegistrationOutput(preview, modElement, tab);
+                verifyRegistrationOutput(workspace, sharedOutput, modElement, tab, preflight);
             verifyOrder(workspace, preflight.tabKey(), preflight.initialElementNames());
 
             Map<String, Object> result = new LinkedHashMap<>(creationResult);
@@ -88,7 +87,8 @@ final class BridgeCreativeTab {
             result.put("localizationKey", localizationKey);
             result.put("initialElements", preflight.initialElementNames());
             result.put("initialElementCount", preflight.initialElementNames().size());
-            result.put("generatedOutputs", workspaceRelativePaths(workspace, preview));
+            result.put("generatedOutputs", sharedOutput != null && sharedOutput.isFile()
+                    ? List.of(workspaceRelativePath(workspace, sharedOutput)) : List.of());
             result.put("registrationVerified", registrationVerified);
             result.put("registersWhenContentAssigned", true);
             return result;
@@ -173,7 +173,7 @@ final class BridgeCreativeTab {
 
     private static String validateIcon(Workspace workspace, @Nullable String input) {
         String normalized = BridgeGuiCreation.normalizeItemBlockReference(workspace,
-                input == null || input.isBlank() ? "Blocks.STONE" : input, "icon");
+                input == null || input.isBlank() ? "Blocks.STONE#0" : input, "icon");
         if (normalized.isBlank() || normalized.equalsIgnoreCase("Blocks.AIR") || normalized.equalsIgnoreCase("Items.AIR"))
             throw new IllegalArgumentException("icon must reference a concrete item or item-form block, not air");
         MItemBlock reference = new MItemBlock(workspace, normalized);
@@ -285,17 +285,13 @@ final class BridgeCreativeTab {
         }
     }
 
-    private static void verifyGeneratedOutputs(List<GeneratorFile> previewFiles) throws IOException {
-        for (GeneratorFile file : previewFiles) {
-            File target = file.getFile();
-            if (!target.isFile())
-                throw new IllegalStateException("Creative tab generated-output verification failed; missing: "
-                        + target.getAbsolutePath());
-            String actual = Files.readString(target.toPath());
-            if (!file.contents().equals(actual))
-                throw new IllegalStateException("Creative tab generated-output verification failed; generated content differs from canonical generation preview: "
-                        + target.getAbsolutePath());
-        }
+    private static @Nullable File sharedTabsFile(Workspace workspace) {
+        File sourceRoot = GeneratorUtils.getSourceRoot(workspace, workspace.getGeneratorConfiguration());
+        if (sourceRoot == null)
+            return null;
+        String packagePath = workspace.getWorkspaceSettings().getModElementsPackage().replace('.', File.separatorChar);
+        return new File(sourceRoot, packagePath + File.separator + "init" + File.separator
+                + workspace.getWorkspaceSettings().getJavaModName() + "Tabs.java");
     }
 
     private static void verifyLocalization(Workspace workspace, String localizationKey, String displayName) {
@@ -304,25 +300,53 @@ final class BridgeCreativeTab {
             throw new IllegalStateException("Creative tab localization verification failed for " + localizationKey);
     }
 
-    private static void verifyRegistrationOutput(List<GeneratorFile> previewFiles, ModElement modElement, Tab tab)
-            throws IOException {
+    private static void verifyRegistrationOutput(Workspace workspace, @Nullable File registrationFile,
+            ModElement modElement, Tab tab, Preflight preflight) throws IOException {
+        if (registrationFile == null)
+            throw new IllegalStateException("Creative tab generated-output verification failed; the active generator has no creative-tab registration path");
+        if (!registrationFile.isFile())
+            throw new IllegalStateException("Creative tab generated-output verification failed; missing generated creative-tab registration: "
+                    + registrationFile.getAbsolutePath());
+        String source = Files.readString(registrationFile.toPath()).replaceAll("\\s+", " ");
         String registryName = modElement.getRegistryName();
         String registryNameUpper = modElement.getRegistryNameUpper();
-        boolean verified = false;
-        for (GeneratorFile file : previewFiles) {
-            if (!file.getFile().getName().endsWith("Tabs.java") || !file.getFile().isFile())
-                continue;
-            String content = Files.readString(file.getFile().toPath()).replaceAll("\\s+", " ");
-            boolean registration = content.contains(registryNameUpper + " = REGISTRY.register(\"" + registryName + "\"")
-                    && content.contains("item_group." + modElement.getWorkspace().getWorkspaceSettings().getModID() + "." + registryName)
-                    && content.contains(".displayItems(");
-            boolean search = !tab.showSearch || content.contains(".withSearchBar()");
-            boolean title = !tab.hideTitle || content.contains(".hideTitle()");
-            if (registration && search && title)
-                verified = true;
+        int registrationStart = source.indexOf(registryNameUpper + " = REGISTRY.register(\"" + registryName + "\"");
+        if (registrationStart < 0)
+            throw new IllegalStateException("Creative tab registration verification failed; missing registration for " + registryName);
+        int registrationEnd = source.indexOf(".build()", registrationStart);
+        if (registrationEnd < 0)
+            throw new IllegalStateException("Creative tab registration verification failed; incomplete registration for " + registryName);
+        String registration = source.substring(registrationStart, registrationEnd);
+        String translationKey = "item_group." + workspace.getWorkspaceSettings().getModID() + "." + registryName;
+        if (!registration.contains(translationKey))
+            throw new IllegalStateException("Creative tab registration verification failed; missing translation key " + translationKey);
+        if (!registration.contains(".displayItems("))
+            throw new IllegalStateException("Creative tab registration verification failed; missing display item population for " + registryName);
+        if (!registration.contains(".icon(() ->") || registration.contains("ItemStack.EMPTY"))
+            throw new IllegalStateException("Creative tab registration verification failed; missing concrete icon for " + registryName);
+        if (tab.showSearch && !registration.contains(".withSearchBar()"))
+            throw new IllegalStateException("Creative tab registration verification failed; missing search-bar configuration");
+        if (tab.hideTitle && !registration.contains(".hideTitle()"))
+            throw new IllegalStateException("Creative tab registration verification failed; missing hidden-title configuration");
+        if (preflight.icon().startsWith(NameMapper.MCREATOR_PREFIX)) {
+            String iconElementName = preflight.icon().substring(NameMapper.MCREATOR_PREFIX.length());
+            int suffixSeparator = iconElementName.indexOf('.');
+            if (suffixSeparator >= 0)
+                iconElementName = iconElementName.substring(0, suffixSeparator);
+            ModElement iconElement = findModElementAlias(workspace, iconElementName);
+            if (iconElement == null || !registration.contains(iconElement.getRegistryNameUpper()))
+                throw new IllegalStateException("Creative tab registration verification failed; generated icon does not reference the requested custom element");
         }
-        if (!verified)
-            throw new IllegalStateException("Creative tab registration verification failed in generated shared creative-tab output");
+        int previousIndex = -1;
+        for (ModElement target : preflight.initialElements()) {
+            int index = registration.indexOf(target.getRegistryNameUpper());
+            if (index < 0)
+                throw new IllegalStateException("Creative tab registration verification failed; missing initial element "
+                        + target.getName() + " in generated tab contents");
+            if (index < previousIndex)
+                throw new IllegalStateException("Creative tab registration verification failed; generated tab contents do not preserve requested ordering");
+            previousIndex = index;
+        }
     }
 
     private static void verifyOrder(Workspace workspace, String tabKey, List<String> expected) {
@@ -331,16 +355,13 @@ final class BridgeCreativeTab {
             throw new IllegalStateException("Creative tab ordering verification failed for " + tabKey);
     }
 
-    private static List<String> workspaceRelativePaths(Workspace workspace, List<GeneratorFile> files) {
-        List<String> result = new ArrayList<>();
+    private static String workspaceRelativePath(Workspace workspace, File file) {
         File root = workspace.getFolderManager().getWorkspaceFolder();
-        for (GeneratorFile file : files) {
-            try {
-                result.add(root.toPath().relativize(file.getFile().toPath()).toString().replace(File.separatorChar, '/'));
-            } catch (Exception e) {
-                result.add(file.getFile().getAbsolutePath());
-            }
+        try {
+            return root.toPath().relativize(file.toPath()).toString().replace(File.separatorChar, '/');
+        } catch (Exception e) {
+            return file.getAbsolutePath();
         }
-        return result;
     }
+
 }
