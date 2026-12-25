@@ -239,7 +239,14 @@ final class BridgeArmorTrim {
         if (!dataRoot.isDirectory())
             return;
         List<File> recipeFiles = new ArrayList<>();
-        collectJsonFiles(dataRoot, recipeFiles);
+        File[] namespaces = dataRoot.listFiles();
+        if (namespaces != null) {
+            for (File namespace : namespaces) {
+                if (namespace.isDirectory())
+                    collectJsonFiles(new File(namespace, "recipe"), recipeFiles);
+            }
+        }
+        String expectedTemplate = mappedTemplateItemId(mcreator, workspace, preflight.normalizedItem());
         for (File recipeFile : recipeFiles) {
             if (!recipeFile.getName().endsWith("_armor_trim_smithing_template_smithing_trim.json"))
                 continue;
@@ -248,7 +255,7 @@ final class BridgeArmorTrim {
                 if (!"minecraft:smithing_trim".equals(jsonString(recipe.get("type"))))
                     continue;
                 String template = nestedValue(recipe.get("template"), "item");
-                if (template != null && template.equals(mappedTemplateItemId(mcreator, workspace, preflight.normalizedItem())))
+                if (template != null && template.equals(expectedTemplate))
                     throw new IllegalArgumentException("item is already used by generated smithing-trim recipe "
                             + displayWorkspacePath(workspace, recipeFile) + "; smithing recipes would conflict");
             } catch (IllegalArgumentException e) {
