@@ -137,11 +137,11 @@ final class BridgeCreativeTab {
                 String clean = raw.trim();
                 if (clean.startsWith(NameMapper.MCREATOR_PREFIX))
                     clean = clean.substring(NameMapper.MCREATOR_PREFIX.length());
-                if (!seen.add(clean.toLowerCase(Locale.ROOT)))
-                    throw new IllegalArgumentException("Duplicate initialElements entry: " + clean);
                 ModElement target = findModElementAlias(workspace, clean);
                 if (target == null)
                     throw new IllegalArgumentException("initialElements[" + i + "] references missing workspace element: " + raw);
+                if (!seen.add(target.getName().toLowerCase(Locale.ROOT)))
+                    throw new IllegalArgumentException("Duplicate initialElements entry: " + clean);
                 if (target.getType() == ModElementType.TAB)
                     throw new IllegalArgumentException("initialElements[" + i + "] cannot reference a creative tab element: " + raw);
                 if (!mcreator.getGeneratorStats().isModElementTypeCovered(target.getType()))
