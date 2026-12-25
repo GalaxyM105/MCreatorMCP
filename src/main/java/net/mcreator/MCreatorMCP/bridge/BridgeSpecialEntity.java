@@ -81,6 +81,7 @@ final class BridgeSpecialEntity {
         List<GeneratorFile> previewFiles = new ArrayList<>();
         try {
             SpecialEntity specialEntity = buildSpecialEntity(modElement, preflight);
+            validateLocalizationCollisions(mcreator, workspace, specialEntity);
             previewFiles = previewGeneratedOutputs(mcreator, specialEntity);
             OutputShape outputShape = validateExpectedOutputs(mcreator, modElement, specialEntity, previewFiles);
             if (outputShape == OutputShape.BOAT_TYPE_EXTENSION && specialEntity.onPlayerCollidesWith != null)
@@ -136,6 +137,18 @@ final class BridgeSpecialEntity {
                 throw new IllegalStateException("Special entity creation failed; rolled back " + rolledBack
                         + " created element(s): " + e.getMessage(), e);
             throw e;
+        }
+    }
+
+    private static void validateLocalizationCollisions(MCreator mcreator, Workspace workspace,
+            SpecialEntity specialEntity) {
+        LinkedHashMap<String, String> english = workspace.getLanguageMap().get("en_us");
+        if (english == null)
+            return;
+        for (String key : mcreator.getGenerator().getElementLocalizationKeys(specialEntity)) {
+            if (english.containsKey(key) && !specialEntity.name.equals(english.get(key)))
+                throw new IllegalArgumentException("Special entity localization collision: existing en_us value for "
+                        + key + " would be overwritten by canonical generation");
         }
     }
 
