@@ -272,21 +272,38 @@ final class BridgeCommand {
         return false;
     }
 
-    private static String buildPositionedEntityCommandXml(String actionCommand) {
-        String suffix = escapeXml(" run " + actionCommand);
-        String commandText = "<block type=\"text_join\"><mutation items=\"7\"></mutation>"
-                + "<value name=\"ADD0\"><block type=\"text\"><field name=\"TEXT\">execute positioned </field></block></value>"
-                + "<value name=\"ADD1\"><block type=\"coord_x\"></block></value>"
-                + "<value name=\"ADD2\"><block type=\"text\"><field name=\"TEXT\"> </field></block></value>"
-                + "<value name=\"ADD3\"><block type=\"coord_y\"></block></value>"
-                + "<value name=\"ADD4\"><block type=\"text\"><field name=\"TEXT\"> </field></block></value>"
-                + "<value name=\"ADD5\"><block type=\"coord_z\"></block></value>"
-                + "<value name=\"ADD6\"><block type=\"text\"><field name=\"TEXT\">" + suffix + "</field></block></value>"
-                + "</block>";
-        String action = "<block type=\"entity_execute_command\"><value name=\"command\">" + commandText
-                + "</value><value name=\"entity\"><block type=\"entity_from_deps\"></block></value></block>";
+    private static String buildEntityAwareCommandXml(String actionCommand) {
+        String firstCommand = textJoin(
+                xmlText("execute as "), entityUuid(), xmlText(" rotated as @s run "), xmlText(actionCommand));
+        String fallbackCommand = textJoin(
+                xmlText("execute unless entity "), entityUuid(), xmlText(" run "), xmlText(actionCommand));
+        String fallback = executeCommandBlock(fallbackCommand, "");
+        String action = executeCommandBlock(firstCommand, fallback);
         return "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"event_trigger\" deletable=\"false\" x=\"40\" y=\"40\"><field name=\"trigger\">no_ext_trigger</field><next>"
                 + action + "</next></block></xml>";
+    }
+
+    private static String executeCommandBlock(String command, String next) {
+        return "<block type=\"execute_command\"><value name=\"command\">" + command + "</value>"
+                + "<value name=\"x\"><block type=\"coord_x\"></block></value>"
+                + "<value name=\"y\"><block type=\"coord_y\"></block></value>"
+                + "<value name=\"z\"><block type=\"coord_z\"></block></value>"
+                + (next.isEmpty() ? "" : "<next>" + next + "</next>") + "</block>";
+    }
+
+    private static String textJoin(String... parts) {
+        StringBuilder result = new StringBuilder("<block type=\"text_join\"><mutation items=\"" + parts.length + "\"></mutation>");
+        for (int i = 0; i < parts.length; i++)
+            result.append("<value name=\"ADD").append(i).append("\">").append(parts[i]).append("</value>");
+        return result.append("</block>").toString();
+    }
+
+    private static String xmlText(String value) {
+        return "<block type=\"text\"><field name=\"TEXT\">" + escapeXml(value) + "</field></block>";
+    }
+
+    private static String entityUuid() {
+        return "<block type=\"entity_get_uuid\"><value name=\"entity\"><block type=\"entity_from_deps\"></block></value></block>";
     }
 
     private static ProcedurePlan prepareActionProcedure(MCreator mcreator, Preflight preflight) {
@@ -295,7 +312,7 @@ final class BridgeCommand {
             throw new IllegalArgumentException("Command action procedures require a generator that supports procedure elements");
         ModElement modElement = new ModElement(workspace, preflight.procedureName(), ModElementType.PROCEDURE);
         net.mcreator.element.types.Procedure procedure = new net.mcreator.element.types.Procedure(modElement);
-        procedure.procedurexml = buildPositionedEntityCommandXml(preflight.actionCommand());
+        procedure.procedurexml = buildEntityAwareCommandXml(preflight.actionCommand());
         procedure.skipDependencyNullCheck = false;
 
         BlocklyToProcedure blocklyToProcedure;
