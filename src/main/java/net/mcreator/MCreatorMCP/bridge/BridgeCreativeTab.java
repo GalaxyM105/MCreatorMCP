@@ -8,6 +8,8 @@ import net.mcreator.element.types.Tab;
 import net.mcreator.element.types.interfaces.ITabContainedElement;
 import net.mcreator.generator.GeneratorUtils;
 import net.mcreator.generator.mapping.NameMapper;
+import net.mcreator.minecraft.DataListEntry;
+import net.mcreator.minecraft.DataListLoader;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.component.util.ThreadUtil;
 import net.mcreator.util.StringUtils;
@@ -179,7 +181,19 @@ final class BridgeCreativeTab {
         MItemBlock reference = new MItemBlock(workspace, normalized);
         if (reference.isTag() || normalized.startsWith("TAG:"))
             throw new IllegalArgumentException("icon must reference a concrete item or item-form block, not a tag");
+        validateGeneratorSupportedVanillaReference(workspace, normalized,
+                input == null || input.isBlank() ? "Blocks.STONE#0" : input);
         return normalized;
+    }
+
+    private static void validateGeneratorSupportedVanillaReference(Workspace workspace, String normalized, String input) {
+        if (normalized.startsWith("CUSTOM:") || normalized.startsWith("TAG:"))
+            return;
+        Map<String, DataListEntry> blocksitems = DataListLoader.loadDataMap("blocksitems");
+        DataListEntry entry = blocksitems == null ? null : blocksitems.get(normalized);
+        if (entry == null || !entry.isSupportedInWorkspace(workspace))
+            throw new IllegalArgumentException("icon references an item/block unavailable in the active generator: "
+                    + input + " (" + normalized + "); choose an item mapped by this generator");
     }
 
     private static @Nullable ModElement findModElementAlias(Workspace workspace, String input) {
