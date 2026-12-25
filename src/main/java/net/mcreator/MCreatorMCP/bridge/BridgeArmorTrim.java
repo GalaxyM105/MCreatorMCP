@@ -26,13 +26,31 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 final class BridgeArmorTrim {
 
     private static final int TEXTURE_WIDTH = 64;
     private static final int TEXTURE_HEIGHT = 32;
+    private static final String[][] LEGACY_TRIM_PERMUTATIONS = {
+            { "quartz", "trims/color_palettes/quartz" },
+            { "iron", "trims/color_palettes/iron" },
+            { "gold", "trims/color_palettes/gold" },
+            { "diamond", "trims/color_palettes/diamond" },
+            { "netherite", "trims/color_palettes/netherite" },
+            { "redstone", "trims/color_palettes/redstone" },
+            { "copper", "trims/color_palettes/copper" },
+            { "emerald", "trims/color_palettes/emerald" },
+            { "lapis", "trims/color_palettes/lapis" },
+            { "amethyst", "trims/color_palettes/amethyst" },
+            { "iron_darker", "trims/color_palettes/iron_darker" },
+            { "gold_darker", "trims/color_palettes/gold_darker" },
+            { "diamond_darker", "trims/color_palettes/diamond_darker" },
+            { "netherite_darker", "trims/color_palettes/netherite_darker" }
+    };
 
     private BridgeArmorTrim() {
     }
@@ -321,7 +339,8 @@ final class BridgeArmorTrim {
     }
 
     private static void validateExpectedOutputs(MCreator mcreator, Workspace workspace, ModElement modElement,
-            List<GeneratorFile> files) {
+            List<GeneratorFile> files) throws IOException {
+        validateLegacyArmorTrimsAtlasBeforeMutation(mcreator, workspace);
         boolean trimPattern = false;
         boolean smithingRecipe = false;
         int mcmetaCount = 0;
@@ -367,11 +386,92 @@ final class BridgeArmorTrim {
         verifyLocalization(workspace, modElement, armorTrim);
         verifyCopiedTexture(preflight.layer1(), "armor-trim layer 1");
         verifyCopiedTexture(preflight.layer2(), "armor-trim layer 2");
+        if (!modernTrimPath(mcreator))
+            verifyLegacyArmorTrimsAtlas(mcreator, workspace);
         if (modernTrimPath(mcreator)) {
             verifyPaletteMcmeta(new File(resourceRoot, "assets/" + modid
                     + "/textures/trims/entity/humanoid/" + modElement.getRegistryName() + ".png.mcmeta"));
             verifyPaletteMcmeta(new File(resourceRoot, "assets/" + modid
                     + "/textures/trims/entity/humanoid_leggings/" + modElement.getRegistryName() + ".png.mcmeta"));
+        }
+    }
+
+
+    private static void validateLegacyArmorTrimsAtlasBeforeMutation(MCreator mcreator, Workspace workspace)
+            throws IOException {
+        if (modernTrimPath(mcreator))
+            return;
+        File atlasFile = legacyArmorTrimsAtlasFile(workspace);
+        if (!atlasFile.isFile())
+            return;
+        if (!legacyArmorTrimsAtlasMatches(atlasFile, expectedLegacyArmorTrimTextures(workspace)))
+            throw new IllegalArgumentException("basic armor-trim generated-output collision: existing legacy armor-trims atlas is not canonical workspace output and would be overwritten: "
+                    + displayWorkspacePath(workspace, atlasFile));
+    }
+
+    private static void verifyLegacyArmorTrimsAtlas(MCreator mcreator, Workspace workspace) throws IOException {
+        File atlasFile = legacyArmorTrimsAtlasFile(workspace);
+        if (!atlasFile.isFile())
+            throw new IllegalStateException("Basic armor-trim generated-output verification failed; missing legacy armor-trims atlas: "
+                    + displayWorkspacePath(workspace, atlasFile));
+        if (!legacyArmorTrimsAtlasMatches(atlasFile, expectedLegacyArmorTrimTextures(workspace)))
+            throw new IllegalStateException("Basic armor-trim generated-output verification failed; legacy armor-trims atlas does not match canonical workspace armor trims");
+    }
+
+    private static File legacyArmorTrimsAtlasFile(Workspace workspace) {
+        File resourceRoot = GeneratorUtils.getResourceRoot(workspace, workspace.getGeneratorConfiguration());
+        return new File(resourceRoot, "assets/minecraft/atlases/armor_trims.json");
+    }
+
+    private static Set<String> expectedLegacyArmorTrimTextures(Workspace workspace) {
+        String modid = workspace.getWorkspaceSettings().getModID();
+        Set<String> expected = new LinkedHashSet<>();
+        for (ModElement existing : workspace.getModElements()) {
+            if (existing.getType() == ModElementType.ARMORTRIM
+                    && existing.getGeneratableElement() instanceof ArmorTrim) {
+                expected.add(modid + ":trims/models/armor/" + existing.getRegistryName());
+                expected.add(modid + ":trims/models/armor/" + existing.getRegistryName() + "_leggings");
+            }
+        }
+        return expected;
+    }
+
+    private static boolean legacyArmorTrimsAtlasMatches(File atlasFile, Set<String> expectedTextures) {
+        try {
+            JsonObject atlas = JsonParser.parseString(Files.readString(atlasFile.toPath())).getAsJsonObject();
+            if (atlas.entrySet().size() != 1 || !atlas.has("sources") || !atlas.get("sources").isJsonArray()
+                    || atlas.getAsJsonArray("sources").size() != 1)
+                return false;
+            JsonElement sourceElement = atlas.getAsJsonArray("sources").get(0);
+            if (!sourceElement.isJsonObject())
+                return false;
+            JsonObject source = sourceElement.getAsJsonObject();
+            if (source.entrySet().size() != 4 || !"paletted_permutations".equals(jsonString(source.get("type")))
+                    || !"trims/color_palettes/trim_palette".equals(jsonString(source.get("palette_key"))))
+                return false;
+            if (!source.has("textures") || !source.get("textures").isJsonArray())
+                return false;
+            Set<String> textures = new LinkedHashSet<>();
+            for (JsonElement texture : source.getAsJsonArray("textures")) {
+                String value = jsonString(texture);
+                if (value == null)
+                    return false;
+                textures.add(value);
+            }
+            if (textures.size() != source.getAsJsonArray("textures").size() || !textures.equals(expectedTextures))
+                return false;
+            if (!source.has("permutations") || !source.get("permutations").isJsonObject())
+                return false;
+            JsonObject permutations = source.getAsJsonObject("permutations");
+            if (permutations.entrySet().size() != LEGACY_TRIM_PERMUTATIONS.length)
+                return false;
+            for (String[] permutation : LEGACY_TRIM_PERMUTATIONS) {
+                if (!permutation[1].equals(jsonString(permutations.get(permutation[0]))))
+                    return false;
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
         }
     }
 
