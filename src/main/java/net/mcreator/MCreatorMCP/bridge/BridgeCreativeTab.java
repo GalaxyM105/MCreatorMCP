@@ -198,7 +198,11 @@ final class BridgeCreativeTab {
 
     private static @Nullable ModElement findModElementAlias(Workspace workspace, String input) {
         for (ModElement element : workspace.getModElements()) {
-            if (element.getName().equalsIgnoreCase(input) || element.getRegistryName().equalsIgnoreCase(input))
+            if (element.getName().equalsIgnoreCase(input))
+                return element;
+        }
+        for (ModElement element : workspace.getModElements()) {
+            if (element.getRegistryName().equalsIgnoreCase(input))
                 return element;
         }
         return null;
