@@ -13,14 +13,18 @@ import net.mcreator.element.types.SpecialEntity;
 import net.mcreator.generator.GeneratorFile;
 import net.mcreator.generator.GeneratorFlavor;
 import net.mcreator.generator.GeneratorUtils;
+import net.mcreator.generator.TagsUtils;
+import net.mcreator.generator.mapping.MappableElement;
 import net.mcreator.minecraft.DataListEntry;
 import net.mcreator.minecraft.ElementUtil;
+import net.mcreator.minecraft.TagType;
 import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.workspace.resources.TextureType;
 import net.mcreator.util.StringUtils;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
+import net.mcreator.workspace.elements.TagElement;
 import net.mcreator.element.BaseType;
 
 import javax.annotation.Nullable;
@@ -84,6 +88,7 @@ final class BridgeSpecialEntity {
             validateLocalizationCollisions(mcreator, workspace, specialEntity);
             previewFiles = previewGeneratedOutputs(mcreator, specialEntity);
             OutputShape outputShape = validateExpectedOutputs(mcreator, modElement, specialEntity, previewFiles);
+            validateManagedTagFiles(workspace, modElement, specialEntity, outputShape);
             if (outputShape == OutputShape.BOAT_TYPE_EXTENSION && specialEntity.onPlayerCollidesWith != null)
                 throw new IllegalArgumentException("The active generator does not support special entity collision procedures; omit onPlayerCollidesWith");
 
@@ -313,6 +318,110 @@ final class BridgeSpecialEntity {
                 throw new IllegalStateException("Canonical " + label + " generated output differs from the generation preview: "
                         + target.getAbsolutePath());
         }
+    }
+
+    private static void validateManagedTagFiles(Workspace workspace, ModElement modElement,
+            SpecialEntity specialEntity, OutputShape outputShape) throws IOException {
+        boolean chest = specialEntity.isBoatChestVariant();
+        String id = workspace.getWorkspaceSettings().getModID() + ":" + modElement.getRegistryName();
+        validateManagedTagFile(workspace, new TagElement(TagType.ITEMS,
+                chest ? "minecraft:chest_boats" : "minecraft:boats"), id, "item boat tag");
+        if (outputShape == OutputShape.CUSTOM_ENTITY)
+            validateManagedTagFile(workspace, new TagElement(TagType.ENTITIES,
+                    chest ? "c:boats" : "minecraft:boat"), id, "entity boat tag");
+    }
+
+    private static void validateManagedTagFile(Workspace workspace, TagElement tagElement, String expectedNewId,
+            String label) throws IOException {
+        File tagFile = TagsUtils.getTagFileFor(workspace, tagElement);
+        if (tagFile == null || !tagFile.isFile())
+            return;
+
+        JsonObject tag;
+        try {
+            tag = JsonParser.parseString(Files.readString(tagFile.toPath())).getAsJsonObject();
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Special entity generated-output collision: existing " + label
+                    + " is not valid JSON: " + displayWorkspacePath(workspace, tagFile));
+        }
+        boolean canonicalShape = tag.has("replace") && tag.get("replace").isJsonPrimitive()
+                && tag.get("replace").getAsJsonPrimitive().isBoolean() && !tag.get("replace").getAsBoolean()
+                && tag.has("values") && tag.get("values").isJsonArray() && tag.size() == 2;
+        if (!canonicalShape)
+            throw new IllegalArgumentException("Special entity generated-output collision: existing " + label
+                    + " has external content or replace semantics that canonical regeneration would overwrite: "
+                    + displayWorkspacePath(workspace, tagFile));
+
+        Set<String> preservedStringValues = new HashSet<>();
+        Set<String> preservedOptionalValues = new HashSet<>();
+        collectPreservedTagOutputs(workspace, tagElement, preservedStringValues, preservedOptionalValues);
+        preservedStringValues.add(expectedNewId);
+
+        Set<String> seenValues = new HashSet<>();
+        for (JsonElement value : tag.getAsJsonArray("values")) {
+            if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
+                String existingValue = value.getAsString();
+                if (!seenValues.add("string:" + existingValue))
+                    throw new IllegalArgumentException("Special entity generated-output collision: existing " + label
+                            + " contains duplicate content that canonical regeneration would remove: "
+                            + existingValue + " in " + displayWorkspacePath(workspace, tagFile));
+                if (!preservedStringValues.contains(existingValue))
+                    throw new IllegalArgumentException("Special entity generated-output collision: existing " + label
+                            + " entry is not preserved workspace tag content and regeneration would overwrite it: "
+                            + existingValue + " in " + displayWorkspacePath(workspace, tagFile));
+            } else if (value.isJsonObject()) {
+                JsonObject entryObject = value.getAsJsonObject();
+                boolean optionalShape = entryObject.size() == 2 && entryObject.has("id")
+                        && entryObject.get("id").isJsonPrimitive() && entryObject.get("id").getAsJsonPrimitive().isString()
+                        && entryObject.has("required") && entryObject.get("required").isJsonPrimitive()
+                        && entryObject.get("required").getAsJsonPrimitive().isBoolean()
+                        && !entryObject.get("required").getAsBoolean();
+                String existingValue = optionalShape ? entryObject.get("id").getAsString() : null;
+                if (!optionalShape || !seenValues.add("optional:" + existingValue)
+                        || !preservedOptionalValues.contains(existingValue))
+                    throw new IllegalArgumentException("Special entity generated-output collision: existing " + label
+                            + " object entry is not preserved workspace tag content and regeneration would overwrite it: "
+                            + value + " in " + displayWorkspacePath(workspace, tagFile));
+            } else {
+                throw new IllegalArgumentException("Special entity generated-output collision: existing " + label
+                        + " contains non-string external content that canonical regeneration would overwrite: "
+                        + displayWorkspacePath(workspace, tagFile));
+            }
+        }
+    }
+
+    private static void collectPreservedTagOutputs(Workspace workspace, TagElement tagElement,
+            Set<String> stringValues, Set<String> optionalValues) {
+        List<TagElement.Entry> entries = workspace.getTagElements().get(tagElement);
+        if (entries == null)
+            return;
+        for (TagElement.Entry entry : entries) {
+            String rawValue = entry.name();
+            if (rawValue == null || rawValue.isBlank())
+                continue;
+            String outputValue = tagOutputValue(workspace, tagElement.type(), rawValue);
+            if (rawValue.startsWith(NameMapper.EXTERNAL_PREFIX) || rawValue.startsWith("TAG:") || rawValue.startsWith("#"))
+                optionalValues.add(outputValue);
+            else
+                stringValues.add(outputValue);
+        }
+    }
+
+    private static String tagOutputValue(Workspace workspace, TagType type, String rawValue) {
+        MappableElement mappable = type.getMappableElementProvider().apply(workspace, rawValue);
+        int mappingTable = type == TagType.ITEMS ? 1 : type == TagType.ENTITIES ? 2 : 0;
+        String mapped = mappable.getMappedValue(mappingTable);
+        if (rawValue.startsWith("TAG:") || rawValue.startsWith("#")) {
+            String tagValue = rawValue.startsWith("#") ? rawValue.substring(1) : mapped.startsWith("#")
+                    ? mapped.substring(1) : mapped;
+            tagValue = NameMapper.resolveModNamespace(tagValue, workspace);
+            if (!tagValue.contains(":"))
+                tagValue = "minecraft:" + tagValue;
+            return "#" + tagValue.toLowerCase(Locale.ROOT);
+        }
+        if (mapped.startsWith("#") || mapped.contains(":"))
+            return mapped;
+        return "minecraft:" + mapped;
     }
 
     private static void verifyCanonicalJson(MCreator mcreator, ModElement modElement, SpecialEntity specialEntity,
