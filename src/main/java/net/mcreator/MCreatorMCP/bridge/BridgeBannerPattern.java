@@ -61,6 +61,7 @@ final class BridgeBannerPattern {
         ModElement modElement = new ModElement(workspace, elementName, ModElementType.BANNERPATTERN);
         Preflight preflight = preflight(workspace, input, elementName, modElement.getRegistryName());
         BannerPattern bannerPattern = buildBannerPattern(workspace, modElement, preflight);
+        validateLocalizationCollisions(workspace, modElement, bannerPattern.name);
         validateManagedNoItemRequiredTag(workspace, modElement.getRegistryName(), bannerPattern.requireItem);
         List<GeneratorFile> preview = previewGeneratedOutputs(mcreator, bannerPattern);
         validateExpectedOutputs(modElement, preview);
@@ -188,6 +189,20 @@ final class BridgeBannerPattern {
                     + " texture target already exists and would be overwritten: " + displayWorkspacePath(workspace, target));
         return new TexturePlan(textureName, source, target, generated, sourceBytes, sourceExisted, targetExisted,
                 sameFile);
+    }
+
+    private static void validateLocalizationCollisions(Workspace workspace, ModElement modElement, String patternName) {
+        LinkedHashMap<String, String> english = workspace.getLanguageMap().get("en_us");
+        if (english == null)
+            return;
+        String modid = workspace.getWorkspaceSettings().getModID();
+        for (String[] color : BANNER_COLORS) {
+            String key = "block." + modid + ".banner." + modElement.getRegistryName() + "." + color[0];
+            String expected = color[1] + " " + patternName;
+            if (english.containsKey(key) && !expected.equals(english.get(key)))
+                throw new IllegalArgumentException("basic banner-pattern localization collision: existing en_us value for "
+                        + key + " would be overwritten by canonical generation");
+        }
     }
 
     private static void validateManagedNoItemRequiredTag(Workspace workspace, String registryName, boolean requireItem)
