@@ -337,9 +337,11 @@ final class BridgeCreativeTab {
             if (iconElement == null || !registration.contains(iconElement.getRegistryNameUpper()))
                 throw new IllegalStateException("Creative tab registration verification failed; generated icon does not reference the requested custom element");
         }
+        int displayItemsStart = registration.indexOf(".displayItems(");
+        String displayItems = displayItemsStart >= 0 ? registration.substring(displayItemsStart) : registration;
         int previousIndex = -1;
         for (ModElement target : preflight.initialElements()) {
-            int index = registration.indexOf(target.getRegistryNameUpper());
+            int index = displayItems.indexOf(target.getRegistryNameUpper());
             if (index < 0)
                 throw new IllegalStateException("Creative tab registration verification failed; missing initial element "
                         + target.getName() + " in generated tab contents");
