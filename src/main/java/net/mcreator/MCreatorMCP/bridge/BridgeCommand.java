@@ -220,14 +220,30 @@ final class BridgeCommand {
         return procedureElement.getName();
     }
 
+    private static String buildPositionedEntityCommandXml(String actionCommand) {
+        String suffix = escapeXml(" run " + actionCommand);
+        String commandText = "<block type=\"text_join\"><mutation items=\"7\"></mutation>"
+                + "<value name=\"ADD0\"><block type=\"text\"><field name=\"TEXT\">execute positioned </field></block></value>"
+                + "<value name=\"ADD1\"><block type=\"coord_x\"></block></value>"
+                + "<value name=\"ADD2\"><block type=\"text\"><field name=\"TEXT\"> </field></block></value>"
+                + "<value name=\"ADD3\"><block type=\"coord_y\"></block></value>"
+                + "<value name=\"ADD4\"><block type=\"text\"><field name=\"TEXT\"> </field></block></value>"
+                + "<value name=\"ADD5\"><block type=\"coord_z\"></block></value>"
+                + "<value name=\"ADD6\"><block type=\"text\"><field name=\"TEXT\">" + suffix + "</field></block></value>"
+                + "</block>";
+        String action = "<block type=\"entity_execute_command\"><value name=\"command\">" + commandText
+                + "</value><value name=\"entity\"><block type=\"entity_from_deps\"></block></value></block>";
+        return "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"event_trigger\" deletable=\"false\" x=\"40\" y=\"40\"><field name=\"trigger\">no_ext_trigger</field><next>"
+                + action + "</next></block></xml>";
+    }
+
     private static ProcedurePlan prepareActionProcedure(MCreator mcreator, Preflight preflight) {
         Workspace workspace = mcreator.getWorkspace();
         if (!mcreator.getGeneratorStats().isModElementTypeCovered(ModElementType.PROCEDURE))
             throw new IllegalArgumentException("Command action procedures require a generator that supports procedure elements");
         ModElement modElement = new ModElement(workspace, preflight.procedureName(), ModElementType.PROCEDURE);
         net.mcreator.element.types.Procedure procedure = new net.mcreator.element.types.Procedure(modElement);
-        procedure.procedurexml = BridgeProcedureAutomation.buildTemplateXml(workspace, "execute_command",
-                Map.of("command", preflight.actionCommand()));
+        procedure.procedurexml = buildPositionedEntityCommandXml(preflight.actionCommand());
         procedure.skipDependencyNullCheck = false;
 
         BlocklyToProcedure blocklyToProcedure;
