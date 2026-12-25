@@ -116,6 +116,8 @@ final class BridgeArmorTrim {
         }
         if (normalizedItem.isEmpty() || normalizedItem.startsWith("TAG:"))
             throw new IllegalArgumentException("item must be a concrete item or block with an item form");
+        if ("minecraft:air".equals(mappedTemplateItemId(mcreator, workspace, normalizedItem)))
+            throw new IllegalArgumentException("item must map to an available concrete item in the selected generator");
         if (isVanillaArmorTrimTemplate(mcreator, workspace, normalizedItem))
             throw new IllegalArgumentException("item must not reuse a vanilla armor-trim smithing template; "
                     + "create or select a distinct custom template item so smithing recipes do not conflict");
