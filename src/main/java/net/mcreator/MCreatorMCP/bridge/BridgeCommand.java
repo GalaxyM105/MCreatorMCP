@@ -277,8 +277,8 @@ final class BridgeCommand {
                 xmlText("execute as "), entityUuid(), xmlText(" rotated as @s run "), xmlText(actionCommand));
         String fallbackCommand = textJoin(
                 xmlText("execute unless entity "), entityUuid(), xmlText(" run "), xmlText(actionCommand));
-        String fallback = executeCommandBlock(fallbackCommand, "");
-        String action = executeCommandBlock(firstCommand, fallback);
+        String entityAction = executeCommandBlock(firstCommand, "");
+        String action = executeCommandBlock(fallbackCommand, entityAction);
         return "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"event_trigger\" deletable=\"false\" x=\"40\" y=\"40\"><field name=\"trigger\">no_ext_trigger</field><next>"
                 + action + "</next></block></xml>";
     }
