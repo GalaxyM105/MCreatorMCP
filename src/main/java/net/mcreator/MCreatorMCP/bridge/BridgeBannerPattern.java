@@ -27,9 +27,11 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 final class BridgeBannerPattern {
 
@@ -59,6 +61,7 @@ final class BridgeBannerPattern {
         ModElement modElement = new ModElement(workspace, elementName, ModElementType.BANNERPATTERN);
         Preflight preflight = preflight(workspace, input, elementName, modElement.getRegistryName());
         BannerPattern bannerPattern = buildBannerPattern(workspace, modElement, preflight);
+        validateManagedNoItemRequiredTag(workspace, modElement.getRegistryName(), bannerPattern.requireItem);
         List<GeneratorFile> preview = previewGeneratedOutputs(mcreator, bannerPattern);
         validateExpectedOutputs(modElement, preview);
 
@@ -185,6 +188,54 @@ final class BridgeBannerPattern {
                     + " texture target already exists and would be overwritten: " + displayWorkspacePath(workspace, target));
         return new TexturePlan(textureName, source, target, generated, sourceBytes, sourceExisted, targetExisted,
                 sameFile);
+    }
+
+    private static void validateManagedNoItemRequiredTag(Workspace workspace, String registryName, boolean requireItem)
+            throws IOException {
+        File resourceRoot = GeneratorUtils.getResourceRoot(workspace, workspace.getGeneratorConfiguration());
+        if (resourceRoot == null)
+            throw new IllegalStateException("The active generator has no resource root for banner-pattern generation");
+        File tagFile = new File(resourceRoot, "data/minecraft/tags/banner_pattern/no_item_required.json");
+        if (!tagFile.isFile())
+            return;
+
+        JsonObject tag;
+        try {
+            tag = JsonParser.parseString(Files.readString(tagFile.toPath())).getAsJsonObject();
+        } catch (Exception e) {
+            throw new IllegalArgumentException("basic banner-pattern generated-output collision: existing no-item-required tag is not valid JSON: "
+                    + tagFile.getAbsolutePath());
+        }
+        boolean canonicalShape = tag.has("replace") && tag.get("replace").isJsonPrimitive()
+                && tag.get("replace").getAsJsonPrimitive().isBoolean() && !tag.get("replace").getAsBoolean()
+                && tag.has("values") && tag.get("values").isJsonArray() && tag.size() == 2;
+        if (!canonicalShape)
+            throw new IllegalArgumentException("basic banner-pattern generated-output collision: existing no-item-required tag has external content or replace semantics that canonical regeneration would overwrite: "
+                    + tagFile.getAbsolutePath());
+
+        String modid = workspace.getWorkspaceSettings().getModID();
+        Set<String> canonicalValues = new HashSet<>();
+        for (ModElement candidate : workspace.getModElements()) {
+            if (candidate.getType() != ModElementType.BANNERPATTERN)
+                continue;
+            boolean candidateRequiresItem = true;
+            if (candidate.getGeneratableElement() instanceof BannerPattern candidatePattern)
+                candidateRequiresItem = candidatePattern.requireItem;
+            if (!candidateRequiresItem)
+                canonicalValues.add(modid + ":" + candidate.getRegistryName());
+        }
+        if (!requireItem)
+            canonicalValues.add(modid + ":" + registryName);
+
+        for (JsonElement value : tag.getAsJsonArray("values")) {
+            if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString())
+                throw new IllegalArgumentException("basic banner-pattern generated-output collision: existing no-item-required tag contains non-string external content that canonical regeneration would overwrite: "
+                        + tagFile.getAbsolutePath());
+            String existingValue = value.getAsString();
+            if (!canonicalValues.contains(existingValue))
+                throw new IllegalArgumentException("basic banner-pattern generated-output collision: existing no-item-required tag entry is not canonical workspace-generated content and regeneration would overwrite it: "
+                        + existingValue + " in " + tagFile.getAbsolutePath());
+        }
     }
 
     private static BannerPattern buildBannerPattern(Workspace workspace, ModElement modElement, Preflight preflight) {
