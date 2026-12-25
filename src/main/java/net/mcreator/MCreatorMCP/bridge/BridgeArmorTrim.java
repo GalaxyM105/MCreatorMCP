@@ -210,6 +210,9 @@ final class BridgeArmorTrim {
         if (!normalizedItem.startsWith("Items.") && !normalizedItem.startsWith("Blocks."))
             return false;
         String mapped = mappedTemplateItemId(mcreator, workspace, normalizedItem);
+        if ("minecraft:netherite_upgrade_smithing_template".equals(mapped))
+            throw new IllegalArgumentException("item must not reuse the netherite upgrade smithing template; "
+                    + "netherite armor upgrades would conflict with the generated trim recipe");
         return mapped != null && mapped.startsWith("minecraft:") && mapped.endsWith("_armor_trim_smithing_template");
     }
 
