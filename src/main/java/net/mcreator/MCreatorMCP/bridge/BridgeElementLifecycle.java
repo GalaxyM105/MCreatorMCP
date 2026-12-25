@@ -248,8 +248,8 @@ final class BridgeElementLifecycle {
         mcreator.getWorkspace().removeModElement(source);
         restoreTagMemberships(mcreator.getWorkspace(), tagMemberships, source.getName(), targetName);
         sourceLocalizationKeys.forEach(mcreator.getWorkspace()::removeLocalizationEntryByKey);
-        if (!tagMemberships.isEmpty())
-            mcreator.getGenerator().generateBase(true);
+        // Shared base templates can reference element registrations even when no tag membership moved.
+        mcreator.getGenerator().generateBase(true);
         mcreator.getWorkspace().getHistoryManager().checkpoint("mod_element_edited", targetName);
         ThreadUtil.runOnSwingThreadAndWait(mcreator::reloadWorkspaceTabContents);
 

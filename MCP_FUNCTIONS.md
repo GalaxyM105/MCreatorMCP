@@ -1104,6 +1104,20 @@ No parameters.
 
 **Verification:** **Test:** create generated, custom-texture, single-texture fallback, deletion/recreation, collision, and visual banner patterns; inspect canonical definitions, banner-pattern JSON, no-item-required tags, all sixteen color localizations, byte-identical canonical target textures, and packaged JAR resources; probe duplicate names, invalid names/textures/dimensions, generated-output/source/banner-target/shield-target collisions, externally authored or noncanonical no-item-required tag protection, differing pre-existing banner localization protection, atomic rollback, byte-identical artifact reuse, differing replacement-target protection, NeoForge 1.21.1 output, and datapack/Bedrock premutation rejection; build directly, place a wall banner with explicit pattern NBT, verify it through RCON, and capture GPU visual proof — **Result:** final verification results are recorded in `DEVIN_PROGRESS.md` and `TEST_RESULTS.md` with persistent evidence under `/home/ubuntu/devin-evidence/banner-pattern/`
 
+### `mcpext_create_armor_trim`
+
+**Description:** Create a validated canonical armor trim through MCreator's schema-driven generated-JSON validation/generation pipeline. This is a typed canonical migration feature, not a loose legacy duplicate registered into built-in MCP. It validates Java-mod generator armor-trim/armor-texture support, display text, concrete smithing-template item references, vanilla armor-trim-template reuse, existing armor-trim and orphaned generated smithing-recipe template conflicts, exact 64x32 armor layer textures, generated source/target texture collisions, canonical trim-pattern/recipe/palette output collisions, and differing pre-existing `en_us` trim names before mutation. When no armor texture base is supplied, the helper generates deterministic transparent grayscale humanoid and leggings trim layers using vanilla trim-palette shades; when one is supplied, both `<base>_layer_1.png` and `<base>_layer_2.png` must exist. The helper stores and regenerates the canonical armor trim, verifies trim-pattern JSON, smithing-recipe template/base/addition/pattern output, trim-palette metadata, localization, and byte-identical copied humanoid/leggings textures semantically, and rolls back element state plus newly created texture artifacts atomically on failure. Unsupported datapack and Bedrock generators reject before mutation. Legacy endpoint behavior remains unchanged.
+
+**Parameters:**
+- `elementName` (`string`, required) — CamelCase armor-trim element name
+- `name` (`string`, optional) — human-readable trim-pattern name, defaulting to a spaced form of `elementName`
+- `item` (`string`, optional) — concrete smithing-template item/block reference; defaults to `minecraft:paper`. Vanilla armor-trim smithing templates, air, tags, missing references, and items already used by another armor trim or generated smithing-trim recipe are rejected
+- `armorTextureFile` (`string`, optional) — existing workspace armor texture base name without `.png` and without `_layer_1`/`_layer_2`; both layer PNGs must exist and be exactly 64x32. If omitted, deterministic transparent grayscale trim layers are generated
+
+**Result fields:** `created`, `atomicRollback`, armor-trim ID, translation key, normalized item, texture base/source/target paths, whether textures were generated, generated-output paths, and validation results.
+
+**Verification:** **Test:** create generated, custom-texture, custom-template-item, and visual armor trims; inspect canonical definitions, trim-pattern JSON, smithing recipes, palette metadata, localization, byte-identical canonical texture copies, and packaged JAR resources; probe duplicate names, explicit air/tags/vanilla trim templates, missing/wrong-sized/suffixed armor textures, template conflicts including orphaned generated recipes, generated-output/source/target collisions, NeoForge 1.21.1 output, and datapack/Bedrock premutation rejection; build directly, equip an armor stand with trim-component armor through RCON, verify the custom smithing recipe registration, and capture GPU visual proof — **Result:** final verification results are recorded in `DEVIN_PROGRESS.md` and `TEST_RESULTS.md` with persistent evidence under `/home/ubuntu/devin-evidence/armor-trim/`
+
 ### `mcpext_create_block_feature`
 
 **Description:** Create a validated canonical simple-block or block-column feature element through MCreator's schema-driven generated-JSON validation/generation pipeline. This completes the typed built-in migration of the non-ore `createDatapackFeature` cases rather than duplicating upstream primitives or writing datapack files directly: it validates the feature type, concrete placed block, per-chunk count, canonical-editor absolute height range/distribution, generation step, individual vanilla or custom biome restrictions, feature-specific option applicability, generator biome-attachment output support, and generated-output collisions before mutation. Creation builds canonical Feature Blockly XML containing the selected block feature plus count/in-square/height/biome placement, uses a canonical no-write generator preview and the shared generated-JSON validation/generation/history pipeline, verifies written configured/placed feature and biome-modifier outputs exist and semantically match the preview, checkpoints successful creation, and rolls back the new element plus partial generated outputs if validation, generation, or output verification fails. Legacy datapack direct-file behavior remains unchanged.
@@ -1734,7 +1748,7 @@ Boss-combat verification: final probes created `ProbeBoss` with a purple notched
 
 ### `mcpext_rename_element`
 
-**Description:** Safely rename an unreferenced generated mod element by canonical clone-then-remove orchestration. Annotated references, unannotated custom serialized references, resource-location references, and locked-code references are rejected instead of being silently broken; element translations migrate to the new registry keys.
+**Description:** Safely rename an unreferenced generated mod element by canonical clone-then-remove orchestration. Annotated references, unannotated custom serialized references, resource-location references, and locked-code references are rejected instead of being silently broken; element translations migrate to the new registry keys, and shared base files are regenerated after source removal so global generated outputs do not retain the old registry name.
 
 **Parameters:**
 - `elementName` (`string`, required) — existing element name
@@ -1742,7 +1756,7 @@ Boss-combat verification: final probes created `ProbeBoss` with a purple notched
 
 **Result fields:** `renamed`, `oldElementName`, `elementName`, `elementType`, `folderPath`, `codeLocked`, `referencesChecked`
 
-**Verification:** **Test:** rename `CloneStone` to `RenamedStone` — **Result:** the old source file was removed, `RenamedStoneBlock.java` was generated, upstream readback found only the new name, custom translations moved to the renamed registry key, hidden drop/locked-code references were rejected, and the compatibility workspace was restored afterward
+**Verification:** **Test:** rename `CloneStone` to `RenamedStone` — **Result:** the old source file was removed, `RenamedStoneBlock.java` was generated, upstream readback found only the new name, custom translations moved to the renamed registry key, shared base outputs regenerated after source removal, hidden drop/locked-code references were rejected, and the compatibility workspace was restored afterward
 
 ### `mcpext_export_element`
 
