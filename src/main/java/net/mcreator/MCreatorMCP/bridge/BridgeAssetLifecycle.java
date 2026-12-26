@@ -687,6 +687,7 @@ final class BridgeAssetLifecycle {
         conservative.addAll(scanGeneratedSources(workspace, generatedNeedles,
                 "sound event in generated or locked source", generatedSoundOutputPaths(workspace),
                 splitNamespaceSoundReferenceMatcher(workspace.getWorkspaceSettings().getModID(), soundName)));
+        conservative.addAll(scanSoundEventAliases(workspace, sound));
         return new ReferenceReport(canonicalReferences, conservative);
     }
 
@@ -727,6 +728,55 @@ final class BridgeAssetLifecycle {
     private static boolean isVanillaSoundName(String soundName) {
         Map<String, DataListEntry> sounds = DataListLoader.loadDataMap("sounds");
         return sounds != null && sounds.containsKey(soundName);
+    }
+
+    private static List<Reference> scanSoundEventAliases(Workspace workspace, SoundElement sound) throws IOException {
+        File soundsDir = workspace.getFolderManager().getSoundsDir();
+        if (soundsDir == null || soundsDir.getParentFile() == null)
+            return List.of();
+        File soundsFile = new File(soundsDir.getParentFile(), "sounds.json");
+        if (!soundsFile.isFile() || soundsFile.length() > MAX_TEXT_SCAN_BYTES)
+            return List.of();
+
+        JsonObject sounds;
+        try {
+            JsonElement parsed = JsonParser.parseString(Files.readString(soundsFile.toPath(), StandardCharsets.UTF_8));
+            if (!parsed.isJsonObject())
+                return List.of();
+            sounds = parsed.getAsJsonObject();
+        } catch (Exception e) {
+            return List.of();
+        }
+
+        List<String> aliases = soundEventAliasNames(sounds, workspace.getWorkspaceSettings().getModID(), sound.getName());
+        if (aliases.isEmpty())
+            return List.of();
+        return List.of(new Reference("workspaceFile", workspaceRelative(workspace, soundsFile),
+                "sound-event alias entries reference deleted event: " + String.join(", ", aliases)));
+    }
+
+    static List<String> soundEventAliasNames(JsonObject sounds, String modid, String soundName) {
+        Set<String> targetNames = Set.of(soundName, modid + ":" + soundName);
+        List<String> aliases = new ArrayList<>();
+        for (Map.Entry<String, JsonElement> entry : sounds.entrySet()) {
+            if (entry.getKey().equals(soundName) || !entry.getValue().isJsonObject())
+                continue;
+            JsonElement soundList = entry.getValue().getAsJsonObject().get("sounds");
+            if (soundList == null || !soundList.isJsonArray())
+                continue;
+            for (JsonElement soundReference : soundList.getAsJsonArray()) {
+                if (!soundReference.isJsonObject())
+                    continue;
+                JsonObject referenceObject = soundReference.getAsJsonObject();
+                JsonElement type = referenceObject.get("type");
+                JsonElement name = referenceObject.get("name");
+                if (type != null && type.isJsonPrimitive() && "event".equals(type.getAsString())
+                        && name != null && name.isJsonPrimitive() && targetNames.contains(name.getAsString())
+                        && !aliases.contains(entry.getKey()))
+                    aliases.add(entry.getKey());
+            }
+        }
+        return aliases;
     }
 
     private static SoundManifestUpdate removeCanonicalSoundManifestEntry(Workspace workspace, SoundElement sound)

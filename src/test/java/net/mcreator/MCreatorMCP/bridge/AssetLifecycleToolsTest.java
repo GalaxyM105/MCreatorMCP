@@ -1,5 +1,6 @@
 package net.mcreator.MCreatorMCP.bridge;
 
+import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Constructor;
@@ -65,6 +66,22 @@ class AssetLifecycleToolsTest {
         assertTrue(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(AudioregressionMod.MODID,\n    \"entity.arrow.shoot\"));"));
         assertFalse(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.parse(\"entity.arrow.shoot\"));"));
         assertFalse(matcher.test("Identifier.fromNamespaceAndPath(AudioregressionMod.MODID, \"other\"); Identifier.parse(\"entity.arrow.shoot\");"));
+    }
+
+    @Test
+    void soundEventAliasNamesDetectsEventAliasesOnly() {
+        var sounds = JsonParser.parseString("""
+                {
+                  "target": {"sounds": [{"name": "audioregression:target_file", "type": "file"}]},
+                  "alias_namespaced": {"sounds": [{"name": "audioregression:entity.arrow.shoot", "type": "event"}]},
+                  "alias_plain": {"sounds": [{"name": "entity.arrow.shoot", "type": "event"}]},
+                  "file_same_path": {"sounds": [{"name": "audioregression:entity.arrow.shoot", "type": "file"}]},
+                  "vanilla_alias": {"sounds": [{"name": "minecraft:entity.arrow.shoot", "type": "event"}]}
+                }
+                """).getAsJsonObject();
+
+        assertEquals(List.of("alias_namespaced", "alias_plain"),
+                BridgeAssetLifecycle.soundEventAliasNames(sounds, "audioregression", "entity.arrow.shoot"));
     }
 
     @Test
