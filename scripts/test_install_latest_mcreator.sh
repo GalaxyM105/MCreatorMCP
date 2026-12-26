@@ -51,7 +51,14 @@ bash "$script" > "$WORK/repeat-noop.log" 2>&1
 [[ "$(readlink "$ROOT/mcreator-current")" == "$ROOT/baseline" ]]
 grep -q "already installed side by side" "$WORK/repeat-noop.log"
 
-bash "$script" --set-current > "$WORK/set-current.log" 2>&1
+if bash "$script" --set-current > "$WORK/set-current-without-tag.log" 2>&1; then
+  echo "--set-current unexpectedly succeeded without --tag" >&2
+  exit 1
+fi
+grep -q -- "--set-current requires --tag" "$WORK/set-current-without-tag.log"
+[[ "$(readlink "$ROOT/mcreator-current")" == "$ROOT/baseline" ]]
+
+bash "$script" --tag 2099.1.12345 --set-current > "$WORK/set-current.log" 2>&1
 [[ "$(readlink "$ROOT/mcreator-current")" == "$ROOT/MCreator20991-12345" ]]
 grep -q "current=$ROOT/mcreator-current -> $ROOT/MCreator20991-12345" "$WORK/set-current.log"
 

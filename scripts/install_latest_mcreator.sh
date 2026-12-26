@@ -7,15 +7,17 @@ ROOT="${MCREATOR_INSTALL_ROOT:-/home/ubuntu/repos}"
 mkdir -p "$ROOT"
 SET_CURRENT=0
 PRESERVE_PLUGINS=0
+REQUESTED_TAG=""
 
 usage() {
   cat >&2 <<'EOF'
-Usage: scripts/install_latest_mcreator.sh [--set-current] [--preserve-plugins]
+Usage: scripts/install_latest_mcreator.sh [--tag TAG] [--set-current] [--preserve-plugins]
 
 By default this script is non-mutating with respect to the pinned baseline: it
 installs the latest release in a version/build-specific side-by-side directory
-and leaves /home/ubuntu/repos/mcreator-current unchanged. Use --set-current
-only after the controlled migration verification rules allow a baseline switch.
+and leaves /home/ubuntu/repos/mcreator-current unchanged when a baseline already
+exists. Use --set-current only together with an explicit verified --tag after
+the controlled migration verification rules allow a baseline switch.
 EOF
 }
 
@@ -23,19 +25,40 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --set-current) SET_CURRENT=1 ;;
     --preserve-plugins) PRESERVE_PLUGINS=1 ;;
+    --tag)
+      [[ $# -ge 2 ]] || { echo "--tag requires a value" >&2; exit 64; }
+      REQUESTED_TAG="$2"
+      shift
+      ;;
     -h|--help) usage; exit 0 ;;
     *) usage; echo "Unknown argument: $1" >&2; exit 64 ;;
   esac
   shift
 done
 
+if [[ "$SET_CURRENT" == 1 && -z "$REQUESTED_TAG" ]]; then
+  echo "--set-current requires --tag so the switch cannot race a newer upstream release" >&2
+  exit 64
+fi
+if [[ -n "$REQUESTED_TAG" && ! "$REQUESTED_TAG" =~ ^[0-9]{4}\.[0-9]+\.[0-9]+$ ]]; then
+  echo "--tag must use the stable MCreator tag form YEAR.MINOR.BUILD (for example 2026.3.51715)" >&2
+  exit 64
+fi
+
 if ! command -v gh >/dev/null 2>&1; then
   echo "GitHub CLI 'gh' is required for authenticated latest-release detection" >&2
   exit 69
 fi
 
-release_json="$(gh api repos/MCreator/MCreator/releases/latest --jq '{tag_name,name,published_at,html_url,prerelease,draft}' 2>&1)" || {
-  echo "Authenticated GitHub latest-release check failed: $release_json" >&2
+if [[ -n "$REQUESTED_TAG" ]]; then
+  release_endpoint="repos/MCreator/MCreator/releases/tags/$REQUESTED_TAG"
+  release_kind="requested-release"
+else
+  release_endpoint="repos/MCreator/MCreator/releases/latest"
+  release_kind="latest-release"
+fi
+release_json="$(gh api "$release_endpoint" --jq '{tag_name,name,published_at,html_url,prerelease,draft}' 2>&1)" || {
+  echo "Authenticated GitHub $release_kind check failed: $release_json" >&2
   exit 69
 }
 python3 - "$release_json" <<'PY' >/dev/null
