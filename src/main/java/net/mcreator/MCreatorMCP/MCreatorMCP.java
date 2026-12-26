@@ -18,6 +18,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateAnimatedCreatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateArmorSetTool;
 import net.mcreator.MCreatorMCP.bridge.CreateArmorSetBonusTool;
 import net.mcreator.MCreatorMCP.bridge.CreateToolSetTool;
+import net.mcreator.MCreatorMCP.bridge.CreateToolTool;
 import net.mcreator.MCreatorMCP.bridge.BindAnimationTool;
 import net.mcreator.MCreatorMCP.bridge.BindCustomModelTool;
 import net.mcreator.MCreatorMCP.bridge.CreateArmorTrimTool;
@@ -208,6 +209,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateProjectileWandTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateArmorSetTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateArmorSetBonusTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateToolTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateToolSetTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateFluidTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBlockTool(event.getMCreatorMcp().currentMCreator()));

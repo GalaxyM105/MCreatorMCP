@@ -29,6 +29,11 @@ final class BridgeTagFileGuard {
 
     static void validateManagedTagFile(Workspace workspace, TagElement tagElement,
             String featureLabel, String label) throws IOException {
+        validateManagedTagFile(workspace, tagElement, featureLabel, label, Set.of());
+    }
+
+    static void validateManagedTagFile(Workspace workspace, TagElement tagElement,
+            String featureLabel, String label, Set<String> additionalPreservedStringValues) throws IOException {
         File tagFile = TagsUtils.getTagFileFor(workspace, tagElement);
         if (tagFile == null || !tagFile.isFile())
             return;
@@ -51,6 +56,7 @@ final class BridgeTagFileGuard {
         Set<String> preservedStringValues = new HashSet<>();
         Set<String> preservedOptionalValues = new HashSet<>();
         collectPreservedTagOutputs(workspace, tagElement, preservedStringValues, preservedOptionalValues);
+        preservedStringValues.addAll(additionalPreservedStringValues);
 
         Set<String> seenValues = new HashSet<>();
         for (JsonElement value : tag.getAsJsonArray("values")) {
@@ -109,12 +115,8 @@ final class BridgeTagFileGuard {
         MappableElement mappable = type.getMappableElementProvider().apply(workspace, rawValue);
         int mappingTable = type == TagType.ITEMS ? 1 : type == TagType.ENTITIES ? 2 : 0;
         String mapped = mappable.getMappedValue(mappingTable);
-        if (rawValue.startsWith("TAG:") || rawValue.startsWith("#")) {
-            String tagValue = rawValue.startsWith("#") ? rawValue.substring(1) : mapped.startsWith("#")
-                    ? mapped.substring(1) : mapped;
-            tagValue = NameMapper.resolveModNamespace(tagValue, workspace);
-            if (!tagValue.contains(":"))
-                tagValue = "minecraft:" + tagValue;
+        if (rawValue.startsWith("TAG:")) {
+            String tagValue = NameMapper.resolveModNamespace(rawValue.substring(4), workspace);
             return "#" + tagValue.toLowerCase(Locale.ROOT);
         }
         if (type == TagType.ENTITIES || mapped.startsWith("#") || mapped.contains(":"))
