@@ -40,12 +40,19 @@ public class CreateTreasureStructureTool extends MCreatorMcpTool<CreateTreasureS
         public List<CreateLootTableTool.PoolSpec> lootPools;
         @SchemaDescription("Biome references or biome tags where the treasure structure generates; defaults to #minecraft:is_overworld")
         @Nullable public List<String> biomes;
+        @SchemaDescription("Structure-set spacing from 1 to 4096; defaults to 24")
         @Nullable public Integer spacing;
+        @SchemaDescription("Structure-set separation from 0 to 4095, smaller than spacing; defaults to 8")
         @Nullable public Integer separation;
+        @SchemaDescription("World generation step such as SURFACE_STRUCTURES")
         @Nullable public String generationStep;
+        @SchemaDescription("Heightmap used for surface projection: WORLD_SURFACE_WG, WORLD_SURFACE, OCEAN_FLOOR_WG, OCEAN_FLOOR, MOTION_BLOCKING, or MOTION_BLOCKING_NO_LEAVES")
         @Nullable public String surfaceDetectionType;
+        @SchemaDescription("Terrain adaptation: none, beard_thin, beard_box, bury, or encapsulate")
         @Nullable public String terrainAdaptation;
+        @SchemaDescription("Main structure projection: rigid or terrain_matching")
         @Nullable public String projection;
+        @SchemaDescription("Maximum jigsaw distance from center from 1 to 128, capped at 116 unless terrainAdaptation is none")
         @Nullable public Integer maxDistanceFromCenter;
     }
 
