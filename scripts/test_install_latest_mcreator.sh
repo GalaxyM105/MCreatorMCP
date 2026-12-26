@@ -120,4 +120,11 @@ MCREATOR_INSTALL_ROOT="$ROOTC" bash "$script" > "$WORK/clean-install.log" 2>&1
 [[ "$(readlink "$ROOTC/mcreator-current")" == "$ROOTC/MCreator20991-12345" ]]
 grep -q "current initialized: $ROOTC/mcreator-current -> $ROOTC/MCreator20991-12345" "$WORK/clean-install.log"
 
+
+mkdir -p "$WORK/relroot"
+(cd "$WORK" && MCREATOR_INSTALL_ROOT=relroot bash "$script" > "$WORK/relative-root-install.log" 2>&1)
+[[ "$(readlink "$WORK/relroot/mcreator-current")" == "$WORK/relroot/MCreator20991-12345" ]]
+[[ -x "$WORK/relroot/mcreator-current/mcreator.sh" ]]
+grep -q "current initialized: $WORK/relroot/mcreator-current -> $WORK/relroot/MCreator20991-12345" "$WORK/relative-root-install.log"
+
 echo "controlled installer smoke test passed"

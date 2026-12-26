@@ -5,6 +5,7 @@ set -euo pipefail
 
 ROOT="${MCREATOR_INSTALL_ROOT:-/home/ubuntu/repos}"
 mkdir -p "$ROOT"
+ROOT="$(cd "$ROOT" && pwd -P)"
 SET_CURRENT=0
 PRESERVE_PLUGINS=0
 REQUESTED_TAG=""
