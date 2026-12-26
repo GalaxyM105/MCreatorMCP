@@ -46,6 +46,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -686,20 +687,204 @@ final class BridgeAssetLifecycle {
             generatedNeedles.add(soundName);
         conservative.addAll(scanGeneratedSources(workspace, generatedNeedles,
                 "sound event in generated or locked source", generatedSoundOutputPaths(workspace),
-                splitNamespaceSoundReferenceMatcher(workspace.getWorkspaceSettings().getModID(), workspace.getWorkspaceSettings().getJavaModName(), soundName)));
+                splitNamespaceSoundReferenceMatcher(workspace.getWorkspaceSettings().getModID(), workspace.getWorkspaceSettings().getJavaModName(), workspace.getWorkspaceSettings().getModElementsPackage(), soundName)));
         conservative.addAll(scanSoundEventAliases(workspace, sound));
         return new ReferenceReport(canonicalReferences, conservative);
     }
 
-    static Predicate<String> splitNamespaceSoundReferenceMatcher(String modid, String javaModName, String soundName) {
+    static Predicate<String> splitNamespaceSoundReferenceMatcher(String modid, String javaModName, String modElementsPackage, String soundName) {
         // Vanilla-collision resource paths cannot be scanned as bare strings without
         // false-positive vanilla references. Detect the distinct custom form where the
         // mod namespace and path are separate arguments in one resource-location call.
-        String namespace = "(?:\\Q\"" + modid + "\"\\E|(?<![A-Za-z0-9_$\\.])MODID\\b|\\b"
-                + Pattern.quote(javaModName) + "\\.MODID\\b)";
-        Pattern pattern = Pattern.compile("fromNamespaceAndPath\\s*\\([^)]{0,500}" + namespace
-                + "[^)]{0,500}\\Q\"" + soundName + "\"\\E");
-        return content -> pattern.matcher(content).find();
+        String quotedNamespace = "\"" + modid + "\"";
+        String quotedSoundName = "\"" + soundName + "\"";
+        Set<String> qualifiedModids = Set.of(javaModName + ".MODID", modElementsPackage + "." + javaModName + ".MODID");
+        Pattern callPattern = Pattern.compile("\\bfromNamespaceAndPath\\s*\\(");
+        return content -> {
+            Matcher matcher = callPattern.matcher(content);
+            while (matcher.find()) {
+                List<String> arguments = readJavaArguments(content, matcher.end());
+                if (arguments.size() < 2)
+                    continue;
+                String namespace = stripOuterParentheses(normalizeJavaExpression(arguments.get(0)));
+                String path = stripOuterParentheses(normalizeJavaExpression(arguments.get(1)));
+                if ((namespace.equals(quotedNamespace) || namespace.equals("MODID") || qualifiedModids.contains(namespace))
+                        && path.equals(quotedSoundName))
+                    return true;
+            }
+            return false;
+        };
+    }
+
+    private static List<String> readJavaArguments(String content, int start) {
+        List<String> arguments = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        int depth = 0;
+        boolean inString = false;
+        boolean inChar = false;
+        boolean escaped = false;
+        boolean inLineComment = false;
+        boolean inBlockComment = false;
+        for (int index = start; index < content.length(); index++) {
+            char currentChar = content.charAt(index);
+            char nextChar = index + 1 < content.length() ? content.charAt(index + 1) : '\0';
+            if (inLineComment) {
+                current.append(currentChar);
+                if (currentChar == '\n' || currentChar == '\r')
+                    inLineComment = false;
+                continue;
+            }
+            if (inBlockComment) {
+                current.append(currentChar);
+                if (currentChar == '*' && nextChar == '/') {
+                    current.append(nextChar);
+                    index++;
+                    inBlockComment = false;
+                }
+                continue;
+            }
+            if (inString || inChar) {
+                current.append(currentChar);
+                if (escaped) {
+                    escaped = false;
+                } else if (currentChar == '\\') {
+                    escaped = true;
+                } else if ((inString && currentChar == '"') || (inChar && currentChar == '\'')) {
+                    inString = false;
+                    inChar = false;
+                }
+                continue;
+            }
+            if (currentChar == '/' && nextChar == '/') {
+                current.append(currentChar).append(nextChar);
+                index++;
+                inLineComment = true;
+                continue;
+            }
+            if (currentChar == '/' && nextChar == '*') {
+                current.append(currentChar).append(nextChar);
+                index++;
+                inBlockComment = true;
+                continue;
+            }
+            if (currentChar == '"') {
+                inString = true;
+                current.append(currentChar);
+                continue;
+            }
+            if (currentChar == '\'') {
+                inChar = true;
+                current.append(currentChar);
+                continue;
+            }
+            if (currentChar == ',' && depth == 0) {
+                arguments.add(current.toString());
+                current.setLength(0);
+                continue;
+            }
+            if (currentChar == '(' || currentChar == '[' || currentChar == '{') {
+                depth++;
+                current.append(currentChar);
+                continue;
+            }
+            if (currentChar == ')' || currentChar == ']' || currentChar == '}') {
+                if (depth == 0 && currentChar == ')') {
+                    arguments.add(current.toString());
+                    return arguments;
+                }
+                depth = Math.max(0, depth - 1);
+                current.append(currentChar);
+                continue;
+            }
+            current.append(currentChar);
+        }
+        return arguments;
+    }
+
+    private static String stripOuterParentheses(String value) {
+        while (value.length() > 1 && value.charAt(0) == '(' && value.charAt(value.length() - 1) == ')') {
+            int depth = 0;
+            boolean wrapsWholeExpression = true;
+            for (int index = 0; index < value.length(); index++) {
+                char currentChar = value.charAt(index);
+                if (currentChar == '(')
+                    depth++;
+                else if (currentChar == ')')
+                    depth--;
+                if (depth == 0 && index < value.length() - 1) {
+                    wrapsWholeExpression = false;
+                    break;
+                }
+                if (depth < 0) {
+                    wrapsWholeExpression = false;
+                    break;
+                }
+            }
+            if (!wrapsWholeExpression || depth != 0)
+                break;
+            value = value.substring(1, value.length() - 1);
+        }
+        return value;
+    }
+
+    private static String normalizeJavaExpression(String expression) {
+        StringBuilder normalized = new StringBuilder();
+        boolean inString = false;
+        boolean inChar = false;
+        boolean escaped = false;
+        boolean inLineComment = false;
+        boolean inBlockComment = false;
+        for (int index = 0; index < expression.length(); index++) {
+            char currentChar = expression.charAt(index);
+            char nextChar = index + 1 < expression.length() ? expression.charAt(index + 1) : '\0';
+            if (inLineComment) {
+                if (currentChar == '\n' || currentChar == '\r')
+                    inLineComment = false;
+                continue;
+            }
+            if (inBlockComment) {
+                if (currentChar == '*' && nextChar == '/') {
+                    index++;
+                    inBlockComment = false;
+                }
+                continue;
+            }
+            if (inString || inChar) {
+                normalized.append(currentChar);
+                if (escaped) {
+                    escaped = false;
+                } else if (currentChar == '\\') {
+                    escaped = true;
+                } else if ((inString && currentChar == '"') || (inChar && currentChar == '\'')) {
+                    inString = false;
+                    inChar = false;
+                }
+                continue;
+            }
+            if (currentChar == '/' && nextChar == '/') {
+                index++;
+                inLineComment = true;
+                continue;
+            }
+            if (currentChar == '/' && nextChar == '*') {
+                index++;
+                inBlockComment = true;
+                continue;
+            }
+            if (currentChar == '"') {
+                inString = true;
+                normalized.append(currentChar);
+                continue;
+            }
+            if (currentChar == '\'') {
+                inChar = true;
+                normalized.append(currentChar);
+                continue;
+            }
+            if (!Character.isWhitespace(currentChar))
+                normalized.append(currentChar);
+        }
+        return normalized.toString();
     }
 
     private static Set<String> exactCustomSoundElementNames(MCreator mcreator, SoundElement sound, String customName,

@@ -60,12 +60,17 @@ class AssetLifecycleToolsTest {
 
     @Test
     void splitNamespaceSoundMatcherDetectsCustomButNotVanillaCollisionReferences() {
-        var matcher = BridgeAssetLifecycle.splitNamespaceSoundReferenceMatcher("audioregression", "AudioregressionMod", "entity.arrow.shoot");
+        var matcher = BridgeAssetLifecycle.splitNamespaceSoundReferenceMatcher("audioregression", "AudioregressionMod", "net.mcreator.audioregression", "entity.arrow.shoot");
 
         assertTrue(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(\"audioregression\", \"entity.arrow.shoot\"));"));
         assertTrue(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(AudioregressionMod.MODID,\n    \"entity.arrow.shoot\"));"));
+        assertTrue(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(AudioregressionMod\n            .MODID, \"entity.arrow.shoot\"));"));
+        assertTrue(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(AudioregressionMod /* namespace */ . /* constant */ MODID, \"entity.arrow.shoot\"));"));
         assertTrue(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(MODID, \"entity.arrow.shoot\"));"));
+        assertTrue(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath((MODID), (\"entity.arrow.shoot\")));"));
+        assertTrue(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(net.mcreator.audioregression.AudioregressionMod.MODID, \"entity.arrow.shoot\"));"));
         assertFalse(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(OtherMod.MODID, \"entity.arrow.shoot\"));"));
+        assertFalse(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(OtherMod\n            .MODID, \"entity.arrow.shoot\"));"));
         assertFalse(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.parse(\"entity.arrow.shoot\"));"));
         assertFalse(matcher.test("Identifier.fromNamespaceAndPath(AudioregressionMod.MODID, \"other\"); Identifier.parse(\"entity.arrow.shoot\");"));
     }
