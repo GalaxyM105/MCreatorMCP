@@ -23,7 +23,7 @@ CUSTOM_IMPORTERS={'mcpext_create_sound_event','mcpext_create_music_disc'}
 INDIRECT_TOOLS={
  'mcpext_apply_procedure_template','mcpext_create_procedure_and_attach','mcpext_update_event_procedure',
  'mcpext_create_mcfunction','mcpext_create_command','mcpext_create_keybind','mcpext_create_boss_encounter',
- 'mcpext_create_boss_arena','mcpext_create_interactive_gui','mcpext_create_special_entity'
+ 'mcpext_create_boss_arena','mcpext_create_interactive_gui','mcpext_create_special_entity','mcpext_create_item_extension'
 }
 # Direct audio-bearing tools whose canonical sound references can be inspected in generated output.
 DIRECT_REFERENCE_TOOLS={
@@ -38,6 +38,17 @@ CLASS_LABELS={
  'vanilla-reference':'referencing vanilla sounds',
  'custom-import':'importing/generating custom sounds',
  'indirect':'triggering sounds indirectly through gameplay/procedures'
+}
+
+TOOL_ANALYSIS_NOTES={
+ 'mcpext_create_armor_set_bonus':'No sound input or sound-generating output exists; the generated bonus procedure only checks armor, applies potion effects, and spawns particles.',
+ 'mcpext_create_tool':'No sound input or custom sound wiring exists; ordinary mining/attack noises belong to vanilla target/block interactions rather than generated tool behavior.',
+ 'mcpext_create_item_extension':'Only the optional dispenser path is indirectly sound-producing: powering a dispenser emits the vanilla dispenser sound while executing the extension. Fuel and composting paths have no sound behavior.',
+}
+
+NOT_AUDIO_REASONS={
+ 'mcpext_create_armor_set_bonus':'Not audio-bearing: the schema exposes no sound inputs and the generated procedure only applies potion effects/particles; no vanilla or custom sound is referenced or triggered.',
+ 'mcpext_create_tool':'Not audio-bearing: the schema exposes no sound inputs and generated tool items contain no custom sound wiring; vanilla block-breaking or attack sounds are target/gameplay sounds not controlled by this feature.',
 }
 
 def nowstamp(): return time.strftime('%Y%m%d-%H%M%S')
@@ -102,7 +113,7 @@ def load_inventory(evidence):
         for k,v in t.get('inputSchema',{}).get('properties',{}).items():
             txt=(k+' '+str(v)).lower()
             if any(x in txt for x in ['sound','audio','music','jukebox','playsound']): sound_fields.append(k)
-        inventory.append({'tool':t['name'],'classification':cls,'classificationLabel':CLASS_LABELS[cls],'soundFields':sound_fields,'description':t.get('description','')})
+        inventory.append({'tool':t['name'],'classification':cls,'classificationLabel':CLASS_LABELS[cls],'soundFields':sound_fields,'analysisNote':TOOL_ANALYSIS_NOTES.get(t['name']),'description':t.get('description','')})
     out={'generatedAt':nowstamp(),'toolCount':len(inventory),'counts':{},'tools':inventory}
     for x in inventory: out['counts'][x['classification']]=out['counts'].get(x['classification'],0)+1
     (evidence/'audio-tool-inventory.json').write_text(json.dumps(out,indent=2))
@@ -252,7 +263,9 @@ def fixture_names(sfx):
       'block':f'AudioRegBlock{sfx}','plant':f'AudioRegPlant{sfx}','biome':f'AudioRegBiome{sfx}',
       'dimension':f'AudioRegDimension{sfx}','realm':f'AudioRealm{sfx}','fluid':f'AudioRegFluid{sfx}',
       'armor':f'AudioArmor{sfx}','profession':f'AudioProfession{sfx}','economy':f'AudioEconomy{sfx}',
-      'fishing':f'AudioFishing{sfx}'
+      'fishing':f'AudioFishing{sfx}',
+      'itemExtension':f'AudioItemExtension{sfx}','dispenseAction':f'AudioDispenseAction{sfx}',
+      'dispenseCondition':f'AudioDispenseCondition{sfx}'
     }
 
 def sound_file_owners(entries):
@@ -352,7 +365,8 @@ class Harness:
         return bool(re.fullmatch(
             r'(?:AudioReg(?:Effect|Bolt|Wand|Disc|Command|Function|Keybind|Block|Plant|Biome|Dimension|Fluid)\d{5}(?:Action|Press|Bolt)?'
             r'|AudioRealm\d{5}(?:Biome)?|AudioArmor\d{5}Armor|AudioProfession\d{5}'
-            r'|AudioEconomy\d{5}(?:Currency|Profession|Trades))',name))
+            r'|AudioEconomy\d{5}(?:Currency|Profession|Trades)'
+            r'|AudioItemExtension\d{5}|AudioDispense(?:Action|Condition)\d{5})',name))
     def write_fixture_manifest(self):
         ed=self.ws/'elements'
         names=sorted(p.name[:-9] for p in ed.glob('*.mod.json')) if ed.exists() else []
@@ -525,6 +539,17 @@ class Harness:
             r=builtin('mcpext_create_sound_event',{'soundName':name,'audioFiles':[str(self.tones[key])],'category':cat,'subtitle':f'Audio regression {name}'},timeout=240)
             self.fixture_report['created']['sound-'+key]={'tool':'mcpext_create_sound_event','ok':not r['isError'],'reused':False,'response':r['text'][:1000]}
             self.record('sound-event-'+key+'-created',not r['isError'],r['text'][:600])
+    def create_legacy_procedure(self,label,name,xml):
+        r=legacy('createProcedure',{'elementName':name,'xml':xml},timeout=180)
+        self.fixture_report['created'][label]={'tool':'createProcedure','args':{'elementName':name},'ok':not r['isError'],'response':r['text'][:1000]}
+        self.record(label+'-created',not r['isError'],r['text'][:600])
+        return r
+    @staticmethod
+    def procedure_xml_return_logic_true():
+        return '<xml xmlns="https://developers.google.com/blockly/xml"><block type="event_trigger" deletable="false" x="40" y="40"><field name="trigger">no_ext_trigger</field><next><block type="return_logic"><value name="return"><block type="logic_boolean"><field name="BOOL">TRUE</field></block></value></block></next></block></xml>'
+    @staticmethod
+    def procedure_xml_dispense_marker():
+        return '<xml xmlns="https://developers.google.com/blockly/xml"><block type="event_trigger" deletable="false" x="40" y="40"><field name="trigger">no_ext_trigger</field><next><block type="execute_command"><value name="command"><block type="text"><field name="TEXT">setblock ~ ~3 ~ minecraft:gold_block</field></block></value><value name="x"><block type="coord_x"></block></value><value name="y"><block type="coord_y"></block></value><value name="z"><block type="coord_z"></block></value></block></next></block></xml>'
     def create_fixtures(self):
         n=self.names; custom=lambda k:'CUSTOM:'+n[k]
         self.delete_fixture_elements()
@@ -570,6 +595,11 @@ class Harness:
         self.call('villager-profession','mcpext_create_villager_profession',{'elementName':n['profession'],'displayName':'Audio Profession','pointOfInterest':'minecraft:note_block','actionSound':custom('workSound'),'hat':'None'})
         self.call('villager-economy','mcpext_create_villager_economy',{'economyName':n['economy'],'currencyTexture':'audio_reg_currency','pointOfInterest':'minecraft:crafting_table','actionSound':custom('workSound'),'professionColor':'#3366CC','trades':[{'price1':'currency','countPrice1':1,'offer':'minecraft:emerald','countOffer':1,'level':1}]})
         self.call('fishing-mechanic','mcpext_create_custom_fishing_mechanic',{'mechanicName':n['fishing'],'displayName':'Audio Fishing Rod','targetFluid':'minecraft:lava','overwrite':True,'catches':[{'item':'minecraft:cooked_cod','weight':1}],'biteSound':custom('workSound'),'castSound':custom('projectileSound'),'retrieveSound':custom('effectSound'),'texture':'audio_reg_item'})
+        self.create_legacy_procedure('dispense-condition-procedure',n['dispenseCondition'],self.procedure_xml_return_logic_true())
+        self.create_legacy_procedure('dispense-action-procedure',n['dispenseAction'],self.procedure_xml_dispense_marker())
+        preg=builtin('mcpext_regenerate_code',{},timeout=600)
+        self.record('dispenser-procedures-regenerated-before-extension',not preg['isError'],preg['text'][:600])
+        self.call('item-extension','mcpext_create_item_extension',{'elementName':n['itemExtension'],'item':'minecraft:stick','hasDispenseBehavior':True,'dispenseSuccessCondition':n['dispenseCondition'],'dispenseResultItemstack':n['dispenseAction']})
     def regenerate(self):
         r=builtin('mcpext_regenerate_code',{},timeout=600)
         self.record('workspace-regenerated-after-audio-fixtures',not r['isError'],r['text'][:700])
@@ -657,6 +687,21 @@ class Harness:
             fishing_matches.extend(found)
             if not found: missing_fishing.append(sound)
         self.record('fishing-sound-references-generated',not missing_fishing,{'missing':missing_fishing,'matches':fishing_matches[:6]})
+        # Item-extension dispenser wiring is indirect audio: the vanilla dispenser
+        # activation supplies the sound, while these checks prove that the custom
+        # extension registration and both procedures are actually generated.
+        extdef=self.elemdef(n['itemExtension'])
+        disp_paths=[r'init/.*DispenseBehaviors\.java$']
+        registration_matches=search_generated(self.ws,['DispenserBlock.registerBehavior(Items.STICK'],disp_paths)
+        condition_matches=search_generated(self.ws,[n['dispenseCondition']+'Procedure.execute'],disp_paths)
+        action_matches=search_generated(self.ws,[n['dispenseAction']+'Procedure.execute'],disp_paths)
+        canonical=(extdef.get('item')=='Items.STICK' and extdef.get('hasDispenseBehavior') is True
+                   and extdef.get('dispenseSuccessCondition')==n['dispenseCondition']
+                   and extdef.get('dispenseResultItemstack')==n['dispenseAction'])
+        self.record('item-extension-dispenser-registration-canonical-and-generated',
+                    bool(canonical and registration_matches and condition_matches and action_matches),
+                    {'canonical':canonical,'definition':extdef,'registrationMatches':registration_matches[:3],
+                     'conditionMatches':condition_matches[:3],'actionMatches':action_matches[:3]})
         # Actual mcfunction generated file.
         funcs=list((self.ws/'src/main/resources/data'/mod/'function').glob('**/*.mcfunction')) if (self.ws/'src/main/resources/data'/mod/'function').exists() else []
         self.record('mcfunction-generated-file-contains-playsound',any(n['functionSound'] in p.read_text(errors='replace') for p in funcs),[str(p.relative_to(self.ws)) for p in funcs])
@@ -698,13 +743,15 @@ def make_matrix(inventory,static_report,dynamic_report,evidence):
     rows=[]
     for item in inventory['tools']:
         tool=item['tool']; cls=item['classification']
-        row={'tool':tool,'classification':item['classificationLabel'],'soundFields':item.get('soundFields',[]),'status':'not-audio-bearing','static':'not-applicable','dynamic':'not-applicable','evidence':[str(evidence/'audio-tool-inventory.json')],'reason':'No sound, audio, music, command, procedure, or gameplay sound-triggering input is exposed by the tool schema.'}
+        row={'tool':tool,'classification':item['classificationLabel'],'soundFields':item.get('soundFields',[]),'status':'not-audio-bearing','static':'not-applicable','dynamic':'not-applicable','evidence':[str(evidence/'audio-tool-inventory.json')],'reason':NOT_AUDIO_REASONS.get(tool,'No sound, audio, music, command, procedure, or gameplay sound-triggering input is exposed by the tool schema.')}
+        if item.get('analysisNote'): row['analysisNote']=item['analysisNote']
         if cls!='not-audio-bearing':
             row['status']='blocked'; row['static']='not-run'; row['dynamic']='not-applicable'; row['reason']='No fixture coverage is mapped for this audio-bearing classification.'
         if cls=='indirect':
             specific={'mcpext_create_command':('command-playsound-reference-canonical-and-generated','command_indirect'),
                       'mcpext_create_mcfunction':('mcfunction-generated-file-contains-playsound','mcfunction_indirect'),
-                      'mcpext_create_keybind':('keybind-playsound-reference-canonical-and-generated','keybind_indirect')}
+                      'mcpext_create_keybind':('keybind-playsound-reference-canonical-and-generated','keybind_indirect'),
+                      'mcpext_create_item_extension':('item-extension-dispenser-registration-canonical-and-generated','item_extension_dispenser')}
             if tool not in specific:
                 row['static']='not-run'
                 row['dynamic']='blocked'
@@ -808,11 +855,12 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
     ff=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','warning','-y','-f','x11grab','-video_size','1920x1080','-framerate','60','-i',':0','-f','pulse','-ac','2','-i','devin_output.monitor','-t',str(duration),'-c:v','libx264','-preset','fast','-pix_fmt','yuv420p','-c:a','aac',str(video)],stdout=ffout,stderr=subprocess.STDOUT)
     time.sleep(1.0)  # let ffmpeg establish both capture streams before the control tone
     t0=time.monotonic()
-    def mark(tid,freq,trigger,window=4.0,evidence_extra=None,pitch_range=None):
+    def mark(tid,freq,trigger,window=4.0,evidence_extra=None,pitch_range=None,trigger_validator=None):
         start=time.monotonic()-t0
         outcome=trigger()
+        trigger_passed=bool(trigger_validator(outcome)) if trigger_validator else True
         tests=report['tests']
-        tests.append({'id':tid,'frequency':freq,'pitchRange':pitch_range,'startOffset':start,'windowSeconds':window,'triggerOutput':str(outcome)[:1000],'evidence':evidence_extra or []})
+        tests.append({'id':tid,'frequency':freq,'pitchRange':pitch_range,'startOffset':start,'windowSeconds':window,'triggerOutput':str(outcome)[:1000],'triggerPassed':trigger_passed,'evidence':evidence_extra or []})
         time.sleep(window+1.5)
     if joined:
         def rc(cmd):
@@ -842,6 +890,18 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
         mark('command_indirect',1980,lambda:rc('execute as @p at @s run '+names['commandLiteral']),4)
         mark('mcfunction_indirect',2200,lambda:rc(f'execute as @p at @s run function {mod}:{names["functionName"]}'),4)
         mark('keybind_indirect',2400,lambda:key('h'),4)
+        def item_extension_trigger():
+            out={}
+            out['clear']=rc('fill 3 88 -1 5 93 1 minecraft:air')
+            out['dispenser']=rc('setblock 4 89 0 minecraft:dispenser[facing=up]{Items:[{Slot:0b,id:"minecraft:stick",count:2}]}')
+            out['redstone']=rc('setblock 5 89 0 minecraft:redstone_block')
+            time.sleep(.75)
+            marker=rc('execute if block 4 92 0 minecraft:gold_block')
+            out['markerOutput']=marker
+            out['markerPassed']='Test passed' in marker
+            out['unpower']=rc('setblock 5 89 0 minecraft:air')
+            return out
+        mark('item_extension_dispenser',None,item_extension_trigger,4,trigger_validator=lambda out:out.get('markerPassed') is True)
         wand_setup=[rc('tp @p 0 90 0 0 0'),
                     rc(f'item replace entity @p weapon.mainhand with {mod}:{registry_name(names["wand"])}')]
         time.sleep(.5)
@@ -891,7 +951,7 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
             for t in report['tests']:
                 # Account for the trigger happening at mark start; analyze just after it.
                 res=window_analysis(arr,rate,t['startOffset']+0.15,min(t['windowSeconds']-0.25,4.5),t.get('frequency'),t.get('pitchRange'))
-                t.update(res); t['pass']=bool(res['pass'])
+                t.update(res); t['pass']=bool(res['pass'] and t.get('triggerPassed',True))
                 t['evidence']=[str(video),str(wav)]
         except Exception as e:
             report['analysisError']=repr(e)
