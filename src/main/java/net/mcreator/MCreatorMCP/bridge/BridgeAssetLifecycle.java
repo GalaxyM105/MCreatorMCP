@@ -2,6 +2,10 @@ package net.mcreator.MCreatorMCP.bridge;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.mcreator.element.GeneratableElement;
 import net.mcreator.generator.GeneratorTokens;
 import net.mcreator.generator.template.TemplateGeneratorException;
@@ -9,12 +13,15 @@ import net.mcreator.generator.usercode.UserCodeProcessor;
 import net.mcreator.java.CodeCleanup;
 import net.mcreator.java.JavaConventions;
 import net.mcreator.io.FileIO;
+import net.mcreator.minecraft.DataListEntry;
+import net.mcreator.minecraft.DataListLoader;
 import net.mcreator.minecraft.RegistryNameFixer;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.views.editor.image.metadata.MetadataManager;
 import net.mcreator.ui.workspace.resources.TextureType;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
+import net.mcreator.workspace.elements.SoundElement;
 import net.mcreator.workspace.references.ReferencesFinder;
 import net.mcreator.workspace.resources.Animation;
 import net.mcreator.workspace.resources.Model;
@@ -26,6 +33,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -38,6 +46,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -196,6 +205,93 @@ final class BridgeAssetLifecycle {
         return baseResult("animation", animation.getName(), snapshots, references, input.force);
     }
 
+    static Map<String, Object> deleteSoundEvent(MCreator mcreator, DeleteSoundEventTool.Args input) throws Exception {
+        if (input == null)
+            throw new IllegalArgumentException("Input must not be null");
+        Workspace workspace = requireWorkspace(mcreator);
+        File soundsDir = workspace.getFolderManager().getSoundsDir();
+        if (!mcreator.getGeneratorStats().hasBaseCoverage("sounds") || soundsDir == null)
+            throw new IllegalArgumentException("The active generator does not support custom sounds");
+        SoundElement sound = resolveSoundElement(workspace, input.soundName);
+
+        LinkedHashSet<String> soundFiles = new LinkedHashSet<>();
+        for (String file : sound.getFiles()) {
+            if (file == null || file.isBlank())
+                throw new IllegalArgumentException("Sound event " + sound.getName() + " contains an empty sound file entry");
+            soundFiles.add(file);
+        }
+
+        Set<String> sharedFiles = new HashSet<>();
+        Map<String, List<String>> sharedFileUsers = new LinkedHashMap<>();
+        for (SoundElement other : workspace.getSoundElements()) {
+            if (other.getName().equals(sound.getName()))
+                continue;
+            for (String file : soundFiles) {
+                if (other.getFiles().contains(file)) {
+                    sharedFiles.add(file);
+                    sharedFileUsers.computeIfAbsent(file + ".ogg", key -> new ArrayList<>()).add(other.getName());
+                }
+            }
+        }
+
+        LinkedHashSet<File> filesToDelete = new LinkedHashSet<>();
+        List<String> missingFiles = new ArrayList<>();
+        List<String> preservedSharedFiles = new ArrayList<>();
+        List<String> exclusiveFileNames = new ArrayList<>();
+        for (String fileName : soundFiles) {
+            File soundFile = new File(soundsDir, fileName + ".ogg");
+            requireInsideDirectory(soundFile, soundsDir, "sound file");
+            if (sharedFiles.contains(fileName)) {
+                if (!soundFile.exists())
+                    missingFiles.add(fileName + ".ogg");
+                else
+                    preservedSharedFiles.add(fileName + ".ogg");
+                continue;
+            }
+            exclusiveFileNames.add(fileName);
+            if (!soundFile.exists()) {
+                missingFiles.add(fileName + ".ogg");
+                continue;
+            }
+            requireAssetFile(workspace, soundFile, "sound file");
+            filesToDelete.add(soundFile);
+        }
+
+        List<FileSnapshot> snapshots = snapshotFiles(filesToDelete);
+        ReferenceReport references = scanSoundReferences(mcreator, sound);
+        rejectIfReferenced("Sound event " + sound.getName(), references, input.force);
+        SoundManifestUpdate manifestUpdate = removeCanonicalSoundManifestEntry(workspace, sound);
+        try {
+            deleteSnapshotsAndVerify(snapshots);
+        } catch (RuntimeException e) {
+            restoreSoundManifestEntry(manifestUpdate, e);
+            throw e;
+        }
+
+        try {
+            // Workspace removal is keyed by sound name, so passing only exclusive files prevents
+            // canonical removal from deleting bytes still used by another sound event.
+            workspace.removeSoundElement(new SoundElement(sound.getName(), exclusiveFileNames,
+                    sound.getCategory(), sound.getSubtitle()));
+        } catch (RuntimeException e) {
+            int restored = restoreSnapshots(snapshots, e);
+            restoreSoundManifestEntry(manifestUpdate, e);
+            throw new IllegalStateException("Failed to remove sound metadata after deleting sound files; restored "
+                    + restored + " file(s): " + e.getMessage(), e);
+        }
+
+        finishAssetDeletion(mcreator, "sound", sound.getName());
+        Map<String, Object> result = baseResult("sound", sound.getName(), snapshots, references, input.force);
+        result.put("soundName", sound.getName());
+        result.put("category", sound.getCategory());
+        result.put("missingFiles", missingFiles);
+        result.put("preservedSharedFiles", preservedSharedFiles);
+        result.put("sharedFileUsers", sharedFileUsers);
+        result.put("generatedSoundsJsonEntryRemoved", manifestUpdate.removed());
+        result.put("localizationPreserved", true);
+        return result;
+    }
+
     private static Workspace requireWorkspace(MCreator mcreator) {
         Workspace workspace = mcreator.getWorkspace();
         if (workspace == null)
@@ -286,6 +382,18 @@ final class BridgeAssetLifecycle {
                 return animation;
         }
         throw new IllegalArgumentException("Animation not found: " + name);
+    }
+
+    private static SoundElement resolveSoundElement(Workspace workspace, @Nullable String rawName) {
+        if (rawName == null || rawName.isBlank())
+            throw new IllegalArgumentException("soundName must not be empty");
+        String name = rawName.trim();
+        BridgeAssetCreation.validateSoundResourceName(name);
+        for (SoundElement sound : workspace.getSoundElements()) {
+            if (sound.getName().equals(name))
+                return sound;
+        }
+        throw new IllegalArgumentException("Sound event not found: " + name);
     }
 
     private static ReferenceReport scanTextureReferences(MCreator mcreator, List<File> files, TextureType type,
@@ -555,6 +663,411 @@ final class BridgeAssetLifecycle {
         return new ReferenceReport(canonicalReferences, conservative);
     }
 
+    private static ReferenceReport scanSoundReferences(MCreator mcreator, SoundElement sound) throws IOException {
+        Workspace workspace = mcreator.getWorkspace();
+        String soundName = sound.getName();
+        String javaName = sound.getJavaName();
+        String customName = "CUSTOM:" + soundName;
+        String namespacedName = workspace.getWorkspaceSettings().getModID() + ":" + soundName;
+
+        // ReferencesFinder intentionally performs broad legacy matching by stripping CUSTOM:.
+        // That is ambiguous when a custom sound uses the same resource path as a vanilla sound
+        // (for example entity.arrow.shoot), so retain only candidates with an exact custom or
+        // mod-namespaced serialized reference.
+        Set<String> exactCustomElements = exactCustomSoundElementNames(mcreator, sound, customName, namespacedName);
+        Set<ModElement> canonical = ReferencesFinder.searchSoundUsages(workspace, List.of(sound)).stream()
+                .filter(element -> exactCustomElements.contains(element.getName()))
+                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+        List<Reference> canonicalReferences = canonicalElementReferences(canonical);
+
+        Predicate<String> matcher = value -> value.equals(customName) || value.equals(namespacedName) || value.equals(javaName);
+        List<Reference> conservative = new ArrayList<>(scanSerializedDefinitions(mcreator, matcher));
+        List<String> generatedNeedles = new ArrayList<>(List.of(javaName, customName, namespacedName));
+        if (!isVanillaSoundName(soundName))
+            generatedNeedles.add(soundName);
+        conservative.addAll(scanGeneratedSources(workspace, generatedNeedles,
+                "sound event in generated or locked source", generatedSoundOutputPaths(workspace),
+                splitNamespaceSoundReferenceMatcher(workspace.getWorkspaceSettings().getModID(), workspace.getWorkspaceSettings().getJavaModName(), workspace.getWorkspaceSettings().getModElementsPackage(), soundName)));
+        conservative.addAll(scanSoundEventAliases(workspace, sound));
+        return new ReferenceReport(canonicalReferences, conservative);
+    }
+
+    static Predicate<String> splitNamespaceSoundReferenceMatcher(String modid, String javaModName, String modElementsPackage, String soundName) {
+        // Vanilla-collision resource paths cannot be scanned as bare strings without
+        // false-positive vanilla references. Detect the distinct custom form where the
+        // mod namespace and path are separate arguments in one resource-location call.
+        String quotedNamespace = "\"" + modid + "\"";
+        String quotedSoundName = "\"" + soundName + "\"";
+        Set<String> qualifiedModids = Set.of(javaModName + ".MODID", modElementsPackage + "." + javaModName + ".MODID");
+        Pattern callPattern = Pattern.compile("\\bfromNamespaceAndPath\\s*\\(");
+        return content -> {
+            Matcher matcher = callPattern.matcher(content);
+            while (matcher.find()) {
+                List<String> arguments = readJavaArguments(content, matcher.end());
+                if (arguments.size() < 2)
+                    continue;
+                String namespace = stripOuterParentheses(normalizeJavaExpression(arguments.get(0)));
+                String path = stripOuterParentheses(normalizeJavaExpression(arguments.get(1)));
+                if (referencesWorkspaceModNamespace(namespace, quotedNamespace, qualifiedModids) && path.contains(quotedSoundName))
+                    return true;
+            }
+            return false;
+        };
+    }
+
+    private static boolean referencesWorkspaceModNamespace(String expression, String quotedNamespace, Set<String> qualifiedModids) {
+        if (expression.contains(quotedNamespace) || containsJavaTokenSequence(expression, "MODID"))
+            return true;
+        for (String qualifiedModid : qualifiedModids) {
+            if (containsJavaTokenSequence(expression, qualifiedModid))
+                return true;
+        }
+        return false;
+    }
+
+    private static boolean containsJavaTokenSequence(String expression, String token) {
+        int index = expression.indexOf(token);
+        while (index >= 0) {
+            int before = index - 1;
+            int after = index + token.length();
+            boolean startBoundary = before < 0 || (expression.charAt(before) != '.'
+                    && !Character.isJavaIdentifierPart(expression.charAt(before)));
+            boolean endBoundary = after >= expression.length() || (expression.charAt(after) != '.'
+                    && !Character.isJavaIdentifierPart(expression.charAt(after)));
+            if (startBoundary && endBoundary)
+                return true;
+            index = expression.indexOf(token, index + 1);
+        }
+        return false;
+    }
+
+    private static List<String> readJavaArguments(String content, int start) {
+        List<String> arguments = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        int depth = 0;
+        boolean inString = false;
+        boolean inChar = false;
+        boolean escaped = false;
+        boolean inLineComment = false;
+        boolean inBlockComment = false;
+        for (int index = start; index < content.length(); index++) {
+            char currentChar = content.charAt(index);
+            char nextChar = index + 1 < content.length() ? content.charAt(index + 1) : '\0';
+            if (inLineComment) {
+                current.append(currentChar);
+                if (currentChar == '\n' || currentChar == '\r')
+                    inLineComment = false;
+                continue;
+            }
+            if (inBlockComment) {
+                current.append(currentChar);
+                if (currentChar == '*' && nextChar == '/') {
+                    current.append(nextChar);
+                    index++;
+                    inBlockComment = false;
+                }
+                continue;
+            }
+            if (inString || inChar) {
+                current.append(currentChar);
+                if (escaped) {
+                    escaped = false;
+                } else if (currentChar == '\\') {
+                    escaped = true;
+                } else if ((inString && currentChar == '"') || (inChar && currentChar == '\'')) {
+                    inString = false;
+                    inChar = false;
+                }
+                continue;
+            }
+            if (currentChar == '/' && nextChar == '/') {
+                current.append(currentChar).append(nextChar);
+                index++;
+                inLineComment = true;
+                continue;
+            }
+            if (currentChar == '/' && nextChar == '*') {
+                current.append(currentChar).append(nextChar);
+                index++;
+                inBlockComment = true;
+                continue;
+            }
+            if (currentChar == '"') {
+                inString = true;
+                current.append(currentChar);
+                continue;
+            }
+            if (currentChar == '\'') {
+                inChar = true;
+                current.append(currentChar);
+                continue;
+            }
+            if (currentChar == ',' && depth == 0) {
+                arguments.add(current.toString());
+                current.setLength(0);
+                continue;
+            }
+            if (currentChar == '(' || currentChar == '[' || currentChar == '{') {
+                depth++;
+                current.append(currentChar);
+                continue;
+            }
+            if (currentChar == ')' || currentChar == ']' || currentChar == '}') {
+                if (depth == 0 && currentChar == ')') {
+                    arguments.add(current.toString());
+                    return arguments;
+                }
+                depth = Math.max(0, depth - 1);
+                current.append(currentChar);
+                continue;
+            }
+            current.append(currentChar);
+        }
+        return arguments;
+    }
+
+    private static String stripOuterParentheses(String value) {
+        while (value.length() > 1 && value.charAt(0) == '(' && value.charAt(value.length() - 1) == ')') {
+            int depth = 0;
+            boolean wrapsWholeExpression = true;
+            for (int index = 0; index < value.length(); index++) {
+                char currentChar = value.charAt(index);
+                if (currentChar == '(')
+                    depth++;
+                else if (currentChar == ')')
+                    depth--;
+                if (depth == 0 && index < value.length() - 1) {
+                    wrapsWholeExpression = false;
+                    break;
+                }
+                if (depth < 0) {
+                    wrapsWholeExpression = false;
+                    break;
+                }
+            }
+            if (!wrapsWholeExpression || depth != 0)
+                break;
+            value = value.substring(1, value.length() - 1);
+        }
+        return value;
+    }
+
+    private static String normalizeJavaExpression(String expression) {
+        StringBuilder normalized = new StringBuilder();
+        boolean inString = false;
+        boolean inChar = false;
+        boolean escaped = false;
+        boolean inLineComment = false;
+        boolean inBlockComment = false;
+        for (int index = 0; index < expression.length(); index++) {
+            char currentChar = expression.charAt(index);
+            char nextChar = index + 1 < expression.length() ? expression.charAt(index + 1) : '\0';
+            if (inLineComment) {
+                if (currentChar == '\n' || currentChar == '\r')
+                    inLineComment = false;
+                continue;
+            }
+            if (inBlockComment) {
+                if (currentChar == '*' && nextChar == '/') {
+                    index++;
+                    inBlockComment = false;
+                }
+                continue;
+            }
+            if (inString || inChar) {
+                normalized.append(currentChar);
+                if (escaped) {
+                    escaped = false;
+                } else if (currentChar == '\\') {
+                    escaped = true;
+                } else if ((inString && currentChar == '"') || (inChar && currentChar == '\'')) {
+                    inString = false;
+                    inChar = false;
+                }
+                continue;
+            }
+            if (currentChar == '/' && nextChar == '/') {
+                index++;
+                inLineComment = true;
+                continue;
+            }
+            if (currentChar == '/' && nextChar == '*') {
+                index++;
+                inBlockComment = true;
+                continue;
+            }
+            if (currentChar == '"') {
+                inString = true;
+                normalized.append(currentChar);
+                continue;
+            }
+            if (currentChar == '\'') {
+                inChar = true;
+                normalized.append(currentChar);
+                continue;
+            }
+            if (!Character.isWhitespace(currentChar))
+                normalized.append(currentChar);
+        }
+        return normalized.toString();
+    }
+
+    private static Set<String> exactCustomSoundElementNames(MCreator mcreator, SoundElement sound, String customName,
+            String namespacedName) {
+        Set<String> elementNames = new LinkedHashSet<>();
+        Predicate<String> exactMatcher = value -> value.equals(customName) || value.equals(namespacedName);
+        for (Reference reference : scanSerializedDefinitions(mcreator, exactMatcher)) {
+            if ("elementDefinition".equals(reference.kind()))
+                elementNames.add(reference.location());
+        }
+
+        String blocklyNeedle = ">CUSTOM:" + sound.getName() + "</field>";
+        for (ModElement element : mcreator.getWorkspace().getModElements()) {
+            GeneratableElement generatableElement = element.getGeneratableElement();
+            if (generatableElement == null)
+                continue;
+            try {
+                if (mcreator.getModElementManager().generatableElementToJSON(generatableElement).contains(blocklyNeedle))
+                    elementNames.add(element.getName());
+            } catch (Exception ignored) {
+                // Stale/unparseable elements are covered by workspace validation and must not block deletion here.
+            }
+        }
+        return elementNames;
+    }
+
+    private static boolean isVanillaSoundName(String soundName) {
+        Map<String, DataListEntry> sounds = DataListLoader.loadDataMap("sounds");
+        return sounds != null && sounds.containsKey(soundName);
+    }
+
+    private static List<Reference> scanSoundEventAliases(Workspace workspace, SoundElement sound) throws IOException {
+        File soundsDir = workspace.getFolderManager().getSoundsDir();
+        if (soundsDir == null || soundsDir.getParentFile() == null)
+            return List.of();
+        File soundsFile = new File(soundsDir.getParentFile(), "sounds.json");
+        if (!soundsFile.isFile() || soundsFile.length() > MAX_TEXT_SCAN_BYTES)
+            return List.of();
+
+        JsonObject sounds;
+        try {
+            JsonElement parsed = JsonParser.parseString(Files.readString(soundsFile.toPath(), StandardCharsets.UTF_8));
+            if (!parsed.isJsonObject())
+                return List.of();
+            sounds = parsed.getAsJsonObject();
+        } catch (Exception e) {
+            return List.of();
+        }
+
+        List<String> aliases = soundEventAliasNames(sounds, workspace.getWorkspaceSettings().getModID(), sound.getName());
+        if (aliases.isEmpty())
+            return List.of();
+        return List.of(new Reference("workspaceFile", workspaceRelative(workspace, soundsFile),
+                "sound-event alias entries reference deleted event: " + String.join(", ", aliases)));
+    }
+
+    static List<String> soundEventAliasNames(JsonObject sounds, String modid, String soundName) {
+        Set<String> targetNames = Set.of(soundName, modid + ":" + soundName);
+        List<String> aliases = new ArrayList<>();
+        for (Map.Entry<String, JsonElement> entry : sounds.entrySet()) {
+            if (entry.getKey().equals(soundName) || !entry.getValue().isJsonObject())
+                continue;
+            JsonElement soundList = entry.getValue().getAsJsonObject().get("sounds");
+            if (soundList == null || !soundList.isJsonArray())
+                continue;
+            for (JsonElement soundReference : soundList.getAsJsonArray()) {
+                if (!soundReference.isJsonObject())
+                    continue;
+                JsonObject referenceObject = soundReference.getAsJsonObject();
+                JsonElement type = referenceObject.get("type");
+                JsonElement name = referenceObject.get("name");
+                if (type != null && type.isJsonPrimitive() && "event".equals(type.getAsString())
+                        && name != null && name.isJsonPrimitive() && targetNames.contains(name.getAsString())
+                        && !aliases.contains(entry.getKey()))
+                    aliases.add(entry.getKey());
+            }
+        }
+        return aliases;
+    }
+
+    private static SoundManifestUpdate removeCanonicalSoundManifestEntry(Workspace workspace, SoundElement sound)
+            throws IOException {
+        File soundsDir = workspace.getFolderManager().getSoundsDir();
+        if (soundsDir == null || soundsDir.getParentFile() == null)
+            return SoundManifestUpdate.none();
+        File soundsFile = new File(soundsDir.getParentFile(), "sounds.json");
+        if (!soundsFile.isFile() || soundsFile.length() > MAX_TEXT_SCAN_BYTES)
+            return SoundManifestUpdate.none();
+
+        JsonObject sounds;
+        try {
+            JsonElement parsed = JsonParser.parseString(Files.readString(soundsFile.toPath(), StandardCharsets.UTF_8));
+            if (!parsed.isJsonObject())
+                return SoundManifestUpdate.none();
+            sounds = parsed.getAsJsonObject();
+        } catch (Exception e) {
+            return SoundManifestUpdate.none();
+        }
+
+        JsonElement existing = sounds.get(sound.getName());
+        if (existing == null || !BridgeSoundFileGuard.expectedSoundDefinition(workspace, sound).equals(existing))
+            return SoundManifestUpdate.none();
+
+        Path path = soundsFile.toPath().toAbsolutePath().normalize();
+        byte[] before = Files.readAllBytes(path);
+        sounds.remove(sound.getName());
+        String json = new GsonBuilder().setPrettyPrinting().create().toJson(sounds) + "\n";
+        Path parent = path.getParent();
+        Path temp = Files.createTempFile(parent, ".sounds", ".json.tmp");
+        try {
+            Files.writeString(temp, json, StandardCharsets.UTF_8);
+            try {
+                Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException | RuntimeException e) {
+            try {
+                Files.deleteIfExists(temp);
+            } catch (IOException cleanupFailure) {
+                e.addSuppressed(cleanupFailure);
+            }
+            throw e;
+        }
+        return new SoundManifestUpdate(path, before, true);
+    }
+
+    private static void restoreSoundManifestEntry(SoundManifestUpdate update, Exception cause) {
+        if (!update.removed())
+            return;
+        try {
+            Files.write(update.path(), update.bytes());
+        } catch (Exception restoreFailure) {
+            cause.addSuppressed(restoreFailure);
+        }
+    }
+
+    private static List<String> generatedSoundOutputPaths(Workspace workspace) throws IOException {
+        File soundsDir = workspace.getFolderManager().getSoundsDir();
+        if (soundsDir == null || soundsDir.getParentFile() == null)
+            return List.of();
+        List<String> paths = new ArrayList<>();
+        paths.add(workspaceRelative(workspace, new File(soundsDir.getParentFile(), "sounds.json")).replace('\\', '/'));
+
+        // Sound subtitles are localization values, not executable sound references. Canonical
+        // removal intentionally preserves them, so generated lang output must not block deletion.
+        Path langDir = workspace.getWorkspaceFolder().toPath()
+                .resolve("src/main/resources/assets/" + workspace.getWorkspaceSettings().getModID() + "/lang");
+        if (Files.isDirectory(langDir)) {
+            try (Stream<Path> langFiles = Files.list(langDir)) {
+                for (Path langFile : langFiles.filter(path -> path.getFileName().toString().endsWith(".json")).sorted().toList())
+                    paths.add(workspaceRelative(workspace, langFile.toFile()).replace('\\', '/'));
+            }
+        }
+
+        return paths;
+    }
+
     private static List<String> generatedAnimationCopyPaths(MCreator mcreator, Workspace workspace, Animation animation) {
         List<?> tasks = mcreator.getGeneratorConfiguration().getSourceSetupTasks();
         if (tasks == null)
@@ -652,6 +1165,11 @@ final class BridgeAssetLifecycle {
 
     private static List<Reference> scanGeneratedSources(Workspace workspace, List<String> needles, String detail,
             List<String> generatedCopyPaths) throws IOException {
+        return scanGeneratedSources(workspace, needles, detail, generatedCopyPaths, null);
+    }
+
+    private static List<Reference> scanGeneratedSources(Workspace workspace, List<String> needles, String detail,
+            List<String> generatedCopyPaths, @Nullable Predicate<String> additionalContentMatcher) throws IOException {
         List<Reference> references = new ArrayList<>();
         String alternation = needles.stream().filter(needle -> needle.length() >= 2).distinct()
                 .sorted(Comparator.comparingInt(String::length).reversed())
@@ -678,7 +1196,9 @@ final class BridgeAssetLifecycle {
                     if (content.isBlank())
                         continue;
                 }
-                if (needles.stream().anyMatch(content::contains) && pattern.matcher(content).find()) {
+                boolean needleMatched = needles.stream().anyMatch(content::contains) && pattern.matcher(content).find();
+                boolean additionalMatched = additionalContentMatcher != null && additionalContentMatcher.test(content);
+                if (needleMatched || additionalMatched) {
                     references.add(new Reference("workspaceFile", workspaceRelative(workspace, path.toFile()), detail));
                 }
             }
@@ -831,6 +1351,12 @@ final class BridgeAssetLifecycle {
         result.put("deletedFiles", snapshots.stream().map(snapshot -> snapshot.path().toString()).toList());
         result.put("deletedFileCount", snapshots.size());
         return result;
+    }
+
+    private record SoundManifestUpdate(Path path, byte[] bytes, boolean removed) {
+        static SoundManifestUpdate none() {
+            return new SoundManifestUpdate(null, null, false);
+        }
     }
 
     private record FileSnapshot(Path path, byte[] bytes) {
