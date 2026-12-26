@@ -166,7 +166,8 @@ final class BridgeArmorSetBonus {
             String effectRemaining = block("entity_potioneffectremaining",
                     value("entity", "entity_from_deps", "") + field("potion", potionEffect));
             String amplifierNumber = block("math_number", field("NUM", String.valueOf(effectAmplifier)));
-            int refreshThresholdTicks = Math.max(1, Math.min(5, effectDurationTicks / 4));
+            // Effects tick before armor inventory ticks; two ticks preserves pulse countdowns without allowing expiry.
+            int refreshThresholdTicks = 2;
             String weakerEffect = numericComparison("LT", effectLevel, amplifierNumber);
             String sameStrength = numericComparison("EQ", effectLevel, amplifierNumber);
             String expiring = numericComparison("LTE", effectRemaining,
