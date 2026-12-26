@@ -59,7 +59,7 @@ No parameters.
 - `warningCount` / `warnings` — structured validation warnings
 - `automaticCorrectionCount` / `automaticCorrections` — corrections applied by MCreator's validator; because these corrections can modify in-memory workspace data, this tool is intentionally not marked read-only
 
-**Verification:** **Test:** invoke through `http://localhost:3025/mcp` on the clean MCreator 2026.3 compatibility workspace — **Result:** returned `valid=true`, `warningCount=0`, and `automaticCorrectionCount=0`; when a corrupted custom-drop probe was validated, it returned `valid=false` with `ValidationWorkspaceProbe: invalid reference CUSTOM:MissingThing in customDrop` and cleanup restored the clean workspace (`/tmp/pr35-reviewfix2-customdrop-validation.log`); malformed Blockly XML is also reported as invalid (`/tmp/pr35-reviewfix2-malformed-probe.log`)
+**Verification:** **Test:** invoke through `http://localhost:3025/mcp` on the clean MCreator 2026.3 compatibility workspace — **Result:** returned `valid=true`, `warningCount=0`, and `automaticCorrectionCount=0`; when a corrupted custom-drop probe was validated, it returned `valid=false` with `ValidationWorkspaceProbe: invalid reference CUSTOM:MissingThing in customDrop` and cleanup restored the clean workspace (`/tmp/pr35-reviewfix2-customdrop-validation.log`); malformed Blockly XML is also reported as invalid (`/tmp/pr35-reviewfix2-malformed-probe.log`). Custom sound references are validated against workspace sound events rather than mod elements: valid audio-fixture sounds pass, while `CUSTOM:definitely_missing_sound` is still reported (`/home/ubuntu/devin-evidence/sound-validation/sound-validation-probes.json`)
 
 ### `mcpext_validate_element`
 
@@ -70,7 +70,7 @@ No parameters.
 
 **Result fields:** `valid`, `warningCount`, `warnings`, `automaticCorrectionCount`, `automaticCorrections`, `elementName`, `elementType`
 
-**Verification:** **Test:** validate clean `CompatStone`, a missing element, and a probe clone whose `customDrop` was deliberately corrupted through the legacy endpoint — **Result:** clean validation returned `valid=true` and missing element failed closed (`/tmp/pr35-reviewfix2-runtime.log`); corrupted clone returned `valid=false` with `invalid reference CUSTOM:MissingThing in customDrop`; cleanup restored one clean `CompatStone` (`/tmp/pr35-reviewfix2-customdrop-validation.log`); malformed Blockly XML is reported as invalid (`/tmp/pr35-reviewfix2-malformed-probe.log`)
+**Verification:** **Test:** validate clean `CompatStone`, a missing element, and a probe clone whose `customDrop` was deliberately corrupted through the legacy endpoint — **Result:** clean validation returned `valid=true` and missing element failed closed (`/tmp/pr35-reviewfix2-runtime.log`); corrupted clone returned `valid=false` with `invalid reference CUSTOM:MissingThing in customDrop`; cleanup restored one clean `CompatStone` (`/tmp/pr35-reviewfix2-customdrop-validation.log`); malformed Blockly XML is reported as invalid (`/tmp/pr35-reviewfix2-malformed-probe.log`). Custom sound references resolve against workspace sound events; `AudioRegEffect00003` validates clean with `CUSTOM:ar_effect_00003` (`/home/ubuntu/devin-evidence/sound-validation/final-validation-diagnostics.json`)
 
 ### `mcpext_regenerate_code`
 
@@ -2184,7 +2184,7 @@ No parameters.
 **Parameters:**
 - `elementName` (`string`, required) — Name of element to validate
 
-**Verification:** Registered and exercised as part of the `MCPTtest7` workspace build/regenerate/runServer cycle; no isolated table entry recorded.
+**Verification:** Registered and exercised as part of the `MCPTtest7` workspace build/regenerate/runServer cycle; custom sound validation now matches built-in behavior by resolving `CUSTOM:<sound>` against workspace sound events while preserving missing-sound errors (`/home/ubuntu/devin-evidence/sound-validation/final-validation-diagnostics.json`).
 
 ### `validateWorkspace`
 
@@ -2193,7 +2193,7 @@ No parameters.
 **Parameters:**
 No parameters.
 
-**Verification:** **Test:** `OK` — **Result:** reported invalid references from earlier test elements; new elements normalized correctly
+**Verification:** **Test:** `OK` — **Result:** reported invalid references from earlier test elements; new elements normalized correctly. Current custom-sound proof: valid fixture sounds pass workspace validation and `CUSTOM:definitely_missing_sound` is still reported (`/home/ubuntu/devin-evidence/sound-validation/negative-probe.json`)
 
 
 ## Generic Element Creation
