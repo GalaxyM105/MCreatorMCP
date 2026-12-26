@@ -26,6 +26,18 @@ final class BridgeGameRule {
     private static final Set<String> TYPE_VALUES = Set.of("Logic", "Number");
     private static final Set<String> CATEGORY_VALUES = Set.of("PLAYER", "UPDATES", "CHAT", "DROPS", "MISC", "MOBS",
             "SPAWNING");
+    private static final Set<String> LEGACY_VANILLA_GAME_RULES = Set.of("doFireTick", "mobGriefing", "keepInventory",
+            "doMobSpawning", "doMobLoot", "projectilesCanBreakBlocks", "doTileDrops", "doEntityDrops",
+            "commandBlockOutput", "naturalRegeneration", "doDaylightCycle", "logAdminCommands", "showDeathMessages",
+            "randomTickSpeed", "sendCommandFeedback", "reducedDebugInfo", "spectatorsGenerateChunks", "spawnRadius",
+            "disableElytraMovementCheck", "maxEntityCramming", "doWeatherCycle", "doLimitedCrafting",
+            "maxCommandChainLength", "maxCommandForkCount", "commandModificationBlockLimit", "announceAdvancements",
+            "disableRaids", "doInsomnia", "doImmediateRespawn", "playersNetherPortalDefaultDelay",
+            "playersNetherPortalCreativeDelay", "drowningDamage", "fallDamage", "fireDamage", "freezeDamage",
+            "doPatrolSpawning", "doTraderSpawning", "doWardenSpawning", "forgiveDeadPlayers", "universalAnger",
+            "playersSleepingPercentage", "blockExplosionDropDecay", "mobExplosionDropDecay", "tntExplosionDropDecay",
+            "snowAccumulationHeight", "waterSourceConversion", "lavaSourceConversion", "globalSoundEvents",
+            "doVinesSpread", "enderPearlsVanishOnDeath", "spawnChunkRadius");
 
     private BridgeGameRule() {
     }
@@ -48,6 +60,9 @@ final class BridgeGameRule {
         boolean registryBacked = registryBackedGameRules(workspace);
         String gameRuleName = registryBacked ? workspace.getWorkspaceSettings().getModID() + ":"
                 + modElement.getRegistryName() : StringUtils.lowercaseFirstLetter(elementName);
+        if (!registryBacked && LEGACY_VANILLA_GAME_RULES.contains(gameRuleName))
+            throw new IllegalArgumentException("Legacy game-rule name collides with vanilla game rule " + gameRuleName
+                    + "; choose a different elementName");
         String metadataType = "Number".equals(gameRule.type) ? "number" : "logic";
         modElement.putMetadata("type", metadataType);
 
