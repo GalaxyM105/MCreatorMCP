@@ -58,6 +58,7 @@ final class BridgeItemExtension {
                 "item extension");
         BridgeElementCreation.rejectExistingGeneratedOutputs(workspace, preview, "item extension");
 
+        List<GeneratedOutputSnapshot> outputSnapshots = snapshotGeneratedOutputs(workspace, preview, preflight);
         List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
         Map<String, Object> extra = new LinkedHashMap<>();
         extra.put("item", preflight.item());
@@ -79,9 +80,13 @@ final class BridgeItemExtension {
             return result;
         } catch (Exception e) {
             int rolledBack = BridgeBossEncounter.rollbackCreatedElements(mcreator, createdElements, e);
+            restoreGeneratedOutputs(outputSnapshots, e);
             throw new IllegalStateException("Item extension creation failed; rolled back " + rolledBack
                     + " created element(s): " + e.getMessage(), e);
         }
+    }
+
+    private record GeneratedOutputSnapshot(File file, boolean existed, @Nullable byte[] contents) {
     }
 
     private record Preflight(String item, boolean enableFuel, int fuelBurnTime,
@@ -139,6 +144,52 @@ final class BridgeItemExtension {
 
         return new Preflight(item, enableFuel, fuelBurnTime, fuelPowerProcedure, fuelSuccessCondition,
                 compostLayerChance, hasDispenseBehavior, dispenseSuccessCondition, dispenseResultItemstack);
+    }
+
+    private static List<GeneratedOutputSnapshot> snapshotGeneratedOutputs(Workspace workspace,
+            List<GeneratorFile> preview, Preflight preflight) throws IOException {
+        List<File> files = new ArrayList<>();
+        for (GeneratorFile file : preview)
+            files.add(file.getFile());
+        if (preflight.enableFuel())
+            files.add(initFile(workspace, "Fuels"));
+        if (preflight.compostLayerChance() > 0) {
+            if (usesModernComponents(workspace)) {
+                files.add(initFile(workspace, "Compostables"));
+            } else {
+                File resourceRoot = GeneratorUtils.getResourceRoot(workspace, workspace.getGeneratorConfiguration());
+                if (resourceRoot != null)
+                    files.add(new File(resourceRoot, "data/neoforge/data_maps/item/compostables.json"));
+            }
+        }
+        if (preflight.hasDispenseBehavior())
+            files.add(initFile(workspace, "DispenseBehaviors"));
+
+        Set<File> unique = new HashSet<>(files);
+        List<GeneratedOutputSnapshot> snapshots = new ArrayList<>();
+        for (File file : unique) {
+            snapshots.add(new GeneratedOutputSnapshot(file, file.isFile(),
+                    file.isFile() ? Files.readAllBytes(file.toPath()) : null));
+        }
+        return snapshots;
+    }
+
+    private static void restoreGeneratedOutputs(List<GeneratedOutputSnapshot> snapshots, Exception cause) {
+        for (int i = snapshots.size() - 1; i >= 0; i--) {
+            GeneratedOutputSnapshot snapshot = snapshots.get(i);
+            try {
+                if (!snapshot.existed()) {
+                    Files.deleteIfExists(snapshot.file().toPath());
+                } else {
+                    File parent = snapshot.file().getParentFile();
+                    if (parent != null)
+                        Files.createDirectories(parent.toPath());
+                    Files.write(snapshot.file().toPath(), snapshot.contents());
+                }
+            } catch (Exception rollbackFailure) {
+                cause.addSuppressed(rollbackFailure);
+            }
+        }
     }
 
     private static ItemExtension buildItemExtension(Workspace workspace, ModElement modElement, Preflight preflight) {
