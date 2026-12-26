@@ -130,8 +130,9 @@ grep -q "current initialized: $WORK/relroot/mcreator-current -> $WORK/relroot/MC
 
 mkdir -p "$WORK/cdpathroot" "$WORK/cdcwd"
 (cd "$WORK/cdcwd" && CDPATH="$WORK" MCREATOR_INSTALL_ROOT=cdpathroot bash "$script" > "$WORK/cdpath-install.log" 2>&1)
-[[ "$(readlink "$WORK/cdpathroot/mcreator-current")" == "$WORK/cdpathroot/MCreator20991-12345" ]]
-[[ -x "$WORK/cdpathroot/mcreator-current/mcreator.sh" ]]
+[[ "$(readlink "$WORK/cdcwd/cdpathroot/mcreator-current")" == "$WORK/cdcwd/cdpathroot/MCreator20991-12345" ]]
+[[ -x "$WORK/cdcwd/cdpathroot/mcreator-current/mcreator.sh" ]]
+[[ ! -e "$WORK/cdpathroot/mcreator-current" ]]
 
 SYMB="$WORK/symlink-case"
 mkdir -p "$SYMB" "$WORK/physical-target" "$WORK/physical-inner"

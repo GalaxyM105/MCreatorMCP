@@ -5,10 +5,7 @@ set -euo pipefail
 
 ROOT="${MCREATOR_INSTALL_ROOT:-/home/ubuntu/repos}"
 mkdir -p "$ROOT"
-if ! ROOT="$(cd -P -- "$ROOT" >/dev/null && pwd -P)"; then
-  echo "Installer root does not resolve to a directory: $ROOT" >&2
-  exit 73
-fi
+ROOT="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$ROOT")"
 SET_CURRENT=0
 PRESERVE_PLUGINS=0
 REQUESTED_TAG=""
