@@ -23,7 +23,7 @@ public class CreateArmorSetBonusTool extends MCreatorMcpTool<CreateArmorSetBonus
         @SchemaDescription("Piece whose armor-tick event runs the bonus: auto, helmet, body, leggings, or boots. Auto uses the first required piece in armor order")
         @Nullable public String anchorPiece;
 
-        @SchemaDescription("Whether to apply a potion effect while the full required set is worn. Active effects are upgraded to the configured strength and refreshed near expiry instead of resetting duration every tick. Defaults to true")
+        @SchemaDescription("Whether to apply a potion effect while the full required set is worn. Active effects are upgraded to the configured strength; continuous effects are refreshed near expiry while countdown-driven effects expire naturally before reapplication. Defaults to true")
         @Nullable public Boolean applyPotionEffect;
         @SchemaDescription("Potion effect datalist key, minecraft: ID, or CUSTOM:<potionEffectElement>. Defaults to minecraft:regeneration")
         @Nullable public String potionEffect;
@@ -31,6 +31,8 @@ public class CreateArmorSetBonusTool extends MCreatorMcpTool<CreateArmorSetBonus
         @Nullable public Integer effectAmplifier;
         @SchemaDescription("Potion effect duration in ticks from 1 to 1000000. Defaults to 60 so the bonus expires shortly after the set is removed")
         @Nullable public Integer effectDurationTicks;
+        @SchemaDescription("Effect refresh mode: auto, continuous, or natural-expiry. Auto lets countdown-driven vanilla effects (regeneration, poison, wither, raid omen) reach their final tick before reapplication and keeps other effects continuous. Defaults to auto")
+        @Nullable public String effectRefreshMode;
 
         @SchemaDescription("Whether to spawn particles at the wearer while the full required set is worn. Defaults to true")
         @Nullable public Boolean spawnParticles;
@@ -57,7 +59,7 @@ public class CreateArmorSetBonusTool extends MCreatorMcpTool<CreateArmorSetBonus
     }
 
     @Override public String getDescription() {
-        return "Creates a canonical full-armor-set bonus procedure for an existing armor element. The helper validates enabled/required pieces, the selected armor-tick anchor, effect and particle references, procedure-name collisions, and existing event attachments before mutation; compiles Blockly that checks every required armor slot and upgrades weaker matching effects and refreshes them near expiry instead of resetting their duration every tick; canonically creates and attaches the procedure; regenerates the armor and procedure; and rolls back procedure creation if attachment or validation fails.";
+        return "Creates a canonical full-armor-set bonus procedure for an existing armor element. The helper validates enabled/required pieces, the selected armor-tick anchor, effect and particle references, procedure-name collisions, and existing event attachments before mutation; compiles Blockly that checks every required armor slot, upgrades weaker matching effects, keeps continuous effects from expiring, and lets countdown-driven effects reach their natural final tick before reapplication; canonically creates and attaches the procedure; regenerates the armor and procedure; and rolls back procedure creation if attachment or validation fails.";
     }
 
     @Override protected Boolean getReadOnlyHint() {

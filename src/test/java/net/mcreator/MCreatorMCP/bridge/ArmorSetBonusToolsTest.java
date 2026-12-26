@@ -22,7 +22,7 @@ class ArmorSetBonusToolsTest {
     @Test
     void bonusXmlChecksRequiredSlotsAndChainsActions() {
         String xml = BridgeArmorSetBonus.buildBonusXml("SolarArmor", List.of("helmet", "body", "leggings", "boots"),
-                true, "REGENERATION", 1, 60, true, "FLAME", 0.25, 0.5, 0.25, 0.02, 3);
+                true, "HEALTH_BOOST", 1, 60, true, true, "FLAME", 0.25, 0.5, 0.25, 0.02, 3);
 
         assertTrue(xml.contains("no_ext_trigger"));
         assertTrue(xml.contains("type=\"entity_get_armor_slot_item\""));
@@ -45,15 +45,28 @@ class ArmorSetBonusToolsTest {
         assertTrue(xml.contains("<field name=\"OP\">LTE</field>"));
         assertTrue(xml.contains("<field name=\"OP\">EQ</field>"));
         assertTrue(xml.contains("type=\"entity_add_potion\""));
-        assertTrue(xml.contains("<field name=\"potion\">REGENERATION</field>"));
+        assertTrue(xml.contains("<field name=\"potion\">HEALTH_BOOST</field>"));
         assertTrue(xml.contains("<field name=\"particle\">FLAME</field>"));
         assertTrue(xml.contains("<next><block type=\"spawn_particle_multi\">"));
     }
 
     @Test
+    void bonusXmlNaturalExpiryOmitsPreExpiryRefresh() {
+        String xml = BridgeArmorSetBonus.buildBonusXml("SolarArmor", List.of("helmet"), true, "WITHER", 4, 3,
+                false, false, null, 0, 0, 0, 0, 1);
+
+        assertTrue(xml.contains("type=\"entity_haspotioneffect\""));
+        assertTrue(xml.contains("type=\"entity_potioneffectlevel\""));
+        assertTrue(xml.contains("type=\"entity_add_potion\""));
+        assertFalse(xml.contains("type=\"entity_potioneffectremaining\""));
+        assertFalse(xml.contains("<field name=\"OP\">LTE</field>"));
+        assertFalse(xml.contains("<field name=\"OP\">EQ</field>"));
+    }
+
+    @Test
     void bonusXmlSupportsParticleOnlyAndAliasesCustomValues() {
         String xml = BridgeArmorSetBonus.buildBonusXml("Escape<Armor", List.of("body"), false, null, 0, 0,
-                true, "CUSTOM:Sparkle", 0.25, 0, 0.25, 0.02, 3);
+                false, true, "CUSTOM:Sparkle", 0.25, 0, 0.25, 0.02, 3);
 
         assertFalse(xml.contains("entity_add_potion"));
         assertTrue(xml.contains("<field name=\"value\">CUSTOM:Escape&lt;Armor.body</field>"));
@@ -65,6 +78,6 @@ class ArmorSetBonusToolsTest {
     @Test
     void bonusXmlRejectsNoActions() {
         assertThrows(IllegalArgumentException.class, () -> BridgeArmorSetBonus.buildBonusXml("SolarArmor",
-                List.of("helmet"), false, null, 0, 0, false, null, 0, 0, 0, 0, 1));
+                List.of("helmet"), false, null, 0, 0, false, false, null, 0, 0, 0, 0, 1));
     }
 }

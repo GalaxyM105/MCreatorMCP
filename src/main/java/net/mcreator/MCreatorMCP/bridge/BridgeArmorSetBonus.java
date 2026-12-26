@@ -25,6 +25,8 @@ import java.util.Set;
 final class BridgeArmorSetBonus {
 
     private static final List<String> PIECE_ORDER = List.of("helmet", "body", "leggings", "boots");
+    private static final Set<String> COUNTDOWN_DRIVEN_EFFECTS = Set.of("REGENERATION", "POISON", "WITHER", "RAID_OMEN");
+    private static final Set<String> EFFECT_REFRESH_MODES = Set.of("auto", "continuous", "natural-expiry");
 
     private BridgeArmorSetBonus() {
     }
@@ -64,12 +66,16 @@ final class BridgeArmorSetBonus {
         String potionEffect = null;
         int effectAmplifier = 0;
         int effectDurationTicks = 60;
+        String effectRefreshMode = "auto";
+        boolean refreshBeforeExpiry = false;
         if (applyPotionEffect) {
             potionEffect = BridgeProcedureAutomation.effectReference(workspace,
                     input.potionEffect == null || input.potionEffect.isBlank() ? "minecraft:regeneration" : input.potionEffect,
                     "potionEffect");
             effectAmplifier = validateInt("effectAmplifier", input.effectAmplifier, 0, 0, 255);
             effectDurationTicks = validateInt("effectDurationTicks", input.effectDurationTicks, 60, 1, 1000000);
+            effectRefreshMode = normalizeEffectRefreshMode(input.effectRefreshMode);
+            refreshBeforeExpiry = !usesNaturalExpiry(effectRefreshMode, potionEffect);
         }
 
         String particle = null;
@@ -95,8 +101,8 @@ final class BridgeArmorSetBonus {
             throw new IllegalArgumentException("Procedure element already exists: " + procedureName);
 
         String procedureXml = buildBonusXml(armorElement.getName(), requiredPieces, applyPotionEffect, potionEffect,
-                effectAmplifier, effectDurationTicks, spawnParticles, particle, particleXSpread, particleYSpread,
-                particleZSpread, particleSpeed, particleCount);
+                effectAmplifier, effectDurationTicks, refreshBeforeExpiry, spawnParticles, particle, particleXSpread,
+                particleYSpread, particleZSpread, particleSpeed, particleCount);
         Map<String, Object> attachment = BridgeProcedureAutomation.createProcedureAndAttach(mcreator, procedureName,
                 armorElement.getName(), eventType, procedureXml);
 
@@ -116,6 +122,8 @@ final class BridgeArmorSetBonus {
             result.put("potionEffect", potionEffect);
             result.put("effectAmplifier", effectAmplifier);
             result.put("effectDurationTicks", effectDurationTicks);
+            result.put("effectRefreshMode", effectRefreshMode);
+            result.put("resolvedEffectRefreshMode", refreshBeforeExpiry ? "continuous" : "natural-expiry");
         }
         result.put("spawnParticles", spawnParticles);
         if (spawnParticles) {
@@ -132,9 +140,9 @@ final class BridgeArmorSetBonus {
     }
 
     static String buildBonusXml(String armorElementName, List<String> requiredPieces, boolean applyPotionEffect,
-            @Nullable String potionEffect, int effectAmplifier, int effectDurationTicks, boolean spawnParticles,
-            @Nullable String particle, double particleXSpread, double particleYSpread, double particleZSpread,
-            double particleSpeed, int particleCount) {
+            @Nullable String potionEffect, int effectAmplifier, int effectDurationTicks, boolean refreshBeforeExpiry,
+            boolean spawnParticles, @Nullable String particle, double particleXSpread, double particleYSpread,
+            double particleZSpread, double particleSpeed, int particleCount) {
         List<String> comparisons = new ArrayList<>();
         for (String piece : requiredPieces)
             comparisons.add(pieceComparisonXml(armorElementName, piece));
@@ -163,18 +171,23 @@ final class BridgeArmorSetBonus {
                             value("entity", "entity_from_deps", "") + field("potion", potionEffect)));
             String effectLevel = block("entity_potioneffectlevel",
                     value("entity", "entity_from_deps", "") + field("potion", potionEffect));
-            String effectRemaining = block("entity_potioneffectremaining",
-                    value("entity", "entity_from_deps", "") + field("potion", potionEffect));
             String amplifierNumber = block("math_number", field("NUM", String.valueOf(effectAmplifier)));
-            // Effects tick before armor inventory ticks; two ticks preserves pulse countdowns without allowing expiry.
-            int refreshThresholdTicks = 2;
             String weakerEffect = numericComparison("LT", effectLevel, amplifierNumber);
-            String sameStrength = numericComparison("EQ", effectLevel, amplifierNumber);
-            String expiring = numericComparison("LTE", effectRemaining,
-                    block("math_number", field("NUM", String.valueOf(refreshThresholdTicks))));
-            String refreshAtSameStrength = logicComparison("AND", sameStrength, expiring);
-            String applicationNeeded = logicComparison("OR", missingEffect,
-                    logicComparison("OR", weakerEffect, refreshAtSameStrength));
+            String applicationNeeded;
+            if (refreshBeforeExpiry) {
+                String effectRemaining = block("entity_potioneffectremaining",
+                        value("entity", "entity_from_deps", "") + field("potion", potionEffect));
+                // Effects tick before armor inventory ticks; two ticks prevents continuous effects from expiring.
+                int refreshThresholdTicks = 2;
+                String sameStrength = numericComparison("EQ", effectLevel, amplifierNumber);
+                String expiring = numericComparison("LTE", effectRemaining,
+                        block("math_number", field("NUM", String.valueOf(refreshThresholdTicks))));
+                String refreshAtSameStrength = logicComparison("AND", sameStrength, expiring);
+                applicationNeeded = logicComparison("OR", missingEffect,
+                        logicComparison("OR", weakerEffect, refreshAtSameStrength));
+            } else {
+                applicationNeeded = logicComparison("OR", missingEffect, weakerEffect);
+            }
             String conditionalPotionInner = "<value name=\"IF0\">" + applicationNeeded + "</value>"
                     + statement("DO0", addPotion);
             if (particleXml != null)
@@ -187,6 +200,32 @@ final class BridgeArmorSetBonus {
             throw new IllegalArgumentException("At least one bonus action must be enabled");
         return wrapProcedure(block("controls_if", "<value name=\"IF0\">" + condition + "</value>"
                 + statement("DO0", actions)));
+    }
+
+    private static String normalizeEffectRefreshMode(@Nullable String raw) {
+        if (raw == null || raw.isBlank())
+            return "auto";
+        String normalized = raw.trim().toLowerCase(Locale.ROOT).replace('_', '-');
+        if ("natural".equals(normalized))
+            normalized = "natural-expiry";
+        if (!EFFECT_REFRESH_MODES.contains(normalized))
+            throw new IllegalArgumentException("effectRefreshMode must be auto, continuous, or natural-expiry; got: " + raw);
+        return normalized;
+    }
+
+    private static boolean usesNaturalExpiry(String effectRefreshMode, String potionEffect) {
+        return switch (effectRefreshMode) {
+        case "continuous" -> false;
+        case "natural-expiry" -> true;
+        default -> COUNTDOWN_DRIVEN_EFFECTS.contains(normalizedEffectKey(potionEffect));
+        };
+    }
+
+    private static String normalizedEffectKey(String potionEffect) {
+        String normalized = potionEffect.trim().toUpperCase(Locale.ROOT);
+        if (normalized.startsWith("MINECRAFT:"))
+            normalized = normalized.substring("MINECRAFT:".length());
+        return normalized;
     }
 
     private static String pieceComparisonXml(String armorElementName, String piece) {
