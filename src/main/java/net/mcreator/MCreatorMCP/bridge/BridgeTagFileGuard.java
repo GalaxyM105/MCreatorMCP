@@ -116,8 +116,7 @@ final class BridgeTagFileGuard {
         int mappingTable = type == TagType.ITEMS ? 1 : type == TagType.ENTITIES ? 2 : 0;
         String mapped = mappable.getMappedValue(mappingTable);
         if (rawValue.startsWith("TAG:") || rawValue.startsWith("#")) {
-            String tagValue = rawValue.startsWith("#") ? rawValue.substring(1) : mapped.startsWith("#")
-                    ? mapped.substring(1) : mapped;
+            String tagValue = rawValue.startsWith("#") ? rawValue.substring(1) : rawValue.substring(4);
             tagValue = NameMapper.resolveModNamespace(tagValue, workspace);
             return "#" + tagValue.toLowerCase(Locale.ROOT);
         }
