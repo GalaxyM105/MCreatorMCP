@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.io.FileInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -61,21 +62,40 @@ class TreasureStructureToolsTest {
                 List<?> palette = ((ListTag) root.get("palette")).getValue();
                 CompoundTag chestPalette = null;
                 int airPaletteIndex = -1;
+                int lightPaletteIndex = -1;
                 for (int i = 0; i < palette.size(); i++) {
                     CompoundTag compound = (CompoundTag) palette.get(i);
                     if ("minecraft:chest".equals(compound.getValue().get("id").getValue()))
                         chestPalette = compound;
                     if ("minecraft:air".equals(compound.getValue().get("id").getValue()))
                         airPaletteIndex = i;
+                    if ("minecraft:glowstone".equals(compound.getValue().get("id").getValue()))
+                        lightPaletteIndex = i;
                 }
                 assertNotNull(chestPalette);
                 assertTrue(airPaletteIndex >= 0);
+                assertTrue(lightPaletteIndex >= 0);
                 CompoundTag properties = (CompoundTag) chestPalette.getValue().get("properties");
                 assertNotNull(properties);
                 assertEquals("east", properties.getValue().get("facing").getValue());
 
                 List<?> blocks = ((ListTag) root.get("blocks")).getValue();
                 assertEquals(405, blocks.size());
+                Map<List<Integer>, Integer> blockStates = new HashMap<>();
+                for (Object entry : blocks) {
+                    CompoundTag compound = (CompoundTag) entry;
+                    blockStates.put(intValues((ListTag) compound.getValue().get("pos")),
+                            ((org.jnbt.IntTag) compound.getValue().get("state")).getValue());
+                }
+                List<List<Integer>> lightPositions = List.of(List.of(0, 3, 1), List.of(8, 3, 1),
+                        List.of(0, 3, 7), List.of(8, 3, 7));
+                for (List<Integer> lightPosition : lightPositions) {
+                    assertEquals(lightPaletteIndex, blockStates.get(lightPosition));
+                    List<Integer> supportPosition = List.of(lightPosition.get(0), lightPosition.get(1) - 1,
+                            lightPosition.get(2));
+                    assertTrue(blockStates.containsKey(supportPosition)
+                            && blockStates.get(supportPosition) != airPaletteIndex);
+                }
                 CompoundTag chestBlock = null;
                 for (Object entry : blocks) {
                     CompoundTag compound = (CompoundTag) entry;

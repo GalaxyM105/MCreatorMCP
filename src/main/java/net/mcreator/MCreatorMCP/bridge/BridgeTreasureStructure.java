@@ -263,10 +263,10 @@ final class BridgeTreasureStructure {
             }
         }
         int lightY = height - 2;
-        blocks.put(new BlockPosition(1, lightY, 1), paletteIndexes.get(light));
-        blocks.put(new BlockPosition(width - 2, lightY, 1), paletteIndexes.get(light));
-        blocks.put(new BlockPosition(1, lightY, depth - 2), paletteIndexes.get(light));
-        blocks.put(new BlockPosition(width - 2, lightY, depth - 2), paletteIndexes.get(light));
+        blocks.put(new BlockPosition(0, lightY, 1), paletteIndexes.get(light));
+        blocks.put(new BlockPosition(width - 1, lightY, 1), paletteIndexes.get(light));
+        blocks.put(new BlockPosition(0, lightY, depth - 2), paletteIndexes.get(light));
+        blocks.put(new BlockPosition(width - 1, lightY, depth - 2), paletteIndexes.get(light));
         BlockPosition chestPosition = new BlockPosition(width / 2, 1, depth / 2);
         blocks.put(chestPosition, paletteIndexes.get(chest));
 
