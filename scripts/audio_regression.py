@@ -223,8 +223,14 @@ def text_files(root):
 def search_generated(ws,needles):
     matches=[]
     for p,txt in text_files(ws/'src/main') or []:
+        rel=str(p.relative_to(ws))
+        # Sound registration/manifests prove that a sound event exists, not that
+        # gameplay code references it. Exclude them so missing gameplay wiring
+        # cannot be masked by the copied asset metadata itself.
+        if rel.endswith('/sounds.json') or '/lang/' in rel or p.name.lower().endswith('modsounds.java'):
+            continue
         for n in needles:
-            if n and n in txt: matches.append({'file':str(p.relative_to(ws)),'needle':n})
+            if n and n in txt: matches.append({'file':rel,'needle':n})
     return matches
 
 def fixture_names(sfx):
