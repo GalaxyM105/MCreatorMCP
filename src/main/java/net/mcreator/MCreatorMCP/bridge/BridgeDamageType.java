@@ -44,6 +44,7 @@ final class BridgeDamageType {
         validateDeathMessageSupport(input, deathMessagesSupported);
         ModElement modElement = new ModElement(workspace, elementName, ModElementType.DAMAGETYPE);
         DamageType damageType = buildDamageType(modElement, input);
+        validateLocalizationCollisions(workspace, modElement, damageType, deathMessagesSupported);
         List<GeneratorFile> preview = BridgeElementCreation.dryRunGeneratedOutputs(mcreator, damageType,
                 "basic damage type");
         validateExpectedOutput(workspace, modElement, damageType, preview);
@@ -97,6 +98,25 @@ final class BridgeDamageType {
         if (input.playerDeathMessage != null && !input.playerDeathMessage.isBlank())
             throw new IllegalArgumentException(
                     "playerDeathMessage is not supported by the active generator because it cannot emit damage-type death-message localization");
+    }
+
+    private static void validateLocalizationCollisions(Workspace workspace, ModElement modElement,
+            DamageType damageType, boolean deathMessagesSupported) {
+        if (!deathMessagesSupported)
+            return;
+        LinkedHashMap<String, String> english = workspace.getLanguageMap().get("en_us");
+        if (english == null)
+            return;
+        String baseKey = "death.attack." + modElement.getRegistryName();
+        validateLocalizationValue(english, baseKey, damageType.normalDeathMessage);
+        validateLocalizationValue(english, baseKey + ".item", damageType.itemDeathMessage);
+        validateLocalizationValue(english, baseKey + ".player", damageType.playerDeathMessage);
+    }
+
+    private static void validateLocalizationValue(LinkedHashMap<String, String> english, String key, String expected) {
+        if (english.containsKey(key) && !expected.equals(english.get(key)))
+            throw new IllegalArgumentException("damage-type localization collision: existing en_us value for " + key
+                    + " would be overwritten by canonical generation");
     }
 
     private static DamageType buildDamageType(ModElement modElement, CreateDamageTypeTool.Args input) {
