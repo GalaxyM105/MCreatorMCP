@@ -35,6 +35,11 @@ final class BridgeItemExtension {
     private static final String DISPENSE_CONDITION_DEPENDENCIES = "x:number/y:number/z:number/world:world/itemstack:itemstack/direction:direction";
     private static final String DISPENSE_RESULT_DEPENDENCIES = "x:number/y:number/z:number/world:world/itemstack:itemstack/direction:direction/success:logic";
 
+    // The active data list exposes the wheat crop as an item-form block, but its BlockItem is wheat seeds.
+    // Other differently named crop/wall variants are marked block_without_item and rejected during normalization.
+    private static final Map<String, String> VANILLA_BLOCK_ITEM_RUNTIME_ID_OVERRIDES = Map.of(
+            "WHEAT", "wheat_seeds");
+
     private BridgeItemExtension() {
     }
 
@@ -249,17 +254,24 @@ final class BridgeItemExtension {
 
     private static void rejectOverlappingExtensions(Workspace workspace, String item, boolean enableFuel,
             double compostLayerChance, boolean hasDispenseBehavior) {
-        String itemId = expectedItemId(workspace, new MItemBlock(workspace, item));
+        MItemBlock itemBlock = new MItemBlock(workspace, item);
+        String runtimeItemId = runtimeItemId(workspace, itemBlock);
+        boolean modernCompostComponents = usesModernComponents(workspace);
+        String compostItemId = modernCompostComponents ? runtimeItemId : generatedRegistryItemId(workspace, itemBlock);
         for (ModElement element : workspace.getModElementsByType(ModElementType.ITEMEXTENSION)) {
-            if (!(element.getGeneratableElement() instanceof ItemExtension existing) || existing.item == null
-                    || !itemId.equals(expectedItemId(workspace, existing.item)))
+            if (!(element.getGeneratableElement() instanceof ItemExtension existing) || existing.item == null)
                 continue;
+            String existingRuntimeItemId = runtimeItemId(workspace, existing.item);
+            String existingCompostItemId = modernCompostComponents ? existingRuntimeItemId
+                    : generatedRegistryItemId(workspace, existing.item);
             List<String> overlaps = new ArrayList<>();
-            if (enableFuel && existing.enableFuel)
+            if (enableFuel && existing.enableFuel && runtimeItemId.equals(existingRuntimeItemId))
                 overlaps.add("fuel");
-            if (compostLayerChance > 0 && existing.compostLayerChance > 0)
+            if (compostLayerChance > 0 && existing.compostLayerChance > 0
+                    && compostItemId.equals(existingCompostItemId))
                 overlaps.add("composting");
-            if (hasDispenseBehavior && existing.hasDispenseBehavior)
+            if (hasDispenseBehavior && existing.hasDispenseBehavior
+                    && runtimeItemId.equals(existingRuntimeItemId))
                 overlaps.add("dispenser behavior");
             if (!overlaps.isEmpty())
                 throw new IllegalArgumentException("item already has an item extension defining " + String.join(", ", overlaps)
@@ -477,7 +489,7 @@ final class BridgeItemExtension {
         JsonObject json = readJsonObject(file, "legacy compostables data map");
         if (!json.has("values") || !json.get("values").isJsonObject())
             throw new IllegalStateException("Item extension generated-output verification failed; legacy compostables data map lacks values");
-        String itemId = expectedItemId(workspace, extension.item);
+        String itemId = generatedRegistryItemId(workspace, extension.item);
         JsonObject values = json.getAsJsonObject("values");
         if (!values.has(itemId) || !values.get(itemId).isJsonObject())
             throw new IllegalStateException("Item extension generated-output verification failed; legacy compostables data map does not contain "
@@ -488,7 +500,7 @@ final class BridgeItemExtension {
             throw new IllegalStateException("Item extension generated-output verification failed; legacy compost chance does not match the canonical definition");
     }
 
-    private static String expectedItemId(Workspace workspace, MItemBlock item) {
+    private static String generatedRegistryItemId(Workspace workspace, MItemBlock item) {
         String unmapped = item.getUnmappedValue();
         if (unmapped.startsWith("CUSTOM:")) {
             String reference = unmapped.substring("CUSTOM:".length());
@@ -523,6 +535,16 @@ final class BridgeItemExtension {
         }
         String mapped = item.getMappedValue(1);
         return mapped.contains(":") ? mapped : "minecraft:" + mapped;
+    }
+
+    private static String runtimeItemId(Workspace workspace, MItemBlock item) {
+        String unmapped = item.getUnmappedValue();
+        if (unmapped.startsWith("Blocks.")) {
+            String itemOverride = VANILLA_BLOCK_ITEM_RUNTIME_ID_OVERRIDES.get(unmapped.substring("Blocks.".length()));
+            if (itemOverride != null)
+                return "minecraft:" + itemOverride;
+        }
+        return generatedRegistryItemId(workspace, item);
     }
 
     private static File providerFile(Workspace workspace, String type, String registryName) {
