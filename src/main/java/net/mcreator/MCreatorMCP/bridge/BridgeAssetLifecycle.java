@@ -9,6 +9,8 @@ import net.mcreator.generator.usercode.UserCodeProcessor;
 import net.mcreator.java.CodeCleanup;
 import net.mcreator.java.JavaConventions;
 import net.mcreator.io.FileIO;
+import net.mcreator.minecraft.DataListEntry;
+import net.mcreator.minecraft.DataListLoader;
 import net.mcreator.minecraft.RegistryNameFixer;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.views.editor.image.metadata.MetadataManager;
@@ -649,17 +651,58 @@ final class BridgeAssetLifecycle {
 
     private static ReferenceReport scanSoundReferences(MCreator mcreator, SoundElement sound) throws IOException {
         Workspace workspace = mcreator.getWorkspace();
-        Set<ModElement> canonical = ReferencesFinder.searchSoundUsages(workspace, List.of(sound));
-        List<Reference> canonicalReferences = canonicalElementReferences(canonical);
         String soundName = sound.getName();
         String javaName = sound.getJavaName();
         String customName = "CUSTOM:" + soundName;
         String namespacedName = workspace.getWorkspaceSettings().getModID() + ":" + soundName;
+
+        // ReferencesFinder intentionally performs broad legacy matching by stripping CUSTOM:.
+        // That is ambiguous when a custom sound uses the same resource path as a vanilla sound
+        // (for example entity.arrow.shoot), so retain only candidates with an exact custom or
+        // mod-namespaced serialized reference.
+        Set<String> exactCustomElements = exactCustomSoundElementNames(mcreator, sound, customName, namespacedName);
+        Set<ModElement> canonical = ReferencesFinder.searchSoundUsages(workspace, List.of(sound)).stream()
+                .filter(element -> exactCustomElements.contains(element.getName()))
+                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+        List<Reference> canonicalReferences = canonicalElementReferences(canonical);
+
         Predicate<String> matcher = value -> value.equals(customName) || value.equals(namespacedName) || value.equals(javaName);
         List<Reference> conservative = new ArrayList<>(scanSerializedDefinitions(mcreator, matcher));
-        conservative.addAll(scanGeneratedSources(workspace, List.of(soundName, javaName, customName, namespacedName),
+        List<String> generatedNeedles = new ArrayList<>(List.of(javaName, customName, namespacedName));
+        if (!isVanillaSoundName(soundName))
+            generatedNeedles.add(soundName);
+        conservative.addAll(scanGeneratedSources(workspace, generatedNeedles,
                 "sound event in generated or locked source", generatedSoundOutputPaths(workspace)));
         return new ReferenceReport(canonicalReferences, conservative);
+    }
+
+    private static Set<String> exactCustomSoundElementNames(MCreator mcreator, SoundElement sound, String customName,
+            String namespacedName) {
+        Set<String> elementNames = new LinkedHashSet<>();
+        Predicate<String> exactMatcher = value -> value.equals(customName) || value.equals(namespacedName);
+        for (Reference reference : scanSerializedDefinitions(mcreator, exactMatcher)) {
+            if ("elementDefinition".equals(reference.kind()))
+                elementNames.add(reference.location());
+        }
+
+        String blocklyNeedle = ">CUSTOM:" + sound.getName() + "</field>";
+        for (ModElement element : mcreator.getWorkspace().getModElements()) {
+            GeneratableElement generatableElement = element.getGeneratableElement();
+            if (generatableElement == null)
+                continue;
+            try {
+                if (mcreator.getModElementManager().generatableElementToJSON(generatableElement).contains(blocklyNeedle))
+                    elementNames.add(element.getName());
+            } catch (Exception ignored) {
+                // Stale/unparseable elements are covered by workspace validation and must not block deletion here.
+            }
+        }
+        return elementNames;
+    }
+
+    private static boolean isVanillaSoundName(String soundName) {
+        Map<String, DataListEntry> sounds = DataListLoader.loadDataMap("sounds");
+        return sounds != null && sounds.containsKey(soundName);
     }
 
     private static List<String> generatedSoundOutputPaths(Workspace workspace) throws IOException {
