@@ -149,7 +149,7 @@ Workspace/reference validation treats `CUSTOM:<sound>` values as workspace sound
 
 `scripts/audio_regression.py` is the reusable sound-regression path for built-in `mcpext_*` extension tools. It refreshes the complete tool inventory, classifies tools as not audio-bearing, vanilla-sound referencing, custom-sound importing/generating, or indirect gameplay/procedure sound producers, and writes persistent machine-readable evidence under `~/devin-evidence/audio-regression/`. It requires `ffmpeg`/`ffprobe`, PulseAudio monitor access, Python NumPy/Pillow, `wmctrl` for client-window activation, and `xdotool` for client input.
 
-The static phase uses deterministic generated `.ogg` tones with distinct frequencies and verifies canonical/generated wiring: sound metadata, copied assets, `sounds.json`, localization/subtitles, jukebox-song JSON/tags, and vanilla/custom sound references in generated Java/JSON. The dynamic phase starts from a fresh workspace world, launches a real client on the NVIDIA Xorg display, waits for the client to join before recording, foregrounds/resizes the client window with `wmctrl`, captures synchronized 1920x1080/60 video plus PulseAudio monitor audio, triggers representative direct/procedure/keybind/projectile/music-disc paths, and validates streams, duration, non-silent trigger windows, dominant frequencies, and OpenAL/SoundSystem errors. A full run is:
+The static phase uses deterministic generated `.ogg` tones with distinct frequencies and verifies canonical/generated wiring: sound metadata, copied assets, `sounds.json`, localization/subtitles, jukebox-song JSON/tags, and vanilla/custom sound references in generated Java/JSON. The dynamic phase starts from a fresh workspace world, launches a real client on the NVIDIA Xorg display, waits for the client to join before recording, foregrounds/resizes the client window with `wmctrl`, captures synchronized 1920x1080/60 video plus PulseAudio monitor audio, triggers representative direct/procedure/keybind/dispenser/projectile/music-disc paths, and validates streams, duration, non-silent trigger windows, dominant frequencies where practical, and OpenAL/SoundSystem errors. A full run is:
 
 ```bash
 python3 scripts/audio_regression.py --dynamic --duration 315
@@ -158,6 +158,8 @@ python3 scripts/audio_regression.py --dynamic --duration 315
 Dynamic captures reset only harness-marked dedicated disposable fixture workspace worlds; any other pre-existing workspace requires the explicit `--allow-world-reset` opt-in. Repeat runs first delete same-suffix fixture sound events through `mcpext_delete_sound_event`, then recreate exact fixture names without suffix accumulation; deletion failures are fail-closed and shared `.ogg` files are preserved. The harness refuses to delete or replace a fixture-named `.ogg` referenced by another sound event and fails closed if sound ownership metadata cannot be inspected.
 
 The resulting `audio-regression-matrix.json` records `pass`, `fail`, `blocked`, or `not-audio-bearing` plus exact reasons and evidence paths for every inventoried extension tool.
+
+Any new or changed sound-producing extension feature must extend this inventory/classification and fixture coverage as part of its normal verification, then pass the static wiring and synchronized audio/video harness before merge. Newly merged tools that are genuinely not audio-bearing must be classified with exact reasons rather than assumed to need a long capture.
 
 ## Invariants for contributors
 
