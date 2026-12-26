@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the latest stable install selected by `scripts/install_latest_mcreator.sh`. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 104 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle and generator switching, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, safe asset deletion, HUD/GUI creation, particle/sound asset creation, atomic texture-set creation, texture processing/model conversion/binding/animation helpers, worldgen/dimension helpers, AI/procedure helpers, projectile creation, recipe-chain orchestration, project/runtime configuration, high-level fishing/boss/projectile-wand/armor-set/villager-economy/ore-material/material-progression orchestration, and export packaging tools)
+- **Built-in MCP extension tools:** 113 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle and generator switching, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, safe asset deletion, HUD/GUI creation, particle/sound asset creation, atomic texture-set creation, texture processing/model conversion/binding/animation helpers, worldgen/dimension helpers, AI/procedure helpers, projectile creation, recipe-chain orchestration, project/runtime configuration, high-level fishing/boss/projectile-wand/armor-set/villager-economy/ore-material/material-progression orchestration, and export packaging tools)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -1171,6 +1171,29 @@ No parameters.
 **Result fields:** canonical creation fields plus entity type/display/rarity/creative tabs, texture/generated-texture metadata, procedure references, implementation shape (`custom-entity` or `boat-type-enum-extension`), item/entity identifiers, give/summon commands where applicable, `generatedOutputs`, `validationResults`, and `atomicRollback`.
 
 **Verification:** **Test:** create generated boats, inferred chest rafts, existing-texture rafts, procedure-linked boats, deletion/recreation fixtures, and a visual Aurora boat; inspect canonical JSON, generated entity/registration/model/item/tag/localization/texture output, NeoForge 1.21.1 enum-extension output, and packaged JAR entries; probe invalid types/rarities/tabs/textures/colors/procedures, duplicate/overlapping names, stale generated outputs, differing generated-texture/copy-target collisions, atomic cleanup, and datapack/Bedrock premutation rejection; build directly, summon and orbit the generated boat in-game, verify it through RCON, and capture GPU visual proof — **Result:** final verification results are recorded in `DEVIN_PROGRESS.md` and `TEST_RESULTS.md` with persistent evidence under `/home/ubuntu/devin-evidence/special-entity/`
+
+### `mcpext_create_music_disc`
+
+**Description:** Create a validated canonical music-disc item through MCreator's schema-driven generated-JSON validation/generation pipeline. This is a typed canonical generation feature, not a loose legacy duplicate registered into built-in MCP. It validates Java-mod item and sound support, collision-free element names, existing item textures, creative-tab/rarity inputs, sound configuration exclusivity, custom sound resource names/files/categories, vanilla or existing workspace sound references, canonical length/comparator ranges, detached definitions, localization collisions, shared `minecraft:music_discs` tag contents (including file-only entries for the proposed disc ID), existing generated `sounds.json` canonicality, and generated-output collisions before mutation. The helper either imports one or more `.ogg` files as a new canonical sound event or reuses an existing vanilla/custom sound, creates one canonical item with music-disc fields through the canonical item pipeline, verifies the jukebox-song JSON, music-disc tag membership, generated sound registration, item outputs, and localization semantically, rejects unsupported datapack/Bedrock generators before mutation, and rolls back the exact created item, imported sound event, copied audio files, localization values, and managed tag entries atomically on failure. Legacy endpoint behavior remains unchanged.
+
+**Parameters:**
+- `elementName` (`string`, required) — CamelCase music-disc item element name
+- `texture` (`string`, required) — existing workspace item texture without `.png`
+- `displayName` (`string`, optional) — human-readable item name, defaulting to a readable form of the element name
+- `soundEvent` (`string`, optional) — existing vanilla or workspace sound reference, including reverse-mapped modern IDs such as `minecraft:music_disc.cat` and legacy keys such as `minecraft:record.cat`; mutually exclusive with `audioFiles`
+- `soundName` (`string`, optional) — new workspace sound-event resource name when importing audio, defaulting to the element registry name
+- `audioFiles` (`array[string]`, optional) — existing local `.ogg` files to import as the disc sound; mutually exclusive with `soundEvent`
+- `category` (`string`, optional) — imported sound category, default `record`
+- `subtitle` (`string`, optional) — imported sound subtitle text
+- `musicDiscDescription` (`string`, optional) — jukebox-song description, defaulting to `displayName`
+- `lengthInTicks` (`integer`, optional) — song length from 1 to 72000 ticks, default 100
+- `comparatorOutput` (`integer`, optional) — comparator analog output from 0 to 15, default 0
+- `creativeTab` (`string`, optional) — creative-tab key, default `TOOLS`
+- `rarity` (`string`, optional) — `COMMON`, `UNCOMMON`, `RARE`, or `EPIC`, default `UNCOMMON`
+
+**Result fields:** canonical creation fields plus sound reference/sound event metadata, disc description/length/comparator output, generated outputs, composition verification state, validation results, and atomic rollback metadata.
+
+**Verification:** **Test:** create imported-sound, existing-custom-sound, vanilla-sound, shared-tag, and visual music discs; inspect canonical item JSON, jukebox-song JSON, generated item/sound/tag/localization outputs, NeoForge 1.21.1 output, and packaged JAR entries; probe missing/conflicting/foreign sound inputs, invalid lengths/comparator values, missing textures, creation-only categories, duplicates, file-only shared-tag entries (including the proposed disc ID), file-only/noncanonical generated sound-manifest content, output collisions, and rollback; build directly, place the visual disc in item frames/a jukebox in-game, verify it through RCON, and capture GPU visual proof — **Result:** final verification results are recorded in `DEVIN_PROGRESS.md` and `TEST_RESULTS.md` with persistent evidence under `/home/ubuntu/devin-evidence/music-disc/`
 
 ### `mcpext_create_block_feature`
 

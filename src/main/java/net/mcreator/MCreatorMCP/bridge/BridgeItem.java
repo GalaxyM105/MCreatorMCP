@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 final class BridgeItem {
@@ -54,6 +55,12 @@ final class BridgeItem {
 
     static Map<String, Object> createItem(MCreator mcreator, CreateItemTool.Args input,
             List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
+        return createItem(mcreator, input, createdElements, null);
+    }
+
+    static Map<String, Object> createItem(MCreator mcreator, CreateItemTool.Args input,
+            List<BridgeElementCreation.CreatedElement> createdElements, @Nullable Consumer<Item> itemCustomizer)
+            throws Exception {
         if (input == null)
             throw new IllegalArgumentException("Input must not be null");
         Workspace workspace = mcreator.getWorkspace();
@@ -68,6 +75,8 @@ final class BridgeItem {
         RepairTagTarget repairTagTarget = repairTagTarget(workspace, modElement, preflight.repairItems());
         validateRepairTagTargetAvailable(repairTagTarget, input.reuseEmptyRepairTag != null && input.reuseEmptyRepairTag);
         Item item = buildItem(workspace, modElement, preflight);
+        if (itemCustomizer != null)
+            itemCustomizer.accept(item);
         List<GeneratorFile> preview = previewGeneratedOutputs(mcreator, item);
         validateExpectedOutputs(modElement, preview);
 
