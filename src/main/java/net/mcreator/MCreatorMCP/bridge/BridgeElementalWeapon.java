@@ -224,12 +224,12 @@ final class BridgeElementalWeapon {
         String damageSource = value("damagesource", "damagesource_from_type_cause",
                 field("damagetype", "CUSTOM:" + damageTypeElementName)
                         + value("cause", "source_entity_from_deps", ""));
-        String clearInvulnerability = block("entity_set_invulnerabletime",
-                value("invulnerableTime", "math_number", field("NUM", "0"))
-                        + value("entity", "entity_from_deps", ""));
         String damage = block("deal_damage",
                 value("amount", "math_number", field("NUM", numberString(preflight.effectDamage())))
                         + value("entity", "entity_from_deps", "") + damageSource);
+        String delayedDamage = block("wait",
+                value("ticks", "math_number", field("NUM", "12"))
+                        + statement("do", damage));
 
         String elementalAction;
         if (preflight.affinity() == Affinity.FIRE) {
@@ -247,8 +247,7 @@ final class BridgeElementalWeapon {
         }
 
         List<String> statements = new ArrayList<>();
-        statements.add(clearInvulnerability);
-        statements.add(damage);
+        statements.add(delayedDamage);
         statements.add(elementalAction);
         if (preflight.spawnParticles()) {
             statements.add(block("spawn_particle_multi",
@@ -296,8 +295,7 @@ final class BridgeElementalWeapon {
             throw new IllegalStateException("Elemental weapon verification failed; generated procedure does not reference the composed custom damage-type key");
         if (!procedureJava.contains("hurtServer") && !procedureJava.contains(".hurt("))
             throw new IllegalStateException("Elemental weapon verification failed; generated procedure does not apply server-side custom damage");
-        if (!procedureJava.contains("setInvulnerableTime(0)") && !procedureJava.contains(".invulnerableTime = 0"))
-            throw new IllegalStateException("Elemental weapon verification failed; generated procedure does not clear melee invulnerability before applying custom elemental damage");
+        requireGenerated(procedureJava, "queueServerWork(12", "delayed elemental damage that respects vanilla melee invulnerability");
         if (preflight.affinity() == Affinity.FIRE)
             requireGenerated(procedureJava, "igniteForSeconds(" + preflight.fireSeconds() + ")", "fire ignition");
         else if (preflight.affinity() == Affinity.ICE)
@@ -381,6 +379,10 @@ final class BridgeElementalWeapon {
 
     private static String value(String name, String blockType, String inner) {
         return "<value name=\"" + name + "\">" + block(blockType, inner) + "</value>";
+    }
+
+    private static String statement(String name, String inner) {
+        return "<statement name=\"" + name + "\">" + inner + "</statement>";
     }
 
     private static String field(String name, @Nullable String value) {
