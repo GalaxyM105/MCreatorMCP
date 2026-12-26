@@ -15,6 +15,7 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.module.ModuleDescriptor;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -77,14 +78,20 @@ final class BridgeGameRule {
         extra.put("localizationKeys", localizationKeys);
         extra.put("generatedOutputs", List.of(workspaceRelativePath(workspace, sharedOutput)));
 
-        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, gameRule, extra);
+        List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
+        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, gameRule, extra,
+                createdElements);
+        BridgeElementCreation.CreatedElement createdElement = BridgeElementCreation.findCreatedElement(createdElements,
+                modElement);
         try {
             verifyManagedGameRuleOutputs(workspace, modElement, gameRule, localizationKeys, registryBacked,
                     gameRuleName, metadataType, sharedOutput);
             result.put("atomicRollback", true);
             return result;
         } catch (Exception e) {
-            BridgeElementLifecycle.removeNewElementAndRestoreBase(mcreator, modElement, e);
+            BridgeElementLifecycle.removeNewElementAndRestoreBase(mcreator, modElement, e,
+                    () -> BridgeElementCreation.restoreCreatedElementLocalizations(workspace,
+                            createdElement == null ? List.of() : List.of(createdElement)));
             throw e;
         }
     }
