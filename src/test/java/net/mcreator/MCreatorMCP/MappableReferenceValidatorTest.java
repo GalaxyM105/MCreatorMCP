@@ -3,9 +3,9 @@ package net.mcreator.MCreatorMCP;
 import net.mcreator.element.parts.Sound;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.SoundElement;
+import net.mcreator.workspace.settings.WorkspaceSettings;
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.Constructor;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class MappableReferenceValidatorTest {
 
     @Test
-    void customSoundReferencesValidateAgainstWorkspaceSoundElements() throws Exception {
+    void customSoundReferencesValidateAgainstWorkspaceSoundElements() {
         Workspace workspace = newWorkspace();
         workspace.addSoundElement(new SoundElement("ar_direct_00003", List.of("ar_direct_00003"), "master", null));
 
@@ -22,7 +22,7 @@ class MappableReferenceValidatorTest {
     }
 
     @Test
-    void dottedCustomSoundNamesAreNotTruncatedAsModElementSuffixes() throws Exception {
+    void dottedCustomSoundNamesAreNotTruncatedAsModElementSuffixes() {
         Workspace workspace = newWorkspace();
         workspace.addSoundElement(new SoundElement("ambient/bridge-tone.v2", List.of("ambient/bridge-tone.v2"), "master", null));
 
@@ -31,23 +31,19 @@ class MappableReferenceValidatorTest {
 
     @Test
     void customSoundValidationFailsClosedWithoutWorkspace() {
-        Sound sound = new Sound(newWorkspaceUnchecked(), "CUSTOM:ar_direct_00003");
+        Sound sound = new Sound(newWorkspace(), "CUSTOM:ar_direct_00003");
         sound.setWorkspace(null);
 
         assertFalse(MappableReferenceValidator.isValidReference(sound));
     }
 
-    private static Workspace newWorkspace() throws Exception {
-        Constructor<Workspace> constructor = Workspace.class.getDeclaredConstructor();
-        constructor.setAccessible(true);
-        return constructor.newInstance();
+    private static Workspace newWorkspace() {
+        return new TestWorkspace();
     }
 
-    private static Workspace newWorkspaceUnchecked() {
-        try {
-            return newWorkspace();
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+    private static class TestWorkspace extends Workspace {
+        TestWorkspace() {
+            super(new WorkspaceSettings("test"));
         }
     }
 }
