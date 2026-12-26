@@ -119,8 +119,6 @@ final class BridgeTagFileGuard {
             String tagValue = rawValue.startsWith("#") ? rawValue.substring(1) : mapped.startsWith("#")
                     ? mapped.substring(1) : mapped;
             tagValue = NameMapper.resolveModNamespace(tagValue, workspace);
-            if (!tagValue.contains(":"))
-                tagValue = "minecraft:" + tagValue;
             return "#" + tagValue.toLowerCase(Locale.ROOT);
         }
         if (type == TagType.ENTITIES || mapped.startsWith("#") || mapped.contains(":"))
