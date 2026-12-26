@@ -299,7 +299,7 @@ class Harness:
         info=builtin('mcpext_extension_info',{},timeout=60)
         selected=isinstance(info.get('parsed'),dict) and info['parsed'].get('workspaceModId')==self.modid
         self.record('audio-workspace-selected-for-mcp',selected,info['text'][:500])
-        if selected:
+        if correct and selected:
             (self.ws/FIXTURE_WORKSPACE_MARKER).write_text(json.dumps({'purpose':'disposable audio regression fixture workspace','modid':self.modid},indent=2))
         if not correct or not selected:
             raise RuntimeError('Requested audio regression workspace path is not the workspace selected for built-in MCP. Restart MCreator with no workspace selected, then open only this workspace; mcpext_open_workspace does not override an explicit MCP selection.')
@@ -446,7 +446,7 @@ class Harness:
                 # reject its copy target before it can create the missing sound metadata.
                 copied.unlink()
             r=builtin('mcpext_create_sound_event',{'soundName':name,'audioFiles':[str(self.tones[key])],'category':cat,'subtitle':f'Audio regression {name}'},timeout=240)
-            self.fixture_report['created']['sound-'+key]={'tool':'mcpext_create_sound_event','ok':not r['isError'],'response':r['text'][:1000]}
+            self.fixture_report['created']['sound-'+key]={'tool':'mcpext_create_sound_event','ok':not r['isError'],'reused':False,'response':r['text'][:1000]}
             self.record('sound-event-'+key+'-created',not r['isError'],r['text'][:600])
     def create_fixtures(self):
         n=self.names; custom=lambda k:'CUSTOM:'+n[k]
