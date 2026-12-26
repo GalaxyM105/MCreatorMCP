@@ -685,8 +685,19 @@ final class BridgeAssetLifecycle {
         if (!isVanillaSoundName(soundName))
             generatedNeedles.add(soundName);
         conservative.addAll(scanGeneratedSources(workspace, generatedNeedles,
-                "sound event in generated or locked source", generatedSoundOutputPaths(workspace)));
+                "sound event in generated or locked source", generatedSoundOutputPaths(workspace),
+                splitNamespaceSoundReferenceMatcher(workspace.getWorkspaceSettings().getModID(), soundName)));
         return new ReferenceReport(canonicalReferences, conservative);
+    }
+
+    static Predicate<String> splitNamespaceSoundReferenceMatcher(String modid, String soundName) {
+        // Vanilla-collision resource paths cannot be scanned as bare strings without
+        // false-positive vanilla references. Detect the distinct custom form where the
+        // mod namespace and path are separate arguments in one resource-location call.
+        String namespace = "(?:\\Q\"" + modid + "\"\\E|\\bMODID\\b)";
+        Pattern pattern = Pattern.compile("fromNamespaceAndPath\\s*\\([^)]{0,500}" + namespace
+                + "[^)]{0,500}\\Q\"" + soundName + "\"\\E");
+        return content -> pattern.matcher(content).find();
     }
 
     private static Set<String> exactCustomSoundElementNames(MCreator mcreator, SoundElement sound, String customName,
@@ -893,6 +904,11 @@ final class BridgeAssetLifecycle {
 
     private static List<Reference> scanGeneratedSources(Workspace workspace, List<String> needles, String detail,
             List<String> generatedCopyPaths) throws IOException {
+        return scanGeneratedSources(workspace, needles, detail, generatedCopyPaths, null);
+    }
+
+    private static List<Reference> scanGeneratedSources(Workspace workspace, List<String> needles, String detail,
+            List<String> generatedCopyPaths, @Nullable Predicate<String> additionalContentMatcher) throws IOException {
         List<Reference> references = new ArrayList<>();
         String alternation = needles.stream().filter(needle -> needle.length() >= 2).distinct()
                 .sorted(Comparator.comparingInt(String::length).reversed())
@@ -919,7 +935,9 @@ final class BridgeAssetLifecycle {
                     if (content.isBlank())
                         continue;
                 }
-                if (needles.stream().anyMatch(content::contains) && pattern.matcher(content).find()) {
+                boolean needleMatched = needles.stream().anyMatch(content::contains) && pattern.matcher(content).find();
+                boolean additionalMatched = additionalContentMatcher != null && additionalContentMatcher.test(content);
+                if (needleMatched || additionalMatched) {
                     references.add(new Reference("workspaceFile", workspaceRelative(workspace, path.toFile()), detail));
                 }
             }

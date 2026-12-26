@@ -58,6 +58,16 @@ class AssetLifecycleToolsTest {
     }
 
     @Test
+    void splitNamespaceSoundMatcherDetectsCustomButNotVanillaCollisionReferences() {
+        var matcher = BridgeAssetLifecycle.splitNamespaceSoundReferenceMatcher("audioregression", "entity.arrow.shoot");
+
+        assertTrue(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(\"audioregression\", \"entity.arrow.shoot\"));"));
+        assertTrue(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(AudioregressionMod.MODID,\n    \"entity.arrow.shoot\"));"));
+        assertFalse(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.parse(\"entity.arrow.shoot\"));"));
+        assertFalse(matcher.test("Identifier.fromNamespaceAndPath(AudioregressionMod.MODID, \"other\"); Identifier.parse(\"entity.arrow.shoot\");"));
+    }
+
+    @Test
     void partialDeletionFailureRestoresDeletedSnapshots() throws Exception {
         Path directory = Files.createTempDirectory("asset-lifecycle-rollback-test");
         Path first = directory.resolve("first.txt");
