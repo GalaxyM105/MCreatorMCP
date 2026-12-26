@@ -140,6 +140,8 @@ The long-term migration direction is to register only non-duplicate extension ca
 3. Video recording starts after the join when possible, so artifacts show gameplay. `captureSeconds` controls in-world recording duration; long proofs should use at least 300 seconds.
 4. `diagnoseBuildErrors` and `generateTestReport` inspect logs/build output. Headless OpenAL audio errors are environmental in the GPU VM for non-audio visual proofs, but they are failures or blockers whenever sound is the behavior under test.
 
+Workspace/reference validation treats `CUSTOM:<sound>` values as workspace sound-event references, not mod-element references. Both built-in and legacy validation accept existing sound events, including dotted or slashed resource names, and still reject missing sound events.
+
 ### Audio regression verification
 
 `scripts/audio_regression.py` is the reusable sound-regression path for built-in `mcpext_*` extension tools. It refreshes the complete tool inventory, classifies tools as not audio-bearing, vanilla-sound referencing, custom-sound importing/generating, or indirect gameplay/procedure sound producers, and writes persistent machine-readable evidence under `~/devin-evidence/audio-regression/`. It requires `ffmpeg`/`ffprobe`, PulseAudio monitor access, Python NumPy/Pillow, `wmctrl` for client-window activation, and `xdotool` for client input.

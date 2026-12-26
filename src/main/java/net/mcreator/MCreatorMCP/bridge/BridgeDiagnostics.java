@@ -1,5 +1,6 @@
 package net.mcreator.MCreatorMCP.bridge;
 
+import net.mcreator.MCreatorMCP.MappableReferenceValidator;
 import net.mcreator.blockly.data.BlocklyLoader;
 import net.mcreator.blockly.data.BlocklyXML;
 import net.mcreator.blockly.data.ToolboxBlock;
@@ -336,14 +337,14 @@ final class BridgeDiagnostics {
                         warnings.add(element.getName() + ": missing texture " + textureHolder);
                     }
                 } else if (value instanceof MappableElement mappableElement) {
-                    if (!mappableElement.isValidReference() && !mappableElement.isEmpty()) {
+                    if (!MappableReferenceValidator.isValidReference(mappableElement) && !mappableElement.isEmpty()) {
                         warnings.add(element.getName() + ": invalid reference "
                                 + mappableElement.getUnmappedValue() + " in " + field.getName());
                     }
                 } else if (value instanceof List<?> list) {
                     for (Object item : list) {
                         if (item instanceof MappableElement mappableElement
-                                && !mappableElement.isValidReference() && !mappableElement.isEmpty()) {
+                                && !MappableReferenceValidator.isValidReference(mappableElement) && !mappableElement.isEmpty()) {
                             warnings.add(element.getName() + ": invalid reference "
                                     + mappableElement.getUnmappedValue() + " in " + field.getName());
                         }
