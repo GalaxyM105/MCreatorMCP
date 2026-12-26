@@ -29,6 +29,11 @@ final class BridgeTagFileGuard {
 
     static void validateManagedTagFile(Workspace workspace, TagElement tagElement,
             String featureLabel, String label) throws IOException {
+        validateManagedTagFile(workspace, tagElement, featureLabel, label, Set.of());
+    }
+
+    static void validateManagedTagFile(Workspace workspace, TagElement tagElement,
+            String featureLabel, String label, Set<String> additionalPreservedStringValues) throws IOException {
         File tagFile = TagsUtils.getTagFileFor(workspace, tagElement);
         if (tagFile == null || !tagFile.isFile())
             return;
@@ -51,6 +56,7 @@ final class BridgeTagFileGuard {
         Set<String> preservedStringValues = new HashSet<>();
         Set<String> preservedOptionalValues = new HashSet<>();
         collectPreservedTagOutputs(workspace, tagElement, preservedStringValues, preservedOptionalValues);
+        preservedStringValues.addAll(additionalPreservedStringValues);
 
         Set<String> seenValues = new HashSet<>();
         for (JsonElement value : tag.getAsJsonArray("values")) {

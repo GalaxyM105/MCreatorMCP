@@ -21,6 +21,7 @@ import net.mcreator.minecraft.DataListEntry;
 import net.mcreator.minecraft.DataListLoader;
 import net.mcreator.minecraft.ElementUtil;
 import net.mcreator.minecraft.MCItem;
+import net.mcreator.minecraft.TagType;
 import net.mcreator.ui.MCreator;
 import net.mcreator.ui.workspace.resources.TextureType;
 import net.mcreator.workspace.Workspace;
@@ -32,6 +33,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -90,6 +92,7 @@ final class BridgeBasicTool {
         ModElement modElement = new ModElement(workspace, elementName, ModElementType.TOOL);
         RepairTagTarget repairTagTarget = repairTagTarget(workspace, modElement);
         validateRepairTagTargetAvailable(repairTagTarget, input.reuseEmptyRepairTag != null && input.reuseEmptyRepairTag);
+        validateSharedToolTagFiles(workspace, preflight.kind());
         Tool tool = buildTool(workspace, modElement, preflight);
         List<GeneratorFile> preview = previewGeneratedOutputs(mcreator, tool);
         validateExpectedOutputs(modElement, preview);
@@ -592,6 +595,40 @@ final class BridgeBasicTool {
         }
         String mapped = item.getMappedValue(1);
         return mapped.contains(":") ? mapped : "minecraft:" + mapped;
+    }
+
+    private static void validateSharedToolTagFiles(Workspace workspace, ToolKind kind) throws IOException {
+        for (String tagName : kind.vanillaTagNames) {
+            TagElement tagElement = TagElement.fromString("ITEMS:minecraft:" + tagName);
+            BridgeTagFileGuard.validateManagedTagFile(workspace, tagElement, "Basic tool",
+                    "minecraft:" + tagName + " tool tag", generatedToolTagValues(workspace, tagName));
+        }
+    }
+
+    private static Set<String> generatedToolTagValues(Workspace workspace, String tagName) {
+        Set<String> generated = new HashSet<>();
+        String modid = workspace.getWorkspaceSettings().getModID();
+        for (ModElement element : workspace.getModElements()) {
+            if (element.getType() == ModElementType.TOOL
+                    && element.getGeneratableElement() instanceof Tool existingTool
+                    && toolTypeUsesTag(existingTool.toolType, tagName))
+                generated.add(modid + ":" + element.getRegistryName());
+        }
+        return generated;
+    }
+
+    private static boolean toolTypeUsesTag(String toolType, String tagName) {
+        if ("pickaxes".equals(tagName))
+            return "Pickaxe".equals(toolType) || "Special".equals(toolType) || "MultiTool".equals(toolType);
+        if ("axes".equals(tagName))
+            return "Axe".equals(toolType) || "MultiTool".equals(toolType);
+        if ("swords".equals(tagName))
+            return "Sword".equals(toolType) || "MultiTool".equals(toolType);
+        if ("shovels".equals(tagName))
+            return "Spade".equals(toolType);
+        if ("hoes".equals(tagName))
+            return "Hoe".equals(toolType);
+        return false;
     }
 
     private static void verifyToolTypeTags(Workspace workspace, ModElement modElement, ToolKind kind) throws IOException {
