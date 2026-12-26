@@ -704,6 +704,8 @@ final class BridgeBasicTool {
             if (raw == null || raw.isBlank())
                 throw new IllegalArgumentException("repairItems[" + i + "] must not be blank");
             String normalized = BridgeGuiCreation.normalizeItemBlockReference(workspace, raw, "repairItems[" + i + "]");
+            if ("Blocks.WHEAT".equals(normalized))
+                normalized = "Items.WHEAT_SEEDS";
             if (normalized.isBlank() || isAirReference(normalized))
                 throw new IllegalArgumentException("repairItems[" + i + "] must reference a concrete item/block or tag, not air");
             validateGeneratorSupportedVanillaReference(workspace, normalized, raw, "repairItems[" + i + "]");
