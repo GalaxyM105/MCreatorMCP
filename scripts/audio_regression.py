@@ -4,7 +4,7 @@
 Produces a machine-readable matrix under ~/devin-evidence/audio-regression/ and,
 when --dynamic is used, synchronized NVIDIA Xorg video + PulseAudio monitor capture.
 """
-import argparse, base64, json, os, re, secrets, struct, subprocess, threading, time, urllib.request, wave
+import argparse, base64, json, os, re, secrets, shutil, struct, subprocess, threading, time, urllib.request, wave
 from pathlib import Path
 
 import numpy as np
@@ -252,7 +252,9 @@ def fixture_names(sfx):
 class Harness:
     def __init__(self,workspace,evidence,suffix=None):
         self.ws=workspace; self.evidence=evidence; self.modid=MODID
-        self.suffix=suffix or str(int(time.time()))[-5:]
+        self.suffix=suffix or '00001'
+        if not re.fullmatch(r"\d{5}",self.suffix):
+            raise ValueError("fixture suffix must be exactly five digits so repeated runs are deterministic and safely distinguishable")
         self.results=[]; self.failures=[]
         self.names=fixture_names(self.suffix); self.tones={}; self.fixture_report={'checks':[],'created':{},'workspace':str(workspace)}
         self.evidence.mkdir(parents=True,exist_ok=True)
@@ -631,6 +633,11 @@ def make_matrix(inventory,static_report,dynamic_report,evidence):
 
 def dynamic_capture(workspace,evidence,names,duration=315):
     mod=MODID; password=secrets.token_hex(16); port=25575
+    # Start each capture from a fresh world so player statistics/advancements from
+    # prior fixture generations cannot reference deleted item IDs or contaminate
+    # strict server-log diagnostics.
+    world=Path(workspace)/'run'/'world'
+    if world.exists(): shutil.rmtree(world)
     video=evidence/'audio-regression-consolidated.mp4'
     ffmpeg_log=evidence/'audio-regression-ffmpeg.log'
     report={'video':str(video),'tests':[],'openalErrors':[],'startedAt':nowstamp()}
