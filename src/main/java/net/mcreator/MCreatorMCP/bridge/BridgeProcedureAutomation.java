@@ -1057,7 +1057,7 @@ final class BridgeProcedureAutomation {
                 + "; use a datalist key such as EntityCow, minecraft:cow, or a custom entity");
     }
 
-    private static String effectReference(Workspace workspace, String raw, String field) {
+    static String effectReference(Workspace workspace, String raw, String field) {
         String trimmed = raw == null ? "" : raw.trim();
         if (trimmed.isEmpty())
             throw new IllegalArgumentException(field + " must not be empty");
@@ -1096,7 +1096,7 @@ final class BridgeProcedureAutomation {
         throw new IllegalArgumentException("category must be a valid sound category");
     }
 
-    private static @Nullable String reverseMappedDataListKey(Workspace workspace, List<DataListEntry> entries,
+    static @Nullable String reverseMappedDataListKey(Workspace workspace, List<DataListEntry> entries,
             String mappingSource, int registryIndex, String path, boolean allowMinecraftNamespace) {
         Map<?, ?> mapping = workspace.getGenerator().getMappings().getMapping(mappingSource);
         if (mapping == null)
