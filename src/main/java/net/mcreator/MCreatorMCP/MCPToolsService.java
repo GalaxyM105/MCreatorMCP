@@ -1890,7 +1890,7 @@ public class MCPToolsService {
                         warnings.add("Texture field '" + field.getName() + "' is empty");
                     }
                 } else if (value instanceof net.mcreator.generator.mapping.MappableElement me) {
-                    if (!me.isValidReference()) {
+                    if (!MappableReferenceValidator.isValidReference(me)) {
                         warnings.add("Reference field '" + field.getName() + "' has invalid value: " + me.getUnmappedValue());
                     }
                 }
@@ -2549,12 +2549,12 @@ public class MCPToolsService {
                                 warnings.add(element.getName() + ": missing texture " + th.toString());
                             }
                         } else if (value instanceof MappableElement me) {
-                            if (!me.isValidReference() && !me.isEmpty()) {
+                            if (!MappableReferenceValidator.isValidReference(me) && !me.isEmpty()) {
                                 warnings.add(element.getName() + ": invalid reference " + me.getUnmappedValue() + " in " + field.getName());
                             }
                         } else if (value instanceof List<?> list) {
                             for (Object o : list) {
-                                if (o instanceof MappableElement me && !me.isValidReference() && !me.isEmpty()) {
+                                if (o instanceof MappableElement me && !MappableReferenceValidator.isValidReference(me) && !me.isEmpty()) {
                                     warnings.add(element.getName() + ": invalid reference " + me.getUnmappedValue() + " in " + field.getName());
                                 }
                             }
