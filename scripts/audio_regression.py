@@ -665,6 +665,16 @@ def dynamic_capture(workspace,evidence,names,duration=315):
         except Exception: pass
         time.sleep(2)
     report['clientJoined']=joined
+    # Keep the client window foregrounded and sized to the capture area. The
+    # Gradle server console and MCreator window otherwise overlap the center of
+    # the proof video even though the client is rendering correctly.
+    if joined and Path(XDOTOOL).exists():
+        env=os.environ.copy(); env['DISPLAY']=':0'; env['XAUTHORITY']=str(Path.home()/'.Xauthority')
+        arrange=subprocess.run([XDOTOOL,'search','--name','Minecraft NeoForge','windowmove','0','24','windowsize','1920','1056','windowactivate','--sync'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=5)
+        report['clientWindowArranged']=arrange.returncode==0
+        time.sleep(.5)
+    else:
+        report['clientWindowArranged']=False
     ffout=open(ffmpeg_log,'wb')
     ff=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','warning','-y','-f','x11grab','-video_size','1920x1080','-framerate','60','-i',':0','-f','pulse','-ac','2','-i','devin_output.monitor','-t',str(duration),'-c:v','libx264','-preset','fast','-pix_fmt','yuv420p','-c:a','aac',str(video)],stdout=ffout,stderr=subprocess.STDOUT)
     time.sleep(1.0)  # let ffmpeg establish both capture streams before the control tone
