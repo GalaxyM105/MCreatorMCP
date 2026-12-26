@@ -150,6 +150,8 @@ The static phase uses deterministic generated `.ogg` tones with distinct frequen
 python3 scripts/audio_regression.py --dynamic --duration 315
 ```
 
+Dynamic captures reset only the dedicated disposable default workspace world; a different pre-existing workspace requires the explicit `--allow-world-reset` opt-in.
+
 The resulting `audio-regression-matrix.json` records `pass`, `fail`, `blocked`, or `not-audio-bearing` plus exact reasons and evidence paths for every inventoried extension tool.
 
 ## Invariants for contributors

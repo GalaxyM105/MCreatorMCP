@@ -632,13 +632,18 @@ def make_matrix(inventory,static_report,dynamic_report,evidence):
     (evidence/'audio-regression-matrix-summary.json').write_text(json.dumps({k:out[k] for k in ['generatedAt','toolCount','statusCounts']},indent=2))
     return out
 
-def dynamic_capture(workspace,evidence,names,duration=315):
+def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=False):
     mod=MODID; password=secrets.token_hex(16); port=25575
     # Start each capture from a fresh world so player statistics/advancements from
     # prior fixture generations cannot reference deleted item IDs or contaminate
-    # strict server-log diagnostics.
+    # strict server-log diagnostics. The default workspace is documented as a
+    # dedicated disposable fixture workspace; never silently reset a world in a
+    # user-supplied different workspace.
     world=Path(workspace)/'run'/'world'
-    if world.exists(): shutil.rmtree(world)
+    if world.exists():
+        if Path(workspace).resolve()!=DEFAULT_WORKSPACE.resolve() and not allow_world_reset:
+            raise RuntimeError('Dynamic audio capture needs a fresh world. Use the dedicated disposable default workspace, choose an empty workspace, or pass --allow-world-reset for a workspace whose run/world may be deleted.')
+        shutil.rmtree(world)
     video=evidence/'audio-regression-consolidated.mp4'
     ffmpeg_log=evidence/'audio-regression-ffmpeg.log'
     report={'video':str(video),'tests':[],'openalErrors':[],'startedAt':nowstamp()}
@@ -789,6 +794,7 @@ def main():
     ap.add_argument('--skip-static',action='store_true',help='Reuse existing generated fixtures and run only dynamic capture/matrix')
     ap.add_argument('--dynamic',action='store_true')
     ap.add_argument('--duration',type=int,default=315)
+    ap.add_argument('--allow-world-reset',action='store_true',help='Permit deleting run/world in a non-default workspace before dynamic capture')
     ap.add_argument('--suffix')
     args=ap.parse_args()
     if args.dynamic and args.duration < 300:
@@ -810,7 +816,7 @@ def main():
         static_report=json.loads(static_path.read_text())
     dynamic_report=None
     if args.dynamic and not args.static_only:
-        dynamic_report=dynamic_capture(workspace,evidence,h.names,args.duration)
+        dynamic_report=dynamic_capture(workspace,evidence,h.names,args.duration,args.allow_world_reset)
     matrix=make_matrix(inventory,static_report,dynamic_report,evidence)
     print('matrix',matrix['statusCounts'],flush=True)
     print('matrix-path',evidence/'audio-regression-matrix.json',flush=True)
