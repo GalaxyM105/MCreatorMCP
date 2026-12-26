@@ -1,94 +1,143 @@
 #!/usr/bin/env bash
-# Install the latest stable Linux MCreator release beside any older versions.
-# The script deliberately avoids the GitHub API: releases/latest redirects to the
-# current tag, while API calls are often rate-limited on shared CI egress IPs.
+# Resolve the latest stable Linux MCreator release through authenticated GitHub
+# CLI/API and install it side by side without mutating the validated baseline.
 set -euo pipefail
 
 ROOT="${MCREATOR_INSTALL_ROOT:-/home/ubuntu/repos}"
-RELEASES_URL="https://github.com/MCreator/MCreator/releases/latest"
 mkdir -p "$ROOT"
+SET_CURRENT=0
+PRESERVE_PLUGINS=0
 
-redirect_url="$(curl -fsSIL -o /dev/null -w '%{url_effective}' "$RELEASES_URL")"
-tag="${redirect_url##*/}"
+usage() {
+  cat >&2 <<'EOF'
+Usage: scripts/install_latest_mcreator.sh [--set-current] [--preserve-plugins]
+
+By default this script is non-mutating with respect to the pinned baseline: it
+installs the latest release in a version/build-specific side-by-side directory
+and leaves /home/ubuntu/repos/mcreator-current unchanged. Use --set-current
+only after the controlled migration verification rules allow a baseline switch.
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --set-current) SET_CURRENT=1 ;;
+    --preserve-plugins) PRESERVE_PLUGINS=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage; echo "Unknown argument: $1" >&2; exit 64 ;;
+  esac
+  shift
+done
+
+if ! command -v gh >/dev/null 2>&1; then
+  echo "GitHub CLI 'gh' is required for authenticated latest-release detection" >&2
+  exit 69
+fi
+
+release_json="$(gh api repos/MCreator/MCreator/releases/latest --jq '{tag_name,name,published_at,html_url,prerelease,draft}' 2>&1)" || {
+  echo "Authenticated GitHub latest-release check failed: $release_json" >&2
+  exit 69
+}
+python3 - "$release_json" <<'PY' >/dev/null
+import json,sys
+try:
+    data=json.loads(sys.argv[1])
+except Exception:
+    raise SystemExit('release response was not valid JSON')
+if data.get('draft') or data.get('prerelease'):
+    raise SystemExit('latest release is not a stable non-prerelease')
+PY
+
+tag="$(python3 - "$release_json" <<'PY'
+import json,sys
+print(json.loads(sys.argv[1])['tag_name'])
+PY
+)"
 if [[ ! "$tag" =~ ^[0-9]{4}\.[0-9]+\.[0-9]+$ ]]; then
-  echo "Could not resolve latest stable MCreator tag from $RELEASES_URL (got: $redirect_url)" >&2
-  exit 1
+  echo "Unexpected stable MCreator tag from GitHub API: $tag" >&2
+  exit 65
 fi
 
 major="${tag%.*}"
+build="${tag##*.}"
 year="${major%%.*}"
 minor="${major##*.}"
-install_dir="$ROOT/MCreator${year}${minor}"
-marker="$install_dir/.mcreator-mcp-install-version"
-archive="$ROOT/MCreator.$major.Linux.64bit.tar.gz"
-download_url="https://github.com/MCreator/MCreator/releases/download/$tag/MCreator.$major.Linux.64bit.tar.gz"
+family="${year}${minor}"
+exact_dir="$ROOT/MCreator${family}-${build}"
+legacy_dir="$ROOT/MCreator${family}"
+marker_name=".mcreator-mcp-install-version"
+install_dir=""
 
-if [[ -x "$install_dir/mcreator.sh" && -f "$marker" && "$(cat "$marker")" == "$tag" ]]; then
-  ln -sfn "$install_dir" "$ROOT/mcreator-current"
-  echo "MCreator $tag already installed at $install_dir"
-  echo "current=$ROOT/mcreator-current"
-  exit 0
-fi
+for candidate in "$exact_dir" "$legacy_dir"; do
+  if [[ -x "$candidate/mcreator.sh" && -f "$candidate/$marker_name" && "$(cat "$candidate/$marker_name")" == "$tag" ]]; then
+    install_dir="$candidate"
+    break
+  fi
+done
 
-if [[ -d "$install_dir" ]] && pgrep -f 'java .*net\.mcreator\.Launcher' >/dev/null; then
-  echo "MCreator is running; stop it before replacing $install_dir" >&2
-  exit 2
-fi
-
-tmp_dir="$ROOT/.MCreator${year}${minor}.tmp"
-tmp_archive="$archive.download"
-rm -rf "$tmp_dir"
-mkdir -p "$tmp_dir"
-
-echo "Downloading MCreator $tag from $download_url"
-curl -fL --retry 3 --retry-delay 5 -o "$tmp_archive" "$download_url"
-tar -xzf "$tmp_archive" -C "$tmp_dir" --strip-components=1
-rm -f "$tmp_archive"
-
-# Record which plugin files came from this release before adding user files back.
-# Future upgrades use that list to drop removed bundled generators without
-# mistaking user-installed plugins for release artifacts.
-if [[ -d "$tmp_dir/plugins" ]]; then
-  find "$tmp_dir/plugins" -mindepth 1 -maxdepth 1 -type f -printf '%f\n' | sort > "$tmp_dir/.mcreator-mcp-bundled-plugins"
+if [[ -n "$install_dir" ]]; then
+  echo "MCreator $tag already installed side by side at $install_dir"
 else
-  : > "$tmp_dir/.mcreator-mcp-bundled-plugins"
-fi
+  if [[ -e "$exact_dir" ]]; then
+    echo "Refusing to mutate existing unverified directory $exact_dir; move it aside or verify its marker first" >&2
+    exit 73
+  fi
 
-# Reinstalling a newer build of the same release replaces the install directory.
-# Preserve only files that were not part of the previous extracted release. If the
-# previous install predates the manifest, use the exact timestamp tarball
-# extraction gives MCreator's bundled zips as a one-time legacy fallback; normal
-# user-installed zips keep their download/copy time even when named generator-*.
-bundled_manifest="$install_dir/.mcreator-mcp-bundled-plugins"
-if [[ -d "$install_dir/plugins" ]]; then
-  mkdir -p "$tmp_dir/plugins"
-  declare -A bundled_plugins=()
-  if [[ -f "$bundled_manifest" ]]; then
+  archive="$ROOT/MCreator.$major.Linux.64bit.tar.gz"
+  download_url="https://github.com/MCreator/MCreator/releases/download/$tag/MCreator.$major.Linux.64bit.tar.gz"
+  tmp_dir="$ROOT/.MCreator${family}-${build}.tmp"
+  tmp_archive="$archive.download"
+  rm -rf "$tmp_dir"
+  mkdir -p "$tmp_dir"
+
+  echo "Downloading MCreator $tag from $download_url"
+  curl -fL --retry 3 --retry-delay 5 -o "$tmp_archive" "$download_url"
+  tar -xzf "$tmp_archive" -C "$tmp_dir" --strip-components=1
+  rm -f "$tmp_archive"
+
+  if [[ -d "$tmp_dir/plugins" ]]; then
+    find "$tmp_dir/plugins" -mindepth 1 -maxdepth 1 -type f -printf '%f\n' | sort > "$tmp_dir/.mcreator-mcp-bundled-plugins"
+  else
+    : > "$tmp_dir/.mcreator-mcp-bundled-plugins"
+  fi
+
+  if [[ "$PRESERVE_PLUGINS" == 1 && -d "$ROOT/mcreator-current/plugins" ]]; then
+    mkdir -p "$tmp_dir/plugins"
+    declare -A bundled_plugins=()
+    bundled_manifest="$ROOT/mcreator-current/.mcreator-mcp-bundled-plugins"
+    if [[ ! -f "$bundled_manifest" ]]; then
+      rm -rf "$tmp_dir"
+      echo "Refusing --preserve-plugins because $bundled_manifest is missing; cannot distinguish user plugins from bundled plugins" >&2
+      exit 73
+    fi
     while IFS= read -r plugin_name; do
       [[ -n "$plugin_name" ]] && bundled_plugins["$plugin_name"]=1
     done < "$bundled_manifest"
-  else
     while IFS= read -r -d '' plugin_file; do
-      if [[ "$(stat -c %Y "$plugin_file")" == "86400" ]]; then
-        bundled_plugins["$(basename "$plugin_file")"]=1
+      plugin_name="$(basename "$plugin_file")"
+      if [[ -z "${bundled_plugins[$plugin_name]:-}" && "$plugin_name" != "MCreatorMCP.zip" && ! -e "$tmp_dir/plugins/$plugin_name" ]]; then
+        cp -a "$plugin_file" "$tmp_dir/plugins/$plugin_name"
       fi
-    done < <(find "$install_dir/plugins" -mindepth 1 -maxdepth 1 -type f -print0)
+    done < <(find "$ROOT/mcreator-current/plugins" -mindepth 1 -maxdepth 1 -type f -print0)
   fi
-  while IFS= read -r -d '' plugin_file; do
-    plugin_name="$(basename "$plugin_file")"
-    if [[ -z "${bundled_plugins[$plugin_name]:-}" && ! -e "$tmp_dir/plugins/$plugin_name" ]]; then
-      cp -a "$plugin_file" "$tmp_dir/plugins/$plugin_name"
-    fi
-  done < <(find "$install_dir/plugins" -mindepth 1 -maxdepth 1 -type f -print0)
+
+  partial="$exact_dir.partial"
+  rm -rf "$partial"
+  mv "$tmp_dir" "$partial"
+  chmod +x "$partial/mcreator.sh"
+  printf '%s\n' "$tag" > "$partial/$marker_name"
+  mv "$partial" "$exact_dir"
+  install_dir="$exact_dir"
+  echo "Installed MCreator $tag side by side at $install_dir"
 fi
 
-rm -rf "$install_dir.partial"
-mv "$tmp_dir" "$install_dir.partial"
-chmod +x "$install_dir.partial/mcreator.sh"
-printf '%s\n' "$tag" > "$install_dir.partial/.mcreator-mcp-install-version"
-rm -rf "$install_dir"
-mv "$install_dir.partial" "$install_dir"
-ln -sfn "$install_dir" "$ROOT/mcreator-current"
-
-echo "Installed MCreator $tag at $install_dir"
-echo "current=$ROOT/mcreator-current"
+if [[ "$SET_CURRENT" == 1 ]]; then
+  ln -sfn "$install_dir" "$ROOT/mcreator-current"
+  echo "current=$ROOT/mcreator-current -> $install_dir"
+else
+  current_target=""
+  if [[ -L "$ROOT/mcreator-current" ]]; then
+    current_target="$(readlink "$ROOT/mcreator-current")"
+  fi
+  echo "current unchanged: ${current_target:-<absent>}"
+fi
