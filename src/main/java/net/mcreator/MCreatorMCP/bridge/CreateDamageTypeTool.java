@@ -38,7 +38,7 @@ public class CreateDamageTypeTool extends MCreatorMcpTool<CreateDamageTypeTool.A
     }
 
     @Override public String getDescription() {
-        return "Creates a configurable basic damage type through MCreator's canonical schema-driven element pipeline. It validates generator damage-type support, exhaustion/scaling/effects values, death-message text and placeholders, resource/output collisions, canonical generated damage-type JSON plus death-message localization output on generators that support those fields; it rejects ignored death-message inputs before mutation on generators that exclude them, and rolls back atomically on failure.";
+        return "Creates a configurable basic damage type through MCreator's canonical schema-driven element pipeline. It validates generator damage-type support, exhaustion/scaling/effects values, death-message text and placeholders, resource/localization/output collisions, canonical generated damage-type JSON plus death-message localization output on generators that support those fields; it rejects ignored death-message inputs before mutation on generators that exclude them, and rolls back atomically on failure.";
     }
 
     @Override protected Boolean getReadOnlyHint() {
