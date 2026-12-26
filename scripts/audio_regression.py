@@ -825,7 +825,13 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
         def click_right():
             env=os.environ.copy(); env['DISPLAY']=':0'; env['XAUTHORITY']=str(Path.home()/'.Xauthority')
             focus()
-            return subprocess.run([XDOTOOL,'click','3'],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=3).stdout
+            # A press+release emitted by one instantaneous xdotool click can fit
+            # inside a single dropped/idle Minecraft input frame and be missed.
+            # Hold the use button briefly, as a player does, so wand/disc use is deterministic.
+            down=subprocess.run([XDOTOOL,'mousedown','3'],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=3)
+            time.sleep(.18)
+            up=subprocess.run([XDOTOOL,'mouseup','3'],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=3)
+            return (down.stdout or '')+(up.stdout or '')
         def key(k):
             env=os.environ.copy(); env['DISPLAY']=':0'; env['XAUTHORITY']=str(Path.home()/'.Xauthority')
             focus()
