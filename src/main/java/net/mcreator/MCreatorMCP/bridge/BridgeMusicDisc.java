@@ -72,9 +72,8 @@ final class BridgeMusicDisc {
         BridgeItem.validateInput(mcreator, itemArgs);
 
         ModElement prospectiveElement = new ModElement(workspace, elementName, ModElementType.ITEM);
-        String itemId = workspace.getWorkspaceSettings().getModID() + ":" + prospectiveElement.getRegistryName();
         TagElement musicDiscTag = new TagElement(TagType.ITEMS, "minecraft:music_discs");
-        BridgeTagFileGuard.validateManagedTagFile(workspace, musicDiscTag, itemId, "Music disc", "music disc item tag");
+        BridgeTagFileGuard.validateManagedTagFile(workspace, musicDiscTag, "Music disc", "music disc item tag");
         BridgeSoundFileGuard.validateGeneratedSoundsFile(workspace, "Music disc");
         BridgeTagSnapshot tagSnapshot = BridgeTagSnapshot.capture(workspace, List.of(musicDiscTag));
 
