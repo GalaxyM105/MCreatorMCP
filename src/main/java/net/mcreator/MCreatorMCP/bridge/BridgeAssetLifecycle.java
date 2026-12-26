@@ -2,6 +2,10 @@ package net.mcreator.MCreatorMCP.bridge;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.mcreator.element.GeneratableElement;
 import net.mcreator.generator.GeneratorTokens;
 import net.mcreator.generator.template.TemplateGeneratorException;
@@ -29,6 +33,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -254,7 +259,13 @@ final class BridgeAssetLifecycle {
         List<FileSnapshot> snapshots = snapshotFiles(filesToDelete);
         ReferenceReport references = scanSoundReferences(mcreator, sound);
         rejectIfReferenced("Sound event " + sound.getName(), references, input.force);
-        deleteSnapshotsAndVerify(snapshots);
+        SoundManifestUpdate manifestUpdate = removeCanonicalSoundManifestEntry(workspace, sound);
+        try {
+            deleteSnapshotsAndVerify(snapshots);
+        } catch (RuntimeException e) {
+            restoreSoundManifestEntry(manifestUpdate, e);
+            throw e;
+        }
 
         try {
             // Workspace removal is keyed by sound name, so passing only exclusive files prevents
@@ -263,6 +274,7 @@ final class BridgeAssetLifecycle {
                     sound.getCategory(), sound.getSubtitle()));
         } catch (RuntimeException e) {
             int restored = restoreSnapshots(snapshots, e);
+            restoreSoundManifestEntry(manifestUpdate, e);
             throw new IllegalStateException("Failed to remove sound metadata after deleting sound files; restored "
                     + restored + " file(s): " + e.getMessage(), e);
         }
@@ -274,6 +286,7 @@ final class BridgeAssetLifecycle {
         result.put("missingFiles", missingFiles);
         result.put("preservedSharedFiles", preservedSharedFiles);
         result.put("sharedFileUsers", sharedFileUsers);
+        result.put("generatedSoundsJsonEntryRemoved", manifestUpdate.removed());
         result.put("localizationPreserved", true);
         return result;
     }
@@ -705,6 +718,63 @@ final class BridgeAssetLifecycle {
         return sounds != null && sounds.containsKey(soundName);
     }
 
+    private static SoundManifestUpdate removeCanonicalSoundManifestEntry(Workspace workspace, SoundElement sound)
+            throws IOException {
+        File soundsDir = workspace.getFolderManager().getSoundsDir();
+        if (soundsDir == null || soundsDir.getParentFile() == null)
+            return SoundManifestUpdate.none();
+        File soundsFile = new File(soundsDir.getParentFile(), "sounds.json");
+        if (!soundsFile.isFile() || soundsFile.length() > MAX_TEXT_SCAN_BYTES)
+            return SoundManifestUpdate.none();
+
+        JsonObject sounds;
+        try {
+            JsonElement parsed = JsonParser.parseString(Files.readString(soundsFile.toPath(), StandardCharsets.UTF_8));
+            if (!parsed.isJsonObject())
+                return SoundManifestUpdate.none();
+            sounds = parsed.getAsJsonObject();
+        } catch (Exception e) {
+            return SoundManifestUpdate.none();
+        }
+
+        JsonElement existing = sounds.get(sound.getName());
+        if (existing == null || !BridgeSoundFileGuard.expectedSoundDefinition(workspace, sound).equals(existing))
+            return SoundManifestUpdate.none();
+
+        Path path = soundsFile.toPath().toAbsolutePath().normalize();
+        byte[] before = Files.readAllBytes(path);
+        sounds.remove(sound.getName());
+        String json = new GsonBuilder().setPrettyPrinting().create().toJson(sounds) + "\n";
+        Path parent = path.getParent();
+        Path temp = Files.createTempFile(parent, ".sounds", ".json.tmp");
+        try {
+            Files.writeString(temp, json, StandardCharsets.UTF_8);
+            try {
+                Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException | RuntimeException e) {
+            try {
+                Files.deleteIfExists(temp);
+            } catch (IOException cleanupFailure) {
+                e.addSuppressed(cleanupFailure);
+            }
+            throw e;
+        }
+        return new SoundManifestUpdate(path, before, true);
+    }
+
+    private static void restoreSoundManifestEntry(SoundManifestUpdate update, Exception cause) {
+        if (!update.removed())
+            return;
+        try {
+            Files.write(update.path(), update.bytes());
+        } catch (Exception restoreFailure) {
+            cause.addSuppressed(restoreFailure);
+        }
+    }
+
     private static List<String> generatedSoundOutputPaths(Workspace workspace) throws IOException {
         File soundsDir = workspace.getFolderManager().getSoundsDir();
         if (soundsDir == null || soundsDir.getParentFile() == null)
@@ -1002,6 +1072,12 @@ final class BridgeAssetLifecycle {
         result.put("deletedFiles", snapshots.stream().map(snapshot -> snapshot.path().toString()).toList());
         result.put("deletedFileCount", snapshots.size());
         return result;
+    }
+
+    private record SoundManifestUpdate(Path path, byte[] bytes, boolean removed) {
+        static SoundManifestUpdate none() {
+            return new SoundManifestUpdate(null, null, false);
+        }
     }
 
     private record FileSnapshot(Path path, byte[] bytes) {

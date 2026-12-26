@@ -62,7 +62,7 @@ final class BridgeSoundFileGuard {
         }
     }
 
-    private static JsonObject expectedSoundDefinition(Workspace workspace, SoundElement sound) {
+    static JsonObject expectedSoundDefinition(Workspace workspace, SoundElement sound) {
         JsonObject definition = new JsonObject();
         if (sound.getSubtitle() != null && !sound.getSubtitle().isEmpty())
             definition.addProperty("subtitle", "subtitles." + sound.getName());
