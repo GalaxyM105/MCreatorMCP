@@ -546,7 +546,7 @@ final class BridgeBasicTool {
 
     private static String expectedRepairTagValue(Workspace workspace, String normalized) {
         if (normalized.startsWith("TAG:"))
-            return "#" + normalized.substring("TAG:".length());
+            return "#" + NameMapper.resolveModNamespace(normalized.substring("TAG:".length()), workspace);
         return runtimeItemId(workspace, new MItemBlock(workspace, normalized));
     }
 
