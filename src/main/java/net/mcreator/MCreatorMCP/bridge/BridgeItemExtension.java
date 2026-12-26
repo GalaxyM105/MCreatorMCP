@@ -423,8 +423,9 @@ final class BridgeItemExtension {
         JsonObject json = readJsonObject(file, "fuel provider");
         if (!json.has("left"))
             throw new IllegalStateException("Item extension generated-output verification failed; fuel provider lacks a burn-time expression");
-        if (extension.fuelPower != null && extension.fuelPower.getName() != null
-                && !extension.fuelPower.getName().isBlank()) {
+        boolean proceduralProvider = Procedure.hasProcedure(extension.fuelPower, workspace)
+                || Procedure.hasProcedure(extension.fuelSuccessCondition, workspace);
+        if (proceduralProvider) {
             JsonElement left = json.get("left");
             if (!left.isJsonObject() || !left.getAsJsonObject().has("item_extension")
                     || !modElement.getRegistryName().equals(left.getAsJsonObject().get("item_extension").getAsString()))
