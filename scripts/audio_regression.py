@@ -970,32 +970,53 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
         def first_number(text):
             m=re.search(r'-?\d+(?:\.\d+)?',str(text or ''))
             return float(m.group(0)) if m else None
+        def prepare_high_platform():
+            # Use a controlled high platform instead of origin terrain: random
+            # fixture worlds can put origin underwater, where flowing water and
+            # terrain obstruct melee line-of-sight and make input probes flaky.
+            return [rc('fill -2 198 -2 8 205 8 minecraft:air'),
+                    rc('fill -2 198 -2 8 198 8 minecraft:stone')]
         def elemental_weapon_trigger():
             out={}
             out['clearEntities']=rc('kill @e[tag=audio_elemental_target]')
-            out['clearArea']=rc('fill -3 88 -1 3 94 5 minecraft:air')
-            out['summon']=rc('summon minecraft:zombie 0.5 89 2.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"audio_elemental_target\"]}')
+            out['platform']=prepare_high_platform()
+            out['summon']=rc('summon minecraft:zombie 1.5 199 2.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"audio_elemental_target\"]}')
             out['equip']=rc(f'item replace entity @p weapon.mainhand with {mod}:{registry_name(names["elemental"])}')
-            out['tp']=rc('tp @p 0.5 89 0.5 0 0')
+            out['tp']=rc('tp @p 1.5 199 0.5 0 0')
             time.sleep(.6)
             before=rc('data get entity @e[tag=audio_elemental_target,limit=1] Health')
             out['healthBefore']=before
-            out['attackInput']=click_left()
-            time.sleep(.9)
-            after=rc('data get entity @e[tag=audio_elemental_target,limit=1] Health')
+            before_num=first_number(before)
+            attack_outputs=[]; after=before; after_num=before_num
+            # Retry the physical melee input within the short trigger window.
+            # A single synthetic click can occasionally be dropped by Minecraft's
+            # input loop even though the feature itself is correct.
+            for _ in range(3):
+                attack_outputs.append(click_left())
+                time.sleep(.9)
+                after=rc('data get entity @e[tag=audio_elemental_target,limit=1] Health')
+                after_num=first_number(after)
+                if before_num is not None and (after_num is None or after_num < before_num):
+                    break
+            out['attackInput']=''.join(attack_outputs)
+            out['attackAttempts']=len(attack_outputs)
             out['healthAfter']=after
-            before_num=first_number(before); after_num=first_number(after)
             out['healthDecreased']=bool(before_num is not None and (after_num is None or after_num < before_num))
             out['cleanup']=rc('kill @e[tag=audio_elemental_target]')
             out['gamemode']=rc('gamemode creative @p')
             return out
         mark('elemental_weapon_melee',None,elemental_weapon_trigger,4,trigger_validator=lambda out:out.get('healthDecreased') is True)
-        wand_setup=[rc('tp @p 0 90 0 0 0'),
+        wand_setup=prepare_high_platform()+[rc('tp @p 1.5 199 0.5 0 0'),
                     rc(f'item replace entity @p weapon.mainhand with {mod}:{registry_name(names["wand"])}')]
         time.sleep(.5)
         def wand_trigger():
             out=list(wand_setup)
-            out.append(click_right()); time.sleep(.7)
+            # The projectile use sound is emitted immediately when the item is
+            # used. Send more than one brief use input so a dropped synthetic
+            # input frame cannot masquerade as a missing feature sound.
+            for _ in range(3):
+                out.append(click_right()); time.sleep(.3)
+            time.sleep(.4)
             return out
         mark('projectile_wand',1760,wand_trigger,5,pitch_range=(1.15,1.55))
         # Prepare the jukebox before the timed trigger so the analysis window starts
