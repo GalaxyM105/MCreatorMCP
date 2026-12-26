@@ -127,4 +127,18 @@ mkdir -p "$WORK/relroot"
 [[ -x "$WORK/relroot/mcreator-current/mcreator.sh" ]]
 grep -q "current initialized: $WORK/relroot/mcreator-current -> $WORK/relroot/MCreator20991-12345" "$WORK/relative-root-install.log"
 
+
+mkdir -p "$WORK/cdpathroot" "$WORK/cdcwd"
+(cd "$WORK/cdcwd" && CDPATH="$WORK" MCREATOR_INSTALL_ROOT=cdpathroot bash "$script" > "$WORK/cdpath-install.log" 2>&1)
+[[ "$(readlink "$WORK/cdpathroot/mcreator-current")" == "$WORK/cdpathroot/MCreator20991-12345" ]]
+[[ -x "$WORK/cdpathroot/mcreator-current/mcreator.sh" ]]
+
+SYMB="$WORK/symlink-case"
+mkdir -p "$SYMB" "$WORK/physical-target" "$WORK/physical-inner"
+ln -s "$WORK/physical-target" "$SYMB/link"
+MCREATOR_INSTALL_ROOT="$SYMB/link/../physical-inner" bash "$script" > "$WORK/symlink-dotdot-install.log" 2>&1
+[[ "$(readlink "$WORK/physical-inner/mcreator-current")" == "$WORK/physical-inner/MCreator20991-12345" ]]
+[[ -x "$WORK/physical-inner/mcreator-current/mcreator.sh" ]]
+[[ ! -e "$SYMB/inner/mcreator-current" ]]
+
 echo "controlled installer smoke test passed"

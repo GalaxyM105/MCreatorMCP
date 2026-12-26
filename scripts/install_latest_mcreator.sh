@@ -5,7 +5,10 @@ set -euo pipefail
 
 ROOT="${MCREATOR_INSTALL_ROOT:-/home/ubuntu/repos}"
 mkdir -p "$ROOT"
-ROOT="$(cd "$ROOT" && pwd -P)"
+if ! ROOT="$(cd -P -- "$ROOT" >/dev/null && pwd -P)"; then
+  echo "Installer root does not resolve to a directory: $ROOT" >&2
+  exit 73
+fi
 SET_CURRENT=0
 PRESERVE_PLUGINS=0
 REQUESTED_TAG=""
