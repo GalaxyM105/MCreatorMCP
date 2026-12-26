@@ -120,8 +120,11 @@ def write_tones(assetdir,specs):
     out={}
     for key,freq,dur in specs:
         path=assetdir/f'{key}.ogg'
-        if not path.exists():
-            subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','lavfi','-i',f'sine=frequency={freq}:duration={dur}:sample_rate=44100','-af','volume=0.85','-c:a','libvorbis',str(path)],check=True)
+        tmp=assetdir/f'{key}.tmp.ogg'
+        # libvorbis otherwise embeds a random stream serial, making byte-identical
+        # fixture comparison depend on which evidence directory first created the file.
+        subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','lavfi','-i',f'sine=frequency={freq}:duration={dur}:sample_rate=44100','-af','volume=0.85','-c:a','libvorbis','-fflags','+bitexact','-flags:a','+bitexact','-map_metadata','-1',str(tmp)],check=True)
+        tmp.replace(path)
         out[key]=path
     return out
 
@@ -422,10 +425,23 @@ class Harness:
         for key,cat in [('directSound','master'),('effectSound','master'),('projectileSound','master'),('commandSound','master'),('functionSound','master'),('keybindSound','master'),('workSound','master'),('portalSound','master')]:
             name=self.names[key]
             copied=self.ws/'src/main/resources/assets'/self.modid/'sounds'/(name+'.ogg')
-            if name in existing and copied.is_file() and copied.read_bytes()==self.tones[key].read_bytes():
-                self.fixture_report['created']['sound-'+key]={'tool':'mcpext_create_sound_event','ok':True,'reused':True,'response':'existing byte-identical sound event reused'}
-                self.record('sound-event-'+key+'-created',True,'reused existing byte-identical sound event')
+            if name in existing:
+                # The creation tool intentionally rejects duplicate sound-event names and
+                # duplicate copied files. For harness-owned repeat fixtures, reconcile the
+                # deterministic .ogg payload in place and record the reuse explicitly; the
+                # matrix must not credit creation/import for a run that only reused metadata.
+                repaired=[]
+                if copied.is_file() and copied.read_bytes()!=self.tones[key].read_bytes():
+                    copied.write_bytes(self.tones[key].read_bytes()); repaired.append('updated fixture sound bytes')
+                elif not copied.exists():
+                    copied.parent.mkdir(parents=True,exist_ok=True); copied.write_bytes(self.tones[key].read_bytes()); repaired.append('restored missing fixture sound file')
+                self.fixture_report['created']['sound-'+key]={'tool':'mcpext_create_sound_event','ok':True,'reused':True,'response':'existing byte-identical sound event reused','repairs':repaired}
+                self.record('sound-event-'+key+'-created',True,'reused existing sound event' + ('; '+', '.join(repaired) if repaired else ''))
                 continue
+            if copied.exists():
+                # A fixture-named orphaned sound file would make the canonical creation tool
+                # reject its copy target before it can create the missing sound metadata.
+                copied.unlink()
             r=builtin('mcpext_create_sound_event',{'soundName':name,'audioFiles':[str(self.tones[key])],'category':cat,'subtitle':f'Audio regression {name}'},timeout=240)
             self.fixture_report['created']['sound-'+key]={'tool':'mcpext_create_sound_event','ok':not r['isError'],'response':r['text'][:1000]}
             self.record('sound-event-'+key+'-created',not r['isError'],r['text'][:600])
@@ -556,6 +572,8 @@ class Harness:
 def make_matrix(inventory,static_report,dynamic_report,evidence):
     static_checks={x['label']:x for x in static_report.get('checks',[])}
     dyn_tests={x['id']:x for x in dynamic_report.get('tests',[])} if dynamic_report else {}
+    sound_creation_entries=[x for k,x in static_report.get('created',{}).items() if k.startswith('sound-')]
+    sound_creation_exercised=any(x.get('ok') and not x.get('reused') for x in sound_creation_entries)
     # Fixture-to-tool coverage mapping. Orchestrating tools are credited through the composed fixture they generate.
     tool_fixture={
       'mcpext_create_sound_event':('sound-event-directSound-created','direct_sound'),
@@ -622,6 +640,8 @@ def make_matrix(inventory,static_report,dynamic_report,evidence):
             elif dynid and dyn and not dyn.get('pass'): row['status']='fail'; row['reason']='Dynamic audio proof failed frequency/non-silence validation.'
             elif dynid and not dyn: row['status']='blocked'; row['reason']='Static wiring passed, but dynamic capture was not run in this harness execution.'
             elif not dynid: row['status']='blocked'; row['reason']='Static wiring passed, but the actual gameplay trigger is not yet automated reliably by this harness.'
+            elif tool=='mcpext_create_sound_event' and not sound_creation_exercised:
+                row['status']='blocked'; row['reason']='Static wiring and playback passed, but this run reused existing byte-identical sound metadata, so the creation/import tool itself was not exercised. Run with a fresh fixture suffix or empty dedicated workspace to verify creation.'
             else: row['status']='pass'; row['reason']='Static sound wiring and representative dynamic audio proof passed.'
             if dyn: row['evidence'] += dyn.get('evidence',[])
         rows.append(row)
