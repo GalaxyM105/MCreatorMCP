@@ -408,15 +408,9 @@ final class BridgeSpecialEntity {
     }
 
     private static String tagOutputValue(Workspace workspace, TagType type, String rawValue) {
-        if (rawValue.startsWith(NameMapper.MCREATOR_PREFIX)) {
-            String elementName = rawValue.substring(NameMapper.MCREATOR_PREFIX.length()).replace(":Flowing", "");
-            int lastDot = elementName.lastIndexOf('.');
-            if (lastDot >= 0)
-                elementName = elementName.substring(0, lastDot);
-            ModElement element = workspace.getModElementByName(elementName);
-            return workspace.getWorkspaceSettings().getModID() + ":"
-                    + (element == null ? NameMapper.UNKNOWN_ELEMENT : element.getRegistryName());
-        }
+        if (rawValue.startsWith(NameMapper.MCREATOR_PREFIX) && type == TagType.ITEMS)
+            return customItemTagOutputValue(workspace, rawValue);
+
         MappableElement mappable = type.getMappableElementProvider().apply(workspace, rawValue);
         int mappingTable = type == TagType.ITEMS ? 1 : type == TagType.ENTITIES ? 2 : 0;
         String mapped = mappable.getMappedValue(mappingTable);
@@ -428,9 +422,36 @@ final class BridgeSpecialEntity {
                 tagValue = "minecraft:" + tagValue;
             return "#" + tagValue.toLowerCase(Locale.ROOT);
         }
-        if (mapped.startsWith("#") || mapped.contains(":"))
+        if (type == TagType.ENTITIES || mapped.startsWith("#") || mapped.contains(":"))
             return mapped;
         return "minecraft:" + mapped;
+    }
+
+    private static String customItemTagOutputValue(Workspace workspace, String rawValue) {
+        String elementName = rawValue.substring(NameMapper.MCREATOR_PREFIX.length()).replace(":Flowing", "");
+        String suffix = "";
+        int lastDot = elementName.lastIndexOf('.');
+        if (lastDot >= 0) {
+            suffix = elementName.substring(lastDot + 1);
+            elementName = elementName.substring(0, lastDot);
+        }
+        ModElement element = workspace.getModElementByName(elementName);
+        String registryName = element == null ? NameMapper.UNKNOWN_ELEMENT : element.getRegistryName();
+        if (!suffix.isEmpty()) {
+            String extension = suffix.replace("body", "chestplate").replace("legs", "leggings");
+            if ("wall".equals(extension)) {
+                if (registryName.endsWith("hanging_sign"))
+                    registryName = registryName.substring(0, registryName.length() - "hanging_sign".length())
+                            + "wall_hanging_sign";
+                else if (registryName.endsWith("sign"))
+                    registryName = registryName.substring(0, registryName.length() - "sign".length()) + "wall_sign";
+                else
+                    registryName = "wall_" + registryName;
+            } else {
+                registryName += "_" + extension;
+            }
+        }
+        return workspace.getWorkspaceSettings().getModID() + ":" + registryName;
     }
 
     private static void verifyCanonicalJson(MCreator mcreator, ModElement modElement, SpecialEntity specialEntity,
