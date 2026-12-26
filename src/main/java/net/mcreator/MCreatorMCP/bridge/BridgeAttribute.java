@@ -31,6 +31,22 @@ import java.util.regex.Pattern;
 final class BridgeAttribute {
 
     private static final Set<String> SENTIMENTS = Set.of("POSITIVE", "NEUTRAL", "NEGATIVE");
+    private static final Set<String> NON_LIVING_VANILLA_ENTITIES = Set.of(
+            "EntityAreaEffectCloud", "EntityArrow", "EntityBoat", "EntityChestBoat", "EntityAcaciaBoat",
+            "EntityAcaciaChestBoat", "EntityBambooChestRaft", "EntityBambooRaft", "EntityBirchBoat",
+            "EntityBirchChestBoat", "EntityBreezeWindCharge", "EntityCherryBoat", "EntityCherryChestBoat",
+            "EntityCushion", "EntityDarkOakBoat", "EntityDarkOakChestBoat", "EntityDragonFireball", "EntityEgg",
+            "EntityEnderCrystal", "EntityEnderEye", "EntityEnderPearl", "EntityEvokerFangs", "EntityExpBottle",
+            "EntityFallingBlock", "EntityFireball", "EntityFireworkRocket", "EntityGlowItemFrame", "EntityItem",
+            "EntityItemFrame", "EntityJungleBoat", "EntityJungleChestBoat", "EntityLeashKnot", "EntityLightningBolt",
+            "EntityLlamaSpit", "EntityMangroveBoat", "EntityMangroveChestBoat", "EntityMarker", "EntityMinecart",
+            "EntityMinecartChest", "EntityMinecartCommandBlock", "EntityMinecartFurnace", "EntityMinecartHopper",
+            "EntityMinecartMobSpawner", "EntityMinecartTNT", "EntityOminousItemSpawner", "EntityPainting",
+            "EntityPaleOakBoat", "EntityPaleOakChestBoat", "EntityPoplarBoat", "EntityPoplarChestBoat", "EntityPotion",
+            "EntityPotionLingering", "EntityShulkerBullet", "EntitySmallFireball", "EntitySnowball",
+            "EntitySpectralArrow", "EntitySpruceBoat", "EntitySpruceChestBoat", "EntityTNTPrimed", "EntityTrident",
+            "EntityWindCharge", "EntityWitherSkull", "EntityXPOrb", "EntityBlockDisplay", "EntityInteraction",
+            "EntityItemDisplay", "EntityTextDisplay");
     private static final Pattern RANGED_ATTRIBUTE_PATTERN = Pattern.compile(
             "new RangedAttribute\\(\"attribute\\.([a-z0-9_.-]+)\\.([a-z0-9_.-]+)\",\\s*([^,]+?)d,\\s*([^,]+?)d,\\s*([^,)]+?)d\\)");
 
@@ -131,11 +147,24 @@ final class BridgeAttribute {
             String field = "entities[" + i + "]";
             String normalized = BridgeBiome.normalizeMappableReference(workspace, input.get(i), field,
                     ElementUtil.loadAllSpawnableEntities(workspace), "entities", 2, "entity");
+            validateLivingEntityTarget(workspace, normalized, field);
             if (!unique.add(normalized))
                 throw new IllegalArgumentException(field + " duplicates entity: " + normalized);
             result.add(new EntityEntry(workspace, normalized));
         }
         return result;
+    }
+
+    private static void validateLivingEntityTarget(Workspace workspace, String normalized, String field) {
+        if (normalized.startsWith("CUSTOM:")) {
+            ModElement element = workspace.getModElementByName(normalized.substring("CUSTOM:".length()));
+            if (element == null || element.getType() != ModElementType.LIVINGENTITY)
+                throw new IllegalArgumentException(field + " must reference a custom living entity element: " + normalized);
+            return;
+        }
+        if (NON_LIVING_VANILLA_ENTITIES.contains(normalized))
+            throw new IllegalArgumentException(field + " must reference a living entity that supports attributes, not non-living entity "
+                    + normalized);
     }
 
     private static String validateText(String field, String value, int maxLength) {
