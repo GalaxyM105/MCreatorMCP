@@ -842,23 +842,25 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
         mark('command_indirect',1980,lambda:rc('execute as @p at @s run '+names['commandLiteral']),4)
         mark('mcfunction_indirect',2200,lambda:rc(f'execute as @p at @s run function {mod}:{names["functionName"]}'),4)
         mark('keybind_indirect',2400,lambda:key('h'),4)
+        wand_setup=[rc('tp @p 0 90 0 0 0'),
+                    rc(f'item replace entity @p weapon.mainhand with {mod}:{registry_name(names["wand"])}')]
+        time.sleep(.5)
         def wand_trigger():
-            out=[]
-            out.append(rc('tp @p 0 90 0 0 0'))
-            out.append(rc(f'item replace entity @p weapon.mainhand with {mod}:{registry_name(names["wand"])}'))
-            time.sleep(.5)
+            out=list(wand_setup)
             out.append(click_right()); time.sleep(.7)
             return out
         mark('projectile_wand',1760,wand_trigger,5,pitch_range=(1.15,1.55))
+        # Prepare the jukebox before the timed trigger so the analysis window starts
+        # at the actual use input rather than during several seconds of setup noise.
+        disc_setup=[rc('fill -2 88 -2 2 92 2 minecraft:air'),
+                    rc('setblock 0 88 0 minecraft:stone'),
+                    rc('setblock 0 89 2 minecraft:jukebox'),
+                    rc('tp @p 0 89 0 0 28'),
+                    rc(f'item replace entity @p weapon.mainhand with {mod}:{registry_name(names["disc"])}')]
+        time.sleep(.5)
         def disc_trigger():
-            out=[]
-            out.append(rc('fill -2 88 -2 2 92 2 minecraft:air'))
-            out.append(rc('setblock 0 88 0 minecraft:stone'))
-            out.append(rc('setblock 0 89 2 minecraft:jukebox'))
-            out.append(rc('tp @p 0 89 0 0 28'))
-            out.append(rc(f'item replace entity @p weapon.mainhand with {mod}:{registry_name(names["disc"])}'))
-            time.sleep(.5)
-            for _ in range(3): out.append(click_right()); time.sleep(.8)
+            out=list(disc_setup)
+            out.append(click_right()); time.sleep(.8)
             out.append(rc('data get block 0 89 2'))
             return out
         mark('music_disc',660,disc_trigger,7)
