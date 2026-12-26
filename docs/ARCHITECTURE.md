@@ -152,7 +152,7 @@ The static phase uses deterministic generated `.ogg` tones with distinct frequen
 python3 scripts/audio_regression.py --dynamic --duration 315
 ```
 
-Dynamic captures reset only harness-marked dedicated disposable fixture workspace worlds; any other pre-existing workspace requires the explicit `--allow-world-reset` opt-in. Repeat runs reuse byte-identical sound metadata and therefore report `mcpext_create_sound_event` as blocked rather than miscrediting creation; use a fresh fixture suffix or empty dedicated workspace when specifically re-verifying sound creation. The harness refuses to delete or replace a fixture-named `.ogg` referenced by another sound event and fails closed if sound ownership metadata cannot be inspected.
+Dynamic captures reset only harness-marked dedicated disposable fixture workspace worlds; any other pre-existing workspace requires the explicit `--allow-world-reset` opt-in. Repeat runs first delete same-suffix fixture sound events through `mcpext_delete_sound_event`, then recreate exact fixture names without suffix accumulation; deletion failures are fail-closed and shared `.ogg` files are preserved. The harness refuses to delete or replace a fixture-named `.ogg` referenced by another sound event and fails closed if sound ownership metadata cannot be inspected.
 
 The resulting `audio-regression-matrix.json` records `pass`, `fail`, `blocked`, or `not-audio-bearing` plus exact reasons and evidence paths for every inventoried extension tool.
 
