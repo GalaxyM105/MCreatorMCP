@@ -127,6 +127,8 @@ final class BridgeItemExtension {
         boolean hasDispenseBehavior = input.hasDispenseBehavior != null ? input.hasDispenseBehavior : dispenserSettings;
         if (!hasDispenseBehavior && dispenserSettings)
             throw new IllegalArgumentException("dispenser procedure settings are ignored when hasDispenseBehavior=false");
+        if (hasDispenseBehavior)
+            rejectGeneratedBoatDispenserTarget(workspace, item);
         Procedure dispenseSuccessCondition = null;
         Procedure dispenseResultItemstack = null;
         if (hasDispenseBehavior) {
@@ -301,6 +303,19 @@ final class BridgeItemExtension {
         }
         String mapped = item.getMappedValue(1);
         return mapped.contains(":") ? mapped : "minecraft:" + mapped;
+    }
+
+    private static void rejectGeneratedBoatDispenserTarget(Workspace workspace, String item) {
+        if (!item.startsWith("CUSTOM:"))
+            return;
+        String reference = item.substring("CUSTOM:".length());
+        int suffixSeparator = reference.indexOf('.');
+        String elementName = suffixSeparator >= 0 ? reference.substring(0, suffixSeparator) : reference;
+        ModElement element = workspace.getModElementByName(elementName);
+        if (element != null && element.getType() == ModElementType.SPECIALENTITY)
+            throw new IllegalArgumentException("item cannot use custom dispenser behavior because it is a generated boat/raft item; "
+                    + "the generator registers the built-in boat dispenser behavior after item-extension behavior: "
+                    + element.getName());
     }
 
     private static Procedure existingProcedure(MCreator mcreator, Workspace workspace, String raw, String field,
