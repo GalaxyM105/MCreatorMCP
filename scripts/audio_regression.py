@@ -4,7 +4,7 @@
 Produces a machine-readable matrix under ~/devin-evidence/audio-regression/ and,
 when --dynamic is used, synchronized NVIDIA Xorg video + PulseAudio monitor capture.
 """
-import argparse, base64, json, os, re, struct, subprocess, threading, time, urllib.request, wave
+import argparse, base64, json, os, re, secrets, struct, subprocess, threading, time, urllib.request, wave
 from pathlib import Path
 
 import numpy as np
@@ -557,7 +557,7 @@ def make_matrix(inventory,static_report,dynamic_report,evidence):
     return out
 
 def dynamic_capture(workspace,evidence,names,duration=315):
-    mod=MODID; password='audioprobe'; port=25575
+    mod=MODID; password=secrets.token_hex(16); port=25575
     video=evidence/'audio-regression-consolidated.mp4'
     ffmpeg_log=evidence/'audio-regression-ffmpeg.log'
     report={'video':str(video),'tests':[],'openalErrors':[],'startedAt':nowstamp()}
