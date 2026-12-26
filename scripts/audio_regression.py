@@ -430,8 +430,14 @@ class Harness:
         java_removed=[]
         fishingroot=self.ws/'src/main/java/net/mcreator'/self.modid/'customfishing'
         if fishingroot.exists():
+            # Custom-fishing Java is handwritten by the composition helper rather than
+            # regenerated from elements. Delete only the exact files owned by this
+            # fixture's fishing mechanic; a foreign mechanic whose name happens to
+            # contain the suffix must survive repeat harness runs.
+            fishing_name=self.names['fishing']
+            fixture_java_names={fishing_name+'Registration.java',fishing_name+'RodItem.java'}
             for f in sorted(fishingroot.rglob('*'),reverse=True):
-                if f.is_file() and self.suffix in f.name:
+                if f.is_file() and f.name in fixture_java_names:
                     f.unlink(); java_removed.append(str(f.relative_to(self.ws)))
             for d in sorted([x for x in fishingroot.rglob('*') if x.is_dir()],reverse=True):
                 try: d.rmdir()
