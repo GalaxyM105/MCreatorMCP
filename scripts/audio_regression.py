@@ -44,11 +44,13 @@ TOOL_ANALYSIS_NOTES={
  'mcpext_create_armor_set_bonus':'No sound input or sound-generating output exists; the generated bonus procedure only checks armor, applies potion effects, and spawns particles.',
  'mcpext_create_tool':'No sound input or custom sound wiring exists; ordinary mining/attack noises belong to vanilla target/block interactions rather than generated tool behavior.',
  'mcpext_create_item_extension':'Only the optional dispenser path is indirectly sound-producing: powering a dispenser emits the vanilla dispenser sound while executing the extension. Fuel and composting paths have no sound behavior.',
+ 'mcpext_create_treasure_structure':'No sound input or custom sound wiring exists; the generated structure only places blocks and a chest referencing a loot table. Vanilla chest open/close noises are intrinsic container interaction sounds rather than feature-controlled audio.',
 }
 
 NOT_AUDIO_REASONS={
  'mcpext_create_armor_set_bonus':'Not audio-bearing: the schema exposes no sound inputs and the generated procedure only applies potion effects/particles; no vanilla or custom sound is referenced or triggered.',
  'mcpext_create_tool':'Not audio-bearing: the schema exposes no sound inputs and generated tool items contain no custom sound wiring; vanilla block-breaking or attack sounds are target/gameplay sounds not controlled by this feature.',
+ 'mcpext_create_treasure_structure':'Not audio-bearing: the schema exposes no sound inputs and generated structure/loot outputs contain no custom sound wiring; vanilla chest open/close sounds are intrinsic container interactions not controlled by this feature.',
 }
 
 def nowstamp(): return time.strftime('%Y%m%d-%H%M%S')
