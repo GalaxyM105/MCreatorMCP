@@ -733,8 +733,8 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
             env=os.environ.copy(); env['DISPLAY']=':0'; env['XAUTHORITY']=str(Path.home()/'.Xauthority')
             focus()
             return subprocess.run([XDOTOOL,'key','--delay','140',k],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=3).stdout
-        mark('vanilla_control',None,lambda:rc('playsound minecraft:block.note_block.pling master @p 0 89 0'),3.5)
-        mark('direct_sound',880,lambda:rc(f'playsound {mod}:{names["directSound"]} master @p 0 89 0'),4)
+        mark('vanilla_control',None,lambda:rc('execute as @p at @s run playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 1'),3.5)
+        mark('direct_sound',880,lambda:rc(f'execute as @p at @s run playsound {mod}:{names["directSound"]} master @s ~ ~ ~ 1 1'),4)
         mark('potion_effect',1320,lambda:rc(f'effect give @p {mod}:{registry_name(names["effect"])} 8 0'),4)
         mark('command_indirect',1980,lambda:rc('execute as @p at @s run '+names['commandLiteral']),4)
         mark('mcfunction_indirect',2200,lambda:rc(f'execute as @p at @s run function {mod}:{names["functionName"]}'),4)
