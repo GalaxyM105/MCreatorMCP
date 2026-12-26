@@ -60,7 +60,7 @@ class AssetLifecycleToolsTest {
 
     @Test
     void splitNamespaceSoundMatcherDetectsCustomButNotVanillaCollisionReferences() {
-        var matcher = BridgeAssetLifecycle.splitNamespaceSoundReferenceMatcher("audioregression", "entity.arrow.shoot");
+        var matcher = BridgeAssetLifecycle.splitNamespaceSoundReferenceMatcher("audioregression", "AudioregressionMod", "entity.arrow.shoot");
 
         assertTrue(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(\"audioregression\", \"entity.arrow.shoot\"));"));
         assertTrue(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(AudioregressionMod.MODID,\n    \"entity.arrow.shoot\"));"));

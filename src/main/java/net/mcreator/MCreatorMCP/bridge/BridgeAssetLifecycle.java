@@ -686,18 +686,17 @@ final class BridgeAssetLifecycle {
             generatedNeedles.add(soundName);
         conservative.addAll(scanGeneratedSources(workspace, generatedNeedles,
                 "sound event in generated or locked source", generatedSoundOutputPaths(workspace),
-                splitNamespaceSoundReferenceMatcher(workspace.getWorkspaceSettings().getModID(), soundName)));
+                splitNamespaceSoundReferenceMatcher(workspace.getWorkspaceSettings().getModID(), workspace.getWorkspaceSettings().getJavaModName(), soundName)));
         conservative.addAll(scanSoundEventAliases(workspace, sound));
         return new ReferenceReport(canonicalReferences, conservative);
     }
 
-    static Predicate<String> splitNamespaceSoundReferenceMatcher(String modid, String soundName) {
+    static Predicate<String> splitNamespaceSoundReferenceMatcher(String modid, String javaModName, String soundName) {
         // Vanilla-collision resource paths cannot be scanned as bare strings without
         // false-positive vanilla references. Detect the distinct custom form where the
         // mod namespace and path are separate arguments in one resource-location call.
-        String modClassName = JavaConventions.convertToValidClassName(modid) + "Mod";
         String namespace = "(?:\\Q\"" + modid + "\"\\E|(?<![A-Za-z0-9_$\\.])MODID\\b|\\b"
-                + Pattern.quote(modClassName) + "\\.MODID\\b)";
+                + Pattern.quote(javaModName) + "\\.MODID\\b)";
         Pattern pattern = Pattern.compile("fromNamespaceAndPath\\s*\\([^)]{0,500}" + namespace
                 + "[^)]{0,500}\\Q\"" + soundName + "\"\\E");
         return content -> pattern.matcher(content).find();
