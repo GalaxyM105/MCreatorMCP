@@ -708,7 +708,7 @@ final class BridgeAssetLifecycle {
                     continue;
                 String namespace = stripOuterParentheses(normalizeJavaExpression(arguments.get(0)));
                 String path = stripOuterParentheses(normalizeJavaExpression(arguments.get(1)));
-                if (referencesWorkspaceModNamespace(namespace, quotedNamespace, qualifiedModids) && path.equals(quotedSoundName))
+                if (referencesWorkspaceModNamespace(namespace, quotedNamespace, qualifiedModids) && path.contains(quotedSoundName))
                     return true;
             }
             return false;
