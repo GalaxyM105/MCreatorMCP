@@ -67,6 +67,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateWorkspaceTool;
 import net.mcreator.MCreatorMCP.bridge.DeleteAnimationTool;
 import net.mcreator.MCreatorMCP.bridge.DeleteElementsTool;
 import net.mcreator.MCreatorMCP.bridge.DeleteModelTool;
+import net.mcreator.MCreatorMCP.bridge.DeleteSoundEventTool;
 import net.mcreator.MCreatorMCP.bridge.DeleteTextureTool;
 import net.mcreator.MCreatorMCP.bridge.DeleteTagTool;
 import net.mcreator.MCreatorMCP.bridge.CreateElementFolderTool;
@@ -232,6 +233,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new DeleteTextureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new DeleteModelTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new DeleteAnimationTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new DeleteSoundEventTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new GenerateMcmetaTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new GetAssetMetadataTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new ValidateModelTool(event.getMCreatorMcp().currentMCreator()));

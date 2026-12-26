@@ -47,6 +47,17 @@ class AssetLifecycleToolsTest {
     }
 
     @Test
+    void deleteSoundEventExposesTypedDestructiveMetadata() {
+        DeleteSoundEventTool tool = new DeleteSoundEventTool(() -> null);
+
+        assertEquals("mcpext_delete_sound_event", tool.getName());
+        assertTrue(tool.getDescription().contains("canonical SoundElement removal"));
+        assertTrue(tool.getDescription().contains("shared with another sound event are preserved"));
+        assertEquals(Boolean.FALSE, tool.getAnnotations().readOnlyHint());
+        assertEquals(Boolean.TRUE, tool.getAnnotations().destructiveHint());
+    }
+
+    @Test
     void partialDeletionFailureRestoresDeletedSnapshots() throws Exception {
         Path directory = Files.createTempDirectory("asset-lifecycle-rollback-test");
         Path first = directory.resolve("first.txt");

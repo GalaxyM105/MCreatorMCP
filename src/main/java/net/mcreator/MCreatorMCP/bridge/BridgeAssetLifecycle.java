@@ -15,6 +15,7 @@ import net.mcreator.ui.views.editor.image.metadata.MetadataManager;
 import net.mcreator.ui.workspace.resources.TextureType;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
+import net.mcreator.workspace.elements.SoundElement;
 import net.mcreator.workspace.references.ReferencesFinder;
 import net.mcreator.workspace.resources.Animation;
 import net.mcreator.workspace.resources.Model;
@@ -196,6 +197,85 @@ final class BridgeAssetLifecycle {
         return baseResult("animation", animation.getName(), snapshots, references, input.force);
     }
 
+    static Map<String, Object> deleteSoundEvent(MCreator mcreator, DeleteSoundEventTool.Args input) throws Exception {
+        if (input == null)
+            throw new IllegalArgumentException("Input must not be null");
+        Workspace workspace = requireWorkspace(mcreator);
+        File soundsDir = workspace.getFolderManager().getSoundsDir();
+        if (!mcreator.getGeneratorStats().hasBaseCoverage("sounds") || soundsDir == null)
+            throw new IllegalArgumentException("The active generator does not support custom sounds");
+        SoundElement sound = resolveSoundElement(workspace, input.soundName);
+
+        LinkedHashSet<String> soundFiles = new LinkedHashSet<>();
+        for (String file : sound.getFiles()) {
+            if (file == null || file.isBlank())
+                throw new IllegalArgumentException("Sound event " + sound.getName() + " contains an empty sound file entry");
+            soundFiles.add(file);
+        }
+
+        Set<String> sharedFiles = new HashSet<>();
+        Map<String, List<String>> sharedFileUsers = new LinkedHashMap<>();
+        for (SoundElement other : workspace.getSoundElements()) {
+            if (other.getName().equals(sound.getName()))
+                continue;
+            for (String file : soundFiles) {
+                if (other.getFiles().contains(file)) {
+                    sharedFiles.add(file);
+                    sharedFileUsers.computeIfAbsent(file + ".ogg", key -> new ArrayList<>()).add(other.getName());
+                }
+            }
+        }
+
+        LinkedHashSet<File> filesToDelete = new LinkedHashSet<>();
+        List<String> missingFiles = new ArrayList<>();
+        List<String> preservedSharedFiles = new ArrayList<>();
+        List<String> exclusiveFileNames = new ArrayList<>();
+        for (String fileName : soundFiles) {
+            File soundFile = new File(soundsDir, fileName + ".ogg");
+            requireInsideDirectory(soundFile, soundsDir, "sound file");
+            if (sharedFiles.contains(fileName)) {
+                if (!soundFile.exists())
+                    missingFiles.add(fileName + ".ogg");
+                else
+                    preservedSharedFiles.add(fileName + ".ogg");
+                continue;
+            }
+            exclusiveFileNames.add(fileName);
+            if (!soundFile.exists()) {
+                missingFiles.add(fileName + ".ogg");
+                continue;
+            }
+            requireAssetFile(workspace, soundFile, "sound file");
+            filesToDelete.add(soundFile);
+        }
+
+        List<FileSnapshot> snapshots = snapshotFiles(filesToDelete);
+        ReferenceReport references = scanSoundReferences(mcreator, sound);
+        rejectIfReferenced("Sound event " + sound.getName(), references, input.force);
+        deleteSnapshotsAndVerify(snapshots);
+
+        try {
+            // Workspace removal is keyed by sound name, so passing only exclusive files prevents
+            // canonical removal from deleting bytes still used by another sound event.
+            workspace.removeSoundElement(new SoundElement(sound.getName(), exclusiveFileNames,
+                    sound.getCategory(), sound.getSubtitle()));
+        } catch (RuntimeException e) {
+            int restored = restoreSnapshots(snapshots, e);
+            throw new IllegalStateException("Failed to remove sound metadata after deleting sound files; restored "
+                    + restored + " file(s): " + e.getMessage(), e);
+        }
+
+        finishAssetDeletion(mcreator, "sound", sound.getName());
+        Map<String, Object> result = baseResult("sound", sound.getName(), snapshots, references, input.force);
+        result.put("soundName", sound.getName());
+        result.put("category", sound.getCategory());
+        result.put("missingFiles", missingFiles);
+        result.put("preservedSharedFiles", preservedSharedFiles);
+        result.put("sharedFileUsers", sharedFileUsers);
+        result.put("localizationPreserved", true);
+        return result;
+    }
+
     private static Workspace requireWorkspace(MCreator mcreator) {
         Workspace workspace = mcreator.getWorkspace();
         if (workspace == null)
@@ -286,6 +366,18 @@ final class BridgeAssetLifecycle {
                 return animation;
         }
         throw new IllegalArgumentException("Animation not found: " + name);
+    }
+
+    private static SoundElement resolveSoundElement(Workspace workspace, @Nullable String rawName) {
+        if (rawName == null || rawName.isBlank())
+            throw new IllegalArgumentException("soundName must not be empty");
+        String name = rawName.trim();
+        BridgeAssetCreation.validateSoundResourceName(name);
+        for (SoundElement sound : workspace.getSoundElements()) {
+            if (sound.getName().equals(name))
+                return sound;
+        }
+        throw new IllegalArgumentException("Sound event not found: " + name);
     }
 
     private static ReferenceReport scanTextureReferences(MCreator mcreator, List<File> files, TextureType type,
@@ -553,6 +645,42 @@ final class BridgeAssetLifecycle {
         conservative.addAll(scanGeneratedSources(workspace, List.of(animationName), "animation class in generated or locked source",
                     generatedAnimationCopyPaths(mcreator, workspace, animation)));
         return new ReferenceReport(canonicalReferences, conservative);
+    }
+
+    private static ReferenceReport scanSoundReferences(MCreator mcreator, SoundElement sound) throws IOException {
+        Workspace workspace = mcreator.getWorkspace();
+        Set<ModElement> canonical = ReferencesFinder.searchSoundUsages(workspace, List.of(sound));
+        List<Reference> canonicalReferences = canonicalElementReferences(canonical);
+        String soundName = sound.getName();
+        String javaName = sound.getJavaName();
+        String customName = "CUSTOM:" + soundName;
+        String namespacedName = workspace.getWorkspaceSettings().getModID() + ":" + soundName;
+        Predicate<String> matcher = value -> value.equals(customName) || value.equals(namespacedName) || value.equals(javaName);
+        List<Reference> conservative = new ArrayList<>(scanSerializedDefinitions(mcreator, matcher));
+        conservative.addAll(scanGeneratedSources(workspace, List.of(soundName, javaName, customName, namespacedName),
+                "sound event in generated or locked source", generatedSoundOutputPaths(workspace)));
+        return new ReferenceReport(canonicalReferences, conservative);
+    }
+
+    private static List<String> generatedSoundOutputPaths(Workspace workspace) throws IOException {
+        File soundsDir = workspace.getFolderManager().getSoundsDir();
+        if (soundsDir == null || soundsDir.getParentFile() == null)
+            return List.of();
+        List<String> paths = new ArrayList<>();
+        paths.add(workspaceRelative(workspace, new File(soundsDir.getParentFile(), "sounds.json")).replace('\\', '/'));
+
+        // Sound subtitles are localization values, not executable sound references. Canonical
+        // removal intentionally preserves them, so generated lang output must not block deletion.
+        Path langDir = workspace.getWorkspaceFolder().toPath()
+                .resolve("src/main/resources/assets/" + workspace.getWorkspaceSettings().getModID() + "/lang");
+        if (Files.isDirectory(langDir)) {
+            try (Stream<Path> langFiles = Files.list(langDir)) {
+                for (Path langFile : langFiles.filter(path -> path.getFileName().toString().endsWith(".json")).sorted().toList())
+                    paths.add(workspaceRelative(workspace, langFile.toFile()).replace('\\', '/'));
+            }
+        }
+
+        return paths;
     }
 
     private static List<String> generatedAnimationCopyPaths(MCreator mcreator, Workspace workspace, Animation animation) {

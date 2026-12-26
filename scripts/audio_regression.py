@@ -84,6 +84,7 @@ def tools_list():
 
 def classify_tool(tool):
     name=tool['name']; schema=json.dumps(tool.get('inputSchema',{})).lower()
+    if name=='mcpext_delete_sound_event': return 'not-audio-bearing'
     if name in CUSTOM_IMPORTERS: return 'custom-import'
     if name in INDIRECT_TOOLS: return 'indirect'
     if name in DIRECT_REFERENCE_TOOLS or any(x in schema for x in ['sound','audio','music','jukebox','playsound']):
@@ -271,6 +272,7 @@ class Harness:
             raise ValueError("fixture suffix must be exactly five digits so repeated runs are deterministic and safely distinguishable")
         self.results=[]; self.failures=[]
         self.names=fixture_names(self.suffix); self.tones={}; self.fixture_report={'checks':[],'created':{},'workspace':str(workspace)}
+        self.deleted_fixture_sounds=set(); self.failed_fixture_sound_deletes=set(); self.foreign_fixture_sound_users={}
         self.evidence.mkdir(parents=True,exist_ok=True)
     def record(self,label,ok,details=None,fixture=None):
         item={'label':label,'pass':bool(ok)}
@@ -425,6 +427,23 @@ class Harness:
                 if f.is_file() and any(m in f.name for m in markers):
                     f.unlink(); removed.append(str(f.relative_to(self.ws)))
         self.record('prior-generated-texture-fixtures-clean',True,{'removed':removed[:30],'count':len(removed)})
+        java_removed=[]
+        fishingroot=self.ws/'src/main/java/net/mcreator'/self.modid/'customfishing'
+        if fishingroot.exists():
+            for f in sorted(fishingroot.rglob('*'),reverse=True):
+                if f.is_file() and self.suffix in f.name:
+                    f.unlink(); java_removed.append(str(f.relative_to(self.ws)))
+            for d in sorted([x for x in fishingroot.rglob('*') if x.is_dir()],reverse=True):
+                try: d.rmdir()
+                except OSError: pass
+        self.record('prior-generated-custom-fishing-fixtures-clean',True,{'removed':java_removed[:30],'count':len(java_removed)})
+        item_removed=[]
+        for itemroot in [self.ws/'src/main/resources/assets'/self.modid/'items',self.ws/'src/main/resources/assets'/self.modid/'models/item']:
+            if itemroot.exists():
+                for f in sorted(itemroot.rglob('*'),reverse=True):
+                    if f.is_file() and self.suffix in f.name:
+                        f.unlink(); item_removed.append(str(f.relative_to(self.ws)))
+        self.record('prior-generated-item-fixtures-clean',True,{'removed':item_removed[:30],'count':len(item_removed)})
         dataroot=self.ws/'src/main/resources/data'
         data_removed=[]
         if dataroot.exists():
@@ -437,9 +456,29 @@ class Harness:
         self.record('prior-generated-data-fixtures-clean',True,{'removed':data_removed[:30],'count':len(data_removed)})
     def create_sound_events(self):
         entries=self.existing_sound_entries()
-        existing={x.get('name') for x in entries}
-        owners=sound_file_owners(entries)
-        for key,cat in [('directSound','master'),('effectSound','master'),('projectileSound','master'),('commandSound','master'),('functionSound','master'),('keybindSound','master'),('workSound','master'),('portalSound','master')]:
+        current_entries=list(entries)
+        existing={x.get('name') for x in current_entries}
+        owners=sound_file_owners(current_entries)
+        delete_keys=['directSound','effectSound','projectileSound','commandSound','functionSound','keybindSound','workSound','portalSound','discSound']
+        for key in delete_keys:
+            name=self.names[key]
+            self.foreign_fixture_sound_users[name]=sorted(owners.get(name,set())-{name})
+        failed_deletes=self.failed_fixture_sound_deletes
+        for key in delete_keys:
+            name=self.names[key]
+            if name not in existing:
+                continue
+            r=builtin('mcpext_delete_sound_event',{'soundName':name},timeout=240)
+            self.fixture_report['created']['delete-sound-'+key]={'tool':'mcpext_delete_sound_event','ok':not r['isError'],'response':r['text'][:1000]}
+            self.record('sound-event-'+key+'-deleted-for-repeat-run',not r['isError'],r['text'][:600])
+            if r['isError']:
+                failed_deletes.add(name)
+            else:
+                self.deleted_fixture_sounds.add(name)
+                current_entries=[x for x in current_entries if x.get('name')!=name]
+                existing={x.get('name') for x in current_entries}
+                owners=sound_file_owners(current_entries)
+        for key,cat in [('directSound','master'),('effectSound','master'),('projectileSound','master'),('commandSound','master'),('functionSound','master'),('keybindSound','master'),('workSound','master')]:
             name=self.names[key]
             copied=self.ws/'src/main/resources/assets'/self.modid/'sounds'/(name+'.ogg')
             foreign_users=sorted(owners.get(name,set())-{name})
@@ -447,6 +486,11 @@ class Harness:
                 detail=f'fixture sound file {name}.ogg is already used by sound event(s) {foreign_users}; refusing to {action} another sound asset'
                 self.fixture_report['created']['sound-'+key]={'tool':'mcpext_create_sound_event','ok':False,'reused':False,'response':detail,'foreignSoundUsers':foreign_users}
                 self.record('sound-event-'+key+'-created',False,detail)
+            if name in failed_deletes:
+                detail=f'fixture sound event {name} could not be deleted before recreation; creation is not credited on this repeat run'
+                self.fixture_report['created']['sound-'+key]={'tool':'mcpext_create_sound_event','ok':False,'reused':False,'response':detail}
+                self.record('sound-event-'+key+'-created',False,detail)
+                continue
             if name in existing:
                 # The creation tool intentionally rejects duplicate sound-event names and
                 # duplicate copied files. For harness-owned repeat fixtures, reconcile the
@@ -482,7 +526,7 @@ class Harness:
         self.call('projectile','mcpext_create_projectile',{'elementName':n['projectile'],'projectileItem':'minecraft:amethyst_shard','actionSound':custom('projectileSound')})
         self.call('projectile-wand','mcpext_create_projectile_wand',{'wandName':n['wand'],'wandTexture':'audio_reg_item','displayName':'Audio Regression Wand','projectileActionSound':custom('projectileSound'),'impactCommand':'','flyingCommand':''})
         disc_args={'elementName':n['disc'],'texture':'audio_reg_item','displayName':'Audio Regression Disc','musicDiscDescription':'Audio Regression - Disc','lengthInTicks':160,'comparatorOutput':9}
-        if n['discSound'] in self.existing_sound_names():
+        if n['discSound'] in self.existing_sound_names() and n['discSound'] not in self.deleted_fixture_sounds:
             disc_args['soundEvent']='CUSTOM:'+n['discSound']
         else:
             disc_args.update({'soundName':n['discSound'],'audioFiles':[str(self.tones['discSound'])],'category':'record','subtitle':'Audio regression disc'})
@@ -492,6 +536,26 @@ class Harness:
         self.call('keybind','mcpext_create_keybind',{'elementName':n['keybind'],'keyBindingName':'Audio Regression Tone','triggerKey':'H','pressCommand':f'playsound {self.modid}:{n["keybindSound"]} master @p'})
         self.call('block','mcpext_create_block',{'elementName':n['block'],'texture':'audio_reg_block','displayName':'Audio Regression Block','soundOnStep':'AMETHYST_BLOCK'})
         self.call('plant','mcpext_create_plant',{'elementName':n['plant'],'texture':'audio_reg_plant','displayName':'Audio Regression Plant','soundOnStep':'CROP'})
+        # Recreate the portal tone immediately before its first consumer so the
+        # repeat proof stays close to the first consumer instead of depending on long-lived sound metadata.
+        portal_name=n['portalSound']
+        if portal_name in self.failed_fixture_sound_deletes:
+            detail=f'fixture sound event {portal_name} could not be deleted before recreation; creation is not credited on this repeat run'
+            self.fixture_report['created']['sound-portalSound']={'tool':'mcpext_create_sound_event','ok':False,'reused':False,'response':detail}
+            self.record('sound-event-portalSound-created',False,detail)
+        else:
+            copied=self.ws/'src/main/resources/assets'/self.modid/'sounds'/(portal_name+'.ogg')
+            foreign_users=self.foreign_fixture_sound_users.get(portal_name,[])
+            if copied.exists() and foreign_users:
+                detail=f'fixture sound file {portal_name}.ogg is already used by sound event(s) {foreign_users}; refusing to delete or replace another sound asset'
+                self.fixture_report['created']['sound-portalSound']={'tool':'mcpext_create_sound_event','ok':False,'reused':False,'response':detail,'foreignSoundUsers':foreign_users}
+                self.record('sound-event-portalSound-created',False,detail)
+            else:
+                if copied.exists():
+                    copied.unlink()
+                rp=builtin('mcpext_create_sound_event',{'soundName':portal_name,'audioFiles':[str(self.tones['portalSound'])],'category':'master','subtitle':f'Audio regression {portal_name}'},timeout=240)
+                self.fixture_report['created']['sound-portalSound']={'tool':'mcpext_create_sound_event','ok':not rp['isError'],'reused':False,'response':rp['text'][:1000]}
+                self.record('sound-event-portalSound-created',not rp['isError'],rp['text'][:600])
         self.call('biome','mcpext_create_biome',{'elementName':n['biome'],'displayName':'Audio Regression Biome','groundBlock':'minecraft:cyan_concrete','undergroundBlock':'minecraft:dirt','underwaterBlock':'minecraft:gravel','spawnBiome':False,'treesPerChunk':0,'defaultFeatures':[],'moodSound':custom('portalSound'),'moodSoundDelay':100,'structures':{'spawnStronghold':False,'spawnMineshaft':False,'spawnPillagerOutpost':False,'villageType':'none','oceanRuinType':'NONE','spawnRuinedPortal':'NONE'}})
         self.call('dimension','mcpext_create_dimension',{'elementName':n['dimension'],'worldGenType':'normal','mainFillerBlock':'minecraft:cyan_concrete','fluidBlock':'minecraft:water','biomes':['minecraft:plains'],'enablePortal':True,'portalTexture':'audio_reg_block','igniterTexture':'audio_reg_item','portalSound':custom('portalSound')})
         self.call('dimension-realm','mcpext_create_dimension_realm',{'realmName':n['realm'],'portalTexture':'audio_reg_block','igniterTexture':'audio_reg_item','portalSound':custom('portalSound'),'includeFeature':False})
@@ -597,7 +661,7 @@ class Harness:
         out.write_text(json.dumps(self.fixture_report,indent=2))
         return out
     def setup_static(self):
-        self.open_or_create_workspace(); self.prepare_textures_and_tones(); self.create_sound_events(); self.create_fixtures(); self.regenerate(); self.write_fixture_manifest(); self.static_verify(); return self.write_static_report()
+        self.open_or_create_workspace(); self.prepare_textures_and_tones(); self.delete_fixture_elements(); self.create_sound_events(); self.create_fixtures(); self.regenerate(); self.write_fixture_manifest(); self.static_verify(); return self.write_static_report()
 
 def make_matrix(inventory,static_report,dynamic_report,evidence):
     static_checks={x['label']:x for x in static_report.get('checks',[])}
