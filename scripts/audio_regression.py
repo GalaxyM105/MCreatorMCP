@@ -220,7 +220,7 @@ def text_files(root):
             try: yield p,p.read_text(errors='replace')
             except Exception: pass
 
-def search_generated(ws,needles):
+def search_generated(ws,needles,path_patterns=None):
     matches=[]
     for p,txt in text_files(ws/'src/main') or []:
         rel=str(p.relative_to(ws))
@@ -228,6 +228,8 @@ def search_generated(ws,needles):
         # gameplay code references it. Exclude them so missing gameplay wiring
         # cannot be masked by the copied asset metadata itself.
         if rel.endswith('/sounds.json') or '/lang/' in rel or p.name.lower().endswith('modsounds.java'):
+            continue
+        if path_patterns and not any(re.search(pattern,rel) for pattern in path_patterns):
             continue
         for n in needles:
             if n and n in txt: matches.append({'file':rel,'needle':n})
@@ -485,25 +487,30 @@ class Harness:
         tag=json.loads(tagpath.read_text()) if tagpath.exists() else {}
         discok=(d.get('musicDiscMusic')=='CUSTOM:'+n['discSound'] and song.get('sound_event')==f'{mod}:{n["discSound"]}' and song.get('comparator_output')==9 and abs(float(song.get('length_in_seconds',-1))-8.0)<.001 and f'{mod}:{reg}' in tag.get('values',[]) and lang.get(f'item.{mod}.{reg}.desc')=='Audio Regression - Disc')
         self.record('music-disc-jukebox-registry-and-tag-wiring',discok,{'definitionMusic':d.get('musicDiscMusic'),'song':song,'tag':tag})
-        # Canonical/generated reference checks. Alternatives account for vanilla normalization and NeoForge generated spelling.
+        # Canonical/generated reference checks. Generated evidence is scoped to
+        # the owning feature file so shared fixture sounds cannot mask a hook
+        # missing from another feature.
+        esc=re.escape
+        mod_esc=re.escape(mod)
         checks=[
-          ('potion-effect-sound-reference',self.elemdef(n['effect']).get('onAddedSound'),['CUSTOM:'+n['effectSound'],n['effectSound'],'withSoundOnAdded']),
-          ('projectile-sound-reference',self.elemdef(n['projectile']).get('actionSound'),['CUSTOM:'+n['projectileSound'],n['projectileSound']]),
-          ('wand-projectile-sound-reference',self.elemdef(n['wand']+'Bolt').get('actionSound'),['CUSTOM:'+n['projectileSound'],n['projectileSound']]),
-          ('command-playsound-reference',json.dumps(self.elemdef(n['command'])),[n['commandSound'],'playsound']),
-          ('mcfunction-playsound-reference',json.dumps(self.elemdef(n['function'])),[n['functionSound'],'playsound']),
-          ('keybind-playsound-reference',json.dumps(self.elemdef(n['keybind'])),[n['keybindSound'],'playsound']),
-          ('block-step-sound-reference',self.elemdef(n['block']).get('soundOnStep'),['AMETHYST_BLOCK','SoundType.AMETHYST']),
-          ('plant-step-sound-reference',self.elemdef(n['plant']).get('soundOnStep'),['CROP','SoundType.CROP']),
-          ('biome-mood-sound-reference',self.elemdef(n['biome']).get('moodSound'),['CUSTOM:'+n['portalSound'],n['portalSound']]),
-          ('dimension-portal-sound-reference',self.elemdef(n['dimension']).get('portalSound'),['CUSTOM:'+n['portalSound'],n['portalSound']]),
-          ('realm-portal-sound-reference',self.elemdef(n['realm']).get('portalSound'),['CUSTOM:'+n['portalSound'],n['portalSound']]),
-          ('fluid-empty-sound-reference',self.elemdef(n['fluid']).get('emptySound'),['item.bucket.empty_lava']),
-          ('armor-equip-sound-reference',self.elemdef(n['armor']+'Armor').get('equipSound'),['item.armor.equip_netherite']),
-          ('profession-action-sound-reference',self.elemdef(n['profession']).get('actionSound'),['CUSTOM:'+n['workSound'],n['workSound']]),
-          ('economy-action-sound-reference',self.elemdef(n['economy']+'Profession').get('actionSound'),['CUSTOM:'+n['workSound'],n['workSound']]),
+          {'label':'potion-effect-sound-reference','value':self.elemdef(n['effect']).get('onAddedSound'),'needles':['CUSTOM:'+n['effectSound'],n['effectSound'],'withSoundOnAdded'],'required':[n['effectSound']],'paths':[rf'potion/{esc(n["effect"])}MobEffect\.java$']},
+          {'label':'projectile-sound-reference','value':self.elemdef(n['projectile']).get('actionSound'),'needles':['CUSTOM:'+n['projectileSound'],n['projectileSound']],'required':[n['projectileSound']],'paths':[rf'entity/{esc(n["projectile"])}Entity\.java$']},
+          {'label':'wand-projectile-sound-reference','value':self.elemdef(n['wand']+'Bolt').get('actionSound'),'needles':['CUSTOM:'+n['projectileSound'],n['projectileSound']],'required':[n['projectileSound']],'paths':[rf'entity/{esc(n["wand"])}BoltEntity\.java$']},
+          {'label':'command-playsound-reference','value':json.dumps(self.elemdef(n['command'])),'needles':[n['commandSound'],'playsound'],'required':[n['commandSound']],'paths':[rf'procedures/{esc(n["command"])}ActionProcedure\.java$']},
+          {'label':'mcfunction-playsound-reference','value':json.dumps(self.elemdef(n['function'])),'needles':[n['functionSound'],'playsound'],'required':[n['functionSound']],'paths':[rf'src/main/resources/data/{mod_esc}/function/.+\.mcfunction$']},
+          {'label':'keybind-playsound-reference','value':json.dumps(self.elemdef(n['keybind'])),'needles':[n['keybindSound'],'playsound'],'required':[n['keybindSound']],'paths':[rf'procedures/{esc(n["keybind"])}PressProcedure\.java$']},
+          {'label':'block-step-sound-reference','value':self.elemdef(n['block']).get('soundOnStep'),'needles':['AMETHYST_BLOCK','SoundType.AMETHYST'],'required':['SoundType.AMETHYST'],'paths':[rf'block/{esc(n["block"])}Block\.java$']},
+          {'label':'plant-step-sound-reference','value':self.elemdef(n['plant']).get('soundOnStep'),'needles':['CROP','SoundType.CROP'],'required':['SoundType.CROP'],'paths':[rf'block/{esc(n["plant"])}Block\.java$']},
+          {'label':'biome-mood-sound-reference','value':self.elemdef(n['biome']).get('moodSound'),'needles':['CUSTOM:'+n['portalSound'],n['portalSound']],'required':[n['portalSound']],'paths':[rf'src/main/resources/data/{mod_esc}/worldgen/biome/{esc(registry_name(n["biome"]))}\.json$']},
+          {'label':'dimension-portal-sound-reference','value':self.elemdef(n['dimension']).get('portalSound'),'needles':['CUSTOM:'+n['portalSound'],n['portalSound']],'required':[n['portalSound']],'paths':[rf'block/{esc(n["dimension"])}PortalBlock\.java$']},
+          {'label':'realm-portal-sound-reference','value':self.elemdef(n['realm']).get('portalSound'),'needles':['CUSTOM:'+n['portalSound'],n['portalSound']],'required':[n['portalSound']],'paths':[rf'block/{esc(n["realm"])}PortalBlock\.java$']},
+          {'label':'fluid-empty-sound-reference','value':self.elemdef(n['fluid']).get('emptySound'),'needles':['item.bucket.empty_lava'],'required':['item.bucket.empty_lava'],'paths':[rf'fluid/types/{esc(n["fluid"])}FluidType\.java$']},
+          {'label':'armor-equip-sound-reference','value':self.elemdef(n['armor']+'Armor').get('equipSound'),'needles':['item.armor.equip_netherite'],'required':['item.armor.equip_netherite'],'paths':[rf'item/{esc(n["armor"])}ArmorItem\.java$']},
+          {'label':'profession-action-sound-reference','value':self.elemdef(n['profession']).get('actionSound'),'needles':['CUSTOM:'+n['workSound'],n['workSound']],'required':[n['workSound']],'paths':[r'init/.*VillagerProfessions\.java$'],'contentRegex':re.escape('registerProfession("'+registry_name(n['profession'])+'"')+r'[\s\S]{0,500}?'+re.escape(n['workSound'])},
+          {'label':'economy-action-sound-reference','value':self.elemdef(n['economy']+'Profession').get('actionSound'),'needles':['CUSTOM:'+n['workSound'],n['workSound']],'required':[n['workSound']],'paths':[r'init/.*VillagerProfessions\.java$'],'contentRegex':re.escape('registerProfession("'+registry_name(n['economy']+'Profession')+'"')+r'[\s\S]{0,500}?'+re.escape(n['workSound'])},
         ]
-        for label,value,needles in checks:
+        for check in checks:
+            label=check['label']; value=check['value']; needles=check['needles']; paths=check['paths']
             vtxt=json.dumps(value)
             canonical=any(x in vtxt for x in needles[:2]) or (needles[0] in vtxt)
             # Command-like helpers store the playsound in a linked procedure rather
@@ -511,13 +518,26 @@ class Harness:
             # the procedure linkage plus the generated procedure body.
             if label.startswith(('command-','keybind-')):
                 canonical=bool(value) and ('procedure' in vtxt.lower() or 'onKeyPressed' in vtxt)
-            # For generated evidence accept any needle occurrence anywhere in generated sources/resources.
-            matches=search_generated(self.ws,needles)
-            ok=bool(value) and canonical and bool(matches)
-            self.record(label+'-canonical-and-generated',ok,{'value':value,'matches':matches[:4]})
+            matches=search_generated(self.ws,needles,paths)
+            required_matches=search_generated(self.ws,check['required'],paths)
+            content_ok=True
+            if check.get('contentRegex'):
+                content_ok=False
+                for p,txt in text_files(self.ws/'src/main') or []:
+                    rel=str(p.relative_to(self.ws))
+                    if any(re.search(pattern,rel) for pattern in paths) and re.search(check['contentRegex'],txt):
+                        content_ok=True; break
+            ok=bool(value) and canonical and bool(required_matches) and content_ok
+            self.record(label+'-canonical-and-generated',ok,{'value':value,'matches':matches[:4],'requiredMatches':required_matches[:4],'contentScoped':content_ok})
         # Fishing registration is generated runtime Java rather than a canonical element.
-        fishing_matches=search_generated(self.ws,[n['workSound'],n['projectileSound'],n['effectSound']])
-        self.record('fishing-sound-references-generated',bool(fishing_matches),fishing_matches[:6])
+        fishing_paths=[rf'customfishing/{esc(n["fishing"])}Registration\.java$']
+        fishing_matches=[]
+        missing_fishing=[]
+        for sound in [n['workSound'],n['projectileSound'],n['effectSound']]:
+            found=search_generated(self.ws,[sound],fishing_paths)
+            fishing_matches.extend(found)
+            if not found: missing_fishing.append(sound)
+        self.record('fishing-sound-references-generated',not missing_fishing,{'missing':missing_fishing,'matches':fishing_matches[:6]})
         # Actual mcfunction generated file.
         funcs=list((self.ws/'src/main/resources/data'/mod/'function').glob('**/*.mcfunction')) if (self.ws/'src/main/resources/data'/mod/'function').exists() else []
         self.record('mcfunction-generated-file-contains-playsound',any(n['functionSound'] in p.read_text(errors='replace') for p in funcs),[str(p.relative_to(self.ws)) for p in funcs])
