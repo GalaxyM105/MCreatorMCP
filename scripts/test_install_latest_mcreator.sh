@@ -98,6 +98,22 @@ MCREATOR_INSTALL_ROOT="$ROOTS" bash "$script" --preserve-plugins > "$WORK/staged
 [[ "$(cat "$ROOTS/MCreator20991-12345/plugins/staged-plugin.zip")" == "staged-user-plugin" ]]
 [[ "$(cat "$ROOTS/MCreator20991-12345/plugins/generator-test.zip")" == "new-bundled" ]]
 
+
+ROOTF="$WORK/root-copy-failure"
+mkdir -p "$ROOTF/baseline/plugins"
+printf 'generator-test.zip\n' > "$ROOTF/baseline/.mcreator-mcp-bundled-plugins"
+printf 'bad-user-plugin\n' > "$ROOTF/baseline/plugins/a-bad-plugin.zip"
+printf 'good-user-plugin\n' > "$ROOTF/baseline/plugins/z-good-plugin.zip"
+chmod 000 "$ROOTF/baseline/plugins/a-bad-plugin.zip"
+ln -s "$ROOTF/baseline" "$ROOTF/mcreator-current"
+if MCREATOR_INSTALL_ROOT="$ROOTF" bash "$script" --preserve-plugins > "$WORK/copy-failure.log" 2>&1; then
+  chmod 644 "$ROOTF/baseline/plugins/a-bad-plugin.zip"
+  echo "--preserve-plugins unexpectedly succeeded after a plugin copy failure" >&2
+  exit 1
+fi
+[[ ! -e "$ROOTF/MCreator20991-12345" ]]
+chmod 644 "$ROOTF/baseline/plugins/a-bad-plugin.zip"
+
 ROOTC="$WORK/root-clean"
 mkdir -p "$ROOTC"
 MCREATOR_INSTALL_ROOT="$ROOTC" bash "$script" > "$WORK/clean-install.log" 2>&1

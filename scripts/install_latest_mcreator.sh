@@ -106,12 +106,21 @@ preserve_plugins_into() {
   while IFS= read -r plugin_name; do
     [[ -n "$plugin_name" ]] && bundled_plugins["$plugin_name"]=1
   done < "$bundled_manifest"
+  local copy_failed=0
   while IFS= read -r -d '' plugin_file; do
     plugin_name="$(basename "$plugin_file")"
     if [[ -z "${bundled_plugins[$plugin_name]:-}" && "$plugin_name" != "MCreatorMCP.zip" && ! -e "$target_dir/plugins/$plugin_name" ]]; then
-      cp -a "$plugin_file" "$target_dir/plugins/$plugin_name"
+      local tmp_copy="$target_dir/plugins/.$plugin_name.copy.$$"
+      rm -f -- "$tmp_copy"
+      if cp -a -- "$plugin_file" "$tmp_copy" && mv -f -- "$tmp_copy" "$target_dir/plugins/$plugin_name"; then
+        :
+      else
+        copy_failed=1
+      fi
+      rm -f -- "$tmp_copy"
     fi
   done < <(find "$ROOT/mcreator-current/plugins" -mindepth 1 -maxdepth 1 -type f -print0)
+  return "$copy_failed"
 }
 
 for candidate in "$exact_dir" "$legacy_dir"; do
@@ -122,7 +131,9 @@ for candidate in "$exact_dir" "$legacy_dir"; do
 done
 
 if [[ -n "$install_dir" ]]; then
-  preserve_plugins_into "$install_dir"
+  if ! preserve_plugins_into "$install_dir"; then
+    exit 73
+  fi
   echo "MCreator $tag already installed side by side at $install_dir"
 else
   if [[ -e "$exact_dir" ]]; then
