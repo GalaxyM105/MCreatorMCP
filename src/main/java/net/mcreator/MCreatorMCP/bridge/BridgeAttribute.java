@@ -16,6 +16,8 @@ import javax.annotation.Nullable;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -246,14 +248,18 @@ final class BridgeAttribute {
     }
 
     private static void assertDouble(String field, double expected, String generated) {
+        double generatedValue;
         try {
-            if (Double.compare(expected, Double.parseDouble(generated.trim())) != 0)
-                throw new IllegalStateException("Attribute registration verification failed; generated " + field + " "
-                        + generated + " does not match " + expected);
+            generatedValue = Double.parseDouble(generated.trim());
         } catch (NumberFormatException e) {
             throw new IllegalStateException("Attribute registration verification failed; generated " + field + " is not numeric: "
                     + generated, e);
         }
+        DecimalFormat generatorFormat = new DecimalFormat("0.##########", DecimalFormatSymbols.getInstance(Locale.ENGLISH));
+        double generatorRoundedExpected = Double.parseDouble(generatorFormat.format(expected));
+        if (generatorRoundedExpected != generatedValue)
+            throw new IllegalStateException("Attribute registration verification failed; generated " + field + " "
+                    + generated + " does not match generator-rounded " + expected);
     }
 
     private static void verifyLocalization(Workspace workspace, List<String> localizationKeys, Attribute attribute)
