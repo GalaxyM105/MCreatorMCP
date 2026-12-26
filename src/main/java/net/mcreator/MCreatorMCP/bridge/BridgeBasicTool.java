@@ -729,6 +729,10 @@ final class BridgeBasicTool {
         if (entry == null || !entry.isSupportedInWorkspace(workspace))
             throw new IllegalArgumentException(field + " references an item/block unavailable in the active generator: "
                     + input + " (" + normalized + "); choose an item mapped by this generator");
+        String mapped = new NameMapper(workspace, "blocksitems").getMapping(normalized, 1);
+        if (mapped != null && mapped.startsWith("#"))
+            throw new IllegalArgumentException(field + " references grouped vanilla content rather than one concrete item/block: "
+                    + input + " (" + normalized + "); choose a concrete subtype or use an explicit TAG: reference");
     }
 
     private static String displayName(@Nullable String input, @Nullable String elementName) {
