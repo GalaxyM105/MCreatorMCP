@@ -38,6 +38,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateFluidTool;
 import net.mcreator.MCreatorMCP.bridge.CreateHudOverlayTool;
 import net.mcreator.MCreatorMCP.bridge.CreateInteractiveGuiTool;
 import net.mcreator.MCreatorMCP.bridge.CreateItemTool;
+import net.mcreator.MCreatorMCP.bridge.CreateItemExtensionTool;
 import net.mcreator.MCreatorMCP.bridge.CreateJsonModelTool;
 import net.mcreator.MCreatorMCP.bridge.CreateKeybindTool;
 import net.mcreator.MCreatorMCP.bridge.CreateLootTableTool;
@@ -211,6 +212,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateFluidTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBlockTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateItemTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateItemExtensionTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateMusicDiscTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreatePlantTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateAdvancementTool(event.getMCreatorMcp().currentMCreator()));
