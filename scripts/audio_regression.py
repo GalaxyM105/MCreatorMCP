@@ -47,6 +47,7 @@ TOOL_ANALYSIS_NOTES={
  'mcpext_create_damage_type':'The effects input selects a vanilla damage sound/effect variant such as hurt or thorns; it controls vanilla audio wiring but does not import or reference a custom sound asset.',
  'mcpext_create_treasure_structure':'No sound input or custom sound wiring exists; the generated structure only places blocks and a chest referencing a loot table. Vanilla chest open/close noises are intrinsic container interaction sounds rather than feature-controlled audio.',
  'mcpext_create_game_rule':'No sound input or sound-generating output exists; the generated registration only defines boolean/integer game-rule state and localization for command/configuration use.',
+ 'mcpext_create_attribute':'No sound input or sound-generating output exists; the generated registration only defines ranged attribute values and entity attachment rules.',
 }
 
 NOT_AUDIO_REASONS={
@@ -54,6 +55,7 @@ NOT_AUDIO_REASONS={
  'mcpext_create_tool':'Not audio-bearing: the schema exposes no sound inputs and generated tool items contain no custom sound wiring; vanilla block-breaking or attack sounds are target/gameplay sounds not controlled by this feature.',
  'mcpext_create_treasure_structure':'Not audio-bearing: the schema exposes no sound inputs and generated structure/loot outputs contain no custom sound wiring; vanilla chest open/close sounds are intrinsic container interactions not controlled by this feature.',
  'mcpext_create_game_rule':'Not audio-bearing: the schema exposes no sound inputs and generated output only registers boolean/integer game-rule state plus localization; it references neither vanilla nor custom sound events.',
+ 'mcpext_create_attribute':'Not audio-bearing: the schema exposes no sound inputs and generated output only registers a ranged attribute plus entity attachment rules; it references neither vanilla nor custom sound events.',
 }
 
 def nowstamp(): return time.strftime('%Y%m%d-%H%M%S')

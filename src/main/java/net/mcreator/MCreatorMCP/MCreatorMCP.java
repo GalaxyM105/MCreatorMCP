@@ -16,6 +16,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateAIBehaviorTool;
 import net.mcreator.MCreatorMCP.bridge.CreateAdvancementTool;
 import net.mcreator.MCreatorMCP.bridge.CreateAnimatedCreatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateArmorSetTool;
+import net.mcreator.MCreatorMCP.bridge.CreateAttributeTool;
 import net.mcreator.MCreatorMCP.bridge.CreateArmorSetBonusTool;
 import net.mcreator.MCreatorMCP.bridge.CreateToolSetTool;
 import net.mcreator.MCreatorMCP.bridge.CreateToolTool;
@@ -184,6 +185,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateElementFolderTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new MoveElementsToFolderTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateArmorTrimTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateAttributeTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateCommandTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateCreativeTabTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateDamageTypeTool(event.getMCreatorMcp().currentMCreator()));
