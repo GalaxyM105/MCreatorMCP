@@ -36,9 +36,9 @@ Audit follow-up resolved in this branch: `mcpext_validate_workspace`/`mcpext_val
 | FEATURE VERIFICATION | PASS | Before the fix, the audio workspace reproduced 9 valid-custom-sound false positives. After the fix, built-in and legacy workspace/element validation passed with zero warnings; a deliberate `CUSTOM:definitely_missing_sound` probe was still reported by both endpoints and then restored clean (`/home/ubuntu/devin-evidence/sound-validation/pre-validate-workspace.json`, `/home/ubuntu/devin-evidence/sound-validation/negative-probe.json`, `/home/ubuntu/devin-evidence/sound-validation/final-validation-diagnostics.json`) |
 | VISUAL PROOF | PASS (nonvisual) | This is a validation-only correctness fix with no rendering, gameplay, or UI surface change. The prior merged 315-second audio/GPU capture remains the relevant gameplay evidence for the sound fixtures (`/home/ubuntu/devin-evidence/audio-regression/audio-regression-consolidated.mp4`) |
 | DIAGNOSTICS CLEAN | PASS | `mcpext_diagnose_build_errors` returned `errorCount=0`/`errors=[]`; strict plugin/server/client scan found 0 severe plugin problems (`/home/ubuntu/devin-evidence/sound-validation/final-validation-diagnostics.json`, `/home/ubuntu/devin-evidence/sound-validation/final-log-scan.txt`) |
-| DOCS | PASS | `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, `MCP_FUNCTIONS.md`, `docs/ARCHITECTURE.md`, and `README.md` document the corrected custom-sound validation behavior; consolidated probes are 14/14 (`/home/ubuntu/devin-evidence/sound-validation/sound-validation-probes.json`) |
+| DOCS | PASS | `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, `MCP_FUNCTIONS.md`, `docs/ARCHITECTURE.md`, and `README.md` document the corrected custom-sound validation behavior; consolidated probes are 15/15 (`/home/ubuntu/devin-evidence/sound-validation/sound-validation-probes.json`) |
 
-Consolidated probe evidence: `/home/ubuntu/devin-evidence/sound-validation/sound-validation-probes.log` (14/14 pass).
+Consolidated probe evidence: `/home/ubuntu/devin-evidence/sound-validation/sound-validation-probes.log` (15/15 pass).
 
 ## Completed
 - Created `devin-main` from `master` at commit `c8af7c5` and pushed it to origin.
