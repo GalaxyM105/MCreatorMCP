@@ -185,38 +185,8 @@ final class BridgeMusicDisc {
     }
 
     private static String normalizeSoundReference(Workspace workspace, String rawInput, String field) {
-        String raw = rawInput.trim();
         List<DataListEntry> entries = ElementUtil.loadAllSounds(workspace);
-        if (raw.startsWith("CUSTOM:")) {
-            String custom = raw.substring("CUSTOM:".length());
-            for (DataListEntry entry : entries) {
-                if (entry.getName().equalsIgnoreCase("CUSTOM:" + custom))
-                    return entry.getName();
-            }
-            throw new IllegalArgumentException(field + " references missing custom sound: " + rawInput);
-        }
-        String candidate = raw;
-        int separator = candidate.indexOf(':');
-        if (separator >= 0) {
-            String namespace = candidate.substring(0, separator);
-            String path = candidate.substring(separator + 1);
-            if ("custom".equalsIgnoreCase(namespace) || namespace.equalsIgnoreCase(workspace.getWorkspaceSettings().getModID())) {
-                for (DataListEntry entry : entries) {
-                    if (entry.getName().equalsIgnoreCase("CUSTOM:" + path))
-                        return entry.getName();
-                }
-                throw new IllegalArgumentException(field + " references missing custom sound: " + rawInput);
-            }
-            if (!"minecraft".equalsIgnoreCase(namespace))
-                throw new IllegalArgumentException(field + " does not support external sound references: " + rawInput);
-            candidate = path;
-        }
-        for (DataListEntry entry : entries) {
-            if (!entry.getName().startsWith("CUSTOM:") && entry.getName().equalsIgnoreCase(candidate))
-                return entry.getName();
-        }
-        throw new IllegalArgumentException(field + " sound reference not found or unsupported in the active generator: "
-                + rawInput);
+        return BridgeBiome.normalizeMappableReference(workspace, rawInput, field, entries, "sounds", 0, "sound");
     }
 
     private record LocalizationValue(boolean present, String value) {
