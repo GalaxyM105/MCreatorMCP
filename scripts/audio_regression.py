@@ -740,13 +740,13 @@ class Harness:
                       and elemental_damage_def.get('effects')=='burning'
                       and elemental_damage.get('effects')=='burning'
                       and 'CUSTOM:'+n['elementalDamage'] in elemental_proc_def.get('procedurexml','')
-                      and elemental_id in elemental_proc and 'hurtServer' in elemental_proc and 'igniteForSeconds(2)' in elemental_proc
+                      and elemental_id in elemental_proc and 'hurtServer' in elemental_proc and 'queueServerWork(12' in elemental_proc and 'igniteForSeconds(2)' in elemental_proc
                       and n['elementalProcedure']+'Procedure.execute(' in elemental_tool)
         self.record('elemental-weapon-damage-affinity-wiring-canonical-and-generated',elemental_ok,
                     {'attachment':weapon_def.get('onEntityHitWith'),'generatedDamage':elemental_damage,
                      'procedureJava':str(elemental_proc_path.relative_to(self.ws)) if elemental_proc_path.exists() else None,
                      'toolJava':str(elemental_tool_path.relative_to(self.ws)) if elemental_tool_path.exists() else None,
-                     'damageTypeIdPresent':elemental_id in elemental_proc,'hurtServerPresent':'hurtServer' in elemental_proc,
+                     'damageTypeIdPresent':elemental_id in elemental_proc,'hurtServerPresent':'hurtServer' in elemental_proc,'delayedDamagePresent':'queueServerWork(12' in elemental_proc,
                      'fireAffinityPresent':'igniteForSeconds(2)' in elemental_proc,
                      'procedureCallPresent':n['elementalProcedure']+'Procedure.execute(' in elemental_tool})
         # Actual mcfunction generated file.
