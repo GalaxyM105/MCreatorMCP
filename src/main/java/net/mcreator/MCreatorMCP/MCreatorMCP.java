@@ -25,6 +25,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateArmorTrimTool;
 import net.mcreator.MCreatorMCP.bridge.CreateCommandTool;
 import net.mcreator.MCreatorMCP.bridge.CreateCreativeTabTool;
 import net.mcreator.MCreatorMCP.bridge.CreateDamageTypeTool;
+import net.mcreator.MCreatorMCP.bridge.CreateGameRuleTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBackupTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBannerPatternTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBedrockBehaviorJsonTool;
@@ -186,6 +187,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateCommandTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateCreativeTabTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateDamageTypeTool(event.getMCreatorMcp().currentMCreator()));
+        event.registerTool(new CreateGameRuleTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateSpecialEntityTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBackupTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBannerPatternTool(event.getMCreatorMcp().currentMCreator()));
