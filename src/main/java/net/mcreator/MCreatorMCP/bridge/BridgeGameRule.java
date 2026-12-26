@@ -165,11 +165,6 @@ final class BridgeGameRule {
     private static void validateSharedOutputCollision(Workspace workspace, File sharedOutput) {
         if (!sharedOutput.isFile())
             return;
-        boolean hasExistingGameRules = workspace.getModElements().stream()
-                .anyMatch(element -> element.getType() == ModElementType.GAMERULE);
-        if (!hasExistingGameRules)
-            throw new IllegalArgumentException("Generated game-rule output already exists without existing game-rule elements and would be overwritten: "
-                    + workspaceRelativePath(workspace, sharedOutput));
         if (!isTrackedGeneratedFile(workspace, sharedOutput))
             throw new IllegalArgumentException("Generated game-rule shared output is not tracked as canonical generator output and would be overwritten: "
                     + workspaceRelativePath(workspace, sharedOutput));
