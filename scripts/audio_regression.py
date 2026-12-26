@@ -577,7 +577,7 @@ def make_matrix(inventory,static_report,dynamic_report,evidence):
     rows=[]
     for item in inventory['tools']:
         tool=item['tool']; cls=item['classification']
-        row={'tool':tool,'classification':item['classificationLabel'],'soundFields':item.get('soundFields',[]),'status':'not-audio-bearing','static':'not-applicable','dynamic':'not-applicable','evidence':[],'reason':'No sound, audio, music, command, procedure, or gameplay sound-triggering input is exposed by the tool schema.'}
+        row={'tool':tool,'classification':item['classificationLabel'],'soundFields':item.get('soundFields',[]),'status':'not-audio-bearing','static':'not-applicable','dynamic':'not-applicable','evidence':[str(evidence/'audio-tool-inventory.json')],'reason':'No sound, audio, music, command, procedure, or gameplay sound-triggering input is exposed by the tool schema.'}
         if cls!='not-audio-bearing':
             row['status']='blocked'; row['static']='not-run'; row['dynamic']='not-applicable'; row['reason']='No fixture coverage is mapped for this audio-bearing classification.'
         if cls=='indirect':
@@ -603,13 +603,13 @@ def make_matrix(inventory,static_report,dynamic_report,evidence):
                     row['status']='blocked'; row['reason']='Static indirect wiring passed, but dynamic capture was not run in this harness execution.'
                 else:
                     row['status']='pass'; row['reason']='Generated indirect wiring and representative gameplay/procedure audio proof passed.'
-                row['evidence']=[str(evidence/'audio-static-report.json')]
+                row['evidence']=[str(evidence/'audio-tool-inventory.json'),str(evidence/'audio-static-report.json')]
                 if dyn: row['evidence'] += dyn.get('evidence',[])
         elif tool in tool_fixture:
             label,dynid=tool_fixture[tool]
             st=static_checks.get(label,{})
             row['static']='pass' if st.get('pass') else 'fail'
-            row['evidence']=[str(evidence/'audio-static-report.json')]
+            row['evidence']=[str(evidence/'audio-tool-inventory.json'),str(evidence/'audio-static-report.json')]
             dyn=dyn_tests.get(dynid) if dynid else None
             if dynid:
                 row['dynamic']='pass' if dyn and dyn.get('pass') else ('fail' if dyn else 'not-run')
