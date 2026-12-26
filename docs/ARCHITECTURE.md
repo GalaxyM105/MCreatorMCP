@@ -138,7 +138,19 @@ The long-term migration direction is to register only non-duplicate extension ca
 1. `runTestScenario` or `verifyInWorld` writes server settings, starts the workspace server process, waits for readiness, and uses RCON for commands.
 2. If client evidence is requested, the client is launched on the display resolved by `McpDisplayHelper` and QuickPlay joins the verification server.
 3. Video recording starts after the join when possible, so artifacts show gameplay. `captureSeconds` controls in-world recording duration; long proofs should use at least 300 seconds.
-4. `diagnoseBuildErrors` and `generateTestReport` inspect logs/build output. Headless OpenAL audio errors are environmental in the GPU VM, not automatically mod defects.
+4. `diagnoseBuildErrors` and `generateTestReport` inspect logs/build output. Headless OpenAL audio errors are environmental in the GPU VM for non-audio visual proofs, but they are failures or blockers whenever sound is the behavior under test.
+
+### Audio regression verification
+
+`scripts/audio_regression.py` is the reusable sound-regression path for built-in `mcpext_*` extension tools. It refreshes the complete tool inventory, classifies tools as not audio-bearing, vanilla-sound referencing, custom-sound importing/generating, or indirect gameplay/procedure sound producers, and writes persistent machine-readable evidence under `~/devin-evidence/audio-regression/`. It requires `ffmpeg`/`ffprobe`, PulseAudio monitor access, Python NumPy/Pillow, and `xdotool` for client input.
+
+The static phase uses deterministic generated `.ogg` tones with distinct frequencies and verifies canonical/generated wiring: sound metadata, copied assets, `sounds.json`, localization/subtitles, jukebox-song JSON/tags, and vanilla/custom sound references in generated Java/JSON. The dynamic phase starts a real client on the NVIDIA Xorg display, waits for the client to join before recording, captures synchronized 1920x1080/60 video plus PulseAudio monitor audio, triggers representative direct/procedure/keybind/projectile/music-disc paths, and validates streams, duration, non-silent trigger windows, dominant frequencies, and OpenAL/SoundSystem errors. A full run is:
+
+```bash
+python3 scripts/audio_regression.py --dynamic --duration 315
+```
+
+The resulting `audio-regression-matrix.json` records `pass`, `fail`, `blocked`, or `not-audio-bearing` plus exact reasons and evidence paths for every inventoried extension tool.
 
 ## Invariants for contributors
 

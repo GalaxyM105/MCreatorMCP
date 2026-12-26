@@ -97,8 +97,16 @@ Do not merge unless every gate passes:
 3. **REGRESSION**: run the full `scripts/mcp_test.py matrix` suite. Every scenario that passed on `devin-main` must still pass; compare exact per-tool statuses against the persistent baseline when one exists, and store the new matrix/baseline persistently for future comparisons.
 4. **FEATURE VERIFICATION**: changed capability is exercised end-to-end in-game; mod builds to a JAR; server starts; RCON returns expected results; `generateTestReport` reports no errors.
 5. **VISUAL PROOF**: 1080p60 GPU video at least 5 minutes long and screenshots corroborate the expected visible result, unless the change is strictly non-visual and the PR explains why prior visual evidence is sufficient.
-6. **DIAGNOSTICS CLEAN**: `diagnoseBuildErrors` reports no errors; server logs contain no new mod/plugin exceptions or stack traces. Headless OpenAL audio errors are environmental and exempt.
+6. **DIAGNOSTICS CLEAN**: `diagnoseBuildErrors` reports no errors; server logs contain no new mod/plugin exceptions or stack traces. Headless OpenAL audio errors are environmental and exempt only for non-audio proofs; they are failures or blockers when sound is the behavior under test.
 7. **DOCS**: `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, user-facing tool documentation such as `MCP_FUNCTIONS.md` (when applicable), and beginner architecture docs such as `docs/ARCHITECTURE.md` (when behavior or request flow changes) are updated on the feature branch before merge.
+
+For any new or changed sound-producing feature (custom `.ogg` import/generation, vanilla/custom sound references, or gameplay/procedure-triggered sounds), run the reusable audio regression harness before merge:
+
+```bash
+python3 scripts/audio_regression.py --dynamic --duration 315
+```
+
+Require static sound-wiring checks, vanilla-control audio, synchronized 1080p60 GPU video plus PulseAudio monitor audio, non-silent trigger windows, frequency matches where practical, and a persistent `~/devin-evidence/audio-regression/audio-regression-matrix.json` covering every `mcpext_*` tool. Do not merge sound-producing work with missing, silent, OpenAL-erroring, or unexplained blocked audio proof.
 
 ## 9. PR and merge procedure
 
