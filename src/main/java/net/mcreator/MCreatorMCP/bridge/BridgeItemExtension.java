@@ -248,9 +248,10 @@ final class BridgeItemExtension {
 
     private static void rejectOverlappingExtensions(Workspace workspace, String item, boolean enableFuel,
             double compostLayerChance, boolean hasDispenseBehavior) {
+        String itemId = expectedItemId(workspace, new MItemBlock(workspace, item));
         for (ModElement element : workspace.getModElementsByType(ModElementType.ITEMEXTENSION)) {
             if (!(element.getGeneratableElement() instanceof ItemExtension existing) || existing.item == null
-                    || !item.equals(existing.item.getUnmappedValue()))
+                    || !itemId.equals(expectedItemId(workspace, existing.item)))
                 continue;
             List<String> overlaps = new ArrayList<>();
             if (enableFuel && existing.enableFuel)
@@ -263,6 +264,43 @@ final class BridgeItemExtension {
                 throw new IllegalArgumentException("item already has an item extension defining " + String.join(", ", overlaps)
                         + ": " + element.getName());
         }
+    }
+
+    private static String expectedItemId(Workspace workspace, MItemBlock item) {
+        String unmapped = item.getUnmappedValue();
+        if (unmapped.startsWith("CUSTOM:")) {
+            String reference = unmapped.substring("CUSTOM:".length());
+            String elementPart = reference;
+            String extension = null;
+            int suffixSeparator = reference.indexOf('.');
+            if (suffixSeparator >= 0) {
+                elementPart = reference.substring(0, suffixSeparator);
+                extension = reference.substring(suffixSeparator + 1);
+            }
+            ModElement element = workspace.getModElementByName(elementPart);
+            if (element == null)
+                return "minecraft:air";
+            String registryName = element.getRegistryName();
+            if (extension != null && !extension.isEmpty()) {
+                if ("body".equals(extension))
+                    extension = "chestplate";
+                else if ("legs".equals(extension))
+                    extension = "leggings";
+                if ("wall".equals(extension)) {
+                    if (registryName.endsWith("hanging_sign"))
+                        registryName = registryName.substring(0, registryName.length() - "hanging_sign".length()) + "wall_hanging_sign";
+                    else if (registryName.endsWith("sign"))
+                        registryName = registryName.substring(0, registryName.length() - "sign".length()) + "wall_sign";
+                    else
+                        registryName = "wall_" + registryName;
+                } else {
+                    registryName += "_" + extension;
+                }
+            }
+            return workspace.getWorkspaceSettings().getModID() + ":" + registryName;
+        }
+        String mapped = item.getMappedValue(1);
+        return mapped.contains(":") ? mapped : "minecraft:" + mapped;
     }
 
     private static Procedure existingProcedure(MCreator mcreator, Workspace workspace, String raw, String field,
