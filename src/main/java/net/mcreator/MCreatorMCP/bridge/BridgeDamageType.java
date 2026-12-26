@@ -139,8 +139,15 @@ final class BridgeDamageType {
             if (Character.isISOControl(ch))
                 throw new IllegalArgumentException(field + " must not contain control characters or newlines");
         }
-        if (value.indexOf('%') >= 0)
-            throw new IllegalArgumentException(field + " must use <player>, <attacker>, and <item> placeholders instead of raw '%' formatting tokens");
+        for (int i = 0; i < value.length(); i++) {
+            if (value.charAt(i) != '%')
+                continue;
+            if (i + 1 < value.length() && value.charAt(i + 1) == '%') {
+                i++;
+                continue;
+            }
+            throw new IllegalArgumentException(field + " must use <player>, <attacker>, and <item> placeholders instead of raw '%' formatting tokens; use '%%' for a literal percent sign");
+        }
         Matcher matcher = PLACEHOLDER.matcher(value);
         while (matcher.find()) {
             String placeholder = matcher.group();
