@@ -85,4 +85,10 @@ fi
 grep -q "Refusing --preserve-plugins" "$WORK/no-manifest.log"
 [[ ! -e "$ROOTN/MCreator20991-12345" ]]
 
+ROOTC="$WORK/root-clean"
+mkdir -p "$ROOTC"
+MCREATOR_INSTALL_ROOT="$ROOTC" bash "$script" > "$WORK/clean-install.log" 2>&1
+[[ "$(readlink "$ROOTC/mcreator-current")" == "$ROOTC/MCreator20991-12345" ]]
+grep -q "current initialized: $ROOTC/mcreator-current -> $ROOTC/MCreator20991-12345" "$WORK/clean-install.log"
+
 echo "controlled installer smoke test passed"

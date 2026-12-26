@@ -53,7 +53,7 @@ MCreatorMCP is an unofficial, independent extension for MCreator. It is not affi
 
    The build reads `lib/mcreator.jar` from `/home/ubuntu/repos/mcreator-current` and writes the matching MCreator major version into the packaged plugin metadata.
 
-   The installer uses authenticated GitHub release metadata and never replaces the validated baseline by default. It installs new releases in version/build-specific side-by-side directories and leaves `/home/ubuntu/repos/mcreator-current` unchanged unless an explicit verified `--tag` is passed together with `--set-current` after migration verification. Do not treat mcreator.net/Cloudflare HTTP 403 responses as release evidence; the authenticated GitHub latest-release API is authoritative.
+   The installer uses authenticated GitHub release metadata and never replaces the validated baseline by default. It installs new releases in version/build-specific side-by-side directories and leaves an existing `/home/ubuntu/repos/mcreator-current` baseline unchanged unless an explicit verified `--tag` is passed together with `--set-current` after migration verification; on a clean machine with no existing baseline it initializes that symlink. Do not treat mcreator.net/Cloudflare HTTP 403 responses as release evidence; the authenticated GitHub latest-release API is authoritative.
 
 2. **Install Plugin**:
    - Copy `build/libs/MCreatorMCP.zip` to your MCreator plugins folder

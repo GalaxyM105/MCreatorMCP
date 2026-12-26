@@ -157,6 +157,9 @@ fi
 if [[ "$SET_CURRENT" == 1 ]]; then
   ln -sfn "$install_dir" "$ROOT/mcreator-current"
   echo "current=$ROOT/mcreator-current -> $install_dir"
+elif [[ ! -e "$ROOT/mcreator-current" && ! -L "$ROOT/mcreator-current" ]]; then
+  ln -s "$install_dir" "$ROOT/mcreator-current"
+  echo "current initialized: $ROOT/mcreator-current -> $install_dir"
 else
   current_target=""
   if [[ -L "$ROOT/mcreator-current" ]]; then
