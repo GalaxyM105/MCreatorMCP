@@ -161,7 +161,18 @@ final class BridgeArmorSetBonus {
             String missingEffect = block("logic_negate",
                     value("BOOL", "entity_haspotioneffect",
                             value("entity", "entity_from_deps", "") + field("potion", potionEffect)));
-            String conditionalPotionInner = "<value name=\"IF0\">" + missingEffect + "</value>"
+            String effectLevel = block("entity_potioneffectlevel",
+                    value("entity", "entity_from_deps", "") + field("potion", potionEffect));
+            String effectRemaining = block("entity_potioneffectremaining",
+                    value("entity", "entity_from_deps", "") + field("potion", potionEffect));
+            String amplifierNumber = block("math_number", field("NUM", String.valueOf(effectAmplifier)));
+            int refreshThresholdTicks = Math.max(1, Math.min(5, effectDurationTicks / 4));
+            String sameStrength = numericComparison("EQ", effectLevel, amplifierNumber);
+            String expiring = numericComparison("LTE", effectRemaining,
+                    block("math_number", field("NUM", String.valueOf(refreshThresholdTicks))));
+            String refreshAtSameStrength = logicComparison("AND", sameStrength, expiring);
+            String applicationNeeded = logicComparison("OR", missingEffect, refreshAtSameStrength);
+            String conditionalPotionInner = "<value name=\"IF0\">" + applicationNeeded + "</value>"
                     + statement("DO0", addPotion);
             if (particleXml != null)
                 conditionalPotionInner += "<next>" + particleXml + "</next>";
@@ -188,10 +199,19 @@ final class BridgeArmorSetBonus {
             throw new IllegalArgumentException("At least one armor piece must be required");
         String result = comparisons.get(0);
         for (int i = 1; i < comparisons.size(); i++) {
-            result = block("logic_binary_ops", field("OP", "AND")
-                    + "<value name=\"A\">" + result + "</value><value name=\"B\">" + comparisons.get(i) + "</value>");
+            result = logicComparison("AND", result, comparisons.get(i));
         }
         return result;
+    }
+
+    private static String logicComparison(String operator, String first, String second) {
+        return block("logic_binary_ops", field("OP", operator)
+                + "<value name=\"A\">" + first + "</value><value name=\"B\">" + second + "</value>");
+    }
+
+    private static String numericComparison(String operator, String first, String second) {
+        return block("math_binary_ops", field("OP", operator)
+                + "<value name=\"A\">" + first + "</value><value name=\"B\">" + second + "</value>");
     }
 
     private static List<String> enabledPieces(Armor armor) {
