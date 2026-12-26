@@ -28,7 +28,7 @@ public class DeleteSoundEventTool extends MCreatorMcpTool<DeleteSoundEventTool.A
     }
 
     @Override public String getDescription() {
-        return "Deletes a workspace sound event through canonical SoundElement removal after validating the resource name, sound-file locations, writability, canonical element usages, serialized references, and generated or locked-source references. Referenced sound events are rejected unless force=true. Sound files shared with another sound event are preserved, existing exclusive .ogg files are byte-snapshotted and restored if deletion fails, and subtitle localization keys are left intact like canonical sound removal.";
+        return "Deletes a workspace sound event through canonical SoundElement removal after validating the resource name, sound-file locations, writability, canonical element usages, serialized references, generated or locked-source references, split namespace/path Java lookups, and sounds.json event aliases. Referenced sound events are rejected unless force=true. Sound files shared with another sound event are preserved, existing exclusive .ogg files are byte-snapshotted and restored if deletion fails, and subtitle localization keys are left intact like canonical sound removal.";
     }
 
     @Override protected Boolean getReadOnlyHint() {
