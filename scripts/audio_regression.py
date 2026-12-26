@@ -558,7 +558,7 @@ def make_matrix(inventory,static_report,dynamic_report,evidence):
       'mcpext_create_sound_event':('sound-event-directSound-created','direct_sound'),
       'mcpext_create_music_disc':('music-disc-jukebox-registry-and-tag-wiring','music_disc'),
       'mcpext_create_potion_effect':('potion-effect-sound-reference-canonical-and-generated','potion_effect'),
-      'mcpext_create_projectile':('projectile-sound-reference-canonical-and-generated','projectile_wand'),
+      'mcpext_create_projectile':('projectile-sound-reference-canonical-and-generated',None),
       'mcpext_create_projectile_wand':('wand-projectile-sound-reference-canonical-and-generated','projectile_wand'),
       'mcpext_create_command':('command-playsound-reference-canonical-and-generated','command_indirect'),
       'mcpext_create_mcfunction':('mcfunction-generated-file-contains-playsound','mcfunction_indirect'),
@@ -574,7 +574,6 @@ def make_matrix(inventory,static_report,dynamic_report,evidence):
       'mcpext_create_villager_economy':('economy-action-sound-reference-canonical-and-generated',None),
       'mcpext_create_custom_fishing_mechanic':('fishing-sound-references-generated',None),
     }
-    generic_indirect=['mcfunction-generated-file-contains-playsound','command-playsound-reference-canonical-and-generated']
     rows=[]
     for item in inventory['tools']:
         tool=item['tool']; cls=item['classification']
@@ -585,24 +584,27 @@ def make_matrix(inventory,static_report,dynamic_report,evidence):
             specific={'mcpext_create_command':('command-playsound-reference-canonical-and-generated','command_indirect'),
                       'mcpext_create_mcfunction':('mcfunction-generated-file-contains-playsound','mcfunction_indirect'),
                       'mcpext_create_keybind':('keybind-playsound-reference-canonical-and-generated','keybind_indirect')}
-            if tool in specific:
+            if tool not in specific:
+                row['static']='not-run'
+                row['dynamic']='blocked'
+                row['status']='blocked'
+                row['reason']='This tool can trigger sound indirectly, but no fixture currently exercises its own procedure attachment/orchestration path; unrelated command/mcfunction results are not credited.'
+            else:
                 labels=[specific[tool][0]]; dynid=specific[tool][1]
-            else:
-                labels=generic_indirect; dynid='command_indirect'
-            ok=all(static_checks.get(x,{}).get('pass') for x in labels)
-            row['static']='pass' if ok else 'fail'
-            dyn=dyn_tests.get(dynid)
-            row['dynamic']='pass' if dyn and dyn.get('pass') else ('fail' if dyn else 'not-run')
-            if not ok:
-                row['status']='fail'; row['reason']='Generated indirect procedure/command sound wiring verification failed.'
-            elif dyn and not dyn.get('pass'):
-                row['status']='fail'; row['reason']='Indirect gameplay/procedure audio proof failed frequency/non-silence validation.'
-            elif not dyn:
-                row['status']='blocked'; row['reason']='Static indirect wiring passed, but dynamic capture was not run in this harness execution.'
-            else:
-                row['status']='pass'; row['reason']='Generated indirect wiring and representative gameplay/procedure audio proof passed.'
-            row['evidence']=[str(evidence/'audio-static-report.json')]
-            if dyn: row['evidence'] += dyn.get('evidence',[])
+                ok=all(static_checks.get(x,{}).get('pass') for x in labels)
+                row['static']='pass' if ok else 'fail'
+                dyn=dyn_tests.get(dynid)
+                row['dynamic']='pass' if dyn and dyn.get('pass') else ('fail' if dyn else 'not-run')
+                if not ok:
+                    row['status']='fail'; row['reason']='Generated indirect procedure/command sound wiring verification failed.'
+                elif dyn and not dyn.get('pass'):
+                    row['status']='fail'; row['reason']='Indirect gameplay/procedure audio proof failed frequency/non-silence validation.'
+                elif not dyn:
+                    row['status']='blocked'; row['reason']='Static indirect wiring passed, but dynamic capture was not run in this harness execution.'
+                else:
+                    row['status']='pass'; row['reason']='Generated indirect wiring and representative gameplay/procedure audio proof passed.'
+                row['evidence']=[str(evidence/'audio-static-report.json')]
+                if dyn: row['evidence'] += dyn.get('evidence',[])
         elif tool in tool_fixture:
             label,dynid=tool_fixture[tool]
             st=static_checks.get(label,{})
