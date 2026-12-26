@@ -85,6 +85,19 @@ fi
 grep -q "Refusing --preserve-plugins" "$WORK/no-manifest.log"
 [[ ! -e "$ROOTN/MCreator20991-12345" ]]
 
+
+ROOTS="$WORK/root-staged"
+mkdir -p "$ROOTS/baseline/plugins"
+printf 'generator-test.zip\n' > "$ROOTS/baseline/.mcreator-mcp-bundled-plugins"
+printf 'old-bundled\n' > "$ROOTS/baseline/plugins/generator-test.zip"
+printf 'staged-user-plugin\n' > "$ROOTS/baseline/plugins/staged-plugin.zip"
+ln -s "$ROOTS/baseline" "$ROOTS/mcreator-current"
+MCREATOR_INSTALL_ROOT="$ROOTS" bash "$script" > "$WORK/staged-default.log" 2>&1
+[[ ! -e "$ROOTS/MCreator20991-12345/plugins/staged-plugin.zip" ]]
+MCREATOR_INSTALL_ROOT="$ROOTS" bash "$script" --preserve-plugins > "$WORK/staged-preserve.log" 2>&1
+[[ "$(cat "$ROOTS/MCreator20991-12345/plugins/staged-plugin.zip")" == "staged-user-plugin" ]]
+[[ "$(cat "$ROOTS/MCreator20991-12345/plugins/generator-test.zip")" == "new-bundled" ]]
+
 ROOTC="$WORK/root-clean"
 mkdir -p "$ROOTC"
 MCREATOR_INSTALL_ROOT="$ROOTC" bash "$script" > "$WORK/clean-install.log" 2>&1

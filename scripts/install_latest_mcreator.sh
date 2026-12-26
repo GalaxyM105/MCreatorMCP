@@ -91,6 +91,29 @@ legacy_dir="$ROOT/MCreator${family}"
 marker_name=".mcreator-mcp-install-version"
 install_dir=""
 
+preserve_plugins_into() {
+  local target_dir="$1"
+  [[ "$PRESERVE_PLUGINS" == 1 && -d "$ROOT/mcreator-current/plugins" ]] || return 0
+
+  mkdir -p "$target_dir/plugins"
+  local -A bundled_plugins=()
+  local bundled_manifest="$ROOT/mcreator-current/.mcreator-mcp-bundled-plugins"
+  if [[ ! -f "$bundled_manifest" ]]; then
+    echo "Refusing --preserve-plugins because $bundled_manifest is missing; cannot distinguish user plugins from bundled plugins" >&2
+    return 73
+  fi
+  local plugin_name plugin_file
+  while IFS= read -r plugin_name; do
+    [[ -n "$plugin_name" ]] && bundled_plugins["$plugin_name"]=1
+  done < "$bundled_manifest"
+  while IFS= read -r -d '' plugin_file; do
+    plugin_name="$(basename "$plugin_file")"
+    if [[ -z "${bundled_plugins[$plugin_name]:-}" && "$plugin_name" != "MCreatorMCP.zip" && ! -e "$target_dir/plugins/$plugin_name" ]]; then
+      cp -a "$plugin_file" "$target_dir/plugins/$plugin_name"
+    fi
+  done < <(find "$ROOT/mcreator-current/plugins" -mindepth 1 -maxdepth 1 -type f -print0)
+}
+
 for candidate in "$exact_dir" "$legacy_dir"; do
   if [[ -x "$candidate/mcreator.sh" && -f "$candidate/$marker_name" && "$(cat "$candidate/$marker_name")" == "$tag" ]]; then
     install_dir="$candidate"
@@ -99,6 +122,7 @@ for candidate in "$exact_dir" "$legacy_dir"; do
 done
 
 if [[ -n "$install_dir" ]]; then
+  preserve_plugins_into "$install_dir"
   echo "MCreator $tag already installed side by side at $install_dir"
 else
   if [[ -e "$exact_dir" ]]; then
@@ -124,24 +148,9 @@ else
     : > "$tmp_dir/.mcreator-mcp-bundled-plugins"
   fi
 
-  if [[ "$PRESERVE_PLUGINS" == 1 && -d "$ROOT/mcreator-current/plugins" ]]; then
-    mkdir -p "$tmp_dir/plugins"
-    declare -A bundled_plugins=()
-    bundled_manifest="$ROOT/mcreator-current/.mcreator-mcp-bundled-plugins"
-    if [[ ! -f "$bundled_manifest" ]]; then
-      rm -rf "$tmp_dir"
-      echo "Refusing --preserve-plugins because $bundled_manifest is missing; cannot distinguish user plugins from bundled plugins" >&2
-      exit 73
-    fi
-    while IFS= read -r plugin_name; do
-      [[ -n "$plugin_name" ]] && bundled_plugins["$plugin_name"]=1
-    done < "$bundled_manifest"
-    while IFS= read -r -d '' plugin_file; do
-      plugin_name="$(basename "$plugin_file")"
-      if [[ -z "${bundled_plugins[$plugin_name]:-}" && "$plugin_name" != "MCreatorMCP.zip" && ! -e "$tmp_dir/plugins/$plugin_name" ]]; then
-        cp -a "$plugin_file" "$tmp_dir/plugins/$plugin_name"
-      fi
-    done < <(find "$ROOT/mcreator-current/plugins" -mindepth 1 -maxdepth 1 -type f -print0)
+  if ! preserve_plugins_into "$tmp_dir"; then
+    rm -rf "$tmp_dir"
+    exit 73
   fi
 
   partial="$exact_dir.partial"
