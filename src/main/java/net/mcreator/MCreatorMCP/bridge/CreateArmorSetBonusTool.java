@@ -23,7 +23,7 @@ public class CreateArmorSetBonusTool extends MCreatorMcpTool<CreateArmorSetBonus
         @SchemaDescription("Piece whose armor-tick event runs the bonus: auto, helmet, body, leggings, or boots. Auto uses the first required piece in armor order")
         @Nullable public String anchorPiece;
 
-        @SchemaDescription("Whether to apply a potion effect while the full required set is worn. Defaults to true")
+        @SchemaDescription("Whether to apply a potion effect while the full required set is worn. It is reapplied after expiry instead of resetting its duration every tick. Defaults to true")
         @Nullable public Boolean applyPotionEffect;
         @SchemaDescription("Potion effect datalist key, minecraft: ID, or CUSTOM:<potionEffectElement>. Defaults to minecraft:regeneration")
         @Nullable public String potionEffect;
@@ -57,7 +57,7 @@ public class CreateArmorSetBonusTool extends MCreatorMcpTool<CreateArmorSetBonus
     }
 
     @Override public String getDescription() {
-        return "Creates a canonical full-armor-set bonus procedure for an existing armor element. The helper validates enabled/required pieces, the selected armor-tick anchor, effect and particle references, procedure-name collisions, and existing event attachments before mutation; compiles Blockly that checks every required armor slot; canonically creates and attaches the procedure; regenerates the armor and procedure; and rolls back procedure creation if attachment or validation fails.";
+        return "Creates a canonical full-armor-set bonus procedure for an existing armor element. The helper validates enabled/required pieces, the selected armor-tick anchor, effect and particle references, procedure-name collisions, and existing event attachments before mutation; compiles Blockly that checks every required armor slot and reapplies potion effects only after they expire instead of resetting their duration every tick; canonically creates and attaches the procedure; regenerates the armor and procedure; and rolls back procedure creation if attachment or validation fails.";
     }
 
     @Override protected Boolean getReadOnlyHint() {
