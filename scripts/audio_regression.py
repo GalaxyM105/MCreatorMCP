@@ -44,6 +44,7 @@ TOOL_ANALYSIS_NOTES={
  'mcpext_create_armor_set_bonus':'No sound input or sound-generating output exists; the generated bonus procedure only checks armor, applies potion effects, and spawns particles.',
  'mcpext_create_tool':'No sound input or custom sound wiring exists; ordinary mining/attack noises belong to vanilla target/block interactions rather than generated tool behavior.',
  'mcpext_create_item_extension':'Only the optional dispenser path is indirectly sound-producing: powering a dispenser emits the vanilla dispenser sound while executing the extension. Fuel and composting paths have no sound behavior.',
+ 'mcpext_create_damage_type':'The effects input selects a vanilla damage sound/effect variant such as hurt or thorns; it controls vanilla audio wiring but does not import or reference a custom sound asset.',
  'mcpext_create_treasure_structure':'No sound input or custom sound wiring exists; the generated structure only places blocks and a chest referencing a loot table. Vanilla chest open/close noises are intrinsic container interaction sounds rather than feature-controlled audio.',
 }
 
@@ -267,6 +268,7 @@ def fixture_names(sfx):
       'armor':f'AudioArmor{sfx}','profession':f'AudioProfession{sfx}','economy':f'AudioEconomy{sfx}',
       'fishing':f'AudioFishing{sfx}',
       'itemExtension':f'AudioItemExtension{sfx}','dispenseAction':f'AudioDispenseAction{sfx}',
+      'damage':f'AudioRegDamage{sfx}',
       'dispenseCondition':f'AudioDispenseCondition{sfx}'
     }
 
@@ -368,7 +370,7 @@ class Harness:
             r'(?:AudioReg(?:Effect|Bolt|Wand|Disc|Command|Function|Keybind|Block|Plant|Biome|Dimension|Fluid)\d{5}(?:Action|Press|Bolt)?'
             r'|AudioRealm\d{5}(?:Biome)?|AudioArmor\d{5}Armor|AudioProfession\d{5}'
             r'|AudioEconomy\d{5}(?:Currency|Profession|Trades)'
-            r'|AudioItemExtension\d{5}|AudioDispense(?:Action|Condition)\d{5})',name))
+            r'|AudioItemExtension\d{5}|AudioDispense(?:Action|Condition)\d{5}|AudioRegDamage\d{5})',name))
     def write_fixture_manifest(self):
         ed=self.ws/'elements'
         names=sorted(p.name[:-9] for p in ed.glob('*.mod.json')) if ed.exists() else []
@@ -602,6 +604,7 @@ class Harness:
         preg=builtin('mcpext_regenerate_code',{},timeout=600)
         self.record('dispenser-procedures-regenerated-before-extension',not preg['isError'],preg['text'][:600])
         self.call('item-extension','mcpext_create_item_extension',{'elementName':n['itemExtension'],'item':'minecraft:stick','hasDispenseBehavior':True,'dispenseSuccessCondition':n['dispenseCondition'],'dispenseResultItemstack':n['dispenseAction']})
+        self.call('damage-type','mcpext_create_damage_type',{'elementName':n['damage'],'exhaustion':0.2,'scaling':'never','effects':'thorns'})
     def regenerate(self):
         r=builtin('mcpext_regenerate_code',{},timeout=600)
         self.record('workspace-regenerated-after-audio-fixtures',not r['isError'],r['text'][:700])
@@ -704,6 +707,14 @@ class Harness:
                     bool(canonical and registration_matches and condition_matches and action_matches),
                     {'canonical':canonical,'definition':extdef,'registrationMatches':registration_matches[:3],
                      'conditionMatches':condition_matches[:3],'actionMatches':action_matches[:3]})
+        damage_path=self.ws/'src/main/resources/data'/mod/'damage_type'/(registry_name(n['damage'])+'.json')
+        damage=json.loads(damage_path.read_text()) if damage_path.exists() else {}
+        damage_def=self.elemdef(n['damage'])
+        damage_ok=(damage.get('effects')=='thorns' and damage.get('scaling')=='never'
+                   and abs(float(damage.get('exhaustion',-1))-0.2)<.0001
+                   and damage_def.get('effects')=='thorns')
+        self.record('damage-type-vanilla-effects-wiring-canonical-and-generated',damage_ok,
+                    {'generated':damage,'definitionEffects':damage_def.get('effects'),'path':str(damage_path.relative_to(self.ws)) if damage_path.exists() else None})
         # Actual mcfunction generated file.
         funcs=list((self.ws/'src/main/resources/data'/mod/'function').glob('**/*.mcfunction')) if (self.ws/'src/main/resources/data'/mod/'function').exists() else []
         self.record('mcfunction-generated-file-contains-playsound',any(n['functionSound'] in p.read_text(errors='replace') for p in funcs),[str(p.relative_to(self.ws)) for p in funcs])
@@ -741,6 +752,7 @@ def make_matrix(inventory,static_report,dynamic_report,evidence):
       'mcpext_create_villager_profession':('profession-action-sound-reference-canonical-and-generated',None),
       'mcpext_create_villager_economy':('economy-action-sound-reference-canonical-and-generated',None),
       'mcpext_create_custom_fishing_mechanic':('fishing-sound-references-generated',None),
+      'mcpext_create_damage_type':('damage-type-vanilla-effects-wiring-canonical-and-generated','damage_type'),
     }
     rows=[]
     for item in inventory['tools']:
@@ -887,6 +899,15 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
             focus()
             return subprocess.run([XDOTOOL,'key','--delay','140',k],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=3).stdout
         mark('vanilla_control',None,lambda:rc('execute as @p at @s run playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 1'),3.5)
+        def damage_type_trigger():
+            out={}
+            out['survival']=rc('gamemode survival @p')
+            out['damage']=rc(f'damage @p 1 {mod}:{registry_name(names["damage"])}')
+            out['health']=rc('data get entity @p Health')
+            out['creative']=rc('gamemode creative @p')
+            return out
+        mark('damage_type',None,damage_type_trigger,4,
+             trigger_validator=lambda out:'No entity was found' not in str(out.get('damage','')) and 'Unknown' not in str(out.get('damage','')) and 'Invalid' not in str(out.get('damage','')))
         mark('direct_sound',880,lambda:rc(f'execute as @p at @s run playsound {mod}:{names["directSound"]} master @s ~ ~ ~ 1 1'),4)
         mark('potion_effect',1320,lambda:rc(f'effect give @p {mod}:{registry_name(names["effect"])} 8 0'),4)
         mark('command_indirect',1980,lambda:rc('execute as @p at @s run '+names['commandLiteral']),4)
