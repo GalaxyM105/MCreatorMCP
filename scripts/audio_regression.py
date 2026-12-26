@@ -1,0 +1,875 @@
+#!/usr/bin/env python3
+"""Reusable audio regression harness for MCreatorMCP built-in extension tools.
+
+Produces a machine-readable matrix under ~/devin-evidence/audio-regression/ and,
+when --dynamic is used, synchronized NVIDIA Xorg video + PulseAudio monitor capture.
+"""
+import argparse, base64, json, os, re, secrets, shutil, struct, subprocess, threading, time, urllib.request, wave
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+DEFAULT_EVIDENCE=Path.home()/'devin-evidence/audio-regression'
+DEFAULT_WORKSPACE=Path.home()/'MCreatorWorkspaces/mcreator20263_audio_regression'
+MODID='audioregression'
+BUILTIN='http://localhost:3025/mcp'
+LEGACY='http://localhost:5175/mcp'
+XDOTOOL='/opt/.devin/package/custom_binaries/xdotool'
+WMCTRL='/usr/bin/wmctrl'
+FIXTURE_WORKSPACE_MARKER='.audio_regression_fixture_workspace'
+
+CUSTOM_IMPORTERS={'mcpext_create_sound_event','mcpext_create_music_disc'}
+INDIRECT_TOOLS={
+ 'mcpext_apply_procedure_template','mcpext_create_procedure_and_attach','mcpext_update_event_procedure',
+ 'mcpext_create_mcfunction','mcpext_create_command','mcpext_create_keybind','mcpext_create_boss_encounter',
+ 'mcpext_create_boss_arena','mcpext_create_interactive_gui','mcpext_create_special_entity'
+}
+# Direct audio-bearing tools whose canonical sound references can be inspected in generated output.
+DIRECT_REFERENCE_TOOLS={
+ 'mcpext_create_projectile','mcpext_create_projectile_wand','mcpext_create_custom_fishing_mechanic',
+ 'mcpext_create_armor_set','mcpext_create_dimension','mcpext_create_dimension_realm','mcpext_create_block',
+ 'mcpext_create_biome','mcpext_create_fluid','mcpext_create_villager_profession','mcpext_create_villager_economy',
+ 'mcpext_create_potion_effect','mcpext_create_plant'
+}
+
+CLASS_LABELS={
+ 'not-audio-bearing':'not audio-bearing',
+ 'vanilla-reference':'referencing vanilla sounds',
+ 'custom-import':'importing/generating custom sounds',
+ 'indirect':'triggering sounds indirectly through gameplay/procedures'
+}
+
+def nowstamp(): return time.strftime('%Y%m%d-%H%M%S')
+
+def registry_name(name):
+    # Match MCreator RegistryNameFixer.camelToSnake closely enough for generated
+    # element names: split camel humps and letter/digit boundaries.
+    x=re.sub(r'(?<=[a-z0-9])(?=[A-Z])','_',name)
+    x=re.sub(r'(?<=[A-Za-z])(?=[0-9])','_',x)
+    x=re.sub(r'(?<=[0-9])(?=[A-Za-z])','_',x)
+    return x.replace('__','_').lower()
+
+def rpc(name,args=None,timeout=300,port=3025,retries=1):
+    last=None
+    for _ in range(retries):
+        try:
+            p={'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':name,'arguments':args or {}}}
+            req=urllib.request.Request(f'http://localhost:{port}/mcp',data=json.dumps(p).encode(),headers={'Content-Type':'application/json'})
+            d=json.load(urllib.request.urlopen(req,timeout=timeout)).get('result',{})
+            text=''.join(c.get('text','') for c in d.get('content',[]))
+            try: parsed=json.loads(text) if text else None
+            except Exception: parsed=text
+            return {'isError':bool(d.get('isError',False)),'text':text,'parsed':parsed,'raw':d}
+        except Exception as e:
+            last=e; time.sleep(1)
+    return {'isError':True,'text':repr(last),'parsed':None,'raw':{}}
+
+def builtin(name,args=None,timeout=300):
+    # Workspace Gradle setup can temporarily reject mutating calls.
+    for _ in range(90):
+        r=rpc(name,args,timeout=timeout,port=3025)
+        if 'Gradle setup is running' not in r['text'] and 'Workspace Gradle setup is running' not in r['text']:
+            return r
+        time.sleep(2)
+    return r
+
+def legacy(name,args=None,timeout=120):
+    return rpc(name,args,timeout=timeout,port=5175)
+
+def tools_list():
+    req=urllib.request.Request(BUILTIN,data=json.dumps({'jsonrpc':'2.0','id':1,'method':'tools/list','params':{}}).encode(),headers={'Content-Type':'application/json'})
+    d=json.load(urllib.request.urlopen(req,timeout=60))
+    return d.get('result',{}).get('tools',[])
+
+def classify_tool(tool):
+    name=tool['name']; schema=json.dumps(tool.get('inputSchema',{})).lower()
+    if name in CUSTOM_IMPORTERS: return 'custom-import'
+    if name in INDIRECT_TOOLS: return 'indirect'
+    if name in DIRECT_REFERENCE_TOOLS or any(x in schema for x in ['sound','audio','music','jukebox','playsound']):
+        return 'vanilla-reference'
+    return 'not-audio-bearing'
+
+def load_inventory(evidence):
+    tools=[t for t in tools_list() if t.get('name','').startswith('mcpext_')]
+    evidence.mkdir(parents=True,exist_ok=True)
+    (evidence/'mcpext-tools-list.json').write_text(json.dumps(tools,indent=2))
+    inventory=[]
+    for t in sorted(tools,key=lambda x:x['name']):
+        cls=classify_tool(t)
+        sound_fields=[]
+        for k,v in t.get('inputSchema',{}).get('properties',{}).items():
+            txt=(k+' '+str(v)).lower()
+            if any(x in txt for x in ['sound','audio','music','jukebox','playsound']): sound_fields.append(k)
+        inventory.append({'tool':t['name'],'classification':cls,'classificationLabel':CLASS_LABELS[cls],'soundFields':sound_fields,'description':t.get('description','')})
+    out={'generatedAt':nowstamp(),'toolCount':len(inventory),'counts':{},'tools':inventory}
+    for x in inventory: out['counts'][x['classification']]=out['counts'].get(x['classification'],0)+1
+    (evidence/'audio-tool-inventory.json').write_text(json.dumps(out,indent=2))
+    return out
+
+def png_base64(rgb,size=16):
+    im=Image.new('RGBA',(size,size),(0,0,0,0)); dr=ImageDraw.Draw(im)
+    dr.rectangle((1,1,size-2,size-2),fill=(*rgb,255))
+    dr.line((1,1,size-2,size-2),fill=(255,255,255,255))
+    dr.line((1,size-2,size-2,1),fill=(20,20,20,255))
+    import io
+    b=io.BytesIO(); im.save(b,format='PNG')
+    return base64.b64encode(b.getvalue()).decode()
+
+def write_tones(assetdir,specs):
+    assetdir.mkdir(parents=True,exist_ok=True)
+    out={}
+    for key,freq,dur in specs:
+        path=assetdir/f'{key}.ogg'
+        tmp=assetdir/f'{key}.tmp.ogg'
+        # libvorbis otherwise embeds a random stream serial, making byte-identical
+        # fixture comparison depend on which evidence directory first created the file.
+        subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','lavfi','-i',f'sine=frequency={freq}:duration={dur}:sample_rate=44100','-af','volume=0.85','-c:a','libvorbis','-fflags','+bitexact','-flags:a','+bitexact','-map_metadata','-1',str(tmp)],check=True)
+        tmp.replace(path)
+        out[key]=path
+    return out
+
+class Rcon:
+    def __init__(self,host,port,password):
+        import socket
+        self.sock=socket.create_connection((host,port),timeout=5)
+        self._id=0
+        self._send(3,password)
+    def _send(self,typ,payload):
+        self._id+=1
+        data=struct.pack('<ii',self._id,typ)+payload.encode()+b'\0\0'
+        self.sock.sendall(struct.pack('<i',len(data))+data)
+        raw=b''
+        while len(raw)<4:
+            chunk=self.sock.recv(4-len(raw))
+            if not chunk: raise ConnectionError('RCON connection closed while reading packet length')
+            raw+=chunk
+        ln=struct.unpack('<i',raw)[0]
+        body=b''
+        while len(body)<ln:
+            chunk=self.sock.recv(ln-len(body))
+            if not chunk: raise ConnectionError('RCON connection closed while reading packet body')
+            body+=chunk
+        rid,typ2=struct.unpack('<ii',body[:8])
+        return body[8:-2].decode(errors='replace')
+    def cmd(self,cmd): return self._send(2,cmd)
+    def close(self):
+        try:self.sock.close()
+        except Exception:pass
+
+def ffprobe(path):
+    try:
+        return json.loads(subprocess.check_output(['ffprobe','-v','error','-print_format','json','-show_streams','-show_format',str(path)],text=True))
+    except Exception as e:return {'error':repr(e)}
+
+def extract_wav(video,wavpath):
+    subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-i',str(video),'-vn','-ac','1','-ar','48000','-f','wav',str(wavpath)],check=True)
+
+def validate_video_frames(video,evidence,duration):
+    # Lightweight anti-black/anti-freeze validation: persist representative
+    # frames and require nonzero visual detail plus temporal change. This is
+    # not a semantic OCR/assertion replacement; the audio windows remain the
+    # primary oracle for this harness.
+    frame_dir=evidence/'audio-regression-frames'
+    frame_dir.mkdir(parents=True,exist_ok=True)
+    for old_frame in frame_dir.glob('frame-*.png'):
+        old_frame.unlink()
+    times=[2,35,65,105,155,225,max(2,duration-5)]
+    frames=[]; metrics=[]
+    for idx,t in enumerate(sorted(set(max(0,min(duration-1,x)) for x in times))):
+        out=frame_dir/f'frame-{idx:02d}-{int(t):03d}s.png'
+        subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-ss',str(t),'-i',str(video),'-frames:v','1',str(out)],check=True)
+        arr=np.asarray(Image.open(out).convert('L').resize((320,180)),dtype=np.float32)
+        metrics.append({'time':t,'path':str(out),'mean':float(arr.mean()),'std':float(arr.std()),'array':arr})
+        frames.append(str(out))
+    diffs=[]
+    for a,b in zip(metrics,metrics[1:]):
+        diffs.append(float(np.mean(np.abs(a['array']-b['array']))))
+    for m in metrics: m.pop('array',None)
+    valid=bool(len(metrics)>=4 and sum(m['std']>5 for m in metrics)>=3 and diffs and max(diffs)>0.5)
+    return {'frames':frames,'metrics':metrics,'consecutiveMeanAbsDiffs':diffs,'visualValid':valid}
+
+def audio_metrics(wavpath):
+    with wave.open(str(wavpath),'rb') as w:
+        rate=w.getframerate(); n=w.getnframes(); data=w.readframes(n)
+    arr=np.frombuffer(data,dtype='<i2').astype(np.float32)
+    return rate,arr
+
+def window_analysis(arr,rate,start,duration,freq=None,pitch_range=None):
+    a=int(max(0,start)*rate); b=int(min(len(arr)/rate,start+duration)*rate)
+    if b<=a: return {'rms':0,'peak':0,'dominantFrequency':None,'pass':False,'reason':'empty analysis window'}
+    x=arr[a:b]
+    if x.size==0: return {'rms':0,'peak':0,'dominantFrequency':None,'pass':False,'reason':'empty analysis window'}
+    rms=float(np.sqrt(np.mean(np.square(x)))); peak=float(np.max(np.abs(x)))
+    dom=None; freqok=None
+    if freq:
+        xx=x*np.hanning(len(x))
+        spec=np.abs(np.fft.rfft(xx))
+        freqs=np.fft.rfftfreq(len(x),1/rate)
+        mask=(freqs>=150)&(freqs<=3500)
+        idx=np.argmax(spec[mask]); dom=float(freqs[mask][idx])
+        if pitch_range:
+            ratio=dom/freq if dom and freq else None
+            freqok=bool(ratio and pitch_range[0]<=ratio<=pitch_range[1])
+        else:
+            ratio=dom/freq if dom and freq else None
+            freqok=abs(dom-freq)<=35.0
+    else:
+        ratio=None
+    return {'rms':rms,'peak':peak,'dominantFrequency':dom,'frequencyRatio':ratio,'frequencyMatch':freqok,'pass':rms>35 and peak>150 and (freqok if freq else True)}
+
+def text_files(root):
+    if not root.exists(): return
+    for p in root.rglob('*'):
+        if p.is_file() and p.suffix.lower() in ['.java','.json','.mcfunction','.toml','.mcmeta']:
+            try: yield p,p.read_text(errors='replace')
+            except Exception: pass
+
+def search_generated(ws,needles,path_patterns=None):
+    matches=[]
+    for p,txt in text_files(ws/'src/main') or []:
+        rel=str(p.relative_to(ws))
+        # Sound registration/manifests prove that a sound event exists, not that
+        # gameplay code references it. Exclude them so missing gameplay wiring
+        # cannot be masked by the copied asset metadata itself.
+        if rel.endswith('/sounds.json') or '/lang/' in rel or p.name.lower().endswith('modsounds.java'):
+            continue
+        if path_patterns and not any(re.search(pattern,rel) for pattern in path_patterns):
+            continue
+        for n in needles:
+            if n and n in txt: matches.append({'file':rel,'needle':n})
+    return matches
+
+def fixture_names(sfx):
+    return {
+      'directSound':f'ar_direct_{sfx}', 'effectSound':f'ar_effect_{sfx}', 'projectileSound':f'ar_projectile_{sfx}',
+      'discSound':f'ar_disc_{sfx}', 'commandSound':f'ar_command_{sfx}', 'functionSound':f'ar_function_{sfx}',
+      'keybindSound':f'ar_keybind_{sfx}', 'workSound':f'ar_work_{sfx}', 'portalSound':f'ar_portal_{sfx}',
+      'effect':f'AudioRegEffect{sfx}','wand':f'AudioRegWand{sfx}','projectile':f'AudioRegBolt{sfx}',
+      'disc':f'AudioRegDisc{sfx}','command':f'AudioRegCommand{sfx}','commandLiteral':f'audioreg{sfx}',
+      'function':f'AudioRegFunction{sfx}','functionName':f'audio_reg{sfx}','keybind':f'AudioRegKeybind{sfx}',
+      'block':f'AudioRegBlock{sfx}','plant':f'AudioRegPlant{sfx}','biome':f'AudioRegBiome{sfx}',
+      'dimension':f'AudioRegDimension{sfx}','realm':f'AudioRealm{sfx}','fluid':f'AudioRegFluid{sfx}',
+      'armor':f'AudioArmor{sfx}','profession':f'AudioProfession{sfx}','economy':f'AudioEconomy{sfx}',
+      'fishing':f'AudioFishing{sfx}'
+    }
+
+def sound_file_owners(entries):
+    owners={}
+    for entry in entries or []:
+        owner=entry.get('name')
+        if not owner: continue
+        for file_name in entry.get('files') or []:
+            owners.setdefault(str(file_name),set()).add(owner)
+    return owners
+
+class Harness:
+    def __init__(self,workspace,evidence,suffix=None):
+        self.ws=workspace; self.evidence=evidence; self.modid=MODID
+        self.suffix=suffix or '00001'
+        if not re.fullmatch(r"\d{5}",self.suffix):
+            raise ValueError("fixture suffix must be exactly five digits so repeated runs are deterministic and safely distinguishable")
+        self.results=[]; self.failures=[]
+        self.names=fixture_names(self.suffix); self.tones={}; self.fixture_report={'checks':[],'created':{},'workspace':str(workspace)}
+        self.evidence.mkdir(parents=True,exist_ok=True)
+    def record(self,label,ok,details=None,fixture=None):
+        item={'label':label,'pass':bool(ok)}
+        if details is not None: item['details']=details
+        self.fixture_report['checks'].append(item)
+        if not ok: self.failures.append(label)
+        print(('PASS' if ok else 'FAIL'),label,flush=True)
+    def call(self,label,tool,args,timeout=420):
+        r=builtin(tool,args,timeout=timeout)
+        ok=not r['isError']
+        self.fixture_report['created'][label]={'tool':tool,'args':args,'ok':ok,'response':r['text'][:1600]}
+        self.record(label+'-created',ok,r['text'][:900])
+        return r
+    def open_or_create_workspace(self):
+        wf=self.ws/(self.modid+'.mcreator')
+        expected_folder=os.path.realpath(self.ws)
+        def correct_open_result(result):
+            parsed=result.get('parsed')
+            if not isinstance(parsed,dict):
+                return False
+            folder=parsed.get('workspaceFolder')
+            return bool(parsed.get('workspaceSelectedForMcp')) and folder and os.path.realpath(folder)==expected_folder
+        if wf.exists():
+            r=builtin('mcpext_open_workspace',{'workspacePath':str(wf)},timeout=300)
+            correct=correct_open_result(r)
+            self.record('audio-workspace-opened',not r['isError'] and correct,r['text'][:500])
+        else:
+            self.ws.parent.mkdir(parents=True,exist_ok=True)
+            r=builtin('mcpext_create_workspace',{'modid':self.modid,'workspaceFolder':str(self.ws),'modName':'Audio Regression','openWorkspace':True},timeout=600)
+            self.record('audio-workspace-created',not r['isError'] and wf.exists(),r['text'][:800])
+            if r['isError']: raise RuntimeError(r['text'])
+            r=builtin('mcpext_open_workspace',{'workspacePath':str(wf)},timeout=300)
+            correct=correct_open_result(r)
+            self.record('audio-workspace-opened-after-create',not r['isError'] and correct,r['text'][:500])
+        info=builtin('mcpext_extension_info',{},timeout=60)
+        selected=isinstance(info.get('parsed'),dict) and info['parsed'].get('workspaceModId')==self.modid
+        self.record('audio-workspace-selected-for-mcp',selected,info['text'][:500])
+        if correct and selected:
+            (self.ws/FIXTURE_WORKSPACE_MARKER).write_text(json.dumps({'purpose':'disposable audio regression fixture workspace','modid':self.modid},indent=2))
+        if not correct or not selected:
+            raise RuntimeError('Requested audio regression workspace path is not the workspace selected for built-in MCP. Restart MCreator with no workspace selected, then open only this workspace; mcpext_open_workspace does not override an explicit MCP selection.')
+    def prepare_textures_and_tones(self):
+        sfx=self.suffix
+        self.names=fixture_names(sfx)
+        tone_specs=[
+          (self.names['directSound'],880,3),(self.names['effectSound'],1320,3),(self.names['projectileSound'],1760,3),
+          (self.names['discSound'],660,8),(self.names['commandSound'],1980,3),(self.names['functionSound'],2200,3),
+          (self.names['keybindSound'],2400,3),(self.names['workSound'],1560,3),(self.names['portalSound'],1080,3)]
+        raw_tones=write_tones(self.evidence/'assets',tone_specs)
+        self.tones={key:raw_tones[self.names[key]] for key in self.names if key.endswith('Sound')}
+        textures=[]
+        for name,typ,rgb in [
+          ('audio_reg_item','item',(180,40,220)),('audio_reg_block','block',(30,180,220)),('audio_reg_plant','block',(50,220,80)),
+          ('audio_reg_effect','effect',(240,80,80)),('audio_reg_currency','item',(230,180,30))]:
+            # Delete fixed fixture textures first so repeated runs are byte-deterministic.
+            builtin('mcpext_delete_texture',{'textureName':name,'textureType':typ,'force':True},timeout=120)
+            textures.append({'name':name,'type':typ,'pngBase64':png_base64(rgb)})
+        r=builtin('mcpext_create_texture_set',{'textures':textures},timeout=300)
+        self.record('texture-fixtures-created',not r['isError'],r['text'][:700])
+    def existing_sound_entries(self):
+        wf=self.ws/(self.modid+'.mcreator')
+        try:
+            data=json.loads(wf.read_text())
+            return [x for x in data.get('sound_elements',[]) if x.get('name')]
+        except Exception as e:
+            # Never guess sound-file ownership when workspace metadata cannot be
+            # inspected: deleting or replacing an .ogg could damage another sound.
+            raise RuntimeError('Cannot inspect workspace sound ownership metadata; refusing to modify sound assets') from e
+    def existing_sound_names(self):
+        return {x.get('name') for x in self.existing_sound_entries()}
+    def fixture_manifest_path(self):
+        return self.ws/'audio_regression_fixtures.json'
+    def is_fixture_element_name(self,name):
+        # Names generated by the deterministic fixture graph. This fallback is
+        # only used before the first manifest exists; afterwards the manifest
+        # exact-name list is authoritative.
+        return bool(re.fullmatch(
+            r'(?:AudioReg(?:Effect|Bolt|Wand|Disc|Command|Function|Keybind|Block|Plant|Biome|Dimension|Fluid)\d{5}(?:Action|Press|Bolt)?'
+            r'|AudioRealm\d{5}(?:Biome)?|AudioArmor\d{5}Armor|AudioProfession\d{5}'
+            r'|AudioEconomy\d{5}(?:Currency|Profession|Trades))',name))
+    def write_fixture_manifest(self):
+        ed=self.ws/'elements'
+        names=sorted(p.name[:-9] for p in ed.glob('*.mod.json')) if ed.exists() else []
+        fixture_names=[n for n in names if self.is_fixture_element_name(n)]
+        payload={'updatedAt':nowstamp(),'workspace':str(self.ws),'suffix':self.suffix,'elements':fixture_names}
+        try:
+            self.fixture_manifest_path().write_text(json.dumps(payload,indent=2))
+            self.record('audio-fixture-manifest-written',True,{'count':len(fixture_names),'path':str(self.fixture_manifest_path())})
+        except Exception as e:
+            self.record('audio-fixture-manifest-written',False,repr(e))
+    def delete_fixture_elements(self):
+        ed=self.ws/'elements'
+        workspace_names=sorted(p.name[:-9] for p in ed.glob('*.mod.json')) if ed.exists() else []
+        manifest_names=None
+        try:
+            manifest=json.loads(self.fixture_manifest_path().read_text())
+            if isinstance(manifest.get('elements'),list):
+                manifest_names=[str(x) for x in manifest['elements']]
+        except Exception:
+            pass
+        if manifest_names is not None:
+            names=[n for n in workspace_names if n in set(manifest_names)]
+            skipped=[n for n in workspace_names if n not in set(manifest_names)]
+            source='fixture manifest exact names'
+        else:
+            names=[n for n in workspace_names if self.is_fixture_element_name(n)]
+            skipped=[n for n in workspace_names if not self.is_fixture_element_name(n)]
+            source='first-run fixture name patterns'
+        if not names:
+            self.record('prior-audio-fixture-elements-clean',True,{'message':'none present','source':source,'preservedNonFixtureElements':skipped[:30],'preservedCount':len(skipped)})
+            return
+        r=builtin('mcpext_delete_elements',{'elementNames':names},timeout=600)
+        self.record('prior-audio-fixture-elements-deleted',not r['isError'],{'count':len(names),'source':source,'preservedNonFixtureElements':skipped[:30],'preservedCount':len(skipped),'response':r['text'][:800]})
+        # Armor/villager helpers create workspace tag elements as well as mod
+        # elements. Delete suffix-matching custom workspace tags before
+        # regeneration; otherwise MCreator faithfully regenerates their files
+        # and the next positive fixture correctly reports an output collision.
+        tag_results=[]
+        try:
+            wdata=json.loads((self.ws/(self.modid+'.mcreator')).read_text())
+            for key in list((wdata.get('tag_elements') or {}).keys()):
+                if ':' not in key or self.suffix not in key: continue
+                typ,rest=key.split(':',1)
+                if ':' not in rest: continue
+                _ns,path=rest.split(':',1)
+                if not path.startswith('audio'):
+                    continue
+                if typ=='VILLAGER_TRADES':
+                    # mcpext_delete_tag currently rejects the plural upstream
+                    # VILLAGER_TRADES type even though listTags reports it. These
+                    # empty profession-level tags do not block recreation in the
+                    # disposable harness workspace, so skip them and record the
+                    # limitation transparently instead of failing the audio audit.
+                    tag_results.append({'key':key,'ok':True,'skipped':'mcpext_delete_tag does not accept VILLAGER_TRADES'})
+                    continue
+                tr=builtin('mcpext_delete_tag',{'tagResourcePath':self.modid+':'+path,'tagType':typ},timeout=180)
+                tag_results.append({'key':key,'ok':not tr['isError'],'response':tr['text'][:300]})
+        except Exception as e:
+            tag_results.append({'error':repr(e)})
+        self.record('prior-custom-tag-fixtures-clean',all(x.get('ok') for x in tag_results),tag_results[:20])
+        g=builtin('mcpext_regenerate_code',{},timeout=600)
+        self.record('workspace-regenerated-after-prior-fixture-delete',not g['isError'],g['text'][:500])
+        # Canonical element deletion intentionally preserves externally importable
+        # texture files. In this dedicated disposable workspace, remove prior
+        # fixture-generated texture copies for this suffix so recreation remains
+        # byte/idempotently safe while preserving base textures.
+        removed=[]
+        texroot=self.ws/'src/main/resources/assets'/self.modid/'textures'
+        if texroot.exists():
+            markers=['_'+self.suffix, self.suffix+'_layer_', self.suffix+'_profession', self.suffix+'_zombified']
+            for f in texroot.rglob('*'):
+                if f.is_file() and any(m in f.name for m in markers):
+                    f.unlink(); removed.append(str(f.relative_to(self.ws)))
+        self.record('prior-generated-texture-fixtures-clean',True,{'removed':removed[:30],'count':len(removed)})
+        dataroot=self.ws/'src/main/resources/data'
+        data_removed=[]
+        if dataroot.exists():
+            for f in sorted(dataroot.rglob('*'),reverse=True):
+                if f.is_file() and self.suffix in f.name:
+                    f.unlink(); data_removed.append(str(f.relative_to(self.ws)))
+            for d in sorted([x for x in dataroot.rglob('*') if x.is_dir()],reverse=True):
+                try: d.rmdir()
+                except OSError: pass
+        self.record('prior-generated-data-fixtures-clean',True,{'removed':data_removed[:30],'count':len(data_removed)})
+    def create_sound_events(self):
+        entries=self.existing_sound_entries()
+        existing={x.get('name') for x in entries}
+        owners=sound_file_owners(entries)
+        for key,cat in [('directSound','master'),('effectSound','master'),('projectileSound','master'),('commandSound','master'),('functionSound','master'),('keybindSound','master'),('workSound','master'),('portalSound','master')]:
+            name=self.names[key]
+            copied=self.ws/'src/main/resources/assets'/self.modid/'sounds'/(name+'.ogg')
+            foreign_users=sorted(owners.get(name,set())-{name})
+            def collision_failure(action):
+                detail=f'fixture sound file {name}.ogg is already used by sound event(s) {foreign_users}; refusing to {action} another sound asset'
+                self.fixture_report['created']['sound-'+key]={'tool':'mcpext_create_sound_event','ok':False,'reused':False,'response':detail,'foreignSoundUsers':foreign_users}
+                self.record('sound-event-'+key+'-created',False,detail)
+            if name in existing:
+                # The creation tool intentionally rejects duplicate sound-event names and
+                # duplicate copied files. For harness-owned repeat fixtures, reconcile the
+                # deterministic .ogg payload in place and record the reuse explicitly; the
+                # matrix must not credit creation/import for a run that only reused metadata.
+                repaired=[]
+                if copied.is_file() and copied.read_bytes()==self.tones[key].read_bytes():
+                    pass
+                elif foreign_users:
+                    collision_failure('replace')
+                    continue
+                elif copied.is_file():
+                    copied.write_bytes(self.tones[key].read_bytes()); repaired.append('updated fixture sound bytes')
+                else:
+                    copied.parent.mkdir(parents=True,exist_ok=True); copied.write_bytes(self.tones[key].read_bytes()); repaired.append('restored missing fixture sound file')
+                self.fixture_report['created']['sound-'+key]={'tool':'mcpext_create_sound_event','ok':True,'reused':True,'response':'existing byte-identical sound event reused','repairs':repaired}
+                self.record('sound-event-'+key+'-created',True,'reused existing sound event' + ('; '+', '.join(repaired) if repaired else ''))
+                continue
+            if copied.exists():
+                if foreign_users:
+                    collision_failure('delete or replace')
+                    continue
+                # A fixture-named orphaned sound file would make the canonical creation tool
+                # reject its copy target before it can create the missing sound metadata.
+                copied.unlink()
+            r=builtin('mcpext_create_sound_event',{'soundName':name,'audioFiles':[str(self.tones[key])],'category':cat,'subtitle':f'Audio regression {name}'},timeout=240)
+            self.fixture_report['created']['sound-'+key]={'tool':'mcpext_create_sound_event','ok':not r['isError'],'reused':False,'response':r['text'][:1000]}
+            self.record('sound-event-'+key+'-created',not r['isError'],r['text'][:600])
+    def create_fixtures(self):
+        n=self.names; custom=lambda k:'CUSTOM:'+n[k]
+        self.delete_fixture_elements()
+        self.call('potion-effect','mcpext_create_potion_effect',{'elementName':n['effect'],'displayName':'Audio Regression Effect','iconTexture':'audio_reg_effect','color':'#CC4488','category':'BENEFICIAL','onAddedSound':custom('effectSound')})
+        self.call('projectile','mcpext_create_projectile',{'elementName':n['projectile'],'projectileItem':'minecraft:amethyst_shard','actionSound':custom('projectileSound')})
+        self.call('projectile-wand','mcpext_create_projectile_wand',{'wandName':n['wand'],'wandTexture':'audio_reg_item','displayName':'Audio Regression Wand','projectileActionSound':custom('projectileSound'),'impactCommand':'','flyingCommand':''})
+        disc_args={'elementName':n['disc'],'texture':'audio_reg_item','displayName':'Audio Regression Disc','musicDiscDescription':'Audio Regression - Disc','lengthInTicks':160,'comparatorOutput':9}
+        if n['discSound'] in self.existing_sound_names():
+            disc_args['soundEvent']='CUSTOM:'+n['discSound']
+        else:
+            disc_args.update({'soundName':n['discSound'],'audioFiles':[str(self.tones['discSound'])],'category':'record','subtitle':'Audio regression disc'})
+        self.call('music-disc','mcpext_create_music_disc',disc_args)
+        self.call('command','mcpext_create_command',{'elementName':n['command'],'commandName':n['commandLiteral'],'permissionLevel':'No requirement','actionCommand':f'playsound {self.modid}:{n["commandSound"]} master @p'})
+        self.call('mcfunction','mcpext_create_mcfunction',{'elementName':n['function'],'functionName':n['functionName'],'commands':[f'playsound {self.modid}:{n["functionSound"]} master @p']})
+        self.call('keybind','mcpext_create_keybind',{'elementName':n['keybind'],'keyBindingName':'Audio Regression Tone','triggerKey':'H','pressCommand':f'playsound {self.modid}:{n["keybindSound"]} master @p'})
+        self.call('block','mcpext_create_block',{'elementName':n['block'],'texture':'audio_reg_block','displayName':'Audio Regression Block','soundOnStep':'AMETHYST_BLOCK'})
+        self.call('plant','mcpext_create_plant',{'elementName':n['plant'],'texture':'audio_reg_plant','displayName':'Audio Regression Plant','soundOnStep':'CROP'})
+        self.call('biome','mcpext_create_biome',{'elementName':n['biome'],'displayName':'Audio Regression Biome','groundBlock':'minecraft:cyan_concrete','undergroundBlock':'minecraft:dirt','underwaterBlock':'minecraft:gravel','spawnBiome':False,'treesPerChunk':0,'defaultFeatures':[],'moodSound':custom('portalSound'),'moodSoundDelay':100,'structures':{'spawnStronghold':False,'spawnMineshaft':False,'spawnPillagerOutpost':False,'villageType':'none','oceanRuinType':'NONE','spawnRuinedPortal':'NONE'}})
+        self.call('dimension','mcpext_create_dimension',{'elementName':n['dimension'],'worldGenType':'normal','mainFillerBlock':'minecraft:cyan_concrete','fluidBlock':'minecraft:water','biomes':['minecraft:plains'],'enablePortal':True,'portalTexture':'audio_reg_block','igniterTexture':'audio_reg_item','portalSound':custom('portalSound')})
+        self.call('dimension-realm','mcpext_create_dimension_realm',{'realmName':n['realm'],'portalTexture':'audio_reg_block','igniterTexture':'audio_reg_item','portalSound':custom('portalSound'),'includeFeature':False})
+        self.call('fluid','mcpext_create_fluid',{'elementName':n['fluid'],'displayName':'Audio Regression Fluid','emptySound':'minecraft:item.bucket.empty_lava','fluidType':'LAVA'})
+        self.call('armor-set','mcpext_create_armor_set',{'setName':n['armor'],'material':'minecraft:iron_ingot','displayName':'Audio Armor','equipSound':'minecraft:item.armor.equip_netherite','includeRecipes':False})
+        self.call('villager-profession','mcpext_create_villager_profession',{'elementName':n['profession'],'displayName':'Audio Profession','pointOfInterest':'minecraft:note_block','actionSound':custom('workSound'),'hat':'None'})
+        self.call('villager-economy','mcpext_create_villager_economy',{'economyName':n['economy'],'currencyTexture':'audio_reg_currency','pointOfInterest':'minecraft:crafting_table','actionSound':custom('workSound'),'professionColor':'#3366CC','trades':[{'price1':'currency','countPrice1':1,'offer':'minecraft:emerald','countOffer':1,'level':1}]})
+        self.call('fishing-mechanic','mcpext_create_custom_fishing_mechanic',{'mechanicName':n['fishing'],'displayName':'Audio Fishing Rod','targetFluid':'minecraft:lava','overwrite':True,'catches':[{'item':'minecraft:cooked_cod','weight':1}],'biteSound':custom('workSound'),'castSound':custom('projectileSound'),'retrieveSound':custom('effectSound'),'texture':'audio_reg_item'})
+    def regenerate(self):
+        r=builtin('mcpext_regenerate_code',{},timeout=600)
+        self.record('workspace-regenerated-after-audio-fixtures',not r['isError'],r['text'][:700])
+    def elemdef(self,name):
+        p=self.ws/'elements'/(name+'.mod.json')
+        return json.loads(p.read_text()).get('definition',{}) if p.exists() else {}
+    def static_verify(self):
+        n=self.names; mod=self.modid
+        wsjson=json.loads((self.ws/(mod+'.mcreator')).read_text())
+        sound_meta={x.get('name'):x for x in wsjson.get('sound_elements',[])}
+        sjpath=self.ws/'src/main/resources/assets'/mod/'sounds.json'
+        sj=json.loads(sjpath.read_text()) if sjpath.exists() else {}
+        langpath=self.ws/'src/main/resources/assets'/mod/'lang/en_us.json'
+        lang=json.loads(langpath.read_text()) if langpath.exists() else {}
+        custom_keys=['directSound','effectSound','projectileSound','discSound','commandSound','functionSound','keybindSound','workSound','portalSound']
+        bad=[]
+        for key in custom_keys:
+            name=n[key]
+            metaok=name in sound_meta and sound_meta[name].get('files')==[name]
+            ogg=self.ws/'src/main/resources/assets'/mod/'sounds'/(name+'.ogg')
+            assetok=ogg.is_file() and self.tones[key].is_file() and ogg.read_bytes()==self.tones[key].read_bytes()
+            entry=sj.get(name,{})
+            stream_expected=(key=='discSound')
+            sjok=entry.get('subtitle')==f'subtitles.{name}' and any(x.get('name')==f'{mod}:{name}' and bool(x.get('stream'))==stream_expected for x in entry.get('sounds',[]))
+            langok=lang.get(f'subtitles.{name}')==f'Audio regression {name}'
+            if key=='discSound': langok=lang.get(f'subtitles.{name}')=='Audio regression disc'
+            if not (metaok and assetok and sjok and langok): bad.append({'sound':name,'metadata':metaok,'asset':assetok,'soundsJson':sjok,'localization':langok})
+        self.record('custom-sound-metadata-assets-soundsjson-localization',not bad,bad[:8])
+        # Music-disc registry wiring.
+        d=self.elemdef(n['disc']); reg=registry_name(n['disc'])
+        songpath=self.ws/'src/main/resources/data'/mod/'jukebox_song'/(reg+'.json')
+        song=json.loads(songpath.read_text()) if songpath.exists() else {}
+        tagpath=self.ws/'src/main/resources/data/minecraft/tags/item/music_discs.json'
+        tag=json.loads(tagpath.read_text()) if tagpath.exists() else {}
+        discok=(d.get('musicDiscMusic')=='CUSTOM:'+n['discSound'] and song.get('sound_event')==f'{mod}:{n["discSound"]}' and song.get('comparator_output')==9 and abs(float(song.get('length_in_seconds',-1))-8.0)<.001 and f'{mod}:{reg}' in tag.get('values',[]) and lang.get(f'item.{mod}.{reg}.desc')=='Audio Regression - Disc')
+        self.record('music-disc-jukebox-registry-and-tag-wiring',discok,{'definitionMusic':d.get('musicDiscMusic'),'song':song,'tag':tag})
+        # Canonical/generated reference checks. Generated evidence is scoped to
+        # the owning feature file so shared fixture sounds cannot mask a hook
+        # missing from another feature.
+        esc=re.escape
+        mod_esc=re.escape(mod)
+        checks=[
+          {'label':'potion-effect-sound-reference','value':self.elemdef(n['effect']).get('onAddedSound'),'needles':['CUSTOM:'+n['effectSound'],n['effectSound'],'withSoundOnAdded'],'required':[n['effectSound']],'paths':[rf'potion/{esc(n["effect"])}MobEffect\.java$']},
+          {'label':'projectile-sound-reference','value':self.elemdef(n['projectile']).get('actionSound'),'needles':['CUSTOM:'+n['projectileSound'],n['projectileSound']],'required':[n['projectileSound']],'paths':[rf'entity/{esc(n["projectile"])}Entity\.java$']},
+          {'label':'wand-projectile-sound-reference','value':self.elemdef(n['wand']+'Bolt').get('actionSound'),'needles':['CUSTOM:'+n['projectileSound'],n['projectileSound']],'required':[n['projectileSound']],'paths':[rf'entity/{esc(n["wand"])}BoltEntity\.java$']},
+          {'label':'command-playsound-reference','value':json.dumps(self.elemdef(n['command'])),'needles':[n['commandSound'],'playsound'],'required':[n['commandSound']],'paths':[rf'procedures/{esc(n["command"])}ActionProcedure\.java$']},
+          {'label':'mcfunction-playsound-reference','value':json.dumps(self.elemdef(n['function'])),'needles':[n['functionSound'],'playsound'],'required':[n['functionSound']],'paths':[rf'src/main/resources/data/{mod_esc}/function/.+\.mcfunction$']},
+          {'label':'keybind-playsound-reference','value':json.dumps(self.elemdef(n['keybind'])),'needles':[n['keybindSound'],'playsound'],'required':[n['keybindSound']],'paths':[rf'procedures/{esc(n["keybind"])}PressProcedure\.java$']},
+          {'label':'block-step-sound-reference','value':self.elemdef(n['block']).get('soundOnStep'),'needles':['AMETHYST_BLOCK','SoundType.AMETHYST'],'required':['SoundType.AMETHYST'],'paths':[rf'block/{esc(n["block"])}Block\.java$']},
+          {'label':'plant-step-sound-reference','value':self.elemdef(n['plant']).get('soundOnStep'),'needles':['CROP','SoundType.CROP'],'required':['SoundType.CROP'],'paths':[rf'block/{esc(n["plant"])}Block\.java$']},
+          {'label':'biome-mood-sound-reference','value':self.elemdef(n['biome']).get('moodSound'),'needles':['CUSTOM:'+n['portalSound'],n['portalSound']],'required':[n['portalSound']],'paths':[rf'src/main/resources/data/{mod_esc}/worldgen/biome/{esc(registry_name(n["biome"]))}\.json$']},
+          {'label':'dimension-portal-sound-reference','value':self.elemdef(n['dimension']).get('portalSound'),'needles':['CUSTOM:'+n['portalSound'],n['portalSound']],'required':[n['portalSound']],'paths':[rf'block/{esc(n["dimension"])}PortalBlock\.java$']},
+          {'label':'realm-portal-sound-reference','value':self.elemdef(n['realm']).get('portalSound'),'needles':['CUSTOM:'+n['portalSound'],n['portalSound']],'required':[n['portalSound']],'paths':[rf'block/{esc(n["realm"])}PortalBlock\.java$']},
+          {'label':'fluid-empty-sound-reference','value':self.elemdef(n['fluid']).get('emptySound'),'needles':['item.bucket.empty_lava'],'required':['item.bucket.empty_lava'],'paths':[rf'fluid/types/{esc(n["fluid"])}FluidType\.java$']},
+          {'label':'armor-equip-sound-reference','value':self.elemdef(n['armor']+'Armor').get('equipSound'),'needles':['item.armor.equip_netherite'],'required':['item.armor.equip_netherite'],'paths':[rf'item/{esc(n["armor"])}ArmorItem\.java$']},
+          {'label':'profession-action-sound-reference','value':self.elemdef(n['profession']).get('actionSound'),'needles':['CUSTOM:'+n['workSound'],n['workSound']],'required':[n['workSound']],'paths':[r'init/.*VillagerProfessions\.java$'],'contentRegex':re.escape('registerProfession("'+registry_name(n['profession'])+'"')+r'[\s\S]{0,500}?'+re.escape(n['workSound'])},
+          {'label':'economy-action-sound-reference','value':self.elemdef(n['economy']+'Profession').get('actionSound'),'needles':['CUSTOM:'+n['workSound'],n['workSound']],'required':[n['workSound']],'paths':[r'init/.*VillagerProfessions\.java$'],'contentRegex':re.escape('registerProfession("'+registry_name(n['economy']+'Profession')+'"')+r'[\s\S]{0,500}?'+re.escape(n['workSound'])},
+        ]
+        for check in checks:
+            label=check['label']; value=check['value']; needles=check['needles']; paths=check['paths']
+            vtxt=json.dumps(value)
+            canonical=any(x in vtxt for x in needles[:2]) or (needles[0] in vtxt)
+            # Command-like helpers store the playsound in a linked procedure rather
+            # than in the command/keybind definition itself. Their canonical check is
+            # the procedure linkage plus the generated procedure body.
+            if label.startswith(('command-','keybind-')):
+                canonical=bool(value) and ('procedure' in vtxt.lower() or 'onKeyPressed' in vtxt)
+            matches=search_generated(self.ws,needles,paths)
+            required_matches=search_generated(self.ws,check['required'],paths)
+            content_ok=True
+            if check.get('contentRegex'):
+                content_ok=False
+                for p,txt in text_files(self.ws/'src/main') or []:
+                    rel=str(p.relative_to(self.ws))
+                    if any(re.search(pattern,rel) for pattern in paths) and re.search(check['contentRegex'],txt):
+                        content_ok=True; break
+            ok=bool(value) and canonical and bool(required_matches) and content_ok
+            self.record(label+'-canonical-and-generated',ok,{'value':value,'matches':matches[:4],'requiredMatches':required_matches[:4],'contentScoped':content_ok})
+        # Fishing registration is generated runtime Java rather than a canonical element.
+        fishing_paths=[rf'customfishing/{esc(n["fishing"])}Registration\.java$']
+        fishing_matches=[]
+        missing_fishing=[]
+        for sound in [n['workSound'],n['projectileSound'],n['effectSound']]:
+            found=search_generated(self.ws,[sound],fishing_paths)
+            fishing_matches.extend(found)
+            if not found: missing_fishing.append(sound)
+        self.record('fishing-sound-references-generated',not missing_fishing,{'missing':missing_fishing,'matches':fishing_matches[:6]})
+        # Actual mcfunction generated file.
+        funcs=list((self.ws/'src/main/resources/data'/mod/'function').glob('**/*.mcfunction')) if (self.ws/'src/main/resources/data'/mod/'function').exists() else []
+        self.record('mcfunction-generated-file-contains-playsound',any(n['functionSound'] in p.read_text(errors='replace') for p in funcs),[str(p.relative_to(self.ws)) for p in funcs])
+    def write_static_report(self):
+        out=self.evidence/'audio-static-report.json'
+        self.fixture_report['failures']=self.failures
+        self.fixture_report['pass']=not self.failures
+        out.write_text(json.dumps(self.fixture_report,indent=2))
+        return out
+    def setup_static(self):
+        self.open_or_create_workspace(); self.prepare_textures_and_tones(); self.create_sound_events(); self.create_fixtures(); self.regenerate(); self.write_fixture_manifest(); self.static_verify(); return self.write_static_report()
+
+def make_matrix(inventory,static_report,dynamic_report,evidence):
+    static_checks={x['label']:x for x in static_report.get('checks',[])}
+    dyn_tests={x['id']:x for x in dynamic_report.get('tests',[])} if dynamic_report else {}
+    sound_creation_entries=[x for k,x in static_report.get('created',{}).items() if k.startswith('sound-')]
+    sound_creation_exercised=any(x.get('ok') and not x.get('reused') for x in sound_creation_entries)
+    # Fixture-to-tool coverage mapping. Orchestrating tools are credited through the composed fixture they generate.
+    tool_fixture={
+      'mcpext_create_sound_event':('sound-event-directSound-created','direct_sound'),
+      'mcpext_create_music_disc':('music-disc-jukebox-registry-and-tag-wiring','music_disc'),
+      'mcpext_create_potion_effect':('potion-effect-sound-reference-canonical-and-generated','potion_effect'),
+      'mcpext_create_projectile':('projectile-sound-reference-canonical-and-generated',None),
+      'mcpext_create_projectile_wand':('wand-projectile-sound-reference-canonical-and-generated','projectile_wand'),
+      'mcpext_create_command':('command-playsound-reference-canonical-and-generated','command_indirect'),
+      'mcpext_create_mcfunction':('mcfunction-generated-file-contains-playsound','mcfunction_indirect'),
+      'mcpext_create_keybind':('keybind-playsound-reference-canonical-and-generated','keybind_indirect'),
+      'mcpext_create_block':('block-step-sound-reference-canonical-and-generated',None),
+      'mcpext_create_plant':('plant-step-sound-reference-canonical-and-generated',None),
+      'mcpext_create_biome':('biome-mood-sound-reference-canonical-and-generated',None),
+      'mcpext_create_dimension':('dimension-portal-sound-reference-canonical-and-generated',None),
+      'mcpext_create_dimension_realm':('realm-portal-sound-reference-canonical-and-generated',None),
+      'mcpext_create_fluid':('fluid-empty-sound-reference-canonical-and-generated',None),
+      'mcpext_create_armor_set':('armor-equip-sound-reference-canonical-and-generated',None),
+      'mcpext_create_villager_profession':('profession-action-sound-reference-canonical-and-generated',None),
+      'mcpext_create_villager_economy':('economy-action-sound-reference-canonical-and-generated',None),
+      'mcpext_create_custom_fishing_mechanic':('fishing-sound-references-generated',None),
+    }
+    rows=[]
+    for item in inventory['tools']:
+        tool=item['tool']; cls=item['classification']
+        row={'tool':tool,'classification':item['classificationLabel'],'soundFields':item.get('soundFields',[]),'status':'not-audio-bearing','static':'not-applicable','dynamic':'not-applicable','evidence':[str(evidence/'audio-tool-inventory.json')],'reason':'No sound, audio, music, command, procedure, or gameplay sound-triggering input is exposed by the tool schema.'}
+        if cls!='not-audio-bearing':
+            row['status']='blocked'; row['static']='not-run'; row['dynamic']='not-applicable'; row['reason']='No fixture coverage is mapped for this audio-bearing classification.'
+        if cls=='indirect':
+            specific={'mcpext_create_command':('command-playsound-reference-canonical-and-generated','command_indirect'),
+                      'mcpext_create_mcfunction':('mcfunction-generated-file-contains-playsound','mcfunction_indirect'),
+                      'mcpext_create_keybind':('keybind-playsound-reference-canonical-and-generated','keybind_indirect')}
+            if tool not in specific:
+                row['static']='not-run'
+                row['dynamic']='blocked'
+                row['status']='blocked'
+                row['reason']='This tool can trigger sound indirectly, but no fixture currently exercises its own procedure attachment/orchestration path; unrelated command/mcfunction results are not credited.'
+            else:
+                labels=[specific[tool][0]]; dynid=specific[tool][1]
+                ok=all(static_checks.get(x,{}).get('pass') for x in labels)
+                row['static']='pass' if ok else 'fail'
+                dyn=dyn_tests.get(dynid)
+                row['dynamic']='pass' if dyn and dyn.get('pass') else ('fail' if dyn else 'not-run')
+                if not ok:
+                    row['status']='fail'; row['reason']='Generated indirect procedure/command sound wiring verification failed.'
+                elif dyn and not dyn.get('pass'):
+                    row['status']='fail'; row['reason']='Indirect gameplay/procedure audio proof failed frequency/non-silence validation.'
+                elif not dyn:
+                    row['status']='blocked'; row['reason']='Static indirect wiring passed, but dynamic capture was not run in this harness execution.'
+                else:
+                    row['status']='pass'; row['reason']='Generated indirect wiring and representative gameplay/procedure audio proof passed.'
+                row['evidence']=[str(evidence/'audio-tool-inventory.json'),str(evidence/'audio-static-report.json')]
+                if dyn: row['evidence'] += dyn.get('evidence',[])
+        elif tool in tool_fixture:
+            label,dynid=tool_fixture[tool]
+            st=static_checks.get(label,{})
+            row['static']='pass' if st.get('pass') else 'fail'
+            row['evidence']=[str(evidence/'audio-tool-inventory.json'),str(evidence/'audio-static-report.json')]
+            dyn=dyn_tests.get(dynid) if dynid else None
+            if dynid:
+                row['dynamic']='pass' if dyn and dyn.get('pass') else ('fail' if dyn else 'not-run')
+            else:
+                row['dynamic']='blocked'
+            if row['static']=='fail': row['status']='fail'; row['reason']='Canonical/generated sound wiring verification failed; inspect static evidence details.'
+            elif dynid and dyn and not dyn.get('pass'): row['status']='fail'; row['reason']='Dynamic audio proof failed frequency/non-silence validation.'
+            elif dynid and not dyn: row['status']='blocked'; row['reason']='Static wiring passed, but dynamic capture was not run in this harness execution.'
+            elif not dynid: row['status']='blocked'; row['reason']='Static wiring passed, but the actual gameplay trigger is not yet automated reliably by this harness.'
+            elif tool=='mcpext_create_sound_event' and not sound_creation_exercised:
+                row['status']='blocked'; row['reason']='Static wiring and playback passed, but this run reused existing byte-identical sound metadata, so the creation/import tool itself was not exercised. Run with a fresh fixture suffix or empty dedicated workspace to verify creation.'
+            else: row['status']='pass'; row['reason']='Static sound wiring and representative dynamic audio proof passed.'
+            if dyn: row['evidence'] += dyn.get('evidence',[])
+        rows.append(row)
+    counts={}
+    for r in rows: counts[r['status']]=counts.get(r['status'],0)+1
+    out={'generatedAt':nowstamp(),'workspace':static_report.get('workspace'),'toolCount':len(rows),'statusCounts':counts,'staticReport':str(evidence/'audio-static-report.json'),'dynamicReport':str(evidence/'audio-dynamic-report.json') if dynamic_report else None,'tools':rows}
+    (evidence/'audio-regression-matrix.json').write_text(json.dumps(out,indent=2))
+    (evidence/'audio-regression-matrix-summary.json').write_text(json.dumps({k:out[k] for k in ['generatedAt','toolCount','statusCounts']},indent=2))
+    return out
+
+def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=False):
+    mod=MODID; password=secrets.token_hex(16); port=25575
+    # Start each capture from a fresh world so player statistics/advancements from
+    # prior fixture generations cannot reference deleted item IDs or contaminate
+    # strict server-log diagnostics. Resetting is limited to harness-marked
+    # dedicated disposable fixture workspaces unless the user explicitly opts in.
+    world=Path(workspace)/'run'/'world'
+    if world.exists():
+        harness_owned=(Path(workspace)/FIXTURE_WORKSPACE_MARKER).exists()
+        if not harness_owned and not allow_world_reset:
+            raise RuntimeError('Dynamic audio capture needs a fresh world. Use a harness-owned dedicated disposable fixture workspace, choose an empty workspace, or pass --allow-world-reset for a workspace whose run/world may be deleted.')
+        shutil.rmtree(world)
+    video=evidence/'audio-regression-consolidated.mp4'
+    ffmpeg_log=evidence/'audio-regression-ffmpeg.log'
+    report={'video':str(video),'tests':[],'openalErrors':[],'startedAt':nowstamp()}
+    for p in [video]:
+        try:p.unlink()
+        except FileNotFoundError:pass
+    result={}; verr=[]
+    def call_verify():
+        nonlocal result
+        try:
+            args={'commands':['time set noon','weather clear','gamemode creative @p'],'includeClientScreenshot':'true','joinServer':'true','recordVideo':'false','captureSeconds':str(duration+30),'timeoutSeconds':str(duration+240),'rconPassword':password,'scenarioName':'audio_regression','outputPath':str(evidence/'audio-regression-client.png')}
+            result=legacy('verifyInWorld',args,timeout=duration+260)
+        except Exception as e:verr.append(repr(e))
+    th=threading.Thread(target=call_verify,daemon=True); th.start()
+    # Minecraft/Gradle cold starts can dominate a fixed-length capture. Start
+    # recording only after the client is actually in the server so trigger
+    # timestamps and audio/video remain synchronized regardless of startup time.
+    end=time.time()+300; rcon=None; joined=False
+    while time.time()<end:
+        try:
+            q=Rcon('127.0.0.1',port,password)
+            if '@p' in q.cmd('list') or 'Dev' in q.cmd('list'):
+                rcon=q; joined=True; break
+            q.close()
+        except Exception: pass
+        time.sleep(2)
+    report['clientJoined']=joined
+    def activate_client_window():
+        if not Path(WMCTRL).exists(): return False
+        env=os.environ.copy(); env['DISPLAY']=':0'; env['XAUTHORITY']=str(Path.home()/'.Xauthority')
+        move=subprocess.run([WMCTRL,'-r','Minecraft NeoForge','-e','0,0,24,1920,1056'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=5)
+        activate=subprocess.run([WMCTRL,'-a','Minecraft NeoForge'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=5)
+        return move.returncode==0 and activate.returncode==0
+    # Keep the client window foregrounded and sized to the capture area. The
+    # Gradle server console and MCreator window otherwise overlap the center of
+    # the proof video even though the client is rendering correctly. wmctrl is
+    # used rather than xdotool search because the Java client window is visible
+    # to the window manager but is not always enumerable through xdotool search.
+    report['clientWindowArranged']=activate_client_window() if joined else False
+    if joined: time.sleep(.5)
+    ffout=open(ffmpeg_log,'wb')
+    ff=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','warning','-y','-f','x11grab','-video_size','1920x1080','-framerate','60','-i',':0','-f','pulse','-ac','2','-i','devin_output.monitor','-t',str(duration),'-c:v','libx264','-preset','fast','-pix_fmt','yuv420p','-c:a','aac',str(video)],stdout=ffout,stderr=subprocess.STDOUT)
+    time.sleep(1.0)  # let ffmpeg establish both capture streams before the control tone
+    t0=time.monotonic()
+    def mark(tid,freq,trigger,window=4.0,evidence_extra=None,pitch_range=None):
+        start=time.monotonic()-t0
+        outcome=trigger()
+        tests=report['tests']
+        tests.append({'id':tid,'frequency':freq,'pitchRange':pitch_range,'startOffset':start,'windowSeconds':window,'triggerOutput':str(outcome)[:1000],'evidence':evidence_extra or []})
+        time.sleep(window+1.5)
+    if joined:
+        def rc(cmd):
+            try:return rcon.cmd(cmd)
+            except Exception as e:return repr(e)
+        rc('tp @p 0 89 0 0 0')
+        time.sleep(.4)
+        def focus():
+            activate_client_window()
+        def click_right():
+            env=os.environ.copy(); env['DISPLAY']=':0'; env['XAUTHORITY']=str(Path.home()/'.Xauthority')
+            focus()
+            return subprocess.run([XDOTOOL,'click','3'],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=3).stdout
+        def key(k):
+            env=os.environ.copy(); env['DISPLAY']=':0'; env['XAUTHORITY']=str(Path.home()/'.Xauthority')
+            focus()
+            return subprocess.run([XDOTOOL,'key','--delay','140',k],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=3).stdout
+        mark('vanilla_control',None,lambda:rc('execute as @p at @s run playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 1'),3.5)
+        mark('direct_sound',880,lambda:rc(f'execute as @p at @s run playsound {mod}:{names["directSound"]} master @s ~ ~ ~ 1 1'),4)
+        mark('potion_effect',1320,lambda:rc(f'effect give @p {mod}:{registry_name(names["effect"])} 8 0'),4)
+        mark('command_indirect',1980,lambda:rc('execute as @p at @s run '+names['commandLiteral']),4)
+        mark('mcfunction_indirect',2200,lambda:rc(f'execute as @p at @s run function {mod}:{names["functionName"]}'),4)
+        mark('keybind_indirect',2400,lambda:key('h'),4)
+        def wand_trigger():
+            out=[]
+            out.append(rc('tp @p 0 90 0 0 0'))
+            out.append(rc(f'item replace entity @p weapon.mainhand with {mod}:{registry_name(names["wand"])}'))
+            time.sleep(.5)
+            out.append(click_right()); time.sleep(.7)
+            return out
+        mark('projectile_wand',1760,wand_trigger,5,pitch_range=(1.15,1.55))
+        def disc_trigger():
+            out=[]
+            out.append(rc('fill -2 88 -2 2 92 2 minecraft:air'))
+            out.append(rc('setblock 0 88 0 minecraft:stone'))
+            out.append(rc('setblock 0 89 2 minecraft:jukebox'))
+            out.append(rc('tp @p 0 89 0 0 28'))
+            out.append(rc(f'item replace entity @p weapon.mainhand with {mod}:{registry_name(names["disc"])}'))
+            time.sleep(.5)
+            for _ in range(3): out.append(click_right()); time.sleep(.8)
+            out.append(rc('data get block 0 89 2'))
+            return out
+        mark('music_disc',660,disc_trigger,7)
+        # Keep the remainder of the long consolidated video visually alive without introducing strong extra audio.
+        while time.monotonic()-t0 < duration-8:
+            rc('time add 120')
+            rc('tp @p 0 89 0 20 10')
+            time.sleep(15)
+    try: ff.wait(timeout=15)
+    except subprocess.TimeoutExpired:
+        ff.terminate(); ff.wait(timeout=5)
+    ffout.close()
+    th.join(timeout=90)
+    report['verifyResult']=result
+    report['verifyErrors']=verr
+    # Validate media streams.
+    probe=ffprobe(video); report['ffprobe']=probe
+    streams=probe.get('streams',[])
+    v=next((s for s in streams if s.get('codec_type')=='video'),{})
+    a=next((s for s in streams if s.get('codec_type')=='audio'),{})
+    dur=float(probe.get('format',{}).get('duration',0) or 0)
+    report['mediaValid']=bool(v and a and int(v.get('width',0))==1920 and int(v.get('height',0))==1080 and dur>=duration-2)
+    # Analyze recorded audio in trigger windows.
+    wav=evidence/'audio-regression-captured.wav'
+    if video.exists():
+        try:
+            extract_wav(video,wav); rate,arr=audio_metrics(wav)
+            for t in report['tests']:
+                # Account for the trigger happening at mark start; analyze just after it.
+                res=window_analysis(arr,rate,t['startOffset']+0.15,min(t['windowSeconds']-0.25,4.5),t.get('frequency'),t.get('pitchRange'))
+                t.update(res); t['pass']=bool(res['pass'])
+                t['evidence']=[str(video),str(wav)]
+        except Exception as e:
+            report['analysisError']=repr(e)
+            for t in report['tests']:t['pass']=False;t['error']='audio analysis failed'
+    if video.exists():
+        try:
+            report['visual']=validate_video_frames(video,evidence,duration)
+        except Exception as e:
+            report['visual']={'visualValid':False,'error':repr(e)}
+    clientlog=workspace/'run/logs/client_run.log'
+    if clientlog.exists():
+        lines=[]
+        for line in clientlog.read_text(errors='replace').splitlines():
+            low=line.lower()
+            if 'openal' in low or 'soundsystem' in low or 'soundengine' in low or 'sound engine' in low: lines.append(line)
+        report['openalErrors']=[x for x in lines if 'error' in x.lower() or 'failed' in x.lower() or 'turning off sounds' in x.lower()]
+        report['soundLines']=lines[-30:]
+    report['pass']=bool(joined and report.get('mediaValid') and report.get('visual',{}).get('visualValid') and not report['openalErrors'] and report['tests'] and all(t.get('pass') for t in report['tests']))
+    (evidence/'audio-dynamic-report.json').write_text(json.dumps(report,indent=2))
+    return report
+
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument('--workspace',default=str(DEFAULT_WORKSPACE))
+    ap.add_argument('--evidence',default=str(DEFAULT_EVIDENCE))
+    ap.add_argument('--inventory-only',action='store_true')
+    ap.add_argument('--static-only',action='store_true')
+    ap.add_argument('--skip-static',action='store_true',help='Reuse existing generated fixtures and run only dynamic capture/matrix')
+    ap.add_argument('--dynamic',action='store_true')
+    ap.add_argument('--duration',type=int,default=315)
+    ap.add_argument('--allow-world-reset',action='store_true',help='Permit deleting run/world in a non-default workspace before dynamic capture')
+    ap.add_argument('--suffix')
+    args=ap.parse_args()
+    if args.dynamic and args.duration < 300:
+        raise SystemExit('--duration must be at least 300 seconds for a valid consolidated audio proof')
+    evidence=Path(args.evidence); workspace=Path(args.workspace)
+    inventory=load_inventory(evidence)
+    print('inventory',inventory['counts'],flush=True)
+    if args.inventory_only:return 0
+    h=Harness(workspace,evidence,args.suffix)
+    if args.skip_static:
+        static_path=evidence/'audio-static-report.json'
+        if static_path.exists():
+            static_report=json.loads(static_path.read_text())
+            static_report['reusedStaticReport']=True
+        else:
+            static_report={'pass':False,'skipped':True,'checks':[],'created':{},'workspace':str(h.ws),'inventoryCounts':inventory['counts'],'error':'--skip-static requested but no prior audio-static-report.json exists'}
+    else:
+        static_path=h.setup_static()
+        static_report=json.loads(static_path.read_text())
+    dynamic_report=None
+    if args.dynamic and not args.static_only:
+        dynamic_report=dynamic_capture(workspace,evidence,h.names,args.duration,args.allow_world_reset)
+    matrix=make_matrix(inventory,static_report,dynamic_report,evidence)
+    print('matrix',matrix['statusCounts'],flush=True)
+    print('matrix-path',evidence/'audio-regression-matrix.json',flush=True)
+    return 0 if static_report.get('pass') and (not dynamic_report or dynamic_report.get('pass')) else 1
+
+if __name__=='__main__': raise SystemExit(main())
