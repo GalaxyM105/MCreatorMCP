@@ -232,34 +232,34 @@ final class BridgeTreasureStructure {
     static TreasureNbtSummary writeTreasureNbt(Path target, int width, int depth, int height, String floorBlock,
             String wallBlock, String roofBlock, String lightBlock, String chestFacing, String lootTableResource,
             int dataVersion) throws IOException {
+        PaletteEntry air = new PaletteEntry("minecraft:air", Map.of());
         PaletteEntry floor = new PaletteEntry(floorBlock, Map.of());
         PaletteEntry wall = new PaletteEntry(wallBlock, Map.of());
         PaletteEntry roof = new PaletteEntry(roofBlock, Map.of());
         PaletteEntry light = new PaletteEntry(lightBlock, Map.of());
         PaletteEntry chest = new PaletteEntry("minecraft:chest", Map.of("facing", chestFacing));
-        LinkedHashSet<PaletteEntry> paletteOrder = new LinkedHashSet<>(List.of(floor, wall, roof, light, chest));
+        LinkedHashSet<PaletteEntry> paletteOrder = new LinkedHashSet<>(List.of(air, floor, wall, roof, light, chest));
         List<PaletteEntry> palette = new ArrayList<>(paletteOrder);
         Map<PaletteEntry, Integer> paletteIndexes = new LinkedHashMap<>();
         for (int i = 0; i < palette.size(); i++)
             paletteIndexes.put(palette.get(i), i);
 
         Map<BlockPosition, Integer> blocks = new LinkedHashMap<>();
-        for (int x = 0; x < width; x++) {
-            for (int z = 0; z < depth; z++) {
-                blocks.put(new BlockPosition(x, 0, z), paletteIndexes.get(floor));
-                blocks.put(new BlockPosition(x, height - 1, z), paletteIndexes.get(roof));
-            }
-        }
         int doorwayX = width / 2;
-        for (int y = 1; y <= height - 2; y++) {
+        for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
-                if (!(x == doorwayX && y <= 2))
-                    blocks.put(new BlockPosition(x, y, 0), paletteIndexes.get(wall));
-                blocks.put(new BlockPosition(x, y, depth - 1), paletteIndexes.get(wall));
-            }
-            for (int z = 1; z < depth - 1; z++) {
-                blocks.put(new BlockPosition(0, y, z), paletteIndexes.get(wall));
-                blocks.put(new BlockPosition(width - 1, y, z), paletteIndexes.get(wall));
+                for (int z = 0; z < depth; z++) {
+                    PaletteEntry entry = air;
+                    if (y == 0) {
+                        entry = floor;
+                    } else if (y == height - 1) {
+                        entry = roof;
+                    } else if (x == 0 || x == width - 1 || z == 0 || z == depth - 1) {
+                        boolean doorway = z == 0 && x == doorwayX && y <= 2;
+                        entry = doorway ? air : wall;
+                    }
+                    blocks.put(new BlockPosition(x, y, z), paletteIndexes.get(entry));
+                }
             }
         }
         int lightY = height - 2;

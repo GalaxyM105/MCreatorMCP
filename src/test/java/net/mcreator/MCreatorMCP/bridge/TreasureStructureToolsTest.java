@@ -60,18 +60,22 @@ class TreasureStructureToolsTest {
 
                 List<?> palette = ((ListTag) root.get("palette")).getValue();
                 CompoundTag chestPalette = null;
-                for (Object entry : palette) {
-                    CompoundTag compound = (CompoundTag) entry;
+                int airPaletteIndex = -1;
+                for (int i = 0; i < palette.size(); i++) {
+                    CompoundTag compound = (CompoundTag) palette.get(i);
                     if ("minecraft:chest".equals(compound.getValue().get("id").getValue()))
                         chestPalette = compound;
+                    if ("minecraft:air".equals(compound.getValue().get("id").getValue()))
+                        airPaletteIndex = i;
                 }
                 assertNotNull(chestPalette);
+                assertTrue(airPaletteIndex >= 0);
                 CompoundTag properties = (CompoundTag) chestPalette.getValue().get("properties");
                 assertNotNull(properties);
                 assertEquals("east", properties.getValue().get("facing").getValue());
 
                 List<?> blocks = ((ListTag) root.get("blocks")).getValue();
-                assertEquals(261, blocks.size());
+                assertEquals(405, blocks.size());
                 CompoundTag chestBlock = null;
                 for (Object entry : blocks) {
                     CompoundTag compound = (CompoundTag) entry;
@@ -80,6 +84,16 @@ class TreasureStructureToolsTest {
                 }
                 assertNotNull(chestBlock);
                 assertEquals(List.of(4, 1, 4), intValues((ListTag) chestBlock.getValue().get("pos")));
+                int doorwayBlocks = 0;
+                for (Object entry : blocks) {
+                    CompoundTag compound = (CompoundTag) entry;
+                    List<Integer> pos = intValues((ListTag) compound.getValue().get("pos"));
+                    int state = ((org.jnbt.IntTag) compound.getValue().get("state")).getValue();
+                    if (pos.get(0) == 4 && (pos.get(1) == 1 || pos.get(1) == 2) && pos.get(2) == 0
+                            && state == airPaletteIndex)
+                        doorwayBlocks++;
+                }
+                assertEquals(2, doorwayBlocks);
                 CompoundTag chestNbt = (CompoundTag) chestBlock.getValue().get("nbt");
                 assertEquals("minecraft:chest", chestNbt.getValue().get("id").getValue());
                 assertEquals("testmod:chests/treasure_test", chestNbt.getValue().get("LootTable").getValue());
