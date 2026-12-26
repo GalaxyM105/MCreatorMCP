@@ -17,6 +17,7 @@ BUILTIN='http://localhost:3025/mcp'
 LEGACY='http://localhost:5175/mcp'
 XDOTOOL='/opt/.devin/package/custom_binaries/xdotool'
 WMCTRL='/usr/bin/wmctrl'
+FIXTURE_WORKSPACE_MARKER='.audio_regression_fixture_workspace'
 
 CUSTOM_IMPORTERS={'mcpext_create_sound_event','mcpext_create_music_disc'}
 INDIRECT_TOOLS={
@@ -298,6 +299,8 @@ class Harness:
         info=builtin('mcpext_extension_info',{},timeout=60)
         selected=isinstance(info.get('parsed'),dict) and info['parsed'].get('workspaceModId')==self.modid
         self.record('audio-workspace-selected-for-mcp',selected,info['text'][:500])
+        if selected:
+            (self.ws/FIXTURE_WORKSPACE_MARKER).write_text(json.dumps({'purpose':'disposable audio regression fixture workspace','modid':self.modid},indent=2))
         if not correct or not selected:
             raise RuntimeError('Requested audio regression workspace path is not the workspace selected for built-in MCP. Restart MCreator with no workspace selected, then open only this workspace; mcpext_open_workspace does not override an explicit MCP selection.')
     def prepare_textures_and_tones(self):
@@ -656,13 +659,13 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
     mod=MODID; password=secrets.token_hex(16); port=25575
     # Start each capture from a fresh world so player statistics/advancements from
     # prior fixture generations cannot reference deleted item IDs or contaminate
-    # strict server-log diagnostics. The default workspace is documented as a
-    # dedicated disposable fixture workspace; never silently reset a world in a
-    # user-supplied different workspace.
+    # strict server-log diagnostics. Resetting is limited to harness-marked
+    # dedicated disposable fixture workspaces unless the user explicitly opts in.
     world=Path(workspace)/'run'/'world'
     if world.exists():
-        if Path(workspace).resolve()!=DEFAULT_WORKSPACE.resolve() and not allow_world_reset:
-            raise RuntimeError('Dynamic audio capture needs a fresh world. Use the dedicated disposable default workspace, choose an empty workspace, or pass --allow-world-reset for a workspace whose run/world may be deleted.')
+        harness_owned=(Path(workspace)/FIXTURE_WORKSPACE_MARKER).exists()
+        if not harness_owned and not allow_world_reset:
+            raise RuntimeError('Dynamic audio capture needs a fresh world. Use a harness-owned dedicated disposable fixture workspace, choose an empty workspace, or pass --allow-world-reset for a workspace whose run/world may be deleted.')
         shutil.rmtree(world)
     video=evidence/'audio-regression-consolidated.mp4'
     ffmpeg_log=evidence/'audio-regression-ffmpeg.log'
