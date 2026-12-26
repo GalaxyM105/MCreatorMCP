@@ -205,12 +205,18 @@ final class BridgeProcedureAutomation {
 
     static Map<String, Object> createProcedureAndAttach(MCreator mcreator, String procedureName, String elementName,
             String eventType, @Nullable String xml) throws Exception {
+        return createProcedureAndAttach(mcreator, procedureName, elementName, eventType, xml, null);
+    }
+
+    static Map<String, Object> createProcedureAndAttach(MCreator mcreator, String procedureName, String elementName,
+            String eventType, @Nullable String xml,
+            @Nullable List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         if (procedureName == null || procedureName.isBlank())
             throw new IllegalArgumentException("procedureName must not be empty");
         String normalized = ModElementNameValidation.normalizeAndValidateName(mcreator.getWorkspace(), procedureName);
         if (mcreator.getWorkspace().getModElementByName(normalized) != null)
             throw new IllegalArgumentException("Procedure element already exists: " + normalized);
-        return updateEventProcedure(mcreator, elementName, eventType, normalized, xml, true, false);
+        return updateEventProcedure(mcreator, elementName, eventType, normalized, xml, true, false, createdElements);
     }
 
     static List<Map<String, Object>> listProcedureTemplates(MCreator mcreator) {

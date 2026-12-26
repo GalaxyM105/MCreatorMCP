@@ -32,6 +32,11 @@ final class BridgeDamageType {
     }
 
     static Map<String, Object> createDamageType(MCreator mcreator, CreateDamageTypeTool.Args input) throws Exception {
+        return createDamageType(mcreator, input, null);
+    }
+
+    static Map<String, Object> createDamageType(MCreator mcreator, CreateDamageTypeTool.Args input,
+            @Nullable List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         if (input == null)
             throw new IllegalArgumentException("Input must not be null");
         Workspace workspace = mcreator.getWorkspace();
@@ -59,7 +64,8 @@ final class BridgeDamageType {
         extra.put("deathMessageLocalization", deathMessagesSupported);
         extra.put("generatedOutputs", workspaceRelativePaths(workspace, preview));
 
-        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, damageType, extra);
+        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, damageType, extra,
+                createdElements);
         try {
             verifyGeneratedOutputs(preview);
             verifyManagedDamageTypeOutputs(workspace, modElement, damageType, preview, deathMessagesSupported);

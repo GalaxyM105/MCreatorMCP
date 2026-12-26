@@ -23,7 +23,8 @@ CUSTOM_IMPORTERS={'mcpext_create_sound_event','mcpext_create_music_disc'}
 INDIRECT_TOOLS={
  'mcpext_apply_procedure_template','mcpext_create_procedure_and_attach','mcpext_update_event_procedure',
  'mcpext_create_mcfunction','mcpext_create_command','mcpext_create_keybind','mcpext_create_boss_encounter',
- 'mcpext_create_boss_arena','mcpext_create_interactive_gui','mcpext_create_special_entity','mcpext_create_item_extension'
+ 'mcpext_create_boss_arena','mcpext_create_interactive_gui','mcpext_create_special_entity','mcpext_create_item_extension',
+ 'mcpext_create_elemental_weapon'
 }
 # Direct audio-bearing tools whose canonical sound references can be inspected in generated output.
 DIRECT_REFERENCE_TOOLS={
@@ -48,6 +49,7 @@ TOOL_ANALYSIS_NOTES={
  'mcpext_create_treasure_structure':'No sound input or custom sound wiring exists; the generated structure only places blocks and a chest referencing a loot table. Vanilla chest open/close noises are intrinsic container interaction sounds rather than feature-controlled audio.',
  'mcpext_create_game_rule':'No sound input or sound-generating output exists; the generated registration only defines boolean/integer game-rule state and localization for command/configuration use.',
  'mcpext_create_attribute':'No sound input or sound-generating output exists; the generated registration only defines ranged attribute values and entity attachment rules.',
+ 'mcpext_create_elemental_weapon':'Indirectly sound-producing: the composed on-hit procedure damages the hit entity through a damage type whose vanilla effect variant controls damage audio; fire/ice affinity actions may add burning/freezing feedback. It imports or references no custom sound asset.',
 }
 
 NOT_AUDIO_REASONS={
@@ -273,6 +275,9 @@ def fixture_names(sfx):
       'fishing':f'AudioFishing{sfx}',
       'itemExtension':f'AudioItemExtension{sfx}','dispenseAction':f'AudioDispenseAction{sfx}',
       'damage':f'AudioRegDamage{sfx}',
+      'elemental':f'AudioElemental{sfx}',
+      'elementalDamage':f'AudioElemental{sfx}Damage',
+      'elementalProcedure':f'AudioElemental{sfx}OnHitProcedure',
       'dispenseCondition':f'AudioDispenseCondition{sfx}'
     }
 
@@ -374,7 +379,8 @@ class Harness:
             r'(?:AudioReg(?:Effect|Bolt|Wand|Disc|Command|Function|Keybind|Block|Plant|Biome|Dimension|Fluid)\d{5}(?:Action|Press|Bolt)?'
             r'|AudioRealm\d{5}(?:Biome)?|AudioArmor\d{5}Armor|AudioProfession\d{5}'
             r'|AudioEconomy\d{5}(?:Currency|Profession|Trades)'
-            r'|AudioItemExtension\d{5}|AudioDispense(?:Action|Condition)\d{5}|AudioRegDamage\d{5})',name))
+            r'|AudioItemExtension\d{5}|AudioDispense(?:Action|Condition)\d{5}|AudioRegDamage\d{5}'
+            r'|AudioElemental\d{5}(?:Damage|OnHitProcedure)?)',name))
     def write_fixture_manifest(self):
         ed=self.ws/'elements'
         names=sorted(p.name[:-9] for p in ed.glob('*.mod.json')) if ed.exists() else []
@@ -609,6 +615,7 @@ class Harness:
         self.record('dispenser-procedures-regenerated-before-extension',not preg['isError'],preg['text'][:600])
         self.call('item-extension','mcpext_create_item_extension',{'elementName':n['itemExtension'],'item':'minecraft:stick','hasDispenseBehavior':True,'dispenseSuccessCondition':n['dispenseCondition'],'dispenseResultItemstack':n['dispenseAction']})
         self.call('damage-type','mcpext_create_damage_type',{'elementName':n['damage'],'exhaustion':0.2,'scaling':'never','effects':'thorns'})
+        self.call('elemental-weapon','mcpext_create_elemental_weapon',{'elementName':n['elemental'],'texture':'audio_reg_item','displayName':'Audio Elemental Sword','element':'fire','effectDamage':1.0,'fireSeconds':2,'particleCount':4})
     def regenerate(self):
         r=builtin('mcpext_regenerate_code',{},timeout=600)
         self.record('workspace-regenerated-after-audio-fixtures',not r['isError'],r['text'][:700])
@@ -719,6 +726,29 @@ class Harness:
                    and damage_def.get('effects')=='thorns')
         self.record('damage-type-vanilla-effects-wiring-canonical-and-generated',damage_ok,
                     {'generated':damage,'definitionEffects':damage_def.get('effects'),'path':str(damage_path.relative_to(self.ws)) if damage_path.exists() else None})
+        elemental_damage_path=self.ws/'src/main/resources/data'/mod/'damage_type'/(registry_name(n['elementalDamage'])+'.json')
+        elemental_damage=json.loads(elemental_damage_path.read_text()) if elemental_damage_path.exists() else {}
+        weapon_def=self.elemdef(n['elemental'])
+        elemental_damage_def=self.elemdef(n['elementalDamage'])
+        elemental_proc_def=self.elemdef(n['elementalProcedure'])
+        elemental_proc_path=self.ws/'src/main/java/net/mcreator'/mod/'procedures'/(n['elementalProcedure']+'Procedure.java')
+        elemental_tool_path=self.ws/'src/main/java/net/mcreator'/mod/'item'/(n['elemental']+'Item.java')
+        elemental_proc=elemental_proc_path.read_text(errors='replace') if elemental_proc_path.exists() else ''
+        elemental_tool=elemental_tool_path.read_text(errors='replace') if elemental_tool_path.exists() else ''
+        elemental_id=f'{mod}:{registry_name(n["elementalDamage"])}'
+        elemental_ok=(weapon_def.get('onEntityHitWith')==n['elementalProcedure']
+                      and elemental_damage_def.get('effects')=='burning'
+                      and elemental_damage.get('effects')=='burning'
+                      and 'CUSTOM:'+n['elementalDamage'] in elemental_proc_def.get('procedurexml','')
+                      and elemental_id in elemental_proc and 'hurtServer' in elemental_proc and 'igniteForSeconds(2)' in elemental_proc
+                      and n['elementalProcedure']+'Procedure.execute(' in elemental_tool)
+        self.record('elemental-weapon-damage-affinity-wiring-canonical-and-generated',elemental_ok,
+                    {'attachment':weapon_def.get('onEntityHitWith'),'generatedDamage':elemental_damage,
+                     'procedureJava':str(elemental_proc_path.relative_to(self.ws)) if elemental_proc_path.exists() else None,
+                     'toolJava':str(elemental_tool_path.relative_to(self.ws)) if elemental_tool_path.exists() else None,
+                     'damageTypeIdPresent':elemental_id in elemental_proc,'hurtServerPresent':'hurtServer' in elemental_proc,
+                     'fireAffinityPresent':'igniteForSeconds(2)' in elemental_proc,
+                     'procedureCallPresent':n['elementalProcedure']+'Procedure.execute(' in elemental_tool})
         # Actual mcfunction generated file.
         funcs=list((self.ws/'src/main/resources/data'/mod/'function').glob('**/*.mcfunction')) if (self.ws/'src/main/resources/data'/mod/'function').exists() else []
         self.record('mcfunction-generated-file-contains-playsound',any(n['functionSound'] in p.read_text(errors='replace') for p in funcs),[str(p.relative_to(self.ws)) for p in funcs])
@@ -769,7 +799,8 @@ def make_matrix(inventory,static_report,dynamic_report,evidence):
             specific={'mcpext_create_command':('command-playsound-reference-canonical-and-generated','command_indirect'),
                       'mcpext_create_mcfunction':('mcfunction-generated-file-contains-playsound','mcfunction_indirect'),
                       'mcpext_create_keybind':('keybind-playsound-reference-canonical-and-generated','keybind_indirect'),
-                      'mcpext_create_item_extension':('item-extension-dispenser-registration-canonical-and-generated','item_extension_dispenser')}
+                      'mcpext_create_item_extension':('item-extension-dispenser-registration-canonical-and-generated','item_extension_dispenser'),
+                      'mcpext_create_elemental_weapon':('elemental-weapon-damage-affinity-wiring-canonical-and-generated','elemental_weapon_melee')}
             if tool not in specific:
                 row['static']='not-run'
                 row['dynamic']='blocked'
@@ -902,6 +933,13 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
             env=os.environ.copy(); env['DISPLAY']=':0'; env['XAUTHORITY']=str(Path.home()/'.Xauthority')
             focus()
             return subprocess.run([XDOTOOL,'key','--delay','140',k],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=3).stdout
+        def click_left():
+            env=os.environ.copy(); env['DISPLAY']=':0'; env['XAUTHORITY']=str(Path.home()/'.Xauthority')
+            focus()
+            down=subprocess.run([XDOTOOL,'mousedown','1'],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=3)
+            time.sleep(.18)
+            up=subprocess.run([XDOTOOL,'mouseup','1'],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=3)
+            return (down.stdout or '')+(up.stdout or '')
         mark('vanilla_control',None,lambda:rc('execute as @p at @s run playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 1'),3.5)
         def damage_type_trigger():
             out={}
@@ -929,6 +967,29 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
             out['unpower']=rc('setblock 5 89 0 minecraft:air')
             return out
         mark('item_extension_dispenser',None,item_extension_trigger,4,trigger_validator=lambda out:out.get('markerPassed') is True)
+        def first_number(text):
+            m=re.search(r'-?\d+(?:\.\d+)?',str(text or ''))
+            return float(m.group(0)) if m else None
+        def elemental_weapon_trigger():
+            out={}
+            out['clearEntities']=rc('kill @e[tag=audio_elemental_target]')
+            out['clearArea']=rc('fill -3 88 -1 3 94 5 minecraft:air')
+            out['summon']=rc('summon minecraft:zombie 0.5 89 2.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"audio_elemental_target\"]}')
+            out['equip']=rc(f'item replace entity @p weapon.mainhand with {mod}:{registry_name(names["elemental"])}')
+            out['tp']=rc('tp @p 0.5 89 0.5 0 0')
+            time.sleep(.6)
+            before=rc('data get entity @e[tag=audio_elemental_target,limit=1] Health')
+            out['healthBefore']=before
+            out['attackInput']=click_left()
+            time.sleep(.9)
+            after=rc('data get entity @e[tag=audio_elemental_target,limit=1] Health')
+            out['healthAfter']=after
+            before_num=first_number(before); after_num=first_number(after)
+            out['healthDecreased']=bool(before_num is not None and (after_num is None or after_num < before_num))
+            out['cleanup']=rc('kill @e[tag=audio_elemental_target]')
+            out['gamemode']=rc('gamemode creative @p')
+            return out
+        mark('elemental_weapon_melee',None,elemental_weapon_trigger,4,trigger_validator=lambda out:out.get('healthDecreased') is True)
         wand_setup=[rc('tp @p 0 90 0 0 0'),
                     rc(f'item replace entity @p weapon.mainhand with {mod}:{registry_name(names["wand"])}')]
         time.sleep(.5)
