@@ -708,12 +708,37 @@ final class BridgeAssetLifecycle {
                     continue;
                 String namespace = stripOuterParentheses(normalizeJavaExpression(arguments.get(0)));
                 String path = stripOuterParentheses(normalizeJavaExpression(arguments.get(1)));
-                if ((namespace.equals(quotedNamespace) || namespace.equals("MODID") || qualifiedModids.contains(namespace))
-                        && path.equals(quotedSoundName))
+                if (referencesWorkspaceModNamespace(namespace, quotedNamespace, qualifiedModids) && path.equals(quotedSoundName))
                     return true;
             }
             return false;
         };
+    }
+
+    private static boolean referencesWorkspaceModNamespace(String expression, String quotedNamespace, Set<String> qualifiedModids) {
+        if (expression.contains(quotedNamespace) || containsJavaTokenSequence(expression, "MODID"))
+            return true;
+        for (String qualifiedModid : qualifiedModids) {
+            if (containsJavaTokenSequence(expression, qualifiedModid))
+                return true;
+        }
+        return false;
+    }
+
+    private static boolean containsJavaTokenSequence(String expression, String token) {
+        int index = expression.indexOf(token);
+        while (index >= 0) {
+            int before = index - 1;
+            int after = index + token.length();
+            boolean startBoundary = before < 0 || (expression.charAt(before) != '.'
+                    && !Character.isJavaIdentifierPart(expression.charAt(before)));
+            boolean endBoundary = after >= expression.length() || (expression.charAt(after) != '.'
+                    && !Character.isJavaIdentifierPart(expression.charAt(after)));
+            if (startBoundary && endBoundary)
+                return true;
+            index = expression.indexOf(token, index + 1);
+        }
+        return false;
     }
 
     private static List<String> readJavaArguments(String content, int start) {

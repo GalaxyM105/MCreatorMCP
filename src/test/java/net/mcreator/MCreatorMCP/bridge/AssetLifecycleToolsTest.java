@@ -69,7 +69,11 @@ class AssetLifecycleToolsTest {
         assertTrue(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(MODID, \"entity.arrow.shoot\"));"));
         assertTrue(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath((MODID), (\"entity.arrow.shoot\")));"));
         assertTrue(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(net.mcreator.audioregression.AudioregressionMod.MODID, \"entity.arrow.shoot\"));"));
+        assertTrue(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(useCustom ? AudioregressionMod.MODID : \"minecraft\", \"entity.arrow.shoot\"));"));
+        assertTrue(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(useCustom ? MODID : \"minecraft\", \"entity.arrow.shoot\"));"));
+        assertTrue(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(useCustom ? \"audioregression\" : \"minecraft\", \"entity.arrow.shoot\"));"));
         assertFalse(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(OtherMod.MODID, \"entity.arrow.shoot\"));"));
+        assertFalse(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(useCustom ? OtherMod.MODID : \"minecraft\", \"entity.arrow.shoot\"));"));
         assertFalse(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(OtherMod\n            .MODID, \"entity.arrow.shoot\"));"));
         assertFalse(matcher.test("SoundEvent.createVariableRangeEvent(Identifier.parse(\"entity.arrow.shoot\"));"));
         assertFalse(matcher.test("Identifier.fromNamespaceAndPath(AudioregressionMod.MODID, \"other\"); Identifier.parse(\"entity.arrow.shoot\");"));
