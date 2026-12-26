@@ -41,6 +41,7 @@ class ArmorSetBonusToolsTest {
         assertTrue(xml.contains("type=\"entity_potioneffectlevel\""));
         assertTrue(xml.contains("type=\"entity_potioneffectremaining\""));
         assertTrue(xml.contains("type=\"math_binary_ops\""));
+        assertTrue(xml.contains("<field name=\"OP\">LT</field>"));
         assertTrue(xml.contains("<field name=\"OP\">LTE</field>"));
         assertTrue(xml.contains("<field name=\"OP\">EQ</field>"));
         assertTrue(xml.contains("type=\"entity_add_potion\""));

@@ -23,7 +23,7 @@ public class CreateArmorSetBonusTool extends MCreatorMcpTool<CreateArmorSetBonus
         @SchemaDescription("Piece whose armor-tick event runs the bonus: auto, helmet, body, leggings, or boots. Auto uses the first required piece in armor order")
         @Nullable public String anchorPiece;
 
-        @SchemaDescription("Whether to apply a potion effect while the full required set is worn. Active effects are refreshed near expiry instead of resetting duration every tick. Defaults to true")
+        @SchemaDescription("Whether to apply a potion effect while the full required set is worn. Active effects are upgraded to the configured strength and refreshed near expiry instead of resetting duration every tick. Defaults to true")
         @Nullable public Boolean applyPotionEffect;
         @SchemaDescription("Potion effect datalist key, minecraft: ID, or CUSTOM:<potionEffectElement>. Defaults to minecraft:regeneration")
         @Nullable public String potionEffect;
@@ -57,7 +57,7 @@ public class CreateArmorSetBonusTool extends MCreatorMcpTool<CreateArmorSetBonus
     }
 
     @Override public String getDescription() {
-        return "Creates a canonical full-armor-set bonus procedure for an existing armor element. The helper validates enabled/required pieces, the selected armor-tick anchor, effect and particle references, procedure-name collisions, and existing event attachments before mutation; compiles Blockly that checks every required armor slot and refreshes potion effects near expiry instead of resetting their duration every tick; canonically creates and attaches the procedure; regenerates the armor and procedure; and rolls back procedure creation if attachment or validation fails.";
+        return "Creates a canonical full-armor-set bonus procedure for an existing armor element. The helper validates enabled/required pieces, the selected armor-tick anchor, effect and particle references, procedure-name collisions, and existing event attachments before mutation; compiles Blockly that checks every required armor slot and upgrades weaker matching effects and refreshes them near expiry instead of resetting their duration every tick; canonically creates and attaches the procedure; regenerates the armor and procedure; and rolls back procedure creation if attachment or validation fails.";
     }
 
     @Override protected Boolean getReadOnlyHint() {

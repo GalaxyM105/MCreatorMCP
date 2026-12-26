@@ -167,11 +167,13 @@ final class BridgeArmorSetBonus {
                     value("entity", "entity_from_deps", "") + field("potion", potionEffect));
             String amplifierNumber = block("math_number", field("NUM", String.valueOf(effectAmplifier)));
             int refreshThresholdTicks = Math.max(1, Math.min(5, effectDurationTicks / 4));
+            String weakerEffect = numericComparison("LT", effectLevel, amplifierNumber);
             String sameStrength = numericComparison("EQ", effectLevel, amplifierNumber);
             String expiring = numericComparison("LTE", effectRemaining,
                     block("math_number", field("NUM", String.valueOf(refreshThresholdTicks))));
             String refreshAtSameStrength = logicComparison("AND", sameStrength, expiring);
-            String applicationNeeded = logicComparison("OR", missingEffect, refreshAtSameStrength);
+            String applicationNeeded = logicComparison("OR", missingEffect,
+                    logicComparison("OR", weakerEffect, refreshAtSameStrength));
             String conditionalPotionInner = "<value name=\"IF0\">" + applicationNeeded + "</value>"
                     + statement("DO0", addPotion);
             if (particleXml != null)
