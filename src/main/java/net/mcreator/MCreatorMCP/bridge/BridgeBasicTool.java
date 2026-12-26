@@ -46,8 +46,6 @@ final class BridgeBasicTool {
     private static final Set<String> RARITIES = Set.of("COMMON", "UNCOMMON", "RARE", "EPIC");
     private static final Set<String> HARVEST_TIERS = Set.of("WOOD", "STONE", "IRON", "DIAMOND", "GOLD", "NETHERITE");
     private static final Pattern RESOURCE_ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
-    private static final Map<String, String> VANILLA_BLOCK_ITEM_RUNTIME_ID_OVERRIDES = Map.of(
-            "WHEAT", "wheat_seeds");
 
     private enum ToolKind {
         SWORD("Sword", "Sword", 5.0, 1.6, 1.0, List.of("swords")),
@@ -551,12 +549,6 @@ final class BridgeBasicTool {
     }
 
     private static String runtimeItemId(Workspace workspace, MItemBlock item) {
-        String unmapped = item.getUnmappedValue();
-        if (unmapped.startsWith("Blocks.")) {
-            String itemOverride = VANILLA_BLOCK_ITEM_RUNTIME_ID_OVERRIDES.get(unmapped.substring("Blocks.".length()));
-            if (itemOverride != null)
-                return "minecraft:" + itemOverride;
-        }
         return generatedRegistryItemId(workspace, item);
     }
 
