@@ -254,6 +254,15 @@ def fixture_names(sfx):
       'fishing':f'AudioFishing{sfx}'
     }
 
+def sound_file_owners(entries):
+    owners={}
+    for entry in entries or []:
+        owner=entry.get('name')
+        if not owner: continue
+        for file_name in entry.get('files') or []:
+            owners.setdefault(str(file_name),set()).add(owner)
+    return owners
+
 class Harness:
     def __init__(self,workspace,evidence,suffix=None):
         self.ws=workspace; self.evidence=evidence; self.modid=MODID
@@ -321,14 +330,17 @@ class Harness:
             textures.append({'name':name,'type':typ,'pngBase64':png_base64(rgb)})
         r=builtin('mcpext_create_texture_set',{'textures':textures},timeout=300)
         self.record('texture-fixtures-created',not r['isError'],r['text'][:700])
-    def existing_sound_names(self):
+    def existing_sound_entries(self):
         wf=self.ws/(self.modid+'.mcreator')
         try:
             data=json.loads(wf.read_text())
-            return {x.get('name') for x in data.get('sound_elements',[]) if x.get('name')}
-        except Exception:
-            sounds=self.ws/'src/main/resources/assets'/self.modid/'sounds'
-            return {p.stem for p in sounds.glob('*.ogg')} if sounds.exists() else set()
+            return [x for x in data.get('sound_elements',[]) if x.get('name')]
+        except Exception as e:
+            # Never guess sound-file ownership when workspace metadata cannot be
+            # inspected: deleting or replacing an .ogg could damage another sound.
+            raise RuntimeError('Cannot inspect workspace sound ownership metadata; refusing to modify sound assets') from e
+    def existing_sound_names(self):
+        return {x.get('name') for x in self.existing_sound_entries()}
     def fixture_manifest_path(self):
         return self.ws/'audio_regression_fixtures.json'
     def is_fixture_element_name(self,name):
@@ -424,24 +436,39 @@ class Harness:
                 except OSError: pass
         self.record('prior-generated-data-fixtures-clean',True,{'removed':data_removed[:30],'count':len(data_removed)})
     def create_sound_events(self):
-        existing=self.existing_sound_names()
+        entries=self.existing_sound_entries()
+        existing={x.get('name') for x in entries}
+        owners=sound_file_owners(entries)
         for key,cat in [('directSound','master'),('effectSound','master'),('projectileSound','master'),('commandSound','master'),('functionSound','master'),('keybindSound','master'),('workSound','master'),('portalSound','master')]:
             name=self.names[key]
             copied=self.ws/'src/main/resources/assets'/self.modid/'sounds'/(name+'.ogg')
+            foreign_users=sorted(owners.get(name,set())-{name})
+            def collision_failure(action):
+                detail=f'fixture sound file {name}.ogg is already used by sound event(s) {foreign_users}; refusing to {action} another sound asset'
+                self.fixture_report['created']['sound-'+key]={'tool':'mcpext_create_sound_event','ok':False,'reused':False,'response':detail,'foreignSoundUsers':foreign_users}
+                self.record('sound-event-'+key+'-created',False,detail)
             if name in existing:
                 # The creation tool intentionally rejects duplicate sound-event names and
                 # duplicate copied files. For harness-owned repeat fixtures, reconcile the
                 # deterministic .ogg payload in place and record the reuse explicitly; the
                 # matrix must not credit creation/import for a run that only reused metadata.
                 repaired=[]
-                if copied.is_file() and copied.read_bytes()!=self.tones[key].read_bytes():
+                if copied.is_file() and copied.read_bytes()==self.tones[key].read_bytes():
+                    pass
+                elif foreign_users:
+                    collision_failure('replace')
+                    continue
+                elif copied.is_file():
                     copied.write_bytes(self.tones[key].read_bytes()); repaired.append('updated fixture sound bytes')
-                elif not copied.exists():
+                else:
                     copied.parent.mkdir(parents=True,exist_ok=True); copied.write_bytes(self.tones[key].read_bytes()); repaired.append('restored missing fixture sound file')
                 self.fixture_report['created']['sound-'+key]={'tool':'mcpext_create_sound_event','ok':True,'reused':True,'response':'existing byte-identical sound event reused','repairs':repaired}
                 self.record('sound-event-'+key+'-created',True,'reused existing sound event' + ('; '+', '.join(repaired) if repaired else ''))
                 continue
             if copied.exists():
+                if foreign_users:
+                    collision_failure('delete or replace')
+                    continue
                 # A fixture-named orphaned sound file would make the canonical creation tool
                 # reject its copy target before it can create the missing sound metadata.
                 copied.unlink()
