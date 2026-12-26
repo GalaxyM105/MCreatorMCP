@@ -142,4 +142,12 @@ MCREATOR_INSTALL_ROOT="$SYMB/link/../physical-inner" bash "$script" > "$WORK/sym
 [[ -x "$WORK/physical-inner/mcreator-current/mcreator.sh" ]]
 [[ ! -e "$SYMB/inner/mcreator-current" ]]
 
+
+NOPYBIN="$WORK/no-python-bin"
+mkdir -p "$NOPYBIN"
+ln -s /usr/bin/bash "$NOPYBIN/bash"
+ln -s /usr/bin/cat "$NOPYBIN/cat"
+env PATH="$NOPYBIN" bash "$script" --help > "$WORK/help-without-python.log" 2>&1
+grep -q "Usage: scripts/install_latest_mcreator.sh" "$WORK/help-without-python.log"
+
 echo "controlled installer smoke test passed"

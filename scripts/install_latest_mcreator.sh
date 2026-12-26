@@ -4,8 +4,6 @@
 set -euo pipefail
 
 ROOT="${MCREATOR_INSTALL_ROOT:-/home/ubuntu/repos}"
-mkdir -p "$ROOT"
-ROOT="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$ROOT")"
 SET_CURRENT=0
 PRESERVE_PLUGINS=0
 REQUESTED_TAG=""
@@ -46,10 +44,18 @@ if [[ -n "$REQUESTED_TAG" && ! "$REQUESTED_TAG" =~ ^[0-9]{4}\.[0-9]+\.[0-9]+$ ]]
   exit 64
 fi
 
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "python3 is required for installer path and release-metadata validation" >&2
+  exit 69
+fi
+
 if ! command -v gh >/dev/null 2>&1; then
   echo "GitHub CLI 'gh' is required for authenticated latest-release detection" >&2
   exit 69
 fi
+
+mkdir -p "$ROOT"
+ROOT="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$ROOT")"
 
 if [[ -n "$REQUESTED_TAG" ]]; then
   release_endpoint="repos/MCreator/MCreator/releases/tags/$REQUESTED_TAG"
