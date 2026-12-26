@@ -154,11 +154,18 @@ final class BridgeArmorSetBonus {
 
         String actions;
         if (applyPotionEffect) {
-            String next = particleXml == null ? "" : "<next>" + particleXml + "</next>";
-            actions = block("entity_add_potion",
+            String addPotion = block("entity_add_potion",
                     value("level", "math_number", field("NUM", String.valueOf(effectAmplifier)))
                             + value("duration", "math_number", field("NUM", String.valueOf(effectDurationTicks)))
-                            + value("entity", "entity_from_deps", "") + field("potion", potionEffect) + next);
+                            + value("entity", "entity_from_deps", "") + field("potion", potionEffect));
+            String missingEffect = block("logic_negate",
+                    value("BOOL", "entity_haspotioneffect",
+                            value("entity", "entity_from_deps", "") + field("potion", potionEffect)));
+            String conditionalPotionInner = "<value name=\"IF0\">" + missingEffect + "</value>"
+                    + statement("DO0", addPotion);
+            if (particleXml != null)
+                conditionalPotionInner += "<next>" + particleXml + "</next>";
+            actions = block("controls_if", conditionalPotionInner);
         } else {
             actions = particleXml;
         }

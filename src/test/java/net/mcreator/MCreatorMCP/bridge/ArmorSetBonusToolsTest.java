@@ -36,6 +36,8 @@ class ArmorSetBonusToolsTest {
         assertTrue(xml.contains("<field name=\"value\">CUSTOM:SolarArmor.boots</field>"));
         assertTrue(xml.contains("type=\"logic_binary_ops\""));
         assertTrue(xml.contains("<field name=\"OP\">AND</field>"));
+        assertTrue(xml.contains("type=\"logic_negate\""));
+        assertTrue(xml.contains("type=\"entity_haspotioneffect\""));
         assertTrue(xml.contains("type=\"entity_add_potion\""));
         assertTrue(xml.contains("<field name=\"potion\">REGENERATION</field>"));
         assertTrue(xml.contains("<field name=\"particle\">FLAME</field>"));
