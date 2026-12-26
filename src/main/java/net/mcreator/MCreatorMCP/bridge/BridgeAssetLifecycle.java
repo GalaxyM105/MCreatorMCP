@@ -695,7 +695,9 @@ final class BridgeAssetLifecycle {
         // Vanilla-collision resource paths cannot be scanned as bare strings without
         // false-positive vanilla references. Detect the distinct custom form where the
         // mod namespace and path are separate arguments in one resource-location call.
-        String namespace = "(?:\\Q\"" + modid + "\"\\E|\\bMODID\\b)";
+        String modClassName = JavaConventions.convertToValidClassName(modid) + "Mod";
+        String namespace = "(?:\\Q\"" + modid + "\"\\E|(?<![A-Za-z0-9_$\\.])MODID\\b|\\b"
+                + Pattern.quote(modClassName) + "\\.MODID\\b)";
         Pattern pattern = Pattern.compile("fromNamespaceAndPath\\s*\\([^)]{0,500}" + namespace
                 + "[^)]{0,500}\\Q\"" + soundName + "\"\\E");
         return content -> pattern.matcher(content).find();
