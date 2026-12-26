@@ -40,6 +40,8 @@ final class BridgeDamageType {
 
         String elementName = BridgeElementCreation.prepareNewElement(mcreator, input.elementName,
                 ModElementType.DAMAGETYPE);
+        boolean deathMessagesSupported = deathMessagesSupported(mcreator);
+        validateDeathMessageSupport(input, deathMessagesSupported);
         ModElement modElement = new ModElement(workspace, elementName, ModElementType.DAMAGETYPE);
         DamageType damageType = buildDamageType(modElement, input);
         List<GeneratorFile> preview = BridgeElementCreation.dryRunGeneratedOutputs(mcreator, damageType,
@@ -53,18 +55,48 @@ final class BridgeDamageType {
         extra.put("exhaustion", damageType.exhaustion);
         extra.put("scaling", damageType.scaling);
         extra.put("effects", damageType.effects);
+        extra.put("deathMessageLocalization", deathMessagesSupported);
         extra.put("generatedOutputs", workspaceRelativePaths(workspace, preview));
 
         Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, damageType, extra);
         try {
             verifyGeneratedOutputs(preview);
-            verifyManagedDamageTypeOutputs(workspace, modElement, damageType, preview);
+            verifyManagedDamageTypeOutputs(workspace, modElement, damageType, preview, deathMessagesSupported);
             result.put("atomicRollback", true);
             return result;
         } catch (Exception e) {
             BridgeElementLifecycle.removeNewElementAndRestoreBase(mcreator, modElement, e);
             throw e;
         }
+    }
+
+    private static boolean deathMessagesSupported(MCreator mcreator) {
+        List<String> unsupported = mcreator.getGeneratorConfiguration()
+                .getUnsupportedDefinitionFields(ModElementType.DAMAGETYPE);
+        if (unsupported == null)
+            return true;
+        long unsupportedDeathMessages = List.of("normalDeathMessage", "itemDeathMessage", "playerDeathMessage")
+                .stream().filter(unsupported::contains).count();
+        if (unsupportedDeathMessages == 0)
+            return true;
+        if (unsupportedDeathMessages != 3)
+            throw new IllegalArgumentException(
+                    "The active generator partially supports damage-type death messages, so canonical generation cannot validate consistent output");
+        return false;
+    }
+
+    private static void validateDeathMessageSupport(CreateDamageTypeTool.Args input, boolean supported) {
+        if (supported)
+            return;
+        if (input.normalDeathMessage != null && !input.normalDeathMessage.isBlank())
+            throw new IllegalArgumentException(
+                    "normalDeathMessage is not supported by the active generator because it cannot emit damage-type death-message localization");
+        if (input.itemDeathMessage != null && !input.itemDeathMessage.isBlank())
+            throw new IllegalArgumentException(
+                    "itemDeathMessage is not supported by the active generator because it cannot emit damage-type death-message localization");
+        if (input.playerDeathMessage != null && !input.playerDeathMessage.isBlank())
+            throw new IllegalArgumentException(
+                    "playerDeathMessage is not supported by the active generator because it cannot emit damage-type death-message localization");
     }
 
     private static DamageType buildDamageType(ModElement modElement, CreateDamageTypeTool.Args input) {
@@ -184,10 +216,11 @@ final class BridgeDamageType {
     }
 
     private static void verifyManagedDamageTypeOutputs(Workspace workspace, ModElement modElement,
-            DamageType damageType, List<GeneratorFile> preview) throws IOException {
+            DamageType damageType, List<GeneratorFile> preview, boolean deathMessagesSupported) throws IOException {
         validateDamageTypeJson(Files.readString(preview.get(0).getFile().toPath()), damageType,
                 modElement.getRegistryName(), "generated damage-type output");
-        verifyLocalization(workspace, modElement, damageType);
+        if (deathMessagesSupported)
+            verifyLocalization(workspace, modElement, damageType);
     }
 
     private static void verifyLocalization(Workspace workspace, ModElement modElement, DamageType damageType)
