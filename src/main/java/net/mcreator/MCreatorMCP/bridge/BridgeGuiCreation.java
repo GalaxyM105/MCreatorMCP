@@ -614,7 +614,8 @@ final class BridgeGuiCreation {
         if (raw.startsWith("EXTERNAL:"))
             throw new IllegalArgumentException(field + " does not support external item references: " + raw);
         if (raw.startsWith("CUSTOM:"))
-            return canonicalCustomReference(workspace, raw.substring("CUSTOM:".length()), field, raw);
+            return canonicalCustomReference(workspace, raw.substring("CUSTOM:".length()), field, raw,
+                    allowBlockWithoutItem);
         Map<String, DataListEntry> blocksitems = DataListLoader.loadDataMap("blocksitems");
         if (blocksitems != null && blocksitems.containsKey(raw))
             return validatedInputLimitKey(blocksitems, raw, field, raw, allowBlockWithoutItem);
@@ -623,7 +624,7 @@ final class BridgeGuiCreation {
         String namespace = namespaceSeparator >= 0 ? raw.substring(0, namespaceSeparator) : null;
         String nameOnly = namespaceSeparator >= 0 ? raw.substring(namespaceSeparator + 1) : raw;
         if ("custom".equalsIgnoreCase(namespace))
-            return canonicalCustomReference(workspace, nameOnly, field, raw);
+            return canonicalCustomReference(workspace, nameOnly, field, raw, allowBlockWithoutItem);
         if (nameOnly.equalsIgnoreCase("air"))
             return "";
 
@@ -632,7 +633,7 @@ final class BridgeGuiCreation {
         if (workspaceReferenceAllowed) {
             ModElement modElement = findModElementAlias(workspace, nameOnly);
             if (modElement != null) {
-                if (isItemOrBlockElement(modElement))
+                if (isItemOrBlockElement(modElement, allowBlockWithoutItem))
                     return "CUSTOM:" + modElement.getName();
                 throw new IllegalArgumentException(field + " custom reference is not an item or block element: " + raw
                         + "; multi-item custom elements require an exact item suffix");
@@ -707,13 +708,19 @@ final class BridgeGuiCreation {
         return key;
     }
 
-    private static boolean isItemOrBlockElement(ModElement modElement) {
+    private static boolean isItemOrBlockElement(ModElement modElement, boolean allowBlockWithoutItem) {
         String bareReference = "CUSTOM:" + modElement.getName();
         return modElement.getMCItems().stream().anyMatch(mcItem -> bareReference.equalsIgnoreCase(mcItem.getName())
-                && ("item".equals(mcItem.getType()) || "block".equals(mcItem.getType())));
+                && isAcceptedItemBlockType(mcItem, allowBlockWithoutItem));
     }
 
-    private static String canonicalCustomReference(Workspace workspace, String elementName, String field, String raw) {
+    private static boolean isAcceptedItemBlockType(MCItem mcItem, boolean allowBlockWithoutItem) {
+        return "item".equals(mcItem.getType()) || "block".equals(mcItem.getType())
+                || (allowBlockWithoutItem && "block_without_item".equals(mcItem.getType()));
+    }
+
+    private static String canonicalCustomReference(Workspace workspace, String elementName, String field, String raw,
+            boolean allowBlockWithoutItem) {
         String elementPart = elementName;
         String suffix = null;
         int suffixSeparator = elementName.indexOf('.');
@@ -731,7 +738,7 @@ final class BridgeGuiCreation {
         for (MCItem mcItem : modElement.getMCItems()) {
             if (!wanted.equalsIgnoreCase(mcItem.getName()))
                 continue;
-            if ("item".equals(mcItem.getType()) || "block".equals(mcItem.getType()))
+            if (isAcceptedItemBlockType(mcItem, allowBlockWithoutItem))
                 return mcItem.getName();
             matchedWrongType = true;
         }
