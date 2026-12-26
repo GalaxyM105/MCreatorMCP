@@ -26,7 +26,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -268,43 +267,6 @@ final class BridgeItemExtension {
         }
     }
 
-    private static String expectedItemId(Workspace workspace, MItemBlock item) {
-        String unmapped = item.getUnmappedValue();
-        if (unmapped.startsWith("CUSTOM:")) {
-            String reference = unmapped.substring("CUSTOM:".length());
-            String elementPart = reference;
-            String extension = null;
-            int suffixSeparator = reference.indexOf('.');
-            if (suffixSeparator >= 0) {
-                elementPart = reference.substring(0, suffixSeparator);
-                extension = reference.substring(suffixSeparator + 1);
-            }
-            ModElement element = workspace.getModElementByName(elementPart);
-            if (element == null)
-                return "minecraft:air";
-            String registryName = element.getRegistryName();
-            if (extension != null && !extension.isEmpty()) {
-                if ("body".equals(extension))
-                    extension = "chestplate";
-                else if ("legs".equals(extension))
-                    extension = "leggings";
-                if ("wall".equals(extension)) {
-                    if (registryName.endsWith("hanging_sign"))
-                        registryName = registryName.substring(0, registryName.length() - "hanging_sign".length()) + "wall_hanging_sign";
-                    else if (registryName.endsWith("sign"))
-                        registryName = registryName.substring(0, registryName.length() - "sign".length()) + "wall_sign";
-                    else
-                        registryName = "wall_" + registryName;
-                } else {
-                    registryName += "_" + extension;
-                }
-            }
-            return workspace.getWorkspaceSettings().getModID() + ":" + registryName;
-        }
-        String mapped = item.getMappedValue(1);
-        return mapped.contains(":") ? mapped : "minecraft:" + mapped;
-    }
-
     private static void rejectGeneratedBoatDispenserTarget(Workspace workspace, String item) {
         if (!item.startsWith("CUSTOM:"))
             return;
@@ -460,7 +422,7 @@ final class BridgeItemExtension {
                     throw new IllegalStateException("Item extension generated-output verification failed; shared compost registration does not reference the created provider");
                 verifyCompostProvider(workspace, modElement, extension.compostLayerChance);
             } else {
-                verifyLegacyCompostDataMap(workspace, extension.compostLayerChance);
+                verifyLegacyCompostDataMap(workspace, extension);
             }
         }
         if (extension.hasDispenseBehavior) {
@@ -507,17 +469,60 @@ final class BridgeItemExtension {
             throw new IllegalStateException("Item extension generated-output verification failed; compost provider chance does not match the canonical definition");
     }
 
-    private static void verifyLegacyCompostDataMap(Workspace workspace, double chance) throws IOException {
+    private static void verifyLegacyCompostDataMap(Workspace workspace, ItemExtension extension) throws IOException {
         File resourceRoot = GeneratorUtils.getResourceRoot(workspace, workspace.getGeneratorConfiguration());
         if (resourceRoot == null)
             throw new IllegalStateException("Item extension generated-output verification failed; the active generator has no resource root");
         File file = new File(resourceRoot, "data/neoforge/data_maps/item/compostables.json");
         JsonObject json = readJsonObject(file, "legacy compostables data map");
-        if (!json.has("values"))
+        if (!json.has("values") || !json.get("values").isJsonObject())
             throw new IllegalStateException("Item extension generated-output verification failed; legacy compostables data map lacks values");
-        String content = Files.readString(file.toPath());
-        if (!content.contains("\"chance\": " + formatDouble(chance)) && !content.contains("\"chance\":" + formatDouble(chance)))
+        String itemId = expectedItemId(workspace, extension.item);
+        JsonObject values = json.getAsJsonObject("values");
+        if (!values.has(itemId) || !values.get(itemId).isJsonObject())
+            throw new IllegalStateException("Item extension generated-output verification failed; legacy compostables data map does not contain "
+                    + itemId);
+        JsonElement chanceElement = values.getAsJsonObject(itemId).get("chance");
+        if (chanceElement == null || !chanceElement.isJsonPrimitive() || !chanceElement.getAsJsonPrimitive().isNumber()
+                || Math.abs(chanceElement.getAsDouble() - extension.compostLayerChance) > 0.0000001)
             throw new IllegalStateException("Item extension generated-output verification failed; legacy compost chance does not match the canonical definition");
+    }
+
+    private static String expectedItemId(Workspace workspace, MItemBlock item) {
+        String unmapped = item.getUnmappedValue();
+        if (unmapped.startsWith("CUSTOM:")) {
+            String reference = unmapped.substring("CUSTOM:".length());
+            String elementPart = reference;
+            String extension = null;
+            int suffixSeparator = reference.indexOf('.');
+            if (suffixSeparator >= 0) {
+                elementPart = reference.substring(0, suffixSeparator);
+                extension = reference.substring(suffixSeparator + 1);
+            }
+            ModElement element = workspace.getModElementByName(elementPart);
+            if (element == null)
+                return "minecraft:air";
+            String registryName = element.getRegistryName();
+            if (extension != null && !extension.isEmpty()) {
+                if ("body".equals(extension))
+                    extension = "chestplate";
+                else if ("legs".equals(extension))
+                    extension = "leggings";
+                if ("wall".equals(extension)) {
+                    if (registryName.endsWith("hanging_sign"))
+                        registryName = registryName.substring(0, registryName.length() - "hanging_sign".length()) + "wall_hanging_sign";
+                    else if (registryName.endsWith("sign"))
+                        registryName = registryName.substring(0, registryName.length() - "sign".length()) + "wall_sign";
+                    else
+                        registryName = "wall_" + registryName;
+                } else {
+                    registryName += "_" + extension;
+                }
+            }
+            return workspace.getWorkspaceSettings().getModID() + ":" + registryName;
+        }
+        String mapped = item.getMappedValue(1);
+        return mapped.contains(":") ? mapped : "minecraft:" + mapped;
     }
 
     private static File providerFile(Workspace workspace, String type, String registryName) {
@@ -561,11 +566,6 @@ final class BridgeItemExtension {
                 .compareTo(ModuleDescriptor.Version.parse("26.3")) >= 0;
     }
 
-    private static String formatDouble(double value) {
-        if (value == Math.rint(value))
-            return String.valueOf((long) value);
-        return String.format(Locale.ROOT, "%s", value);
-    }
 
     private static int validateInt(String field, @Nullable Integer value, int fallback, int min, int max) {
         int result = value == null ? fallback : value;
