@@ -432,6 +432,20 @@ final class BridgeDimension {
         return block;
     }
 
+    static MItemBlock requiredBlockOrAir(Workspace workspace, @Nullable String input, @Nullable String defaultValue,
+            String field) {
+        String value = input == null || input.isBlank() ? defaultValue : input;
+        if (value == null)
+            throw new IllegalArgumentException(field + " must reference a block");
+        String normalized = normalizeBlockReference(workspace, value, field);
+        if (normalized.isBlank() || "Blocks.AIR".equalsIgnoreCase(normalized))
+            return new MItemBlock(workspace, "Blocks.AIR");
+        MItemBlock block = blockReference(workspace, value, field);
+        if (block == null)
+            throw new IllegalArgumentException(field + " must reference a block");
+        return block;
+    }
+
     private static @Nullable MItemBlock blockReference(Workspace workspace, String input, String field) {
         String normalized = normalizeBlockReference(workspace, input, field);
         if (normalized.isBlank())
@@ -477,11 +491,14 @@ final class BridgeDimension {
         String nameOnly = namespaceSeparator >= 0 ? raw.substring(namespaceSeparator + 1) : raw;
         if ("custom".equalsIgnoreCase(namespace))
             return canonicalCustomBlockReference(workspace, nameOnly, field, raw);
-        if (nameOnly.equalsIgnoreCase("air"))
-            return "";
 
         boolean workspaceReferenceAllowed = namespace == null
                 || namespace.equalsIgnoreCase(workspace.getWorkspaceSettings().getModID());
+        if (namespace != null && !workspaceReferenceAllowed && !"minecraft".equalsIgnoreCase(namespace))
+            throw new IllegalArgumentException(field + " does not support external block references: " + raw);
+        if (nameOnly.equalsIgnoreCase("air"))
+            return "";
+
         if (workspaceReferenceAllowed) {
             ModElement modElement = findModElementAlias(workspace, nameOnly);
             if (modElement != null)
@@ -489,8 +506,6 @@ final class BridgeDimension {
             if (namespace != null)
                 throw new IllegalArgumentException(field + " references missing custom element: " + raw);
         }
-        if (namespace != null && !"minecraft".equalsIgnoreCase(namespace))
-            throw new IllegalArgumentException(field + " does not support external block references: " + raw);
         boolean explicitVanillaNamespace = "minecraft".equalsIgnoreCase(namespace);
 
         String path = nameOnly;
