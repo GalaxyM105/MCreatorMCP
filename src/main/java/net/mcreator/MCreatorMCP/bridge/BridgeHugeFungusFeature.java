@@ -97,13 +97,11 @@ final class BridgeHugeFungusFeature {
         xml.append("<value name=\"blockSet\"><block type=\"block_holderset_tag\"><field name=\"tag\">replaceable_by_trees</field></block></value>");
         xml.append("</block></value>");
         xml.append("</block></value>");
-        xml.append("<next><block type=\"placement_count\">");
+        xml.append("<next><block type=\"placement_count_on_every_layer\">");
         xml.append("<value name=\"count\"><block type=\"int_provider_constant\"><field name=\"value\">")
                 .append(count).append("</field></block></value>");
-        xml.append("<next><block type=\"placement_in_square\">");
-        xml.append("<next><block type=\"placement_heightmap\"><field name=\"heightmap\">WORLD_SURFACE_WG</field>");
         xml.append("<next><block type=\"placement_biome_filter\"></block></next>");
-        xml.append("</block></next></block></next></block></next>");
+        xml.append("</block></next>");
         xml.append("</block></xml>");
         return xml.toString();
     }
@@ -133,6 +131,7 @@ final class BridgeHugeFungusFeature {
         boolean completePlacement = false;
         boolean biomeAttachment = false;
         JsonObject fungusConfig = null;
+        String placedOutput = null;
         String fungusConfigOutput = null;
         for (GeneratorFile file : previewFiles) {
             String path = file.getFile().getPath().replace(File.separatorChar, '/');
@@ -152,6 +151,7 @@ final class BridgeHugeFungusFeature {
                     && path.contains("/placed_feature/")) {
                 placed = true;
                 completePlacement = validPlacedFeature(output, count, workspaceFeatureId(modElement));
+                placedOutput = output;
             }
             if ((path.contains("/biome_modifier/") || path.contains("/worldgen/biome/"))
                     && BridgeBlockFeature.referencesGeneratedFeature(output, modElement.getRegistryName()))
@@ -159,7 +159,8 @@ final class BridgeHugeFungusFeature {
         }
         if (!configured || !placed || !completePlacement)
             throw new IllegalArgumentException("The active generator does not emit complete canonical huge fungus "
-                    + "configured-feature, count/square/surface-heightmap placed-feature, and biome-filter output");
+                    + "configured-feature, count-on-every-layer placed-feature, and biome-filter output (configured="
+                    + configured + ", placed=" + placed + ", valid=" + completePlacement + "): " + abbreviate(placedOutput));
         if (!validHugeFungusConfig(fungusConfig, ground, stem, hat, decor, planted))
             throw new IllegalArgumentException("The active generator does not emit valid canonical huge fungus "
                     + "configuration output: " + abbreviate(fungusConfigOutput));
@@ -186,30 +187,25 @@ final class BridgeHugeFungusFeature {
                     || !placed.has("placement") || !placed.get("placement").isJsonArray())
                 return false;
             JsonArray placement = placed.getAsJsonArray("placement");
-            if (placement.size() != 4)
+            if (placement.size() != 2)
                 return false;
             List<String> types = new ArrayList<>();
-            boolean countPlacement = false;
-            boolean heightmapPlacement = false;
+            boolean layerPlacement = false;
             for (JsonElement element : placement) {
                 if (!element.isJsonObject())
                     return false;
                 JsonObject object = element.getAsJsonObject();
                 String type = typeOf(object);
                 types.add(type);
-                if ("minecraft:count".equals(type) && object.has("count") && object.get("count").isJsonObject()
-                        && object.getAsJsonObject("count").has("value")
+                if ("minecraft:count_on_every_layer".equals(type) && object.has("count")
+                        && object.get("count").isJsonObject() && object.getAsJsonObject("count").has("value")
                         && object.getAsJsonObject("count").get("value").getAsInt() == count)
-                    countPlacement = true;
-                if ("minecraft:count".equals(type) && object.has("count") && object.get("count").isJsonPrimitive()
-                        && object.get("count").getAsInt() == count)
-                    countPlacement = true;
-                if ("minecraft:heightmap".equals(type)
-                        && "WORLD_SURFACE_WG".equals(stringOrNull(object.get("heightmap"))))
-                    heightmapPlacement = true;
+                    layerPlacement = true;
+                if ("minecraft:count_on_every_layer".equals(type) && object.has("count")
+                        && object.get("count").isJsonPrimitive() && object.get("count").getAsInt() == count)
+                    layerPlacement = true;
             }
-            return List.of("minecraft:count", "minecraft:in_square", "minecraft:heightmap", "minecraft:biome").equals(types)
-                    && countPlacement && heightmapPlacement;
+            return List.of("minecraft:count_on_every_layer", "minecraft:biome").equals(types) && layerPlacement;
         } catch (Exception e) {
             return false;
         }
