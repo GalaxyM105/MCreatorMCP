@@ -945,6 +945,7 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
     video=evidence/'audio-regression-consolidated.mp4'
     ffmpeg_log=evidence/'audio-regression-ffmpeg.log'
     report={'video':str(video),'tests':[],'openalErrors':[],'startedAt':nowstamp(),'dynamicReportVersion':DYNAMIC_REPORT_SCHEMA_VERSION}
+    verify_capture_seconds=duration+30
     for p in [video]:
         try:p.unlink()
         except FileNotFoundError:pass
@@ -952,7 +953,7 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
     def call_verify():
         nonlocal result
         try:
-            args={'commands':['time set noon','weather clear','gamemode creative @p'],'includeClientScreenshot':'true','joinServer':'true','recordVideo':'false','captureSeconds':str(duration+30),'timeoutSeconds':str(duration+240),'rconPassword':password,'scenarioName':'audio_regression','outputPath':str(evidence/'audio-regression-client.png')}
+            args={'commands':['time set noon','weather clear','gamemode creative @p'],'includeClientScreenshot':'true','joinServer':'true','recordVideo':'false','captureSeconds':str(verify_capture_seconds),'timeoutSeconds':str(duration+240),'rconPassword':password,'scenarioName':'audio_regression','outputPath':str(evidence/'audio-regression-client.png')}
             result=legacy('verifyInWorld',args,timeout=duration+260)
         except Exception as e:verr.append(repr(e))
     th=threading.Thread(target=call_verify,daemon=True); th.start()
@@ -1049,7 +1050,6 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
     # a truncated proof when the lifecycle manager closes Minecraft. Reserve a
     # few seconds for stream shutdown and require the visible scene to render
     # early enough for the full requested capture, failing fast otherwise.
-    verify_capture_seconds=duration+30
     join_detection_skew_seconds=3.0
     shutdown_reserve_seconds=5.0
     lifecycle_stop_deadline=(joined_monotonic-join_detection_skew_seconds)+verify_capture_seconds
