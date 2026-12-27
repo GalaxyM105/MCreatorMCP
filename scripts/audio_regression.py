@@ -826,6 +826,15 @@ class Harness:
 def make_matrix(inventory,static_report,dynamic_report,evidence):
     static_checks={x['label']:x for x in static_report.get('checks',[])}
     dyn_tests={x['id']:x for x in dynamic_report.get('tests',[])} if dynamic_report else {}
+    def missing_dynamic(default_reason):
+        # A rejected reuse attempt is materially different from not running
+        # capture: the matrix must tell the operator to recapture instead of
+        # implying that no dynamic evidence was requested.
+        if dynamic_report and dynamic_report.get('reusedDynamicReportRejected'):
+            return 'blocked','Reused dynamic evidence was rejected because it was not produced by the current strict visible-scene harness; rerun with --dynamic to recapture.'
+        if dynamic_report and dynamic_report.get('error') and not dyn_tests:
+            return 'blocked','Dynamic capture did not produce usable evidence: '+str(dynamic_report.get('error'))
+        return 'not-run',default_reason
     sound_creation_entries=[x for k,x in static_report.get('created',{}).items() if k.startswith('sound-')]
     sound_creation_exercised=any(x.get('ok') and not x.get('reused') for x in sound_creation_entries)
     # Fixture-to-tool coverage mapping. Orchestrating tools are credited through the composed fixture they generate.
@@ -879,7 +888,7 @@ def make_matrix(inventory,static_report,dynamic_report,evidence):
                 elif dyn and not dyn.get('pass'):
                     row['status']='fail'; row['reason']='Indirect gameplay/procedure audio proof failed frequency/non-silence validation.'
                 elif not dyn:
-                    row['status']='blocked'; row['reason']='Static indirect wiring passed, but dynamic capture was not run in this harness execution.'
+                    row['status']='blocked'; row['dynamic'],row['reason']=missing_dynamic('Static indirect wiring passed, but dynamic capture was not run in this harness execution.')
                 else:
                     row['status']='pass'; row['reason']='Generated indirect wiring and representative gameplay/procedure audio proof passed.'
                 row['evidence']=[str(evidence/'audio-tool-inventory.json'),str(evidence/'audio-static-report.json')]
@@ -896,7 +905,8 @@ def make_matrix(inventory,static_report,dynamic_report,evidence):
                 row['dynamic']='blocked'
             if row['static']=='fail': row['status']='fail'; row['reason']='Canonical/generated sound wiring verification failed; inspect static evidence details.'
             elif dynid and dyn and not dyn.get('pass'): row['status']='fail'; row['reason']='Dynamic audio proof failed frequency/non-silence validation.'
-            elif dynid and not dyn: row['status']='blocked'; row['reason']='Static wiring passed, but dynamic capture was not run in this harness execution.'
+            elif dynid and not dyn:
+                row['status']='blocked'; row['dynamic'],row['reason']=missing_dynamic('Static wiring passed, but dynamic capture was not run in this harness execution.')
             elif not dynid: row['status']='blocked'; row['reason']='Static wiring passed, but the actual gameplay trigger is not yet automated reliably by this harness.'
             elif tool=='mcpext_create_sound_event' and not sound_creation_exercised:
                 row['status']='blocked'; row['reason']='Static wiring and playback passed, but this run reused existing byte-identical sound metadata, so the creation/import tool itself was not exercised. Run with a fresh fixture suffix or empty dedicated workspace to verify creation.'
