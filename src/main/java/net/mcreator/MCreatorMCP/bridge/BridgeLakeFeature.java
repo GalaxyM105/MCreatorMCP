@@ -40,7 +40,7 @@ final class BridgeLakeFeature {
 
         MItemBlock fluid = BridgeDimension.requiredBlock(workspace, input.fluidBlock, "Blocks.LAVA", "fluidBlock");
         MItemBlock border = BridgeDimension.requiredBlock(workspace, input.borderBlock, "Blocks.STONE#0", "borderBlock");
-        validateWorldgenSafeFluid(fluid);
+        validateWorldgenSafeFluid(workspace, fluid);
         int rarity = validateInt("rarity", input.rarity, 8, 1, 1024);
         String generationStep = BridgeBlockFeature.normalizeGenerationStep(workspace,
                 input.generationStep == null || input.generationStep.isBlank() ? "LAKES" : input.generationStep);
@@ -74,15 +74,47 @@ final class BridgeLakeFeature {
         }
     }
 
-    private static void validateWorldgenSafeFluid(MItemBlock fluid) {
-        String unmapped = fluid.getUnmappedValue();
-        String mapped = fluid.getMappedValue();
-        boolean water = "Blocks.WATER".equalsIgnoreCase(unmapped)
-                || (mapped != null && "minecraft:water".equalsIgnoreCase(mapped));
-        if (water)
+    private static void validateWorldgenSafeFluid(Workspace workspace, MItemBlock fluid) {
+        if (isVanillaWater(fluid))
             throw new IllegalArgumentException("fluidBlock=water is not safe for naturally generated lake features: "
                     + "MCreator warns that water lake features can crash during world generation. "
-                    + "Use lava or a non-water custom fluid/block instead");
+                    + "Use lava or a non-water custom fluid instead");
+        if (isVanillaLava(fluid) || isCustomFluid(workspace, fluid))
+            return;
+        throw new IllegalArgumentException("fluidBlock must reference lava or a custom fluid element; "
+                + "solid, waterlogged, or non-fluid blocks such as " + fluid.getUnmappedValue()
+                + " cannot be used as the lake fluid");
+    }
+
+    private static boolean isVanillaWater(MItemBlock block) {
+        return isVanillaBlock(block, "Blocks.WATER", "minecraft:water");
+    }
+
+    private static boolean isVanillaLava(MItemBlock block) {
+        return isVanillaBlock(block, "Blocks.LAVA", "minecraft:lava");
+    }
+
+    private static boolean isVanillaBlock(MItemBlock block, String datalistKey, String registryId) {
+        if (datalistKey.equalsIgnoreCase(block.getUnmappedValue()))
+            return true;
+        for (int index = 0; index <= 1; index++) {
+            String mapped = block.getMappedValue(index);
+            if (registryId.equalsIgnoreCase(mapped))
+                return true;
+        }
+        return registryId.equalsIgnoreCase(block.getMappedValue());
+    }
+
+    private static boolean isCustomFluid(Workspace workspace, MItemBlock block) {
+        String unmapped = block.getUnmappedValue();
+        if (unmapped == null || !unmapped.regionMatches(true, 0, "CUSTOM:", 0, "CUSTOM:".length()))
+            return false;
+        for (ModElement element : workspace.getModElements()) {
+            if (element.getType() == ModElementType.FLUID
+                    && unmapped.equalsIgnoreCase("CUSTOM:" + element.getName()))
+                return true;
+        }
+        return false;
     }
 
     private static String lakeFeatureXml(String fluid, String border, int rarity) {
