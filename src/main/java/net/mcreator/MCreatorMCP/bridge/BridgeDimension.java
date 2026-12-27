@@ -432,6 +432,20 @@ final class BridgeDimension {
         return block;
     }
 
+    static MItemBlock requiredBlockOrAir(Workspace workspace, @Nullable String input, @Nullable String defaultValue,
+            String field) {
+        String value = input == null || input.isBlank() ? defaultValue : input;
+        if (value == null)
+            throw new IllegalArgumentException(field + " must reference a block");
+        String normalized = normalizeBlockReference(workspace, value, field);
+        if (normalized.isBlank() || "Blocks.AIR".equalsIgnoreCase(normalized))
+            return new MItemBlock(workspace, "Blocks.AIR");
+        MItemBlock block = blockReference(workspace, value, field);
+        if (block == null)
+            throw new IllegalArgumentException(field + " must reference a block");
+        return block;
+    }
+
     private static @Nullable MItemBlock blockReference(Workspace workspace, String input, String field) {
         String normalized = normalizeBlockReference(workspace, input, field);
         if (normalized.isBlank())
