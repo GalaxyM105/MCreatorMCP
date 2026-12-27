@@ -297,6 +297,18 @@ final class BridgeBlockFeature {
         return false;
     }
 
+    static boolean validGeneratedBlockStateProvider(JsonElement element) {
+        if (element == null || !element.isJsonObject())
+            return false;
+        JsonObject object = element.getAsJsonObject();
+        boolean modernBlockState = object.has("id") && object.get("id").isJsonPrimitive()
+                && !object.get("id").getAsString().isBlank();
+        boolean legacyBlockState = object.has("type") && object.has("state") && object.get("state").isJsonObject()
+                && object.getAsJsonObject("state").has("Name")
+                && !object.getAsJsonObject("state").get("Name").getAsString().isBlank();
+        return modernBlockState || legacyBlockState;
+    }
+
     static void validateDirectionSupport(Workspace workspace, String direction) {
         Object directionMappings = workspace.getGenerator().getMappings().getMapping("directions");
         if (!(directionMappings instanceof Map<?, ?> mapping)) {
