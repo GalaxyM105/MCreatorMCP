@@ -1101,6 +1101,7 @@ def main():
     ap.add_argument('--inventory-only',action='store_true')
     ap.add_argument('--static-only',action='store_true')
     ap.add_argument('--skip-static',action='store_true',help='Reuse existing generated fixtures and run only dynamic capture/matrix')
+    ap.add_argument('--reuse-dynamic-report',action='store_true',help='Reuse the existing dynamic capture report when refreshing non-audio inventory/matrix coverage')
     ap.add_argument('--dynamic',action='store_true')
     ap.add_argument('--duration',type=int,default=315)
     ap.add_argument('--allow-world-reset',action='store_true',help='Permit deleting run/world in a non-default workspace before dynamic capture')
@@ -1126,6 +1127,13 @@ def main():
     dynamic_report=None
     if args.dynamic and not args.static_only:
         dynamic_report=dynamic_capture(workspace,evidence,h.names,args.duration,args.allow_world_reset)
+    elif args.reuse_dynamic_report and not args.static_only:
+        dynamic_path=evidence/'audio-dynamic-report.json'
+        if dynamic_path.exists():
+            dynamic_report=json.loads(dynamic_path.read_text())
+            dynamic_report['reusedDynamicReport']=True
+        else:
+            dynamic_report={'pass':False,'error':'--reuse-dynamic-report requested but no prior audio-dynamic-report.json exists','tests':[]}
     matrix=make_matrix(inventory,static_report,dynamic_report,evidence)
     print('matrix',matrix['statusCounts'],flush=True)
     print('matrix-path',evidence/'audio-regression-matrix.json',flush=True)
