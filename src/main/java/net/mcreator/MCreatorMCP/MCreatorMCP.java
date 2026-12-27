@@ -68,6 +68,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateSpecialEntityTool;
 import net.mcreator.MCreatorMCP.bridge.CreateStructureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateTextureSetTool;
 import net.mcreator.MCreatorMCP.bridge.CreateTreasureStructureTool;
+import net.mcreator.MCreatorMCP.bridge.CreateTreeFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateVillagerEconomyTool;
 import net.mcreator.MCreatorMCP.bridge.CreateVillagerProfessionTool;
 import net.mcreator.MCreatorMCP.bridge.CreateVillagerTradeTool;
@@ -242,6 +243,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateOreMaterialTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateMaterialProgressionTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBlockFeatureTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateTreeFeatureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateStructureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateTreasureStructureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateTextureSetTool(event.getMCreatorMcp().currentMCreator()));

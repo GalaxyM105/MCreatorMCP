@@ -265,7 +265,7 @@ final class BridgeBlockFeature {
         }
     }
 
-    private static boolean referencesGeneratedFeature(String contents, String registryName) {
+    static boolean referencesGeneratedFeature(String contents, String registryName) {
         try {
             return featureReferenceMatches(JsonParser.parseString(contents), registryName, false);
         } catch (Exception e) {
@@ -307,7 +307,7 @@ final class BridgeBlockFeature {
             throw new IllegalArgumentException("direction is not supported by the active generator: " + direction);
     }
 
-    private static void validateGeneratedFeatureOutputs(MCreator mcreator, Workspace workspace,
+    static void validateGeneratedFeatureOutputs(MCreator mcreator, Workspace workspace,
             List<GeneratorFile> previewFiles) {
         Set<String> newKeys = generatedFileKeys(previewFiles);
         for (ModElement existing : workspace.getModElementsByType(ModElementType.FEATURE)) {
@@ -335,7 +335,7 @@ final class BridgeBlockFeature {
         }
     }
 
-    private static void verifyGeneratedOutputs(List<GeneratorFile> previewFiles) throws IOException {
+    static void verifyGeneratedOutputs(List<GeneratorFile> previewFiles) throws IOException {
         for (GeneratorFile file : previewFiles) {
             File target = file.getFile();
             if (!target.isFile())
@@ -365,7 +365,7 @@ final class BridgeBlockFeature {
         return withoutImports.replaceAll("\\s+", "");
     }
 
-    private static List<String> workspaceRelativePaths(Workspace workspace, List<GeneratorFile> files) {
+    static List<String> workspaceRelativePaths(Workspace workspace, List<GeneratorFile> files) {
         List<String> result = new ArrayList<>();
         for (GeneratorFile file : files)
             result.add(displayWorkspacePath(workspace, generatedFileKey(file.getFile())));
