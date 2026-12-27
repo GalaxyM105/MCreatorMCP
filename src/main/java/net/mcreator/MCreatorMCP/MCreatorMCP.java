@@ -26,6 +26,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateArmorTrimTool;
 import net.mcreator.MCreatorMCP.bridge.CreateCommandTool;
 import net.mcreator.MCreatorMCP.bridge.CreateCreativeTabTool;
 import net.mcreator.MCreatorMCP.bridge.CreateDamageTypeTool;
+import net.mcreator.MCreatorMCP.bridge.CreateDeltaFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateGameRuleTool;
 import net.mcreator.MCreatorMCP.bridge.CreateGeodeFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBackupTool;
@@ -250,6 +251,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateRandomPatchFeatureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateGeodeFeatureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateLakeFeatureTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateDeltaFeatureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateStructureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateTreasureStructureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateTextureSetTool(event.getMCreatorMcp().currentMCreator()));
