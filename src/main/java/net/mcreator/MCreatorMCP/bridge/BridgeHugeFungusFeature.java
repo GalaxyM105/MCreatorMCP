@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import net.mcreator.element.ModElementType;
 import net.mcreator.element.parts.GenerationStep;
 import net.mcreator.element.parts.MItemBlock;
@@ -227,7 +228,13 @@ final class BridgeHugeFungusFeature {
             return false;
         if (!config.has("planted"))
             return !planted;
-        return config.get("planted").isJsonPrimitive() && config.get("planted").getAsBoolean() == planted;
+        JsonElement plantedElement = config.get("planted");
+        if (!plantedElement.isJsonPrimitive())
+            return false;
+        JsonPrimitive plantedPrimitive = plantedElement.getAsJsonPrimitive();
+        if (plantedPrimitive.isBoolean())
+            return plantedPrimitive.getAsBoolean() == planted;
+        return !planted && plantedPrimitive.isString() && "false".equalsIgnoreCase(plantedPrimitive.getAsString());
     }
 
     @Nullable private static JsonElement firstPresent(JsonObject object, String... keys) {
