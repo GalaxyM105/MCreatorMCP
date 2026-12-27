@@ -97,7 +97,8 @@ public final class McpDisplayHelper {
 	}
 
 	/**
-	 * Starts ffmpeg x11grab recording for the supplied X display.
+	 * Starts realtime video recording for the supplied X display, preferring the
+	 * dedicated NvFBC helper pipeline and falling back to ffmpeg x11grab.
 	 *
 	 * <p>NVENC is preferred when the local ffmpeg build can actually initialize it;
 	 * otherwise the helper falls back to libx264. The caller owns stopping the
