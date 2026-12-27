@@ -192,29 +192,77 @@ def ffprobe(path):
 def extract_wav(video,wavpath):
     subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-i',str(video),'-vn','-ac','1','-ar','48000','-f','wav',str(wavpath)],check=True)
 
+def gameplay_visual_metrics(im,include_array=False):
+    w,h=im.size
+    crop=im.crop((int(w*.17),int(h*.11),int(w*.83),int(h*.84))).resize((320,180))
+    arr=np.asarray(crop,dtype=np.float32)
+    gray=arr.mean(axis=2)
+    edge=float(np.abs(np.diff(gray,axis=1)).mean()+np.abs(np.diff(gray,axis=0)).mean())
+    r,g,b=arr[:,:,0],arr[:,:,1],arr[:,:,2]
+    rg=r-g; yb=.5*(r+g)-b
+    colorfulness=float(((rg.std()**2+yb.std()**2)**.5)+.3*((rg.mean()**2+yb.mean()**2)**.5))
+    sky_fraction=float(((b>120)&(b>r+20)&(b>g+8)).mean())
+    metric={'mean':float(gray.mean()),'std':float(gray.std()),'darkFraction':float((gray<30).mean()),
+            'edgeDetail':edge,'colorfulness':colorfulness,'skyFraction':sky_fraction}
+    metric['contentVisible']=bool(metric['mean']>=65 and metric['std']>=8 and metric['darkFraction']<=0.65
+            and edge>=1.0 and colorfulness>=3.0 and sky_fraction>=0.02)
+    metric['mostlyBlack']=bool(metric['mean']<25 or metric['darkFraction']>0.85)
+    if include_array:
+        metric['array']=gray
+    return metric
+
 def validate_video_frames(video,evidence,duration):
-    # Lightweight anti-black/anti-freeze validation: persist representative
-    # frames and require nonzero visual detail plus temporal change. This is
-    # not a semantic OCR/assertion replacement; the audio windows remain the
-    # primary oracle for this harness.
+    # Validate the central gameplay crop across the whole capture. The audio
+    # harness uses a bright outdoor high-platform scene, so a useful proof must
+    # stay bright/contrasty, retain color/edge detail and visible sky, and keep
+    # changing instead of freezing on one frame. Window chrome, tutorial toasts,
+    # and the hotbar are intentionally cropped out so UI text cannot masquerade
+    # as visible gameplay content.
     frame_dir=evidence/'audio-regression-frames'
     frame_dir.mkdir(parents=True,exist_ok=True)
     for old_frame in frame_dir.glob('frame-*.png'):
         old_frame.unlink()
-    times=[2,35,65,105,155,225,max(2,duration-5)]
+    sample_count=max(12,int(duration//12))
+    times=np.linspace(2,max(3,duration-5),sample_count)
     frames=[]; metrics=[]
-    for idx,t in enumerate(sorted(set(max(0,min(duration-1,x)) for x in times))):
-        out=frame_dir/f'frame-{idx:02d}-{int(t):03d}s.png'
-        subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-ss',str(t),'-i',str(video),'-frames:v','1',str(out)],check=True)
-        arr=np.asarray(Image.open(out).convert('L').resize((320,180)),dtype=np.float32)
-        metrics.append({'time':t,'path':str(out),'mean':float(arr.mean()),'std':float(arr.std()),'array':arr})
+    for idx,t in enumerate(times):
+        t=float(max(0,min(duration-1,t)))
+        out=frame_dir/f'frame-{idx:02d}-{int(round(t)):03d}s.png'
+        subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-ss',f'{t:.3f}','-i',str(video),'-frames:v','1',str(out)],check=True)
+        im=Image.open(out).convert('RGB')
+        metric={'time':t,'path':str(out),**gameplay_visual_metrics(im,include_array=True)}
+        metrics.append(metric)
         frames.append(str(out))
     diffs=[]
     for a,b in zip(metrics,metrics[1:]):
         diffs.append(float(np.mean(np.abs(a['array']-b['array']))))
+    moving_intervals=sum(d>0.5 for d in diffs)
+    longest_still=current_still=0
+    for d in diffs:
+        if d<=0.05:
+            current_still+=1; longest_still=max(longest_still,current_still)
+        else:
+            current_still=0
+    content_frames=sum(1 for m in metrics if m['contentVisible'])
+    black_frames=sum(1 for m in metrics if m['mostlyBlack'])
+    content_ratio=content_frames/len(metrics) if metrics else 0
+    valid=bool(len(metrics)>=12 and black_frames<=max(1,int(len(metrics)*0.05)) and content_ratio>=0.8
+            and moving_intervals>=max(3,len(diffs)//4) and longest_still<=2)
+    thumbs=[]
+    for m in metrics:
+        im=Image.open(m['path']).convert('RGB').resize((384,216))
+        thumbs.append(im)
+    columns=4; rows=(len(thumbs)+columns-1)//columns
+    sheet=Image.new('RGB',(columns*384,rows*216),(12,12,12))
+    for i,im in enumerate(thumbs):
+        sheet.paste(im,((i%columns)*384,(i//columns)*216))
+    contact_sheet=evidence/'audio-regression-contact-sheet.jpg'
+    sheet.save(contact_sheet,quality=90)
     for m in metrics: m.pop('array',None)
-    valid=bool(len(metrics)>=4 and sum(m['std']>5 for m in metrics)>=3 and diffs and max(diffs)>0.5)
-    return {'frames':frames,'metrics':metrics,'consecutiveMeanAbsDiffs':diffs,'visualValid':valid}
+    return {'frames':frames,'contactSheet':str(contact_sheet),'metrics':metrics,'consecutiveMeanAbsDiffs':diffs,
+            'movingIntervals':moving_intervals,'longestConsecutiveStillIntervals':longest_still,
+            'contentVisibleFrames':content_frames,'sampleCount':len(metrics),'contentVisibleRatio':content_ratio,
+            'mostlyBlackFrames':black_frames,'visualValid':valid}
 
 def audio_metrics(wavpath):
     with wave.open(str(wavpath),'rb') as w:
@@ -916,6 +964,53 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
         report['error']='client did not join the audio regression server; capture not started'
         (evidence/'audio-dynamic-report.json').write_text(json.dumps(report,indent=2))
         return report
+    def rc(cmd):
+        try:return rcon.cmd(cmd)
+        except Exception as e:return repr(e)
+    def prepare_high_platform():
+        # Use a controlled bright high platform instead of origin terrain:
+        # random fixture worlds can put origin underwater or inside unlit
+        # terrain, which makes the long synchronized proof visually useless.
+        # Colored floor markers and glowstone are low enough not to obstruct
+        # melee/projectile/disc interactions while making the controlled
+        # scene identifiable throughout the capture.
+        outputs=[rc('fill -2 198 -2 8 205 8 minecraft:air'),
+                 rc('fill -2 198 -2 8 198 8 minecraft:stone')]
+        for x,z,block in [(-1,-1,'glowstone'),(7,-1,'glowstone'),(-1,7,'glowstone'),(7,7,'glowstone'),
+                          (-1,4,'gold_block'),(1,4,'emerald_block'),(3,4,'diamond_block'),
+                          (5,4,'redstone_block'),(7,4,'lapis_block')]:
+            outputs.append(rc(f'setblock {x} 198 {z} minecraft:{block}'))
+        return outputs
+    # Build and enter the visible scene before recording. Initial client chunk
+    # meshing can lag far behind the teleport on a fresh world, so wait for the
+    # actual desktop pixels to satisfy the same bright-scene metric before the
+    # proof starts; fail fast instead of recording minutes of spawn terrain.
+    report['visibleSceneSetup']=prepare_high_platform()
+    report['visibleSceneInitialTeleport']=rc('tp @p 1.5 199 0.5 0 4')
+    report['visibleSceneInitialTime']=rc('time set 6000')
+    precapture=evidence/'audio-regression-precapture.png'
+    precapture_metrics={}; visible_ready=False
+    deadline=time.time()+60
+    while time.time()<deadline:
+        try:
+            subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','x11grab','-video_size','1920x1080',
+                            '-i',':0','-frames:v','1',str(precapture)],check=True,timeout=10,
+                           stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            precapture_metrics=gameplay_visual_metrics(Image.open(precapture).convert('RGB'))
+            if precapture_metrics.get('contentVisible'):
+                visible_ready=True
+                break
+        except Exception:
+            pass
+        time.sleep(2)
+    report['visibleSceneReady']=visible_ready
+    report['visibleScenePrecaptureMetrics']=precapture_metrics
+    report['visibleScenePrecaptureFrame']=str(precapture)
+    if not visible_ready:
+        report['pass']=False
+        report['error']='visible high-platform scene did not render before capture'
+        (evidence/'audio-dynamic-report.json').write_text(json.dumps(report,indent=2))
+        return report
     ffout=open(ffmpeg_log,'wb')
     ff=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','warning','-y','-f','x11grab','-video_size','1920x1080','-framerate','60','-i',':0','-f','pulse','-ac','2','-i','devin_output.monitor','-t',str(duration),'-c:v','libx264','-preset','fast','-pix_fmt','yuv420p','-c:a','aac',str(video)],stdout=ffout,stderr=subprocess.STDOUT)
     time.sleep(1.0)  # let ffmpeg establish both capture streams before the control tone
@@ -928,11 +1023,6 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
         tests.append({'id':tid,'frequency':freq,'pitchRange':pitch_range,'startOffset':start,'windowSeconds':window,'triggerOutput':str(outcome)[:1000],'triggerPassed':trigger_passed,'evidence':evidence_extra or []})
         time.sleep(window+1.5)
     if joined:
-        def rc(cmd):
-            try:return rcon.cmd(cmd)
-            except Exception as e:return repr(e)
-        rc('tp @p 0 89 0 0 0')
-        time.sleep(.4)
         def focus():
             activate_client_window()
         def click_right():
@@ -973,25 +1063,19 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
         mark('keybind_indirect',2400,lambda:key('h'),4)
         def item_extension_trigger():
             out={}
-            out['clear']=rc('fill 3 88 -1 5 93 1 minecraft:air')
-            out['dispenser']=rc('setblock 4 89 0 minecraft:dispenser[facing=up]{Items:[{Slot:0b,id:"minecraft:stick",count:2}]}')
-            out['redstone']=rc('setblock 5 89 0 minecraft:redstone_block')
+            out['clear']=rc('fill 3 199 -1 5 203 1 minecraft:air')
+            out['dispenser']=rc('setblock 4 199 0 minecraft:dispenser[facing=up]{Items:[{Slot:0b,id:"minecraft:stick",count:2}]}')
+            out['redstone']=rc('setblock 5 199 0 minecraft:redstone_block')
             time.sleep(.75)
-            marker=rc('execute if block 4 92 0 minecraft:gold_block')
+            marker=rc('execute if block 4 202 0 minecraft:gold_block')
             out['markerOutput']=marker
             out['markerPassed']='Test passed' in marker
-            out['unpower']=rc('setblock 5 89 0 minecraft:air')
+            out['unpower']=rc('setblock 5 199 0 minecraft:air')
             return out
         mark('item_extension_dispenser',None,item_extension_trigger,4,trigger_validator=lambda out:out.get('markerPassed') is True)
         def first_number(text):
             m=re.search(r'-?\d+(?:\.\d+)?',str(text or ''))
             return float(m.group(0)) if m else None
-        def prepare_high_platform():
-            # Use a controlled high platform instead of origin terrain: random
-            # fixture worlds can put origin underwater, where flowing water and
-            # terrain obstruct melee line-of-sight and make input probes flaky.
-            return [rc('fill -2 198 -2 8 205 8 minecraft:air'),
-                    rc('fill -2 198 -2 8 198 8 minecraft:stone')]
         def elemental_weapon_trigger():
             out={}
             out['clearEntities']=rc('kill @e[tag=audio_elemental_target]')
@@ -1037,22 +1121,32 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
         mark('projectile_wand',1760,wand_trigger,5,pitch_range=(1.15,1.55))
         # Prepare the jukebox before the timed trigger so the analysis window starts
         # at the actual use input rather than during several seconds of setup noise.
-        disc_setup=[rc('fill -2 88 -2 2 92 2 minecraft:air'),
-                    rc('setblock 0 88 0 minecraft:stone'),
-                    rc('setblock 0 89 2 minecraft:jukebox'),
-                    rc('tp @p 0 89 0 0 28'),
+        disc_setup=[rc('fill -2 199 -2 2 203 2 minecraft:air'),
+                    rc('setblock 0 199 2 minecraft:jukebox'),
+                    rc('tp @p 0 199 0 0 28'),
                     rc(f'item replace entity @p weapon.mainhand with {mod}:{registry_name(names["disc"])}')]
         time.sleep(.5)
         def disc_trigger():
             out=list(disc_setup)
             out.append(click_right()); time.sleep(.8)
-            out.append(rc('data get block 0 89 2'))
+            out.append(rc('data get block 0 199 2'))
             return out
         mark('music_disc',660,disc_trigger,7)
         # Keep the remainder of the long consolidated video visually alive without introducing strong extra audio.
+        # Alternate two safe positions on the lit platform so temporal-change
+        # validation measures real camera/scene motion rather than compression noise.
+        view_index=0
         while time.monotonic()-t0 < duration-8:
-            rc('time add 120')
-            rc('tp @p 0 89 0 20 10')
+            # Five real minutes is a quarter of a Minecraft day; merely adding
+            # time lets the long soak drift into dusk/night. Pin each view to a
+            # bright daytime marker while alternating two safe camera positions.
+            if view_index%2==0:
+                rc('time set 6000')
+                rc('tp @p 1.5 199 -1.0 12 6')
+            else:
+                rc('time set 8000')
+                rc('tp @p 6.5 199 6.5 135 8')
+            view_index+=1
             time.sleep(15)
     try: ff.wait(timeout=15)
     except subprocess.TimeoutExpired:
