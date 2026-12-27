@@ -190,10 +190,14 @@ final class BridgeTreeFeature {
                     + "created tree feature would never generate naturally. Use a Java mod generator with biome-modifier output");
     }
 
-    private static boolean validTreeConfig(@Nullable JsonObject config, String treeType, int baseHeight,
+    private static boolean validTreeConfig(@Nullable JsonObject generatedConfig, String treeType, int baseHeight,
             int heightVariationA, int heightVariationB, boolean forceDirt, boolean ignoreVines) {
-        if (config == null || !config.has("type") || !"minecraft:tree".equals(config.get("type").getAsString())
-                || !config.has("trunk_provider") || !config.has("foliage_provider") || !config.has("trunk_placer")
+        if (generatedConfig == null || !generatedConfig.has("type")
+                || !"minecraft:tree".equals(generatedConfig.get("type").getAsString()))
+            return false;
+        JsonObject config = generatedConfig.has("config") && generatedConfig.get("config").isJsonObject()
+                ? generatedConfig.getAsJsonObject("config") : generatedConfig;
+        if (!config.has("trunk_provider") || !config.has("foliage_provider") || !config.has("trunk_placer")
                 || !config.has("foliage_placer") || !config.has("minimum_size") || !config.has("decorators"))
             return false;
         if (!config.has("ignore_vines") || config.get("ignore_vines").getAsBoolean() != ignoreVines)
