@@ -354,6 +354,18 @@ public final class McpDisplayHelper {
 			if (helper != null) helper.destroyForcibly();
 			if (ffmpeg != null) ffmpeg.destroyForcibly();
 			deleteRecursively(tempDir);
+			// The x11grab fallback must not be rejected for missing pump statistics:
+			// validation keys the NvFBC oracle on the helper log's presence, so a
+			// failed attempt has to remove it. The fallback reason stays auditable
+			// in a separate marker that validation does not treat as NvFBC proof.
+			try {
+				nvfbcHelperLogFile(ffmpegLog).delete();
+				nvfbcStatsFile(ffmpegLog).delete();
+				File fallbackMarker = new File(ffmpegLog.getParentFile(),
+						ffmpegLog.getName().replaceFirst("_ffmpeg\\.log$", "_nvfbc_fallback.txt"));
+				Files.writeString(fallbackMarker.toPath(), String.valueOf(t), StandardCharsets.UTF_8);
+			} catch (Exception ignored) {
+			}
 			return null;
 		}
 	}
