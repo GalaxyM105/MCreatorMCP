@@ -233,9 +233,14 @@ final class BridgeHugeMushroomFeature {
         // Codec optional field: foliage_radius is omitted when it equals the codec default of 2.
         if (config.has("foliage_radius") ? config.get("foliage_radius").getAsInt() != radius : radius != CODEC_DEFAULT_RADIUS)
             return false;
-        // can_place_on is generator-supplied placement terrain validation; it must exist in some object/string form.
+        // can_place_on is generator-supplied placement terrain validation. The modern flat codec requires it
+        // (mandatory fieldOf), so flat output must contain it; legacy config-wrapped codecs that lack the
+        // field entirely predate it and are validated structurally without it.
+        boolean flatModernFormat = !(generatedConfig.has("config") && generatedConfig.get("config").isJsonObject());
         JsonElement canPlaceOn = firstPresent(config, "can_place_on", "canPlaceOn");
-        return canPlaceOn != null && (canPlaceOn.isJsonObject() || canPlaceOn.isJsonPrimitive());
+        if (canPlaceOn != null)
+            return canPlaceOn.isJsonObject() || canPlaceOn.isJsonPrimitive();
+        return !flatModernFormat;
     }
 
     @Nullable private static JsonElement firstPresent(JsonObject object, String... keys) {
