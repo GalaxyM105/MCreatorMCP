@@ -262,6 +262,7 @@ public class McpLifecycleToolsService {
 						"includeClientScreenshot", host.stringSchema("Also launch the client and capture a screenshot (true/false, default false)"),
 						"joinServer", host.stringSchema("Use QuickPlay to join the verification server automatically (true/false, default true)"),
 						"recordVideo", host.stringSchema("Capture 1080p60 MP4 evidence with ffmpeg after the client joins (true/false, default true)"),
+						"recordAudio", host.stringSchema("Record synchronized stereo PulseAudio monitor audio in the video proof; capture fails closed when no monitor source exists and validation requires a synchronized non-silent audio track (true/false, default false)"),
 						"captureSeconds", host.stringSchema("In-world video proof duration after the client joins, excluding deterministic recorder warmup; when recording is disabled, externally orchestrated scene lifetime (default 10)"),
 						"videoPath", host.stringSchema("MP4 output path (default run/logs/evidence/<scenario>_<timestamp>.mp4)"),
 						"scenarioName", host.stringSchema("Evidence file name prefix (default verify_in_world)"),
@@ -2174,6 +2175,7 @@ public class McpLifecycleToolsService {
 		boolean includeClient = toBoolean(params.get("includeClientScreenshot"), false);
 		boolean joinServer = toBoolean(params.get("joinServer"), true);
 		boolean recordVideo = toBoolean(params.get("recordVideo"), true);
+		boolean recordAudio = toBoolean(params.get("recordAudio"), false);
 		int timeout = toInt(params.get("timeoutSeconds"), 180);
 		String password = stringParam(params, "rconPassword", newVerificationRconPassword());
 		int port = toInt(params.get("rconPort"), 25575);
@@ -2331,7 +2333,7 @@ public class McpLifecycleToolsService {
 									if (recordVideo && videoRecorder == null) {
 										File videoFile = requestedVideoPath != null ? new File(requestedVideoPath)
 												: McpDisplayHelper.defaultEvidenceFile(workspaceFolder, scenarioName);
-										videoRecorder = McpDisplayHelper.startVideoRecorder(displaySession.getDisplay(), videoFile, requestedCaptureSeconds);
+										videoRecorder = McpDisplayHelper.startVideoRecorder(displaySession.getDisplay(), videoFile, "1920x1080", 60, requestedCaptureSeconds, false, recordAudio);
 									}
 									if (!postJoinCommands.isEmpty()) {
 										if (videoRecorder != null) {
@@ -2369,7 +2371,7 @@ public class McpLifecycleToolsService {
 					if (recordVideo && videoRecorder == null) {
 						File videoFile = requestedVideoPath != null ? new File(requestedVideoPath)
 								: McpDisplayHelper.defaultEvidenceFile(workspaceFolder, scenarioName);
-						videoRecorder = McpDisplayHelper.startVideoRecorder(displaySession.getDisplay(), videoFile, requestedCaptureSeconds);
+						videoRecorder = McpDisplayHelper.startVideoRecorder(displaySession.getDisplay(), videoFile, "1920x1080", 60, requestedCaptureSeconds, false, recordAudio);
 					}
 					if (videoRecorder != null) {
 						double alreadyElapsed = videoRecorder.getElapsedSeconds();
@@ -2406,8 +2408,9 @@ public class McpLifecycleToolsService {
 				result.put("videoRecorded", videoRecorder.hasVideo());
 				result.put("ffmpegLog", videoRecorder.getFfmpegLog().getAbsolutePath());
 				McpDisplayHelper.CaptureValidation captureValidation = McpDisplayHelper.validateVideoCapture(
-						videoRecorder.getOutputFile(), videoRecorder.getFfmpegLog(), 60, requestedCaptureSeconds);
+						videoRecorder.getOutputFile(), videoRecorder.getFfmpegLog(), 60, requestedCaptureSeconds, recordAudio);
 				result.put("videoCaptureSmoothness", captureValidation.asMap());
+				result.put("audioDeclared", recordAudio);
 				if (!captureValidation.passed()) {
 					return host.createErrorResult("Verification completed, but video capture failed smoothness validation: "
 							+ objectMapper.writeValueAsString(result));

@@ -120,17 +120,36 @@ public final class McpDisplayHelper {
 
 	private static VideoRecorder startVideoRecorder(String display, File outputFile, String videoSize, int frameRate,
 			Integer outputSeconds, boolean forceX11) throws IOException {
+		return startVideoRecorder(display, outputFile, videoSize, frameRate, outputSeconds, forceX11, false);
+	}
+
+	/**
+	 * Starts realtime video recording; when captureAudio is true the output also
+	 * carries a synchronized stereo audio track captured from the PulseAudio
+	 * monitor source. Declaring audio is fail-closed: without a usable monitor
+	 * source no recorder is started at all, because silently producing a
+	 * video-only capture would defeat the declared proof contract.
+	 */
+	public static VideoRecorder startVideoRecorder(String display, File outputFile, String videoSize, int frameRate,
+			Integer outputSeconds, boolean forceX11, boolean captureAudio) throws IOException {
 		outputFile = outputFile.getAbsoluteFile();
 		File parent = outputFile.getParentFile();
 		if (parent != null) parent.mkdirs();
 		File ffmpegLog = new File(parent, outputFile.getName().replaceFirst("\\.mp4$", "_ffmpeg.log"));
+
+		String pulseSource = null;
+		if (captureAudio) {
+			pulseSource = resolvePulseAudioSource();
+			if (pulseSource == null)
+				throw new IOException("Audio capture was declared, but no PulseAudio monitor source is available");
+		}
 
 		String[] dimensions = videoSize.split("x", 2);
 		String processDisplay = System.getenv("DISPLAY");
 		boolean nvfbcDisplayMatches = display.equals(processDisplay) || (":0".equals(display) && processDisplay == null);
 		if (!forceX11 && nvfbcDisplayMatches && !"1".equals(System.getenv("MCP_DISABLE_NVFBC")) && dimensions.length == 2) {
 			VideoRecorder nvfbc = tryStartNvFbcRecorder(outputFile, ffmpegLog, videoSize, frameRate, outputSeconds,
-					Integer.parseInt(dimensions[0]), Integer.parseInt(dimensions[1]));
+					Integer.parseInt(dimensions[0]), Integer.parseInt(dimensions[1]), pulseSource);
 			if (nvfbc != null) return nvfbc;
 		}
 
@@ -153,6 +172,7 @@ public final class McpDisplayHelper {
 		command.add("0");
 		command.add("-i");
 		command.add(display);
+		appendPulseAudioInput(command, pulseSource);
 
 		// Passthrough timestamps prevent ffmpeg from hiding realtime input loss by
 		// synthesizing CFR duplicates. Smoothness validation then fails on the
@@ -197,6 +217,7 @@ public final class McpDisplayHelper {
 			command.add("-pix_fmt");
 			command.add("yuv420p");
 		}
+		appendAudioCodec(command, pulseSource);
 		// Preserve x11grab timestamp jitter accurately instead of rounding nearby
 		// realtime samples into duplicate/non-monotonic MP4 ticks at the default
 		// timescale. Validation still rejects material timing irregularity.
@@ -205,6 +226,7 @@ public final class McpDisplayHelper {
 		command.add(outputFile.getAbsolutePath());
 
 		ProcessBuilder processBuilder = new ProcessBuilder(command);
+		if (pulseSource != null) applyPulseAudioEnvironment(processBuilder);
 		processBuilder.redirectErrorStream(true);
 		processBuilder.redirectOutput(ffmpegLog);
 		Process process = processBuilder.start();
@@ -222,6 +244,11 @@ public final class McpDisplayHelper {
 	 */
 	private static VideoRecorder tryStartNvFbcRecorder(File outputFile, File ffmpegLog, String videoSize, int frameRate,
 			Integer outputSeconds, int width, int height) {
+		return tryStartNvFbcRecorder(outputFile, ffmpegLog, videoSize, frameRate, outputSeconds, width, height, null);
+	}
+
+	private static VideoRecorder tryStartNvFbcRecorder(File outputFile, File ffmpegLog, String videoSize, int frameRate,
+			Integer outputSeconds, int width, int height, @javax.annotation.Nullable String pulseSource) {
 		Path tempDir = null;
 		Process helper = null;
 		Process ffmpeg = null;
@@ -270,6 +297,7 @@ public final class McpDisplayHelper {
 			command.add(String.valueOf(frameRate));
 			command.add("-i");
 			command.add(fifo.toString());
+			appendPulseAudioInput(command, pulseSource);
 			command.add("-ss");
 			command.add(String.valueOf(CAPTURE_WARMUP_SECONDS));
 			if (outputSeconds != null) {
@@ -306,11 +334,13 @@ public final class McpDisplayHelper {
 				command.add("-pix_fmt");
 				command.add("yuv420p");
 			}
+			appendAudioCodec(command, pulseSource);
 			command.add("-video_track_timescale");
 			command.add("60000");
 			command.add(outputFile.getAbsolutePath());
 
 			ProcessBuilder ffmpegBuilder = new ProcessBuilder(command);
+			if (pulseSource != null) applyPulseAudioEnvironment(ffmpegBuilder);
 			ffmpegBuilder.redirectErrorStream(true);
 			ffmpegBuilder.redirectOutput(ffmpegLog);
 			ffmpeg = ffmpegBuilder.start();
@@ -366,6 +396,143 @@ public final class McpDisplayHelper {
 				Files.writeString(fallbackMarker.toPath(), String.valueOf(t), StandardCharsets.UTF_8);
 			} catch (Exception ignored) {
 			}
+			return null;
+		}
+	}
+
+	private static void appendPulseAudioInput(List<String> command, @javax.annotation.Nullable String pulseSource) {
+		if (pulseSource == null) return;
+		// The monitor input must not starve the video input: a dedicated large
+		// thread queue absorbs PulseAudio fragment jitter, and tiny probe settings
+		// keep the realtime capture start deterministic.
+		// Realtime pulse fragments are tiny; the queue must absorb startup encoder
+		// initialization plus scheduler contention without ever stalling the input
+		// thread, because a stalled realtime source silently loses audio.
+		command.add("-thread_queue_size");
+		command.add("8192");
+		command.add("-probesize");
+		command.add("32");
+		command.add("-analyzeduration");
+		command.add("0");
+		command.add("-f");
+		command.add("pulse");
+		command.add("-ac");
+		command.add("2");
+		command.add("-fragment_size");
+		command.add("2048");
+		command.add("-i");
+		command.add(pulseSource);
+	}
+
+	private static void appendAudioCodec(List<String> command, @javax.annotation.Nullable String pulseSource) {
+		if (pulseSource == null) return;
+		command.add("-c:a");
+		command.add("aac");
+	}
+
+	/**
+	 * Points child processes at the real PulseAudio server even when the parent
+	 * process inherited a broken XDG_RUNTIME_DIR (the desktop session runtime
+	 * directory on this VM has an empty pulse/ subdirectory, which otherwise
+	 * makes every libpulse client fail to connect). The canonical discovery
+	 * fallback is the ~/.config/pulse/&lt;id&gt;-runtime symlink maintained by
+	 * libpulse itself; when found, PULSE_SERVER is set explicitly so neither
+	 * pactl nor ffmpeg depends on XDG resolution at all.
+	 */
+	static void applyPulseAudioEnvironment(ProcessBuilder builder) {
+		java.util.Map<String, String> env = builder.environment();
+		if (env.containsKey("PULSE_SERVER")) return;
+		String xdg = env.get("XDG_RUNTIME_DIR");
+		if (xdg != null && new File(xdg, "pulse/native").exists()) return;
+		File socket = discoverPulseNativeSocket();
+		if (socket != null) {
+			env.put("PULSE_SERVER", "unix:" + socket.getAbsolutePath());
+			repairXdgPulseSocket(xdg, socket);
+			return;
+		}
+		if (xdg != null) env.remove("XDG_RUNTIME_DIR");
+	}
+
+	/**
+	 * Best-effort repair of the broken session runtime directory itself. Child
+	 * env repair only helps processes this plugin spawns directly; the Minecraft
+	 * client is launched through MCreator/Gradle and inherits the same broken
+	 * XDG_RUNTIME_DIR, so without the standard socket symlink the game itself
+	 * can never reach the audio server and the captured monitor would be silent
+	 * no matter how correct the recorder is. The symlink is the discovery path
+	 * libpulse expects, so creating it fixes every descendant at once.
+	 */
+	private static void repairXdgPulseSocket(@javax.annotation.Nullable String xdg, File socket) {
+		if (xdg == null) return;
+		try {
+			File pulseDir = new File(xdg, "pulse");
+			pulseDir.mkdirs();
+			File link = new File(pulseDir, "native");
+			if (link.exists()) return;
+			Files.createSymbolicLink(link.toPath(), socket.toPath());
+		} catch (Exception ignored) {
+		}
+	}
+
+	@javax.annotation.Nullable private static File discoverPulseNativeSocket() {
+		try {
+			File configDir = new File(System.getProperty("user.home"), ".config/pulse");
+			File[] runtimes = configDir.listFiles((dir, name) -> name.endsWith("-runtime"));
+			if (runtimes != null)
+				for (File runtime : runtimes) {
+					File socket = new File(runtime.getCanonicalFile(), "native");
+					if (socket.exists()) return socket;
+				}
+		} catch (Exception ignored) {
+		}
+		return null;
+	}
+
+	@javax.annotation.Nullable private static String queryDefaultPulseSink() {
+		try {
+			ProcessBuilder builder = new ProcessBuilder("pactl", "get-default-sink");
+			applyPulseAudioEnvironment(builder);
+			Process process = builder.start();
+			String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+			if (process.waitFor(5, TimeUnit.SECONDS) && process.exitValue() == 0 && !output.isEmpty())
+				return output.split("\n")[0].trim();
+		} catch (Exception ignored) {
+		}
+		return null;
+	}
+
+	/**
+	 * Resolves the PulseAudio monitor source used for synchronized capture.
+	 * An explicit MCP_PULSE_SOURCE override wins; otherwise the dedicated
+	 * devin_output null-sink monitor is preferred because every verification
+	 * client on this VM outputs there, falling back to any available monitor
+	 * source. Returns null when no monitor exists at all.
+	 */
+	@javax.annotation.Nullable static String resolvePulseAudioSource() {
+		String override = System.getenv("MCP_PULSE_SOURCE");
+		if (override != null && !override.isBlank()) return override.trim();
+		try {
+			ProcessBuilder builder = new ProcessBuilder("pactl", "list", "short", "sources");
+			applyPulseAudioEnvironment(builder);
+			Process process = builder.start();
+			String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+			if (!process.waitFor(5, TimeUnit.SECONDS) || process.exitValue() != 0) return null;
+			String fallback = null;
+			String defaultMonitor = null;
+			String defaultSink = queryDefaultPulseSink();
+			for (String line : output.split("\n")) {
+				String[] fields = line.trim().split("\\s+");
+				if (fields.length < 2) continue;
+				String name = fields[1];
+				if ("devin_output.monitor".equals(name)) return name;
+				if (defaultSink != null && name.equals(defaultSink + ".monitor")) defaultMonitor = name;
+				if (fallback == null && name.endsWith(".monitor")) fallback = name;
+			}
+			// The game outputs to the default sink, so its monitor is the only
+			// correct generic choice: capturing an arbitrary first monitor could
+			// record unrelated playback and pass non-silence with the wrong audio.
+			return defaultMonitor != null ? defaultMonitor : fallback;
+		} catch (Exception e) {
 			return null;
 		}
 	}
@@ -458,6 +625,11 @@ public final class McpDisplayHelper {
 	 */
 	public static CaptureValidation validateVideoCapture(File outputFile, File ffmpegLog, int frameRate,
 			double minimumDurationSeconds) {
+		return validateVideoCapture(outputFile, ffmpegLog, frameRate, minimumDurationSeconds, false);
+	}
+
+	public static CaptureValidation validateVideoCapture(File outputFile, File ffmpegLog, int frameRate,
+			double minimumDurationSeconds, boolean audioExpected) {
 		List<String> failures = new ArrayList<>();
 		Map<String, Object> details = new LinkedHashMap<>();
 		int encodedFrames = -1;
@@ -642,7 +814,112 @@ public final class McpDisplayHelper {
 			failures.add("ffmpeg encoded frame count " + encodedFrames + " does not match packet timestamp count " + timestampCount);
 		validateNvFbcPumpStatistics(ffmpegLog, failures, details);
 		validateVisualMotion(outputFile, frameRate, durationSeconds, failures, details);
+		if (audioExpected)
+			validateAudioTrack(outputFile, durationSeconds, failures, details);
 		return new CaptureValidation(failures.isEmpty(), failures, details);
+	}
+
+	/**
+	 * Fail-closed synchronized audio proof validation for captures that declare
+	 * audio. The track must exist as stereo audio, its duration must match the
+	 * video within one second (drift), its stream start offset must be small
+	 * (constant desynchronization), and the scanned content must not be digital
+	 * silence. Every metric is required: when ffprobe or the volume scan cannot
+	 * produce it, the capture fails rather than passing on assumption.
+	 */
+	private static void validateAudioTrack(File outputFile, double videoDurationSeconds, List<String> failures,
+			Map<String, Object> details) {
+		Map<String, Object> audio = new LinkedHashMap<>();
+		details.put("audioValidation", audio);
+		double audioDuration = -1;
+		double audioStart = -1;
+		double videoStart = 0;
+		int channels = 0;
+		int sampleRate = 0;
+		String codec = null;
+		boolean audioMetricsAvailable = false;
+		try {
+			Process process = new ProcessBuilder("ffprobe", "-v", "error", "-select_streams", "a:0",
+					"-show_entries", "stream=codec_name,channels,sample_rate,duration,start_time", "-of", "json",
+					outputFile.getAbsolutePath()).start();
+			String json = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+			if (process.waitFor(20, TimeUnit.SECONDS) && process.exitValue() == 0 && json.contains("codec_name")) {
+				codec = jsonString(json, "codec_name");
+				channels = (int) jsonLong(json, "channels");
+				sampleRate = (int) jsonLong(json, "sample_rate");
+				audioDuration = jsonDouble(json, "duration");
+				audioStart = jsonDouble(json, "start_time");
+				audioMetricsAvailable = codec != null;
+			}
+		} catch (Exception ignored) {
+		}
+		try {
+			Process process = new ProcessBuilder("ffprobe", "-v", "error", "-select_streams", "v:0",
+					"-show_entries", "stream=start_time", "-of", "csv=p=0", outputFile.getAbsolutePath()).start();
+			String out = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+			if (process.waitFor(20, TimeUnit.SECONDS) && process.exitValue() == 0 && !out.isEmpty())
+				videoStart = Double.parseDouble(out.split("\n")[0].trim());
+		} catch (Exception ignored) {
+		}
+		audio.put("codec", codec);
+		audio.put("channels", channels);
+		audio.put("sampleRate", sampleRate);
+		audio.put("durationSeconds", audioDuration);
+		audio.put("startTimeSeconds", audioStart);
+		audio.put("videoStartTimeSeconds", videoStart);
+		if (!audioMetricsAvailable) {
+			failures.add("audio capture was declared, but no audio stream metrics are available");
+			return;
+		}
+		if (channels != 2) failures.add("audio track is not stereo (channels=" + channels + ")");
+		if (audioDuration <= 0) {
+			failures.add("audio track duration is unavailable");
+		} else if (videoDurationSeconds > 0 && Math.abs(audioDuration - videoDurationSeconds) > 1.0) {
+			failures.add("audio duration " + audioDuration + "s drifts from video duration " + videoDurationSeconds
+					+ "s by more than 1s");
+		}
+		// Container start offsets are a sanity check, not a complete sync oracle:
+		// ffmpeg rebases each input independently, so a small constant offset equal
+		// to the input-open sequencing skew (millisecond scale, since both inputs
+		// open back-to-back before realtime streaming) is structurally invisible
+		// here. Drift over the capture IS caught by the duration comparison above,
+		// and end-to-end synchronization at gameplay scale is proven where sound is
+		// expected: scene validators must confirm that expected sounds are audible
+		// in the same proof-time windows in which they observably happen (the
+		// capture-stress validator does this per elemental hit).
+		if (audioStart >= 0 && Math.abs(audioStart - videoStart) > 0.5)
+			failures.add("audio start offset " + audioStart + "s desynchronizes from video start " + videoStart + "s");
+
+		Double maxVolume = null;
+		Double meanVolume = null;
+		try {
+			Process process = new ProcessBuilder("ffmpeg", "-hide_banner", "-nostats", "-i",
+					outputFile.getAbsolutePath(), "-map", "a:0", "-af", "volumedetect", "-f", "null", "-").start();
+			String err = new String(process.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
+			process.waitFor(60, TimeUnit.SECONDS);
+			java.util.regex.Matcher maxMatcher = java.util.regex.Pattern.compile("max_volume:\s*(-?[0-9.]+) dB").matcher(err);
+			java.util.regex.Matcher meanMatcher = java.util.regex.Pattern.compile("mean_volume:\s*(-?[0-9.]+) dB").matcher(err);
+			if (maxMatcher.find()) maxVolume = Double.parseDouble(maxMatcher.group(1));
+			if (meanMatcher.find()) meanVolume = Double.parseDouble(meanMatcher.group(1));
+		} catch (Exception ignored) {
+		}
+		audio.put("maxVolumeDb", maxVolume);
+		audio.put("meanVolumeDb", meanVolume);
+		if (maxVolume == null) {
+			failures.add("audio volume scan metrics are unavailable for a capture that declares audio");
+		} else if (maxVolume <= -50.0) {
+			failures.add("audio track is digitally silent (max volume " + maxVolume + " dB)");
+		}
+	}
+
+	@javax.annotation.Nullable private static String jsonString(String json, String key) {
+		java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\"" + key + "\"\\s*:\\s*\"([^\"]+)\"").matcher(json);
+		return matcher.find() ? matcher.group(1) : null;
+	}
+
+	private static double jsonDouble(String json, String key) {
+		java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\"" + key + "\"\\s*:\\s*\"?(-?[0-9.]+)\"?").matcher(json);
+		return matcher.find() ? Double.parseDouble(matcher.group(1)) : -1;
 	}
 
 	/**
@@ -711,7 +988,7 @@ public final class McpDisplayHelper {
 	}
 
 	private static long jsonLong(String json, String key) {
-		java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\"" + key + "\":(-?\\d+)").matcher(json);
+		java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\"" + key + "\"\\s*:\\s*\"?(-?\\d+)\"?").matcher(json);
 		return matcher.find() ? Long.parseLong(matcher.group(1)) : -1;
 	}
 
