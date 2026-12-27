@@ -900,6 +900,16 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
     # to the window manager but is not always enumerable through xdotool search.
     report['clientWindowArranged']=activate_client_window() if joined else False
     if joined: time.sleep(.5)
+    if not joined:
+        # Fail fast when workspace rebinding or server startup prevented the
+        # client from joining. Recording five minutes without triggers cannot
+        # produce useful evidence and only delays correction of the real setup problem.
+        report['verifyResult']=result
+        report['verifyErrors']=verr
+        report['pass']=False
+        report['error']='client did not join the audio regression server; capture not started'
+        (evidence/'audio-dynamic-report.json').write_text(json.dumps(report,indent=2))
+        return report
     ffout=open(ffmpeg_log,'wb')
     ff=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','warning','-y','-f','x11grab','-video_size','1920x1080','-framerate','60','-i',':0','-f','pulse','-ac','2','-i','devin_output.monitor','-t',str(duration),'-c:v','libx264','-preset','fast','-pix_fmt','yuv420p','-c:a','aac',str(video)],stdout=ffout,stderr=subprocess.STDOUT)
     time.sleep(1.0)  # let ffmpeg establish both capture streams before the control tone
