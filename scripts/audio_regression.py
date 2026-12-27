@@ -946,6 +946,7 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
         except Exception: pass
         time.sleep(2)
     report['clientJoined']=joined
+    joined_monotonic=time.monotonic() if joined else None
     def activate_client_window():
         if not Path(WMCTRL).exists(): return False
         env=os.environ.copy(); env['DISPLAY']=':0'; env['XAUTHORITY']=str(Path.home()/'.Xauthority')
@@ -1019,8 +1020,26 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
         return report
     precapture=evidence/'audio-regression-precapture.png'
     precapture_metrics={}; visible_ready=False
-    deadline=time.time()+60
-    while time.time()<deadline:
+    # verifyInWorld keeps the client/server alive for captureSeconds measured
+    # from its own join detection. Slow chunk meshing therefore cannot be
+    # allowed to consume the entire margin: starting ffmpeg late would produce
+    # a truncated proof when the lifecycle manager closes Minecraft. Reserve a
+    # few seconds for stream shutdown and require the visible scene to render
+    # early enough for the full requested capture, failing fast otherwise.
+    verify_capture_seconds=duration+30
+    join_detection_skew_seconds=3.0
+    shutdown_reserve_seconds=5.0
+    lifecycle_stop_deadline=(joined_monotonic-join_detection_skew_seconds)+verify_capture_seconds
+    latest_capture_start=lifecycle_stop_deadline-duration-shutdown_reserve_seconds
+    deadline=min(time.monotonic()+60,latest_capture_start)
+    scene_setup_started=time.monotonic()
+    report['visibleSceneLifecycleBudget']={
+        'verifyInWorldCaptureSeconds':verify_capture_seconds,
+        'joinDetectionSkewAllowanceSeconds':join_detection_skew_seconds,
+        'streamShutdownReserveSeconds':shutdown_reserve_seconds,
+        'remainingLifecycleSeconds':max(0.0,lifecycle_stop_deadline-time.monotonic()),
+    }
+    while time.monotonic()<deadline:
         try:
             subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','x11grab','-video_size','1920x1080',
                             '-i',':0','-frames:v','1',str(precapture)],check=True,timeout=10,
@@ -1032,12 +1051,16 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
         except Exception:
             pass
         time.sleep(2)
+    if visible_ready and time.monotonic()>latest_capture_start:
+        visible_ready=False
     report['visibleSceneReady']=visible_ready
+    report['visibleSceneSetupElapsedSeconds']=time.monotonic()-scene_setup_started
+    report['visibleSceneLifecycleBudget']['remainingLifecycleSeconds']=max(0.0,lifecycle_stop_deadline-time.monotonic())
     report['visibleScenePrecaptureMetrics']=precapture_metrics
     report['visibleScenePrecaptureFrame']=str(precapture)
     if not visible_ready:
         report['pass']=False
-        report['error']='visible high-platform scene did not render before capture'
+        report['error']='visible high-platform scene did not render soon enough for a full capture before verifyInWorld lifecycle shutdown'
         (evidence/'audio-dynamic-report.json').write_text(json.dumps(report,indent=2))
         return report
     ffout=open(ffmpeg_log,'wb')
