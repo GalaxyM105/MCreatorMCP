@@ -164,6 +164,7 @@ def _plugin_rpc(method, params=None, timeout=None, req_id=1):
 
 def _forward_timeout(name, arguments):
     timeout = int(os.environ.get("MCP_PLUGIN_RPC_TIMEOUT", "300"))
+    arguments = arguments or {}
     try:
         stage_timeout = int(arguments.get("timeoutSeconds") or 180)
     except (TypeError, ValueError):
