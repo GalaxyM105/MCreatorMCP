@@ -262,7 +262,7 @@ public class McpLifecycleToolsService {
 						"includeClientScreenshot", host.stringSchema("Also launch the client and capture a screenshot (true/false, default false)"),
 						"joinServer", host.stringSchema("Use QuickPlay to join the verification server automatically (true/false, default true)"),
 						"recordVideo", host.stringSchema("Capture 1080p60 MP4 evidence with ffmpeg after the client joins (true/false, default true)"),
-						"captureSeconds", host.stringSchema("In-world video capture duration after the client joins (default 10)"),
+						"captureSeconds", host.stringSchema("In-world video proof duration after the client joins, excluding deterministic recorder warmup; when recording is disabled, externally orchestrated scene lifetime (default 10)"),
 						"videoPath", host.stringSchema("MP4 output path (default run/logs/evidence/<scenario>_<timestamp>.mp4)"),
 						"scenarioName", host.stringSchema("Evidence file name prefix (default verify_in_world)"),
 						"timeoutSeconds", host.stringSchema("Timeout in seconds (default 180)"),
@@ -2149,6 +2149,7 @@ public class McpLifecycleToolsService {
 		String outputPath = stringParam(params, "outputPath", "/tmp/mcp_inworld_screenshot.png");
 		String requestedVideoPath = stringParam(params, "videoPath");
 		String scenarioName = stringParam(params, "scenarioName", "verify_in_world");
+		int requestedCaptureSeconds = Math.max(2, toInt(params.get("captureSeconds"), 10));
 
 		if (commandsObj == null)
 			return host.createErrorResult("commands is required");
@@ -2299,7 +2300,7 @@ public class McpLifecycleToolsService {
 									if (recordVideo && videoRecorder == null) {
 										File videoFile = requestedVideoPath != null ? new File(requestedVideoPath)
 												: McpDisplayHelper.defaultEvidenceFile(workspaceFolder, scenarioName);
-										videoRecorder = McpDisplayHelper.startVideoRecorder(displaySession.getDisplay(), videoFile);
+										videoRecorder = McpDisplayHelper.startVideoRecorder(displaySession.getDisplay(), videoFile, requestedCaptureSeconds);
 										Thread.sleep(1000);
 									}
 									if (!postJoinCommands.isEmpty()) {
@@ -2327,10 +2328,22 @@ public class McpLifecycleToolsService {
 					if (recordVideo && videoRecorder == null) {
 						File videoFile = requestedVideoPath != null ? new File(requestedVideoPath)
 								: McpDisplayHelper.defaultEvidenceFile(workspaceFolder, scenarioName);
-						videoRecorder = McpDisplayHelper.startVideoRecorder(displaySession.getDisplay(), videoFile);
+						videoRecorder = McpDisplayHelper.startVideoRecorder(displaySession.getDisplay(), videoFile, requestedCaptureSeconds);
 					}
-					int captureSeconds = Math.max(2, toInt(params.get("captureSeconds"), 10));
-					Thread.sleep(captureSeconds * 1000L);
+					if (videoRecorder != null) {
+						double alreadyElapsed = videoRecorder.getElapsedSeconds();
+						long remainingCaptureMillis = Math.max(0, Math.round(
+								(requestedCaptureSeconds + McpDisplayHelper.CAPTURE_WARMUP_SECONDS - alreadyElapsed) * 1000.0));
+						Thread.sleep(remainingCaptureMillis);
+						// Root-window screenshots perform their own full-screen X readback.
+						// Finish recording before taking them so the screenshot cannot stall
+						// the realtime x11grab input and poison the final video timestamps.
+						videoRecorder.close();
+					} else {
+						// captureSeconds is also the legacy externally orchestrated in-world
+						// lifetime used by the audio harness when recordVideo=false.
+						Thread.sleep(requestedCaptureSeconds * 1000L);
+					}
 					runCommand(List.of("/usr/bin/import", "-display", displayStr, "-window", "root", screenshot.getAbsolutePath()));
 					result.put("clientScreenshot", screenshot.getAbsolutePath());
 					result.put("clientLoaded", clientLoaded);
@@ -2351,6 +2364,13 @@ public class McpLifecycleToolsService {
 				result.put("videoDurationSeconds", videoRecorder.getDurationSeconds());
 				result.put("videoRecorded", videoRecorder.hasVideo());
 				result.put("ffmpegLog", videoRecorder.getFfmpegLog().getAbsolutePath());
+				McpDisplayHelper.CaptureValidation captureValidation = McpDisplayHelper.validateVideoCapture(
+						videoRecorder.getOutputFile(), videoRecorder.getFfmpegLog(), 60, requestedCaptureSeconds);
+				result.put("videoCaptureSmoothness", captureValidation.asMap());
+				if (!captureValidation.passed()) {
+					return host.createErrorResult("Verification completed, but video capture failed smoothness validation: "
+							+ objectMapper.writeValueAsString(result));
+				}
 			}
 
 			if (includeClient && joinServer && !Boolean.TRUE.equals(result.get("clientJoinedServer"))) {

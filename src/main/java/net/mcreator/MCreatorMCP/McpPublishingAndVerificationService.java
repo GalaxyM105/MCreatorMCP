@@ -18,6 +18,10 @@ import org.apache.logging.log4j.Logger;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 
 /**
@@ -30,6 +34,8 @@ import java.util.*;
 public class McpPublishingAndVerificationService {
 
 	private static final Logger LOG = LogManager.getLogger("MCP-PubVerify");
+	private static final DateTimeFormatter MINECRAFT_LOG_TIME_FORMAT = DateTimeFormatter
+			.ofPattern("ddMMMyyyy HH:mm:ss.SSS", Locale.ENGLISH);
 
 	private final MCPToolsService host;
 	private final McpServer mcpServer;
@@ -139,8 +145,9 @@ public class McpPublishingAndVerificationService {
 				host.objectSchema(host.props(
 						"timeoutSeconds", host.stringSchema("Timeout in seconds (default 180)"),
 						"outputPath", host.stringSchema("Screenshot output path (default /tmp/mcp_client_screenshot.png)"),
-						"recordVideo", host.stringSchema("Capture 1080p60 MP4 evidence with ffmpeg (true/false, default true)"),
+						"recordVideo", host.stringSchema("Capture smoothness-validated 1080p60 MP4 evidence after the client loads (true/false, default true)"),
 						"videoPath", host.stringSchema("MP4 output path (default run/logs/evidence/verify_client_<timestamp>.mp4)"),
+						"minimumVideoSeconds", host.stringSchema("Minimum post-warmup video proof seconds to capture and validate (default 5)"),
 						"commands", host.objectSchema(host.props(), new String[]{}) // singleplayer commands not reliable headless
 				)),
 				params -> verifyClientInGame(params));
@@ -704,6 +711,7 @@ public class McpPublishingAndVerificationService {
 	 */
 	private McpTypes.ToolResult verifyClientInGame(Map<String, Object> params) {
 		int timeout = toInt(params.get("timeoutSeconds"), 180);
+		int minimumVideoSeconds = Math.max(2, toInt(params.get("minimumVideoSeconds"), 5));
 		String outputPath = stringParam(params, "outputPath", "/tmp/mcp_client_screenshot.png");
 		boolean recordVideo = toBoolean(params.get("recordVideo"), true);
 		String requestedVideoPath = stringParam(params, "videoPath");
@@ -721,12 +729,6 @@ public class McpPublishingAndVerificationService {
 			displaySession = McpDisplayHelper.resolveDisplay(workspaceFolder);
 			String displayStr = displaySession.getDisplay();
 
-			if (recordVideo) {
-				File videoFile = requestedVideoPath != null ? new File(requestedVideoPath)
-						: McpDisplayHelper.defaultEvidenceFile(workspaceFolder, "verify_client");
-				videoRecorder = McpDisplayHelper.startVideoRecorder(displayStr, videoFile);
-			}
-
 			File logsDir = new File(workspaceFolder, "run/logs");
 			logsDir.mkdirs();
 			File clientLog = new File(logsDir, "client_run.log");
@@ -738,6 +740,7 @@ public class McpPublishingAndVerificationService {
 			pb.environment().put("GRADLE_USER_HOME", System.getProperty("user.home") + "/.mcreator/gradle");
 			pb.redirectOutput(clientLog);
 			pb.redirectError(clientErr);
+			long clientLaunchStartedAtMillis = System.currentTimeMillis();
 			client = pb.start();
 
 			File latestLog = new File(workspaceFolder, "run/logs/latest.log");
@@ -747,7 +750,8 @@ public class McpPublishingAndVerificationService {
 				if (latestLog.exists()) {
 					List<String> lines = tailLog(latestLog, 30);
 					for (String line : lines) {
-						if (line.contains("Created:") && line.contains("atlas")) {
+						if (line.contains("Created:") && line.contains("atlas")
+								&& isMinecraftLogLineAtOrAfter(line, clientLaunchStartedAtMillis)) {
 							loaded = true;
 							break;
 						}
@@ -761,7 +765,24 @@ public class McpPublishingAndVerificationService {
 				return host.createErrorResult("Client did not reach atlas creation within timeout");
 			}
 
+			if (recordVideo) {
+				File videoFile = requestedVideoPath != null ? new File(requestedVideoPath)
+						: McpDisplayHelper.defaultEvidenceFile(workspaceFolder, "verify_client");
+				videoRecorder = McpDisplayHelper.startVideoRecorder(displayStr, videoFile, minimumVideoSeconds);
+			}
+
 			Thread.sleep(2000);
+			if (videoRecorder != null) {
+				double alreadyElapsed = videoRecorder.getElapsedSeconds();
+				long remainingCaptureMillis = Math.max(0, Math.round(
+						(McpDisplayHelper.CAPTURE_WARMUP_SECONDS + minimumVideoSeconds - alreadyElapsed) * 1000.0));
+				Thread.sleep(remainingCaptureMillis);
+			}
+
+			// Root-window screenshots perform their own full-screen X readback.
+			// Finish recording before taking them so the screenshot cannot stall
+			// the realtime x11grab input and poison the final video timestamps.
+			if (videoRecorder != null) videoRecorder.close();
 
 			// Capture the complete X display rather than relying on Minecraft's window being focused.
 			File screenshot = new File(outputPath);
@@ -786,7 +807,6 @@ public class McpPublishingAndVerificationService {
 			}
 
 			if (client.isAlive()) client.destroyForcibly();
-			if (videoRecorder != null) videoRecorder.close();
 
 			Map<String, Object> verification = new LinkedHashMap<>();
 			verification.put("display", displayStr);
@@ -803,6 +823,15 @@ public class McpPublishingAndVerificationService {
 			if (videoRecorder != null && !videoRecorder.hasVideo()) {
 				return host.createErrorResult("Client loaded, but video evidence was not created: "
 						+ objectMapper.writeValueAsString(verification));
+			}
+			if (videoRecorder != null) {
+				McpDisplayHelper.CaptureValidation captureValidation = McpDisplayHelper.validateVideoCapture(
+						videoRecorder.getOutputFile(), videoRecorder.getFfmpegLog(), 60, minimumVideoSeconds);
+				verification.put("videoCaptureSmoothness", captureValidation.asMap());
+				if (!captureValidation.passed()) {
+					return host.createErrorResult("Client loaded, but video capture failed smoothness validation: "
+							+ objectMapper.writeValueAsString(verification));
+				}
 			}
 
 			String result = screenshot.exists() ? "Screenshot saved to " + screenshot.getAbsolutePath() : "Screenshot capture may have failed";
@@ -1203,6 +1232,17 @@ public class McpPublishingAndVerificationService {
 			return Double.parseDouble(String.valueOf(value));
 		} catch (Exception e) {
 			return defaultValue;
+		}
+	}
+
+	private boolean isMinecraftLogLineAtOrAfter(String line, long epochMillis) {
+		int end = line.indexOf(']');
+		if (!line.startsWith("[") || end <= 1) return false;
+		try {
+			LocalDateTime timestamp = LocalDateTime.parse(line.substring(1, end), MINECRAFT_LOG_TIME_FORMAT);
+			return timestamp.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() >= epochMillis;
+		} catch (DateTimeParseException e) {
+			return false;
 		}
 	}
 

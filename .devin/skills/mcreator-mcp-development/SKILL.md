@@ -185,9 +185,10 @@ For each iteration:
 
 - Use the real NVIDIA Xorg display, normally `:0`, through the existing display helper.
 - Never use Xvfb, llvmpipe, or Wayland for Minecraft rendering verification.
-- Every client-launching verification must produce an MP4 at 1920x1080 and 60 fps, at least 5 minutes long, plus at least one corroborating screenshot.
+- Every client-launching verification must produce an MP4 at 1920x1080 and 60 fps, at least 5 minutes long after the deterministic capture warmup, plus at least one corroborating screenshot.
 - The video is passing only when it visibly shows the expected content rendering smoothly: correct entity/model/texture, animations playing, particles/procedures firing, or other expected visible feature.
 - A black, frozen, obscured, or wrong-content video is a failure to diagnose, not a pass.
+- Use the smoothness-aware realtime capture path: passthrough timestamps, adequate input queues, probed NVENC or deterministic zero-latency software fallback, best-effort capture priority, exact ffmpeg duplicate/drop/queue statistics, 1080p60 media-shape validation, full-video timestamp/gap/burst validation, and every-frame central-crop visual-motion validation across the entire proof. Material capture duplication, dropped input, sustained frozen runs, unavailable metrics, or concentrated timing irregularities are failures; do not silently pad or duplicate frames into nominal 60 fps evidence.
 
 ## 9. Merge gates — all seven must pass
 

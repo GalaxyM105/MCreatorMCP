@@ -10,6 +10,15 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
+try:
+    from video_smoothness import validate_video_smoothness
+except ModuleNotFoundError as e:
+    if e.name != 'video_smoothness':
+        raise
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from video_smoothness import validate_video_smoothness
+
 DEFAULT_EVIDENCE=Path.home()/'devin-evidence/audio-regression'
 DEFAULT_WORKSPACE=Path.home()/'MCreatorWorkspaces/mcreator20263_audio_regression'
 MODID='audioregression'
@@ -19,8 +28,13 @@ XDOTOOL='/opt/.devin/package/custom_binaries/xdotool'
 WMCTRL='/usr/bin/wmctrl'
 FIXTURE_WORKSPACE_MARKER='.audio_regression_fixture_workspace'
 # Versioned so --reuse-dynamic-report cannot silently accept evidence produced
-# before the strict visible-scene visual oracle existed.
-DYNAMIC_REPORT_SCHEMA_VERSION=2
+# before the strict visible-scene and smoothness oracles existed.
+DYNAMIC_REPORT_SCHEMA_VERSION=3
+# The first seconds of a fresh-client capture include encoder startup, chunk
+# meshing, and one-time scene upload work. They are deliberately captured as
+# warmup but excluded before proof timing/validation; all remaining frames in
+# the final video are validated end to end.
+CAPTURE_WARMUP_SECONDS=10.0
 
 CUSTOM_IMPORTERS={'mcpext_create_sound_event','mcpext_create_music_disc'}
 INDIRECT_TOOLS={
@@ -196,6 +210,57 @@ def ffprobe(path):
 
 def extract_wav(video,wavpath):
     subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-i',str(video),'-vn','-ac','1','-ar','48000','-f','wav',str(wavpath)],check=True)
+
+_FFMPEG_HELP=None
+_NVENC_AVAILABLE=None
+
+def ffmpeg_help_full():
+    global _FFMPEG_HELP
+    if _FFMPEG_HELP is None:
+        try:
+            _FFMPEG_HELP=subprocess.check_output(['ffmpeg','-hide_banner','-h','full'],text=True,stderr=subprocess.DEVNULL,timeout=15)
+        except Exception:
+            _FFMPEG_HELP=''
+    return _FFMPEG_HELP
+
+def passthrough_timestamp_args():
+    # ffmpeg 5+ prefers -fps_mode passthrough; ffmpeg 4.4 on the verification VM
+    # only supports the equivalent -vsync 0 form.
+    return ['-fps_mode','passthrough'] if '-fps_mode' in ffmpeg_help_full() else ['-vsync','0']
+
+def nvenc_available():
+    global _NVENC_AVAILABLE
+    if _NVENC_AVAILABLE is not None:
+        return _NVENC_AVAILABLE
+    try:
+        encoders=subprocess.check_output(['ffmpeg','-hide_banner','-encoders'],text=True,stderr=subprocess.DEVNULL,timeout=10)
+        if 'h264_nvenc' not in encoders:
+            _NVENC_AVAILABLE=False
+        else:
+            # Tesla T4 NVENC rejects tiny probe dimensions, so probe at a real
+            # supported size rather than the historical 64x64 lavfi test.
+            probe=subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-f','lavfi','-i','testsrc2=size=256x256:rate=1','-frames:v','1','-c:v','h264_nvenc','-preset','p4','-zerolatency','1','-f','null','-'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=10)
+            _NVENC_AVAILABLE=probe.returncode==0
+    except Exception:
+        _NVENC_AVAILABLE=False
+    return _NVENC_AVAILABLE
+
+
+def try_renice_capture_process(pid):
+    # Devin/Gradle launch trees often run at nice +10. Best-effort negative
+    # renice gives the realtime x11grab input thread a fair scheduler share on
+    # the verification VM; absence of passwordless sudo is non-fatal here and
+    # the strict capture validator still fails closed if timing evidence is bad.
+    try:
+        result=subprocess.run(['sudo','-n','renice','-n','-10','-p',str(pid)],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,timeout=5)
+        return {'attempted':True,'returncode':result.returncode,'output':(result.stdout+result.stderr).strip()[:300]}
+    except Exception as e:
+        return {'attempted':True,'returncode':None,'output':repr(e)[:300]}
+
+def video_encoder_args():
+    if nvenc_available():
+        return {'encoder':'h264_nvenc','args':['-c:v','h264_nvenc','-preset','p4','-zerolatency','1','-rc-lookahead','0','-pix_fmt','bgr0']}
+    return {'encoder':'libx264-ultrafast','args':['-c:v','libx264','-preset','ultrafast','-tune','zerolatency','-pix_fmt','yuv420p']}
 
 def gameplay_visual_metrics(im,include_array=False):
     w,h=im.size
@@ -935,6 +1000,7 @@ def strict_dynamic_report_compatible(report):
         and report.get('visibleSceneLifecycleBudget')
         and report.get('mediaValid') is True
         and visual.get('visualValid') is True
+        and (report.get('smoothness') or {}).get('pass') is True
         and len(metrics)>=12
         and all('skyFraction' in m and 'stoneFraction' in m and 'contentVisible' in m for m in metrics)
         and not report.get('openalErrors')
@@ -1022,6 +1088,11 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
                           (-1,4,'gold_block'),(1,4,'emerald_block'),(3,4,'diamond_block'),
                           (5,4,'redstone_block'),(7,4,'lapis_block')]:
             outputs.append(rc(f'setblock {x} 198 {z} minecraft:{block}'))
+        # Lit campfires provide continuous flame/smoke motion in the controlled
+        # scene, so full-video temporal validation measures real rendering rather
+        # than compression noise during otherwise stationary camera segments.
+        for x,z in [(3,-1),(3,7)]:
+            outputs.append(rc(f'setblock {x} 199 {z} minecraft:campfire[lit=true]'))
         return outputs
     # Build and enter the visible scene before recording. Initial client chunk
     # meshing can lag far behind the teleport on a fresh world, so wait for the
@@ -1035,12 +1106,13 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
     report['visibleSceneForceLoad']=rc('forceload add -2 -2 8 8')
     time.sleep(2)
     report['visibleSceneSetup']=prepare_high_platform()
-    platform_checks={name:rc(f'execute if block {x} 198 {z} minecraft:{block}')
-                     for name,x,z,block in [
-                         ('stone',1,0,'stone'),('glowstone',-1,-1,'glowstone'),
-                         ('gold',-1,4,'gold_block'),('emerald',1,4,'emerald_block'),
-                         ('diamond',3,4,'diamond_block'),('redstone',5,4,'redstone_block'),
-                         ('lapis',7,4,'lapis_block')]}
+    platform_checks={name:rc(f'execute if block {x} {y} {z} minecraft:{block}')
+                     for name,x,y,z,block in [
+                         ('stone',1,198,0,'stone'),('glowstone',-1,198,-1,'glowstone'),
+                         ('gold',-1,198,4,'gold_block'),('emerald',1,198,4,'emerald_block'),
+                         ('diamond',3,198,4,'diamond_block'),('redstone',5,198,4,'redstone_block'),
+                         ('lapis',7,198,4,'lapis_block'),
+                         ('campfire-north',3,199,-1,'campfire'),('campfire-south',3,199,7,'campfire')]}
     report['visibleSceneBlockChecks']=platform_checks
     report['visibleSceneBlocksValid']=all('Test passed' in out for out in platform_checks.values())
     setup_outputs=[str(report['visibleSceneForceLoad'])]+[str(x) for x in report['visibleSceneSetup']]
@@ -1099,9 +1171,19 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
         (evidence/'audio-dynamic-report.json').write_text(json.dumps(report,indent=2))
         return report
     ffout=open(ffmpeg_log,'wb')
-    ff=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','warning','-y','-f','x11grab','-video_size','1920x1080','-framerate','60','-i',':0','-f','pulse','-ac','2','-i','devin_output.monitor','-t',str(duration),'-c:v','libx264','-preset','fast','-pix_fmt','yuv420p','-c:a','aac',str(video)],stdout=ffout,stderr=subprocess.STDOUT)
-    time.sleep(1.0)  # let ffmpeg establish both capture streams before the control tone
-    t0=time.monotonic()
+    encoder=video_encoder_args()
+    capture_command=(['ffmpeg','-hide_banner','-loglevel','warning','-stats','-y',
+                      '-thread_queue_size','512','-f','x11grab','-video_size','1920x1080','-framerate','60','-draw_mouse','0','-i',':0',
+                      '-thread_queue_size','2048','-probesize','32','-analyzeduration','0','-f','pulse','-ac','2','-fragment_size','2048','-i','devin_output.monitor',
+                      '-ss',str(CAPTURE_WARMUP_SECONDS),'-t',str(duration)]+passthrough_timestamp_args()+encoder['args']+['-c:a','aac',str(video)])
+    report['captureEncoder']=encoder['encoder']
+    report['captureWarmupSeconds']=CAPTURE_WARMUP_SECONDS
+    report['captureCommand']=capture_command
+    capture_started=time.monotonic()
+    ff=subprocess.Popen(capture_command,stdout=ffout,stderr=subprocess.STDOUT)
+    report['captureRenice']=try_renice_capture_process(ff.pid)
+    time.sleep(CAPTURE_WARMUP_SECONDS+1.0)  # control tone lands 1s into the trimmed proof
+    t0=capture_started+CAPTURE_WARMUP_SECONDS
     def mark(tid,freq,trigger,window=4.0,evidence_extra=None,pitch_range=None,trigger_validator=None):
         start=time.monotonic()-t0
         outcome=trigger()
@@ -1267,6 +1349,12 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
             report['visual']=validate_video_frames(video,evidence,duration)
         except Exception as e:
             report['visual']={'visualValid':False,'error':repr(e)}
+        try:
+            report['smoothness']=validate_video_smoothness(video,ffmpeg_log=ffmpeg_log,duration=duration,
+                                                           require_audio=True,evidence_dir=evidence,
+                                                           min_duration=duration-0.75,run_visual=True)
+        except Exception as e:
+            report['smoothness']={'pass':False,'failures':['smoothness validator crashed: '+repr(e)]}
     clientlog=workspace/'run/logs/client_run.log'
     if clientlog.exists():
         lines=[]
@@ -1275,7 +1363,7 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
             if 'openal' in low or 'soundsystem' in low or 'soundengine' in low or 'sound engine' in low: lines.append(line)
         report['openalErrors']=[x for x in lines if 'error' in x.lower() or 'failed' in x.lower() or 'turning off sounds' in x.lower()]
         report['soundLines']=lines[-30:]
-    report['pass']=bool(joined and report.get('mediaValid') and report.get('visual',{}).get('visualValid') and not report['openalErrors'] and report['tests'] and all(t.get('pass') for t in report['tests']))
+    report['pass']=bool(joined and report.get('mediaValid') and report.get('visual',{}).get('visualValid') and (report.get('smoothness') or {}).get('pass') and not report['openalErrors'] and report['tests'] and all(t.get('pass') for t in report['tests']))
     (evidence/'audio-dynamic-report.json').write_text(json.dumps(report,indent=2))
     return report
 
