@@ -318,10 +318,8 @@ final class BridgeRandomPatchFeature {
         return switch (condition) {
             case "air" -> "minecraft:matching_blocks".equals(type) && predicate.has("blocks")
                     && predicate.get("blocks").isJsonPrimitive() && "minecraft:air".equals(predicate.get("blocks").getAsString());
-            case "air_or_water" -> "minecraft:matching_blocks".equals(type) && predicate.has("blocks")
-                    && predicate.get("blocks").isJsonArray() && predicate.getAsJsonArray("blocks").size() == 2
-                    && predicate.getAsJsonArray("blocks").toString().contains("minecraft:air")
-                    && predicate.getAsJsonArray("blocks").toString().contains("minecraft:water");
+            case "air_or_water" -> "minecraft:matching_blocks".equals(type)
+                    && exactlyAirAndWater(predicate.get("blocks"));
             case "replaceable" -> "minecraft:replaceable".equals(type);
             case "solid" -> "minecraft:solid".equals(type);
             case "would_survive" -> "minecraft:would_survive".equals(type)
@@ -334,7 +332,25 @@ final class BridgeRandomPatchFeature {
         if (element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isString()
                 && !element.getAsString().isBlank())
             return true;
+        if (element != null && element.isJsonObject() && element.getAsJsonObject().has("Name")
+                && element.getAsJsonObject().get("Name").isJsonPrimitive()
+                && !element.getAsJsonObject().get("Name").getAsString().isBlank())
+            return true;
         return BridgeBlockFeature.validGeneratedBlockStateProvider(element);
+    }
+
+    private static boolean exactlyAirAndWater(@Nullable JsonElement element) {
+        if (element == null || !element.isJsonArray() || element.getAsJsonArray().size() != 2)
+            return false;
+        boolean air = false;
+        boolean water = false;
+        for (JsonElement entry : element.getAsJsonArray()) {
+            if (!entry.isJsonPrimitive() || !entry.getAsJsonPrimitive().isString())
+                return false;
+            air |= "minecraft:air".equals(entry.getAsString());
+            water |= "minecraft:water".equals(entry.getAsString());
+        }
+        return air && water;
     }
 
     private static int intOrDefault(JsonObject object, String key, int defaultValue) {
