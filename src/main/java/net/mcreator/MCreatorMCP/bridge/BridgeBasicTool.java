@@ -77,6 +77,11 @@ final class BridgeBasicTool {
     }
 
     static Map<String, Object> createTool(MCreator mcreator, CreateToolTool.Args input) throws Exception {
+        return createTool(mcreator, input, null);
+    }
+
+    static Map<String, Object> createTool(MCreator mcreator, CreateToolTool.Args input,
+            @Nullable List<BridgeElementCreation.CreatedElement> composedCreatedElements) throws Exception {
         if (input == null)
             throw new IllegalArgumentException("Input must not be null");
         Workspace workspace = mcreator.getWorkspace();
@@ -95,7 +100,8 @@ final class BridgeBasicTool {
         List<GeneratorFile> preview = previewGeneratedOutputs(mcreator, tool);
         validateExpectedOutputs(modElement, preview);
 
-        List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
+        List<BridgeElementCreation.CreatedElement> createdElements = composedCreatedElements == null
+                ? new ArrayList<>() : composedCreatedElements;
         Map<String, Object> extra = new LinkedHashMap<>();
         extra.put("displayName", tool.name);
         extra.put("texture", tool.texture.getRawTextureName());

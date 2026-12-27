@@ -35,6 +35,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateBlockTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBlockFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBossArenaTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBossEncounterTool;
+import net.mcreator.MCreatorMCP.bridge.CreateElementalWeaponTool;
 import net.mcreator.MCreatorMCP.bridge.CreateDimensionTool;
 import net.mcreator.MCreatorMCP.bridge.CreateDimensionRealmTool;
 import net.mcreator.MCreatorMCP.bridge.CreateCustomFishingMechanicTool;
@@ -189,6 +190,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateCommandTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateCreativeTabTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateDamageTypeTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateElementalWeaponTool(event.getMCreatorMcp().currentMCreator()));
         event.registerTool(new CreateGameRuleTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateSpecialEntityTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBackupTool(event.getMCreatorMcp().currentMCreator()));
