@@ -164,16 +164,26 @@ def _plugin_rpc(method, params=None, timeout=None, req_id=1):
 
 def _forward_timeout(name, arguments):
     timeout = int(os.environ.get("MCP_PLUGIN_RPC_TIMEOUT", "300"))
+    try:
+        stage_timeout = int(arguments.get("timeoutSeconds") or 180)
+    except (TypeError, ValueError):
+        stage_timeout = 180
     if name == "verifyInWorld":
         try:
             capture_seconds = int(arguments.get("captureSeconds") or 10)
         except (TypeError, ValueError):
             capture_seconds = 10
-        try:
-            stage_timeout = int(arguments.get("timeoutSeconds") or 180)
-        except (TypeError, ValueError):
-            stage_timeout = 180
         return max(timeout, capture_seconds + (2 * stage_timeout) + 120)
+    if name == "verifyClientInGame":
+        try:
+            minimum_video_seconds = int(arguments.get("minimumVideoSeconds") or 5)
+        except (TypeError, ValueError):
+            minimum_video_seconds = 5
+        # Keep in sync with McpDisplayHelper.CAPTURE_WARMUP_SECONDS. The reserve
+        # also covers post-load screenshot/validation work, including decoding
+        # the completed proof for full-video smoothness metrics.
+        capture_warmup_seconds = 10
+        return max(timeout, minimum_video_seconds + capture_warmup_seconds + stage_timeout + 180)
     return timeout
 
 
