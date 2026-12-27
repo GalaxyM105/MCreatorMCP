@@ -2129,6 +2129,37 @@ public class McpLifecycleToolsService {
 	}
 
 	/**
+	 * Destroys a launched Gradle/Minecraft process tree, not only the wrapper.
+	 * Gradle can otherwise exit while leaving the actual server or client JVM as
+	 * an orphaned CPU-consuming process that contaminates later realtime captures.
+	 */
+	private static void destroyProcessTree(Process process) {
+		if (process == null) return;
+		List<ProcessHandle> descendants = new ArrayList<>();
+		try {
+			process.toHandle().descendants().forEach(descendants::add);
+		} catch (Exception ignored) {
+		}
+		for (ProcessHandle descendant : descendants) descendant.destroy();
+		process.destroy();
+		long deadline = System.currentTimeMillis() + 5000;
+		while (System.currentTimeMillis() < deadline) {
+			boolean descendantsAlive = descendants.stream().anyMatch(ProcessHandle::isAlive);
+			if (!process.isAlive() && !descendantsAlive) return;
+			try {
+				Thread.sleep(100);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				break;
+			}
+		}
+		for (ProcessHandle descendant : descendants) {
+			if (descendant.isAlive()) descendant.destroyForcibly();
+		}
+		if (process.isAlive()) process.destroyForcibly();
+	}
+
+	/**
 	 * Runs an end-to-end server/client verification and collects evidence.
 	 *
 	 * <p>Phases: configure an isolated server run, wait for RCON readiness,
@@ -2364,10 +2395,10 @@ public class McpLifecycleToolsService {
 					result.put("clientScreenshot", null);
 				}
 
-				if (client.isAlive()) client.destroyForcibly();
+				if (client != null) destroyProcessTree(client);
 			}
 
-			if (server.isAlive()) server.destroyForcibly();
+			destroyProcessTree(server);
 			if (videoRecorder != null) {
 				videoRecorder.close();
 				result.put("videoPath", videoRecorder.getOutputFile().getAbsolutePath());
@@ -2395,8 +2426,8 @@ public class McpLifecycleToolsService {
 		} catch (Exception e) {
 			return host.createErrorResult("In-world verification failed: " + e.getMessage());
 		} finally {
-			if (server != null && server.isAlive()) server.destroyForcibly();
-			if (client != null && client.isAlive()) client.destroyForcibly();
+			if (server != null) destroyProcessTree(server);
+			if (client != null) destroyProcessTree(client);
 			if (videoRecorder != null) videoRecorder.close();
 			if (displaySession != null) displaySession.close();
 			restoreBytesOrDelete(serverProperties, originalServerProperties);

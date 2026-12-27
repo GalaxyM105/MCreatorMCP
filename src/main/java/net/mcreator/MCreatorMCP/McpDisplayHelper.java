@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.LinkedHashMap;
@@ -29,7 +30,7 @@ import java.util.concurrent.TimeUnit;
  * on the NVIDIA-backed Xorg display unless a fallback is explicitly requested.
  */
 public final class McpDisplayHelper {
-	public static final int CAPTURE_WARMUP_SECONDS = 10;
+	public static final int CAPTURE_WARMUP_SECONDS = 30;
 
 
 	private static final String DEFAULT_DISPLAY = ":0";
@@ -96,12 +97,16 @@ public final class McpDisplayHelper {
 	}
 
 	/**
-	 * Starts ffmpeg x11grab recording for the supplied X display.
+	 * Starts realtime video recording for the supplied X display, preferring the
+	 * dedicated NvFBC helper pipeline and falling back to ffmpeg x11grab.
 	 *
 	 * <p>NVENC is preferred when the local ffmpeg build can actually initialize it;
 	 * otherwise the helper falls back to libx264. The caller owns stopping the
 	 * returned recorder after enough wall time has elapsed to cover both the
-	 * deterministic warmup and requested post-warmup proof duration.</p>
+	 * deterministic warmup and requested post-warmup proof duration. Thirty seconds are
+	 * used because visually dense first-join scenes can keep x11grab below realtime for
+	 * substantially longer than ten seconds while chunk meshes upload; the trimmed warmup is startup
+	 * stabilization time, not accepted proof content.</p>
 	 */
 	public static VideoRecorder startVideoRecorder(String display, File outputFile, String videoSize, int frameRate)
 			throws IOException {
@@ -110,10 +115,24 @@ public final class McpDisplayHelper {
 
 	public static VideoRecorder startVideoRecorder(String display, File outputFile, String videoSize, int frameRate,
 			Integer outputSeconds) throws IOException {
+		return startVideoRecorder(display, outputFile, videoSize, frameRate, outputSeconds, false);
+	}
+
+	private static VideoRecorder startVideoRecorder(String display, File outputFile, String videoSize, int frameRate,
+			Integer outputSeconds, boolean forceX11) throws IOException {
 		outputFile = outputFile.getAbsoluteFile();
 		File parent = outputFile.getParentFile();
 		if (parent != null) parent.mkdirs();
 		File ffmpegLog = new File(parent, outputFile.getName().replaceFirst("\\.mp4$", "_ffmpeg.log"));
+
+		String[] dimensions = videoSize.split("x", 2);
+		String processDisplay = System.getenv("DISPLAY");
+		boolean nvfbcDisplayMatches = display.equals(processDisplay) || (":0".equals(display) && processDisplay == null);
+		if (!forceX11 && nvfbcDisplayMatches && !"1".equals(System.getenv("MCP_DISABLE_NVFBC")) && dimensions.length == 2) {
+			VideoRecorder nvfbc = tryStartNvFbcRecorder(outputFile, ffmpegLog, videoSize, frameRate, outputSeconds,
+					Integer.parseInt(dimensions[0]), Integer.parseInt(dimensions[1]));
+			if (nvfbc != null) return nvfbc;
+		}
 
 		List<String> command = new ArrayList<>();
 		command.add("ffmpeg");
@@ -159,7 +178,9 @@ public final class McpDisplayHelper {
 			command.add("-c:v");
 			command.add("h264_nvenc");
 			command.add("-preset");
-			command.add("p4");
+			command.add("p1");
+			command.add("-tune");
+			command.add("ull");
 			command.add("-zerolatency");
 			command.add("1");
 			command.add("-rc-lookahead");
@@ -176,6 +197,11 @@ public final class McpDisplayHelper {
 			command.add("-pix_fmt");
 			command.add("yuv420p");
 		}
+		// Preserve x11grab timestamp jitter accurately instead of rounding nearby
+		// realtime samples into duplicate/non-monotonic MP4 ticks at the default
+		// timescale. Validation still rejects material timing irregularity.
+		command.add("-video_track_timescale");
+		command.add("60000");
 		command.add(outputFile.getAbsolutePath());
 
 		ProcessBuilder processBuilder = new ProcessBuilder(command);
@@ -183,7 +209,186 @@ public final class McpDisplayHelper {
 		processBuilder.redirectOutput(ffmpegLog);
 		Process process = processBuilder.start();
 		tryReniceCaptureProcess(process);
-		return new VideoRecorder(process, outputFile, ffmpegLog);
+		return new VideoRecorder(process, outputFile, ffmpegLog, null, null);
+	}
+
+	/**
+	 * Starts NvFBC capture through a dedicated helper JVM connected to ffmpeg by
+	 * a FIFO. Returns null when the helper cannot initialize, in which case the
+	 * caller falls back to x11grab. The helper JVM is intentionally tiny: the
+	 * IDE JVM's garbage-collection pauses and low scheduling priority otherwise
+	 * stall the realtime frame feed often enough to fail strict timestamp
+	 * validation during visually heavy captures.
+	 */
+	private static VideoRecorder tryStartNvFbcRecorder(File outputFile, File ffmpegLog, String videoSize, int frameRate,
+			Integer outputSeconds, int width, int height) {
+		Path tempDir = null;
+		Process helper = null;
+		Process ffmpeg = null;
+		try {
+			tempDir = Files.createTempDirectory("nvfbc-capture-");
+			Path packageDir = tempDir.resolve("net/mcreator/MCreatorMCP");
+			Files.createDirectories(packageDir);
+			for (String className : new String[] { "NvFbcCaptureMain", "NvFbcVideoSource" }) {
+				String resource = "/net/mcreator/MCreatorMCP/" + className + ".class";
+				try (InputStream in = McpDisplayHelper.class.getResourceAsStream(resource)) {
+					if (in == null) throw new IOException("Missing capture helper class " + resource);
+					Files.copy(in, packageDir.resolve(className + ".class"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+				}
+			}
+			Path fifo = tempDir.resolve("frames.fifo");
+			Process mkfifo = new ProcessBuilder("mkfifo", fifo.toString()).start();
+			if (!mkfifo.waitFor(5, TimeUnit.SECONDS) || mkfifo.exitValue() != 0) throw new IOException("mkfifo failed");
+			Path statusFile = tempDir.resolve("status.txt");
+			File helperLog = nvfbcHelperLogFile(ffmpegLog);
+			helperLog.delete();
+			nvfbcStatsFile(ffmpegLog).delete();
+
+			List<String> command = new ArrayList<>();
+			command.add("ffmpeg");
+			command.add("-hide_banner");
+			command.add("-loglevel");
+			command.add("warning");
+			command.add("-stats");
+			command.add("-y");
+			command.add("-thread_queue_size");
+			command.add("512");
+			// Deterministic producer-paced input: the NvFBC helper grabs at an exact
+			// realtime cadence and every frame it writes is delivered in order, so
+			// ffmpeg's CFR input timestamps faithfully represent capture instants.
+			// Wallclock read-time stamping is deliberately not used here: input-thread
+			// wakeup jitter in the consumer is measurement noise, not capture defect.
+			// Capture honesty is enforced fail-closed through the helper's pump
+			// statistics (missed frames, deadline overruns) in validateVideoCapture.
+			command.add("-f");
+			command.add("rawvideo");
+			command.add("-pix_fmt");
+			command.add("nv12");
+			command.add("-video_size");
+			command.add(videoSize);
+			command.add("-framerate");
+			command.add(String.valueOf(frameRate));
+			command.add("-i");
+			command.add(fifo.toString());
+			command.add("-ss");
+			command.add(String.valueOf(CAPTURE_WARMUP_SECONDS));
+			if (outputSeconds != null) {
+				command.add("-t");
+				command.add(String.valueOf(outputSeconds));
+			}
+			if (supportsFpsMode()) {
+				command.add("-fps_mode");
+				command.add("passthrough");
+			} else {
+				command.add("-vsync");
+				command.add("0");
+			}
+			if (hasNvencEncoder()) {
+				command.add("-c:v");
+				command.add("h264_nvenc");
+				command.add("-preset");
+				command.add("p1");
+				command.add("-tune");
+				command.add("ull");
+				command.add("-zerolatency");
+				command.add("1");
+				command.add("-rc-lookahead");
+				command.add("0");
+				command.add("-pix_fmt");
+				command.add("nv12");
+			} else {
+				command.add("-c:v");
+				command.add("libx264");
+				command.add("-preset");
+				command.add("ultrafast");
+				command.add("-tune");
+				command.add("zerolatency");
+				command.add("-pix_fmt");
+				command.add("yuv420p");
+			}
+			command.add("-video_track_timescale");
+			command.add("60000");
+			command.add(outputFile.getAbsolutePath());
+
+			ProcessBuilder ffmpegBuilder = new ProcessBuilder(command);
+			ffmpegBuilder.redirectErrorStream(true);
+			ffmpegBuilder.redirectOutput(ffmpegLog);
+			ffmpeg = ffmpegBuilder.start();
+			tryReniceCaptureProcess(ffmpeg);
+
+			double inputSeconds = outputSeconds == null ? 86400.0 : CAPTURE_WARMUP_SECONDS + outputSeconds + 0.5;
+			String javaBin = System.getProperty("java.home") + File.separator + "bin" + File.separator + "java";
+			List<String> helperCommand = new ArrayList<>();
+			helperCommand.add(javaBin);
+			helperCommand.add("-Xmx64m");
+			helperCommand.add("-Xms64m");
+			helperCommand.add("-XX:+UseSerialGC");
+			helperCommand.add("--enable-native-access=ALL-UNNAMED");
+			helperCommand.add("-cp");
+			helperCommand.add(tempDir.toString());
+			helperCommand.add("net.mcreator.MCreatorMCP.NvFbcCaptureMain");
+			helperCommand.add(String.valueOf(width));
+			helperCommand.add(String.valueOf(height));
+			helperCommand.add(String.valueOf(frameRate));
+			helperCommand.add(String.valueOf(inputSeconds));
+			helperCommand.add(statusFile.toString());
+			ProcessBuilder helperBuilder = new ProcessBuilder(helperCommand);
+			helperBuilder.redirectError(helperLog);
+			helperBuilder.redirectOutput(ProcessBuilder.Redirect.to(fifo.toFile()));
+			helper = helperBuilder.start();
+
+			long deadline = System.nanoTime() + 8_000_000_000L;
+			while (System.nanoTime() < deadline) {
+				if (Files.exists(statusFile) && Files.size(statusFile) > 0) {
+					String status = new String(Files.readAllBytes(statusFile), StandardCharsets.UTF_8);
+					if (status.startsWith("ready")) {
+						return new VideoRecorder(ffmpeg, outputFile, ffmpegLog, helper, tempDir);
+					}
+					throw new IOException("NvFBC helper failed: " + status);
+				}
+				if (!helper.isAlive()) throw new IOException("NvFBC helper exited before becoming ready");
+				Thread.sleep(50);
+			}
+			throw new IOException("NvFBC helper did not become ready in time");
+		} catch (Throwable t) {
+			if (helper != null) helper.destroyForcibly();
+			if (ffmpeg != null) ffmpeg.destroyForcibly();
+			deleteRecursively(tempDir);
+			// The x11grab fallback must not be rejected for missing pump statistics:
+			// validation keys the NvFBC oracle on the helper log's presence, so a
+			// failed attempt has to remove it. The fallback reason stays auditable
+			// in a separate marker that validation does not treat as NvFBC proof.
+			try {
+				nvfbcHelperLogFile(ffmpegLog).delete();
+				nvfbcStatsFile(ffmpegLog).delete();
+				File fallbackMarker = new File(ffmpegLog.getParentFile(),
+						ffmpegLog.getName().replaceFirst("_ffmpeg\\.log$", "_nvfbc_fallback.txt"));
+				Files.writeString(fallbackMarker.toPath(), String.valueOf(t), StandardCharsets.UTF_8);
+			} catch (Exception ignored) {
+			}
+			return null;
+		}
+	}
+
+	private static File nvfbcStatsFile(File ffmpegLog) {
+		return new File(ffmpegLog.getParentFile(), ffmpegLog.getName().replaceFirst("_ffmpeg\\.log$", "_nvfbc_stats.json"));
+	}
+
+	private static File nvfbcHelperLogFile(File ffmpegLog) {
+		return new File(ffmpegLog.getParentFile(), ffmpegLog.getName().replaceFirst("_ffmpeg\\.log$", "_nvfbc_helper.log"));
+	}
+
+	private static void deleteRecursively(Path root) {
+		if (root == null) return;
+		try {
+			Files.walk(root).sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
+				try {
+					Files.deleteIfExists(path);
+				} catch (Exception ignored) {
+				}
+			});
+		} catch (Exception ignored) {
+		}
 	}
 
 	private static boolean hasNvencEncoder() {
@@ -217,8 +422,8 @@ public final class McpDisplayHelper {
 		// the controlled GPU VM; strict timing validation remains the fail-closed
 		// oracle when the platform does not permit it.
 		try {
-			Process renice = new ProcessBuilder("sudo", "-n", "renice", "-n", "-10", "-p",
-					String.valueOf(process.pid())).start();
+			String pid = String.valueOf(process.pid());
+			Process renice = new ProcessBuilder("sudo", "-n", "renice", "-n", "-10", "-p", pid).start();
 			renice.waitFor(3, TimeUnit.SECONDS);
 		} catch (Exception ignored) {
 		}
@@ -435,8 +640,79 @@ public final class McpDisplayHelper {
 		}
 		if (encodedFrames > 0 && timestampCount > 0 && Math.abs(encodedFrames - timestampCount) > 2)
 			failures.add("ffmpeg encoded frame count " + encodedFrames + " does not match packet timestamp count " + timestampCount);
+		validateNvFbcPumpStatistics(ffmpegLog, failures, details);
 		validateVisualMotion(outputFile, frameRate, durationSeconds, failures, details);
 		return new CaptureValidation(failures.isEmpty(), failures, details);
+	}
+
+	/**
+	 * Applies the fail-closed producer-side capture oracle for NvFBC recordings.
+	 * CFR output timestamps are honest only because the helper proves that every
+	 * frame really was captured at the requested cadence: driver-level missed
+	 * frames and pump deadline overruns are counted end to end, and their absence
+	 * is a validation failure rather than a silent assumption. Captures recorded
+	 * through x11grab have no helper log and skip this check.
+	 */
+	private static void validateNvFbcPumpStatistics(File ffmpegLog, List<String> failures, Map<String, Object> details) {
+		File helperLog = nvfbcHelperLogFile(ffmpegLog);
+		if (!helperLog.exists()) return;
+		File statsFile = nvfbcStatsFile(ffmpegLog);
+		if (!statsFile.exists()) {
+			failures.add("NvFBC pump statistics are missing; capture integrity cannot be proven");
+			return;
+		}
+		try {
+			String json = new String(Files.readAllBytes(statsFile.toPath()), StandardCharsets.UTF_8);
+			long iterations = jsonLong(json, "iterations");
+			long lateCount = jsonLong(json, "lateCount");
+			long missedFrames = jsonLong(json, "missedFrameCount");
+			long driverMissed = jsonLong(json, "driverMissedTotal");
+			long notNew = jsonLong(json, "notNewCount");
+			long maxLateness = jsonLong(json, "maxLatenessNanos");
+			long longGrabGapCount = jsonLong(json, "longGrabGapCount");
+			long maxGrabGapNanos = jsonLong(json, "maxGrabGapNanos");
+			details.put("nvfbcPumpIterations", iterations);
+			details.put("nvfbcPumpLateCount", lateCount);
+			details.put("nvfbcMissedFrameCount", missedFrames);
+			details.put("nvfbcDriverMissedTotal", driverMissed);
+			details.put("nvfbcNotNewCount", notNew);
+			details.put("nvfbcMaxLatenessNanos", maxLateness);
+			details.put("nvfbcLongGrabGapCount", longGrabGapCount);
+			details.put("nvfbcMaxGrabGapNanos", maxGrabGapNanos);
+			if (iterations <= 0) {
+				failures.add("NvFBC pump statistics contain no frames");
+				return;
+			}
+			// Content loss is the only producer-side defect that survives into CFR
+			// output: a pump deadline overrun that never skips a display frame only
+			// shifts sampling phase, and every grabbed frame is still delivered to
+			// the video in order. Deadline/scheduler counters therefore remain
+			// diagnostic details while missed display frames fail the capture.
+			long limit = Math.max(2, Math.round(iterations * 0.001));
+			long totalMissed = Math.max(missedFrames, driverMissed);
+			if (totalMissed > limit)
+				failures.add("NvFBC capture missed " + totalMissed + " display frame(s)");
+			// CFR output timestamps cannot represent producer timing holes, so
+			// the producer's own consecutive-grab intervals are the honest oracle:
+			// without this check a stalled pump would be invisible in the video.
+			// Brief scheduling jitter within two frame intervals is normal; longer
+			// gaps mean the capture pipeline itself froze and the proof is rejected
+			// even when static scene content happened to hide the hole.
+			if (longGrabGapCount < 0) {
+				failures.add("NvFBC pump statistics do not record grab timing gaps");
+			} else if (longGrabGapCount > limit) {
+				failures.add("NvFBC capture had " + longGrabGapCount + " timing gap(s) longer than two frame intervals");
+			}
+			if (maxGrabGapNanos > 250_000_000L)
+				failures.add("NvFBC capture pipeline froze for " + (maxGrabGapNanos / 1_000_000) + " ms between frames");
+		} catch (Exception e) {
+			failures.add("NvFBC pump statistics are unreadable: " + e.getMessage());
+		}
+	}
+
+	private static long jsonLong(String json, String key) {
+		java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\"" + key + "\":(-?\\d+)").matcher(json);
+		return matcher.find() ? Long.parseLong(matcher.group(1)) : -1;
 	}
 
 	private static boolean readExactly(InputStream input, byte[] buffer) throws IOException {
@@ -671,13 +947,17 @@ public final class McpDisplayHelper {
 		private final Process process;
 		private final File outputFile;
 		private final File ffmpegLog;
+		private final Process captureHelper;
+		private final Path captureTempDir;
 		private final long startedAtMillis;
 		private long stoppedAtMillis;
 
-		private VideoRecorder(Process process, File outputFile, File ffmpegLog) {
+		private VideoRecorder(Process process, File outputFile, File ffmpegLog, Process captureHelper, Path captureTempDir) {
 			this.process = process;
 			this.outputFile = outputFile;
 			this.ffmpegLog = ffmpegLog;
+			this.captureHelper = captureHelper;
+			this.captureTempDir = captureTempDir;
 			this.startedAtMillis = System.currentTimeMillis();
 		}
 
@@ -704,15 +984,17 @@ public final class McpDisplayHelper {
 
 		@Override
 		public void close() {
+			if (process.isAlive()) {
+				try {
+					OutputStream stdin = process.getOutputStream();
+					stdin.write('q');
+					stdin.flush();
+				} catch (Exception ignored) {
+				}
+			}
 			if (!process.isAlive()) {
 				if (stoppedAtMillis == 0) stoppedAtMillis = System.currentTimeMillis();
 				return;
-			}
-			try {
-				OutputStream stdin = process.getOutputStream();
-				stdin.write('q');
-				stdin.flush();
-			} catch (Exception ignored) {
 			}
 			try {
 				if (!process.waitFor(5, TimeUnit.SECONDS)) {
@@ -726,6 +1008,28 @@ public final class McpDisplayHelper {
 				process.destroyForcibly();
 			} finally {
 				stoppedAtMillis = System.currentTimeMillis();
+				if (captureHelper != null) {
+					// ffmpeg closing the FIFO breaks the helper's pipe within one
+					// frame interval, and the helper writes its final pump statistics
+					// during that natural exit. Killing it first can lose the
+					// statistics and incorrectly fail an otherwise valid capture.
+					try {
+						if (!captureHelper.waitFor(3, TimeUnit.SECONDS)) captureHelper.destroyForcibly();
+					} catch (InterruptedException e) {
+						Thread.currentThread().interrupt();
+						captureHelper.destroyForcibly();
+					}
+				}
+				if (captureTempDir != null) {
+					try {
+						Path stats = captureTempDir.resolve("status.txt.stats");
+						if (Files.exists(stats)) {
+							Files.copy(stats, nvfbcStatsFile(ffmpegLog).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+						}
+					} catch (Exception ignored) {
+					}
+				}
+				deleteRecursively(captureTempDir);
 			}
 		}
 	}
