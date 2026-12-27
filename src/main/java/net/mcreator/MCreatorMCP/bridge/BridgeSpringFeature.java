@@ -114,7 +114,15 @@ final class BridgeSpringFeature {
             throw new IllegalArgumentException("fluid references unknown custom fluid element: " + input);
         }
         if (raw.contains(":")) {
-            // Accept mod-id or plain custom registry references only when they map to a real fluid element.
+            String namespace = raw.substring(0, raw.indexOf(':'));
+            String path = raw.substring(raw.indexOf(':') + 1);
+            if ("minecraft".equalsIgnoreCase(namespace) && ("water".equalsIgnoreCase(path) || "lava".equalsIgnoreCase(path)))
+                return path.toUpperCase(Locale.ROOT);
+            String modid = workspace.getWorkspaceSettings().getModID();
+            if (!modid.equalsIgnoreCase(namespace))
+                throw new IllegalArgumentException("fluid references external namespace " + namespace
+                        + " that does not match the workspace mod id " + modid + ": " + input);
+            // Accept namespaced custom registry references only when they map to a real fluid element.
             for (DataListEntry entry : ElementUtil.loadAllFluids(workspace)) {
                 if (!entry.getName().startsWith("CUSTOM:"))
                     continue;
@@ -122,10 +130,10 @@ final class BridgeSpringFeature {
                 ModElement element = workspace.getModElementByName(elementName);
                 if (element == null)
                     continue;
-                String path = raw.substring(raw.indexOf(':') + 1);
                 if (element.getRegistryName().equals(path) || element.getName().equalsIgnoreCase(path))
                     return entry.getName();
             }
+            throw new IllegalArgumentException("fluid references unknown custom fluid element: " + input);
         }
         // Vanilla flowing variants are never valid source states for worldgen springs.
         throw new IllegalArgumentException("fluid must be WATER, LAVA, or a custom fluid element reference: " + input);
