@@ -488,8 +488,22 @@ public final class McpDisplayHelper {
 		long started = System.nanoTime();
 		try {
 			String vf = "crop=iw*0.66:ih*0.73:iw*0.17:ih*0.11,scale=" + width + ":" + height + ",format=gray";
-			ProcessBuilder builder = new ProcessBuilder("ffmpeg", "-v", "error", "-i", outputFile.getAbsolutePath(),
-					"-vf", vf, "-f", "rawvideo", "-");
+			List<String> command = new ArrayList<>(List.of("ffmpeg", "-v", "error", "-i", outputFile.getAbsolutePath(),
+					"-vf", vf));
+			// Raw-video output has no timestamps of its own, and ffmpeg's default
+			// output timing may synthesize a leading frame when the first packet
+			// PTS is nonzero. Decode exactly the frames stored in the proof.
+			if (supportsFpsMode()) {
+				command.add("-fps_mode");
+				command.add("passthrough");
+			} else {
+				command.add("-vsync");
+				command.add("0");
+			}
+			command.add("-f");
+			command.add("rawvideo");
+			command.add("-");
+			ProcessBuilder builder = new ProcessBuilder(command);
 			builder.redirectError(ProcessBuilder.Redirect.DISCARD);
 			process = builder.start();
 			Process watchedProcess = process;

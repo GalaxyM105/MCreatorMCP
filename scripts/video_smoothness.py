@@ -12,6 +12,24 @@ FRAME_BYTES=WIDTH*HEIGHT
 # content is retained while window chrome, hotbar text, and UI edges are excluded.
 CROP_FILTER='crop=iw*0.66:ih*0.73:iw*0.17:ih*0.11'
 
+_FFMPEG_HELP=None
+
+def ffmpeg_help_full():
+    global _FFMPEG_HELP
+    if _FFMPEG_HELP is None:
+        try:
+            _FFMPEG_HELP=subprocess.check_output(['ffmpeg','-hide_banner','-h','full'],text=True,stderr=subprocess.DEVNULL,timeout=15)
+        except Exception:
+            _FFMPEG_HELP=''
+    return _FFMPEG_HELP
+
+
+def passthrough_decode_args():
+    # Without explicit passthrough, ffmpeg's default raw-video output timing can
+    # synthesize an extra leading frame when the first packet PTS is nonzero.
+    # Motion validation must compare frames actually present in the saved proof.
+    return ['-fps_mode','passthrough'] if '-fps_mode' in ffmpeg_help_full() else ['-vsync','0']
+
 
 def ffprobe_json(path,timeout=30):
     return json.loads(subprocess.check_output([
@@ -216,7 +234,7 @@ def analyze_visual_motion(video,frame_rate,timeout_seconds=None):
             'maximumInactiveRunSeconds':2.0}
     failures=[]
     vf=f'{CROP_FILTER},scale={WIDTH}:{HEIGHT},format=gray'
-    cmd=['ffmpeg','-v','error','-i',str(video),'-vf',vf,'-f','rawvideo','-']
+    cmd=['ffmpeg','-v','error','-i',str(video),'-vf',vf]+passthrough_decode_args()+['-f','rawvideo','-']
     started=time.monotonic()
     try:
         proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
