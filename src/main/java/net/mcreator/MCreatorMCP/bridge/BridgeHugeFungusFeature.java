@@ -44,6 +44,9 @@ final class BridgeHugeFungusFeature {
         MItemBlock stem = BridgeDimension.requiredBlock(workspace, input.stemBlock, "Blocks.CRIMSON_STEM", "stemBlock");
         MItemBlock hat = BridgeDimension.requiredBlock(workspace, input.hatBlock, "Blocks.NETHER_WART_BLOCK", "hatBlock");
         MItemBlock decor = BridgeDimension.requiredBlock(workspace, input.decorBlock, "Blocks.SHROOMLIGHT", "decorBlock");
+        if ("Blocks.BEDROCK".equalsIgnoreCase(ground.getUnmappedValue()))
+            throw new IllegalArgumentException("groundBlock cannot be bedrock: vanilla count-on-every-layer placement "
+                    + "skips positions directly above bedrock, so the feature would never generate naturally");
         boolean planted = input.planted != null && input.planted;
         int count = validateInt("countPerChunk", input.countPerChunk, 1, 1, 16);
         String generationStep = BridgeBlockFeature.normalizeGenerationStep(workspace,
