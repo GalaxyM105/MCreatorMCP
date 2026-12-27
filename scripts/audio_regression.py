@@ -71,6 +71,7 @@ TOOL_ANALYSIS_NOTES={
  'mcpext_create_random_patch_feature':'No sound input or sound-generating output exists; the generated random patch only configures a placed block, patch placement predicates, heightmap placement, and biome attachment.',
  'mcpext_create_geode_feature':'No sound input or sound-generating output exists; the generated geode feature only configures shell/filling/crystal blockstates, rarity/height placement, and biome attachment.',
  'mcpext_create_lake_feature':'No sound input or sound-generating output exists; the generated lake feature only configures fluid/barrier blockstates, rarity/heightmap placement, and biome attachment. Lava ambient noises are intrinsic environmental block audio rather than feature-controlled sound wiring.',
+ 'mcpext_create_delta_feature':'No sound input or sound-generating output exists; the generated delta feature only configures contents/rim blockstates, size/rim-size values, rarity/heightmap placement, and biome attachment.',
 }
 
 NOT_AUDIO_REASONS={
@@ -83,6 +84,7 @@ NOT_AUDIO_REASONS={
  'mcpext_create_random_patch_feature':'Not audio-bearing: the schema exposes no sound inputs and generated worldgen JSON/XML only configures a patch block, placement predicates, heightmap placement, and biome attachment; it references neither vanilla nor custom sound events.',
  'mcpext_create_geode_feature':'Not audio-bearing: the schema exposes no sound inputs and generated worldgen JSON/XML only configures shell/filling/crystal blockstates, rarity/height placement, and biome attachment; it references neither vanilla nor custom sound events.',
  'mcpext_create_lake_feature':'Not audio-bearing: the schema exposes no sound inputs and generated worldgen JSON/XML only configures fluid/barrier blockstates, rarity/heightmap placement, and biome attachment; it references neither vanilla nor custom sound events. Lava ambient noises are intrinsic environmental block audio rather than feature-controlled sound wiring.',
+ 'mcpext_create_delta_feature':'Not audio-bearing: the schema exposes no sound inputs and generated worldgen JSON/XML only configures contents/rim blockstates, size/rim-size values, rarity/heightmap placement, and biome attachment; it references neither vanilla nor custom sound events.',
 }
 
 def nowstamp(): return time.strftime('%Y%m%d-%H%M%S')
