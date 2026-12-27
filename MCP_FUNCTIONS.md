@@ -3,7 +3,7 @@
 This document lists every MCP tool exposed by the MCreatorMCP plugin, grouped by functional category. Each entry includes the tool description, JSON input parameters, and historical or current verification notes. Early entries were verified in the `MCPTtest7` workspace (Neoforge 1.21.1, MCreator 2026.2 build 29418); newer entries identify their own workspaces. Current compatibility verification uses the pinned validated install selected through the controlled side-by-side migration workflow; authenticated GitHub latest-release detection is authoritative and does not mutate the baseline by default. For the full narrative of each test phase, see [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 - **Legacy endpoint tools:** 184
-- **Built-in MCP extension tools:** 121 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle and generator switching, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, safe asset deletion, HUD/GUI creation, particle/sound asset creation, atomic texture-set creation, texture processing/model conversion/binding/animation helpers, worldgen/dimension helpers, AI/procedure helpers, projectile creation, recipe-chain orchestration, project/runtime configuration, high-level fishing/boss/projectile-wand/armor-set/armor-set-bonus/item-extension/treasure-structure/villager-economy/ore-material/material-progression orchestration, and export packaging tools)
+- **Built-in MCP extension tools:** 122 (`mcpext_extension_info`, workspace/single-element validation, code regeneration, diagnostics, element-folder organization, backup/history, localization, workspace settings/mod-API, variable/tag/creative-tab metadata, application metadata, generator/workspace lifecycle and generator switching, workspace archive, element lifecycle, batch element lifecycle/search-and-replace, safe asset deletion, HUD/GUI creation, particle/sound asset creation, atomic texture-set creation, texture processing/model conversion/binding/animation helpers, worldgen/dimension helpers, AI/procedure helpers, projectile creation, recipe-chain orchestration, project/runtime configuration, high-level fishing/boss/projectile-wand/elemental-weapon/armor-set/armor-set-bonus/item-extension/treasure-structure/villager-economy/ore-material/material-progression orchestration, and export packaging tools)
 - **Test workspace:** `MCPTtest7` (`/home/ubuntu/MCreatorWorkspaces/MCPTtest7`)
 - **MCP endpoint:** `http://localhost:5175/mcp`
 - **Health endpoint:** `http://localhost:5175/health`
@@ -1861,6 +1861,41 @@ Boss-combat verification: final probes created `ProbeBoss` with a purple notched
 **Result fields:** canonical creation fields plus `atomicRollback`, `attributeKey`, `registryName`, configured range/sentiment/targeting values, `entities`, `localizationKeys`, and `generatedOutputs`.
 
 **Verification:** **Test:** create player-attached, zombie-specific, all-entity, generator-rounded decimal, and exact-localization-reuse attributes; inspect canonical definitions, shared generated registration/entity attachments, localization, and packaged JAR entries; submit missing-target, contradictory-target, invalid range/default/sentiment/entity/text, duplicate, non-living-target, collision, and untracked shared-output cases; probe NeoForge 1.21.1 plus datapack/Bedrock rejection; query and change the generated player attribute through player-visible `/attribute` commands in-game — **Result:** 27/27 core probes, 22/22 cross-generator probes, and 5/5 canonical/generated/JAR checks passed through the final installed plugin. RCON verification observed initial player base value `2.5`, zombie base value `0.25`, accepted the typed change to `4.5`, and restored the fixture; a 306.767-second 1920x1080/60 fps GPU capture visibly shows the exact `/attribute` output and successful assignment (`/home/ubuntu/devin-evidence/attribute/attribute-probes.json`, `/home/ubuntu/devin-evidence/attribute/cross-generator-probes.json`, `/home/ubuntu/devin-evidence/attribute/canonical-generated-jar-inspection.json`, `/home/ubuntu/devin-evidence/attribute/attribute-rcon-verification.json`, `/home/ubuntu/devin-evidence/attribute/video-validation.json`)
+
+### `mcpext_create_elemental_weapon`
+
+**Description:** Create a canonical elemental sword composition through MCreator's schema-driven generated-JSON pipeline. This is a typed high-level gameplay feature, not a loose legacy duplicate registered into built-in MCP. The helper composes the merged basic-tool and damage-type helpers with a typed on-hit procedure, validates generator support, item/GUI textures, fire/ice/lightning affinity-conditional inputs, particle references/tuning, collision-free composed names, custom death messages, combat/tool values, vanilla damage sound/effect wiring, and canonical procedure dependencies. The generated procedure uses canonical `wait`/`queueServerWork` behavior to apply additional custom elemental damage after vanilla melee invulnerability rather than clearing or weakening normal hit protection, then ignites or freezes the target or strikes lightning and emits server-side particles. It verifies generated Java/JSON/localization semantically, rejects unsupported datapack/Bedrock generators before mutation, and rolls back all composed elements atomically on failure. Recipes, repair ingredients, custom geometry, and unrelated procedure wiring remain composition scope. Legacy endpoint behavior remains unchanged.
+
+**Parameters:**
+- `elementName` (`string`, required) — CamelCase name for the new sword weapon element
+- `texture` (`string`, required) — existing workspace item texture used for the weapon icon, without `.png`
+- `displayName` (`string`, optional) — human-readable weapon display name; defaults to a readable form of `elementName`
+- `guiTexture` (`string`, optional) — existing workspace item texture used for inventory/GUI rendering, without `.png`
+- `element` (`string`, optional) — `fire`, `ice`, or `lightning`; default `fire`
+- `damageTypeName` (`string`, optional) — composed custom damage-type element name; default `<elementName>Damage`
+- `procedureName` (`string`, optional) — composed on-hit procedure element name; default `<elementName>OnHitProcedure`
+- `effectDamage` (`number`, optional) — additional custom elemental damage dealt on hit, greater than zero; default 2
+- `fireSeconds` (`integer`, optional) — fire-only target ignition seconds 1–30; default 4
+- `frozenTicks` (`integer`, optional) — ice-only target frozen ticks 1–600; default 100
+- `visualOnlyLightning` (`boolean`, optional) — lightning-only visual-only strike flag; default true
+- `spawnParticles` (`boolean`, optional) — emit elemental particles at the hit entity; default true
+- `particle` (`string`, optional) — particle datalist key or `CUSTOM:<particleElement>`; defaults to `FLAME`, `SNOWFLAKE`, or `ELECTRIC_SPARK` by affinity
+- `particleCount` (`integer`, optional) — particles per hit 1–100; default 12
+- `particleXSpread`, `particleYSpread`, `particleZSpread` (`number`, optional) — particle spread; defaults 0.35, 0.6, 0.35
+- `particleSpeed` (`number`, optional) — particle speed; default 0.03
+- `rarity` (`string`, optional) — `COMMON`, `UNCOMMON`, `RARE`, or `EPIC`
+- `creativeTab` (`string`, optional) — creative-tab datalist key; default `TOOLS`
+- `specialInformation` (`array`, optional) — fixed tooltip lines
+- `usageCount` (`integer`, optional) — durability damage count; zero is unbreakable, default 450
+- `damageVsEntity` (`number`, optional) — melee damage before vanilla sword adjustments; default 5
+- `attackSpeed` (`number`, optional) — attack speed; vanilla swords are 1.6
+- `enchantability` (`integer`, optional) — enchantability; default 10
+- `immuneToFire` (`boolean`, optional) — whether the weapon item entity is immune to fire
+- `normalDeathMessage`, `itemDeathMessage`, `playerDeathMessage` (`string`, optional) — custom death messages using documented `<player>`, `<attacker>`, and `<item>` placeholders
+
+**Result fields:** `created`, `atomicRollback`, composed element/procedure names and IDs, `giveCommand`, affinity/effect values, optional particle tuning, `procedureXml`, and nested `weapon`, `damageType`, and `attachment` results.
+
+**Verification:** **Test:** create fully configured fire, custom-name ice, visual/real lightning, custom death-message, no-particle, collision, and rollback fixtures; inspect canonical definitions, generated damage JSON/procedure Java/tool Java/localization, and packaged JAR entries; submit invalid affinity-conditional, texture, particle, numeric, rarity/tab, death-message, duplicate-name, and composition-collision cases; probe NeoForge 1.21.1 plus datapack/Bedrock rejection; attack real targets through player input and measure health/fire/durability through RCON — **Result:** 46/46 core probes, 20/20 cross-generator probes, and 6/6 canonical/generated/JAR checks passed; NeoForge 1.21.1 generated compatible delayed-damage output while datapack/Bedrock rejected before mutation; 13 RCON-observed player-input hits reduced fresh husks from 20.0 to 11.636 health with fire and durability consumption; the GPU proof is `/home/ubuntu/devin-evidence/elemental-weapon/elemental_weapon_visual_5min.mp4` (306.984s, SHA-256 `0669baccf81b3e57db8fca67bd1cae572abd6e3bcb2b201e8679ab64c51d0b93`), and the synchronized audio matrix passed 11/11 trigger windows with zero OpenAL errors (`/home/ubuntu/devin-evidence/elemental-weapon/video-validation.json`, `/home/ubuntu/devin-evidence/audio-regression/audio-verification-summary.json`).
 
 ### `mcpext_create_tool_set`
 
