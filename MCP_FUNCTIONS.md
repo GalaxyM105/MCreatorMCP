@@ -4066,6 +4066,7 @@ No parameters.
 - `includeClientScreenshot` (`string`, optional) — Also launch the client and capture a screenshot (true/false, default false)
 - `joinServer` (`string`, optional) — Use QuickPlay to join the verification server automatically (true/false, default true)
 - `recordVideo` (`string`, optional) — Capture 1080p60 MP4 evidence with ffmpeg after the client joins (true/false, default true)
+- `recordAudio` (`string`, optional) — Record synchronized stereo PulseAudio monitor audio in the video proof; capture fails closed when no monitor source exists and validation requires a synchronized non-silent audio track (true/false, default false)
 - `captureSeconds` (`string`, optional) — In-world video proof duration after the client joins, excluding the recorder's deterministic 10-second startup/chunk-upload warmup; when recording is disabled, externally orchestrated scene lifetime (default 10). When invoked through the launcher on `:5176`, the launcher forwarding timeout scales with this duration so captures of 300 seconds or more can complete.
 - `videoPath` (`string`, optional) — MP4 output path (default run/logs/evidence/<scenario>_<timestamp>.mp4)
 - `scenarioName` (`string`, optional) — Evidence file name prefix (default verify_in_world)
