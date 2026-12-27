@@ -1137,13 +1137,15 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
     join_detection_skew_seconds=3.0
     shutdown_reserve_seconds=5.0
     lifecycle_stop_deadline=(joined_monotonic-join_detection_skew_seconds)+verify_capture_seconds
-    latest_capture_start=lifecycle_stop_deadline-duration-shutdown_reserve_seconds
+    latest_capture_start=lifecycle_stop_deadline-CAPTURE_WARMUP_SECONDS-duration-shutdown_reserve_seconds
     deadline=min(time.monotonic()+60,latest_capture_start)
     scene_setup_started=time.monotonic()
     report['visibleSceneLifecycleBudget']={
         'verifyInWorldCaptureSeconds':verify_capture_seconds,
         'joinDetectionSkewAllowanceSeconds':join_detection_skew_seconds,
         'streamShutdownReserveSeconds':shutdown_reserve_seconds,
+        'captureWarmupSeconds':CAPTURE_WARMUP_SECONDS,
+        'latestCaptureStartOffsetSeconds':latest_capture_start-joined_monotonic,
         'remainingLifecycleSeconds':max(0.0,lifecycle_stop_deadline-time.monotonic()),
     }
     while time.monotonic()<deadline:
