@@ -18,6 +18,9 @@ LEGACY='http://localhost:5175/mcp'
 XDOTOOL='/opt/.devin/package/custom_binaries/xdotool'
 WMCTRL='/usr/bin/wmctrl'
 FIXTURE_WORKSPACE_MARKER='.audio_regression_fixture_workspace'
+# Versioned so --reuse-dynamic-report cannot silently accept evidence produced
+# before the strict visible-scene visual oracle existed.
+DYNAMIC_REPORT_SCHEMA_VERSION=2
 
 CUSTOM_IMPORTERS={'mcpext_create_sound_event','mcpext_create_music_disc'}
 INDIRECT_TOOLS={
@@ -907,6 +910,26 @@ def make_matrix(inventory,static_report,dynamic_report,evidence):
     (evidence/'audio-regression-matrix-summary.json').write_text(json.dumps({k:out[k] for k in ['generatedAt','toolCount','statusCounts']},indent=2))
     return out
 
+def strict_dynamic_report_compatible(report):
+    visual=report.get('visual') or {}
+    metrics=visual.get('metrics') or []
+    tests=report.get('tests') or []
+    return bool(
+        report.get('dynamicReportVersion')==DYNAMIC_REPORT_SCHEMA_VERSION
+        and report.get('pass') is True
+        and report.get('visibleSceneReady') is True
+        and report.get('visibleSceneBlocksValid') is True
+        and not report.get('visibleSceneSetupErrors')
+        and report.get('visibleSceneLifecycleBudget')
+        and report.get('mediaValid') is True
+        and visual.get('visualValid') is True
+        and len(metrics)>=12
+        and all('skyFraction' in m and 'stoneFraction' in m and 'contentVisible' in m for m in metrics)
+        and not report.get('openalErrors')
+        and tests
+        and all(t.get('pass') for t in tests)
+    )
+
 def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=False):
     mod=MODID; password=secrets.token_hex(16); port=25575
     # Start each capture from a fresh world so player statistics/advancements from
@@ -921,7 +944,7 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
         shutil.rmtree(world)
     video=evidence/'audio-regression-consolidated.mp4'
     ffmpeg_log=evidence/'audio-regression-ffmpeg.log'
-    report={'video':str(video),'tests':[],'openalErrors':[],'startedAt':nowstamp()}
+    report={'video':str(video),'tests':[],'openalErrors':[],'startedAt':nowstamp(),'dynamicReportVersion':DYNAMIC_REPORT_SCHEMA_VERSION}
     for p in [video]:
         try:p.unlink()
         except FileNotFoundError:pass
@@ -1280,8 +1303,12 @@ def main():
     elif args.reuse_dynamic_report and not args.static_only:
         dynamic_path=evidence/'audio-dynamic-report.json'
         if dynamic_path.exists():
-            dynamic_report=json.loads(dynamic_path.read_text())
-            dynamic_report['reusedDynamicReport']=True
+            loaded_dynamic_report=json.loads(dynamic_path.read_text())
+            if strict_dynamic_report_compatible(loaded_dynamic_report):
+                dynamic_report=loaded_dynamic_report
+                dynamic_report['reusedDynamicReport']=True
+            else:
+                dynamic_report={'pass':False,'error':'--reuse-dynamic-report requires a passing audio-dynamic-report.json produced by the current strict visible-scene harness; rerun with --dynamic','tests':[],'reusedDynamicReportRejected':True,'sourceDynamicReport':str(dynamic_path)}
         else:
             dynamic_report={'pass':False,'error':'--reuse-dynamic-report requested but no prior audio-dynamic-report.json exists','tests':[]}
     matrix=make_matrix(inventory,static_report,dynamic_report,evidence)
