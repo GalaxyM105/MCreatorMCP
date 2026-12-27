@@ -47,6 +47,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateItemTool;
 import net.mcreator.MCreatorMCP.bridge.CreateItemExtensionTool;
 import net.mcreator.MCreatorMCP.bridge.CreateJsonModelTool;
 import net.mcreator.MCreatorMCP.bridge.CreateKeybindTool;
+import net.mcreator.MCreatorMCP.bridge.CreateLakeFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateLootTableTool;
 import net.mcreator.MCreatorMCP.bridge.CreateMcfunctionTool;
 import net.mcreator.MCreatorMCP.bridge.CreateMusicDiscTool;
@@ -248,6 +249,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateTreeFeatureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateRandomPatchFeatureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateGeodeFeatureTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateLakeFeatureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateStructureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateTreasureStructureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateTextureSetTool(event.getMCreatorMcp().currentMCreator()));
