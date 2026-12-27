@@ -43,7 +43,7 @@ public class CreateDeltaFeatureTool extends MCreatorMcpTool<CreateDeltaFeatureTo
     }
 
     @Override public String getDescription() {
-        return "Creates a validated canonical delta feature element through MCreator's schema-driven validation and generation pipeline. It validates generator feature support, concrete contents/rim block references, size/rim-size/rarity ranges, surface heightmap, generation step, biome restrictions, canonical delta feature XML, generated delta configured-feature output, surface rarity placement, biome-attachment output, and generated-output collisions before mutation; failed creation rolls back generated element state.";
+        return "Creates a validated canonical delta feature element through MCreator's schema-driven validation and generation pipeline. It validates generator feature support, concrete contents/rim block references, size/rim-size/rarity ranges, surface heightmap, generation step, biome restrictions, canonical delta feature XML, generated delta configured-feature output, surface rarity/heightmap/solid-scan placement, biome-attachment output, and generated-output collisions before mutation; failed creation rolls back generated element state.";
     }
 
     @Override protected Boolean getReadOnlyHint() {

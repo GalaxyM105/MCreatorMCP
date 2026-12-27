@@ -98,8 +98,10 @@ final class BridgeDeltaFeature {
         xml.append("<next><block type=\"placement_rarity\"><field name=\"rarity\">").append(rarity).append("</field>");
         xml.append("<next><block type=\"placement_in_square\">");
         xml.append("<next><block type=\"placement_heightmap\"><field name=\"heightmap\">").append(heightmap).append("</field>");
+        xml.append("<next><block type=\"placement_environment_scan\"><field name=\"maxSteps\">1</field><field name=\"direction\">DOWN</field>");
+        xml.append("<value name=\"condition\"><block type=\"block_predicate_solid\"><field name=\"x\">0</field><field name=\"y\">0</field><field name=\"z\">0</field></block></value>");
         xml.append("<next><block type=\"placement_biome_filter\"></block></next>");
-        xml.append("</block></next></block></next></block></next>");
+        xml.append("</block></next></block></next></block></next></block></next>");
         xml.append("</block></xml>");
         return xml.toString();
     }
@@ -187,11 +189,12 @@ final class BridgeDeltaFeature {
                     || !placed.has("placement") || !placed.get("placement").isJsonArray())
                 return false;
             JsonArray placement = placed.getAsJsonArray("placement");
-            if (placement.size() != 4)
+            if (placement.size() != 5)
                 return false;
             List<String> types = new ArrayList<>();
             boolean rarityFilter = false;
             boolean heightmapPlacement = false;
+            boolean solidSurfaceScan = false;
             for (JsonElement element : placement) {
                 if (!element.isJsonObject())
                     return false;
@@ -203,12 +206,33 @@ final class BridgeDeltaFeature {
                     rarityFilter = true;
                 if ("minecraft:heightmap".equals(type) && heightmap.equals(stringOrNull(object.get("heightmap"))))
                     heightmapPlacement = true;
+                if ("minecraft:environment_scan".equals(type))
+                    solidSurfaceScan = validSolidSurfaceScan(object);
             }
             return List.of("minecraft:rarity_filter", "minecraft:in_square", "minecraft:heightmap",
-                    "minecraft:biome").equals(types) && rarityFilter && heightmapPlacement;
+                    "minecraft:environment_scan", "minecraft:biome").equals(types) && rarityFilter && heightmapPlacement
+                    && solidSurfaceScan;
         } catch (Exception e) {
             return false;
         }
+    }
+
+
+    private static boolean validSolidSurfaceScan(JsonObject object) {
+        if (!"down".equalsIgnoreCase(stringOrNull(object.get("direction_of_search")))
+                || !object.has("max_steps") || object.get("max_steps").getAsInt() != 1
+                || !object.has("target_condition") || !object.get("target_condition").isJsonObject())
+            return false;
+        JsonObject target = object.getAsJsonObject("target_condition");
+        if (!"minecraft:solid".equals(typeOf(target)))
+            return false;
+        if (!target.has("offset"))
+            return true;
+        if (!target.get("offset").isJsonArray())
+            return false;
+        JsonArray offset = target.getAsJsonArray("offset");
+        return offset.size() == 3 && offset.get(0).getAsInt() == 0 && offset.get(1).getAsInt() == 0
+                && offset.get(2).getAsInt() == 0;
     }
 
     private static boolean validDeltaConfig(@Nullable JsonObject generatedConfig, MItemBlock contents, MItemBlock rim,
@@ -334,8 +358,10 @@ final class BridgeDeltaFeature {
     }
 
     @Nullable private static String typeOf(@Nullable JsonObject object) {
-        return object != null && object.has("type") && object.get("type").isJsonPrimitive()
-                ? object.get("type").getAsString() : null;
+        if (object == null || !object.has("type") || !object.get("type").isJsonPrimitive())
+            return null;
+        String type = object.get("type").getAsString();
+        return "environment_scan".equals(type) ? "minecraft:environment_scan" : type;
     }
 
     private static String abbreviate(@Nullable String output) {
