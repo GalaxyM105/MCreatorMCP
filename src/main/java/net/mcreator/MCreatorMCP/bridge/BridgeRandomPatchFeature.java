@@ -213,13 +213,15 @@ final class BridgeRandomPatchFeature {
 
     private static boolean validPatchConfig(@Nullable JsonObject generatedConfig, int tries, int xzSpread, int ySpread,
             String condition, boolean scheduleTick) {
-        if (generatedConfig == null || !generatedConfig.has("type")
-                || !"minecraft:random_patch".equals(generatedConfig.get("type").getAsString()))
+        if (generatedConfig == null || !generatedConfig.has("type") || !generatedConfig.get("type").isJsonPrimitive())
             return false;
+        String type = generatedConfig.get("type").getAsString();
         if (generatedConfig.has("config") && generatedConfig.get("config").isJsonObject())
-            return validLegacyPatchConfig(generatedConfig.getAsJsonObject("config"), tries, xzSpread, ySpread, condition,
-                    scheduleTick);
-        return validModernPatchConfig(generatedConfig, tries, xzSpread, ySpread, condition, scheduleTick);
+            return "minecraft:random_patch".equals(type)
+                    && validLegacyPatchConfig(generatedConfig.getAsJsonObject("config"), tries, xzSpread, ySpread, condition,
+                            scheduleTick);
+        return "minecraft:simple_random_selector".equals(type)
+                && validModernPatchConfig(generatedConfig, tries, xzSpread, ySpread, condition, scheduleTick);
     }
 
     private static boolean validLegacyPatchConfig(JsonObject config, int tries, int xzSpread, int ySpread,
