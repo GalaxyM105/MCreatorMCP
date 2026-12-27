@@ -201,11 +201,16 @@ def gameplay_visual_metrics(im,include_array=False):
     r,g,b=arr[:,:,0],arr[:,:,1],arr[:,:,2]
     rg=r-g; yb=.5*(r+g)-b
     colorfulness=float(((rg.std()**2+yb.std()**2)**.5)+.3*((rg.mean()**2+yb.mean()**2)**.5))
-    sky_fraction=float(((b>120)&(b>r+20)&(b>g+8)).mean())
+    # Distinguish the bright overworld sky from deep-blue water, and require
+    # visible neutral-gray platform stone so blue water/sky alone cannot pass as
+    # the controlled scene.
+    sky_fraction=float(((r>100)&(g>130)&(b>150)&(b>r+20)&(b>g+8)).mean())
+    channel_span=arr.max(axis=2)-arr.min(axis=2)
+    stone_fraction=float(((channel_span<18)&(gray>65)&(gray<190)).mean())
     metric={'mean':float(gray.mean()),'std':float(gray.std()),'darkFraction':float((gray<30).mean()),
-            'edgeDetail':edge,'colorfulness':colorfulness,'skyFraction':sky_fraction}
+            'edgeDetail':edge,'colorfulness':colorfulness,'skyFraction':sky_fraction,'stoneFraction':stone_fraction}
     metric['contentVisible']=bool(metric['mean']>=65 and metric['std']>=8 and metric['darkFraction']<=0.65
-            and edge>=1.0 and colorfulness>=3.0 and sky_fraction>=0.02)
+            and edge>=1.0 and colorfulness>=3.0 and sky_fraction>=0.02 and stone_fraction>=0.05)
     metric['mostlyBlack']=bool(metric['mean']<25 or metric['darkFraction']>0.85)
     if include_array:
         metric['array']=gray
@@ -985,9 +990,33 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
     # meshing can lag far behind the teleport on a fresh world, so wait for the
     # actual desktop pixels to satisfy the same bright-scene metric before the
     # proof starts; fail fast instead of recording minutes of spawn terrain.
+    # The platform is above the normal terrain surface, so filling it before the
+    # chunk is loaded can silently fail with "That position is not loaded" and
+    # leave the player falling back into random spawn terrain. Force-load the
+    # controlled columns first, validate representative server-side blocks, and
+    # fail before recording if the controlled scene does not really exist.
+    report['visibleSceneForceLoad']=rc('forceload add -2 -2 8 8')
+    time.sleep(2)
     report['visibleSceneSetup']=prepare_high_platform()
+    platform_checks={name:rc(f'execute if block {x} 198 {z} minecraft:{block}')
+                     for name,x,z,block in [
+                         ('stone',1,0,'stone'),('glowstone',-1,-1,'glowstone'),
+                         ('gold',-1,4,'gold_block'),('emerald',1,4,'emerald_block'),
+                         ('diamond',3,4,'diamond_block'),('redstone',5,4,'redstone_block'),
+                         ('lapis',7,4,'lapis_block')]}
+    report['visibleSceneBlockChecks']=platform_checks
+    report['visibleSceneBlocksValid']=all('Test passed' in out for out in platform_checks.values())
+    setup_outputs=[str(report['visibleSceneForceLoad'])]+[str(x) for x in report['visibleSceneSetup']]
+    error_terms=('not loaded','unknown command','incorrect','invalid','error','failed')
+    report['visibleSceneSetupErrors']=[x for x in setup_outputs if any(term in x.lower() for term in error_terms)]
     report['visibleSceneInitialTeleport']=rc('tp @p 1.5 199 0.5 0 4')
     report['visibleSceneInitialTime']=rc('time set 6000')
+    report['visibleSceneForceLoadRemove']=rc('forceload remove -2 -2 8 8')
+    if report['visibleSceneSetupErrors'] or not report['visibleSceneBlocksValid']:
+        report['pass']=False
+        report['error']='controlled high-platform scene failed server-side setup validation'
+        (evidence/'audio-dynamic-report.json').write_text(json.dumps(report,indent=2))
+        return report
     precapture=evidence/'audio-regression-precapture.png'
     precapture_metrics={}; visible_ready=False
     deadline=time.time()+60
