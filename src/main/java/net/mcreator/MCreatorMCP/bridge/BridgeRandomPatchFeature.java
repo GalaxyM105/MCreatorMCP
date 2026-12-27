@@ -178,7 +178,7 @@ final class BridgeRandomPatchFeature {
             String path = file.getFile().getPath().replace(File.separatorChar, '/');
             String contents = file.contents();
             if ((modElement.getRegistryName() + ".json").equals(file.getFile().getName())
-                    && (path.contains("configured_feature") || path.contains("worldgen/feature"))) {
+                    && isConfiguredFeaturePath(path)) {
                 configured = true;
                 try {
                     patchConfig = JsonParser.parseString(contents).getAsJsonObject();
@@ -209,6 +209,10 @@ final class BridgeRandomPatchFeature {
         if (!biomeAttachment)
             throw new IllegalArgumentException("The active generator does not attach feature elements to biomes; "
                     + "created random-patch feature would never generate naturally. Use a Java mod generator with biome-modifier output");
+    }
+
+    private static boolean isConfiguredFeaturePath(String path) {
+        return path.contains("/worldgen/feature/") || path.contains("/configured_feature/");
     }
 
     private static boolean validPatchConfig(@Nullable JsonObject generatedConfig, int tries, int xzSpread, int ySpread,
