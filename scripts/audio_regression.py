@@ -980,7 +980,7 @@ def dynamic_capture(workspace,evidence,names,duration=315,allow_world_reset=Fals
             out={}
             out['clearEntities']=rc('kill @e[tag=audio_elemental_target]')
             out['platform']=prepare_high_platform()
-            out['summon']=rc('summon minecraft:zombie 1.5 199 2.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"audio_elemental_target\"]}')
+            out['summon']=rc('summon minecraft:husk 1.5 199 2.5 {NoAI:1b,PersistenceRequired:1b,Tags:[\"audio_elemental_target\"]}')
             out['equip']=rc(f'item replace entity @p weapon.mainhand with {mod}:{registry_name(names["elemental"])}')
             out['tp']=rc('tp @p 1.5 199 0.5 0 0')
             time.sleep(.6)
