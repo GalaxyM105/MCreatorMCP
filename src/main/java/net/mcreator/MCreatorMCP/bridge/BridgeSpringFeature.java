@@ -59,9 +59,6 @@ final class BridgeSpringFeature {
         if (requiresBlockBelow && rockCount == 0)
             throw new IllegalArgumentException("rockCount must be at least 1 when requiresBlockBelow is true;"
                     + " the required valid block below the fluid always counts as one rock neighbor");
-        if (requiresBlockBelow && holeCount > 4)
-            throw new IllegalArgumentException("holeCount must not exceed 4 when requiresBlockBelow is true;"
-                    + " the required valid block below the fluid cannot be empty");
         int count = validateInt("count", input.count, 20, 1, 256);
         String generationStep = BridgeBlockFeature.normalizeGenerationStep(workspace,
                 input.generationStep == null || input.generationStep.isBlank() ? "FLUID_SPRINGS" : input.generationStep);
