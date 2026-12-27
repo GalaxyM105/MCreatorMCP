@@ -191,7 +191,8 @@ final class BridgeGeodeFeature {
             if ((modElement.getRegistryName() + ".json").equals(file.getFile().getName())
                     && path.contains("/placed_feature/")) {
                 placed = true;
-                completePlacement = validPlacedFeature(contents, rarity, minY, maxY);
+                completePlacement = validPlacedFeature(contents, rarity, minY, maxY,
+                        workspaceFeatureId(modElement));
             }
             if ((path.contains("/biome_modifier/") || path.contains("/worldgen/biome/"))
                     && BridgeBlockFeature.referencesGeneratedFeature(contents, modElement.getRegistryName()))
@@ -214,32 +215,37 @@ final class BridgeGeodeFeature {
                 || parent.endsWith("/configured_feature");
     }
 
-    private static boolean validPlacedFeature(String contents, int rarity, int minY, int maxY) {
+    private static String workspaceFeatureId(ModElement modElement) {
+        return modElement.getWorkspace().getWorkspaceSettings().getModID() + ":" + modElement.getRegistryName();
+    }
+
+    private static boolean validPlacedFeature(String contents, int rarity, int minY, int maxY,
+            String expectedFeature) {
         try {
             JsonObject placed = JsonParser.parseString(contents).getAsJsonObject();
-            if (!placed.has("placement") || !placed.get("placement").isJsonArray())
+            if (!expectedFeature.equals(stringOrNull(placed.get("feature")))
+                    || !placed.has("placement") || !placed.get("placement").isJsonArray())
                 return false;
             JsonArray placement = placed.getAsJsonArray("placement");
+            if (placement.size() != 4)
+                return false;
+            List<String> types = new ArrayList<>();
             boolean rarityFilter = false;
-            boolean square = false;
             boolean height = false;
-            boolean biome = false;
             for (JsonElement element : placement) {
                 if (!element.isJsonObject())
-                    continue;
+                    return false;
                 JsonObject object = element.getAsJsonObject();
                 String type = typeOf(object);
+                types.add(type);
                 if ("minecraft:rarity_filter".equals(type) && object.has("chance")
                         && object.get("chance").getAsInt() == rarity)
                     rarityFilter = true;
-                if ("minecraft:in_square".equals(type))
-                    square = true;
                 if ("minecraft:height_range".equals(type) && validUniformHeight(object.getAsJsonObject("height"), minY, maxY))
                     height = true;
-                if ("minecraft:biome".equals(type))
-                    biome = true;
             }
-            return rarityFilter && square && height && biome;
+            return List.of("minecraft:rarity_filter", "minecraft:in_square", "minecraft:height_range",
+                    "minecraft:biome").equals(types) && rarityFilter && height;
         } catch (Exception e) {
             return false;
         }
