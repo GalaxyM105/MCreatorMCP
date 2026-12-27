@@ -41,6 +41,7 @@ final class BridgeLakeFeature {
         MItemBlock fluid = BridgeDimension.requiredBlock(workspace, input.fluidBlock, "Blocks.LAVA", "fluidBlock");
         MItemBlock border = BridgeDimension.requiredBlock(workspace, input.borderBlock, "Blocks.STONE#0", "borderBlock");
         validateWorldgenSafeFluid(workspace, fluid);
+        validateSolidBarrier(workspace, border);
         int rarity = validateInt("rarity", input.rarity, 8, 1, 1024);
         String generationStep = BridgeBlockFeature.normalizeGenerationStep(workspace,
                 input.generationStep == null || input.generationStep.isBlank() ? "LAKES" : input.generationStep);
@@ -84,6 +85,12 @@ final class BridgeLakeFeature {
         throw new IllegalArgumentException("fluidBlock must reference lava or a custom fluid element; "
                 + "solid, waterlogged, or non-fluid blocks such as " + fluid.getUnmappedValue()
                 + " cannot be used as the lake fluid");
+    }
+
+    private static void validateSolidBarrier(Workspace workspace, MItemBlock border) {
+        if (isVanillaWater(border) || isVanillaLava(border) || isCustomFluid(workspace, border))
+            throw new IllegalArgumentException("borderBlock must reference a solid non-fluid block; "
+                    + border.getUnmappedValue() + " is a fluid block");
     }
 
     private static boolean isVanillaWater(MItemBlock block) {
