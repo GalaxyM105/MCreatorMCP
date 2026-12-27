@@ -669,12 +669,16 @@ public final class McpDisplayHelper {
 			long driverMissed = jsonLong(json, "driverMissedTotal");
 			long notNew = jsonLong(json, "notNewCount");
 			long maxLateness = jsonLong(json, "maxLatenessNanos");
+			long longGrabGapCount = jsonLong(json, "longGrabGapCount");
+			long maxGrabGapNanos = jsonLong(json, "maxGrabGapNanos");
 			details.put("nvfbcPumpIterations", iterations);
 			details.put("nvfbcPumpLateCount", lateCount);
 			details.put("nvfbcMissedFrameCount", missedFrames);
 			details.put("nvfbcDriverMissedTotal", driverMissed);
 			details.put("nvfbcNotNewCount", notNew);
 			details.put("nvfbcMaxLatenessNanos", maxLateness);
+			details.put("nvfbcLongGrabGapCount", longGrabGapCount);
+			details.put("nvfbcMaxGrabGapNanos", maxGrabGapNanos);
 			if (iterations <= 0) {
 				failures.add("NvFBC pump statistics contain no frames");
 				return;
@@ -688,6 +692,19 @@ public final class McpDisplayHelper {
 			long totalMissed = Math.max(missedFrames, driverMissed);
 			if (totalMissed > limit)
 				failures.add("NvFBC capture missed " + totalMissed + " display frame(s)");
+			// CFR output timestamps cannot represent producer timing holes, so
+			// the producer's own consecutive-grab intervals are the honest oracle:
+			// without this check a stalled pump would be invisible in the video.
+			// Brief scheduling jitter within two frame intervals is normal; longer
+			// gaps mean the capture pipeline itself froze and the proof is rejected
+			// even when static scene content happened to hide the hole.
+			if (longGrabGapCount < 0) {
+				failures.add("NvFBC pump statistics do not record grab timing gaps");
+			} else if (longGrabGapCount > limit) {
+				failures.add("NvFBC capture had " + longGrabGapCount + " timing gap(s) longer than two frame intervals");
+			}
+			if (maxGrabGapNanos > 250_000_000L)
+				failures.add("NvFBC capture pipeline froze for " + (maxGrabGapNanos / 1_000_000) + " ms between frames");
 		} catch (Exception e) {
 			failures.add("NvFBC pump statistics are unreadable: " + e.getMessage());
 		}

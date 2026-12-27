@@ -156,12 +156,21 @@ final class NvFbcVideoSource implements AutoCloseable {
 		long missedFrameCount = 0;
 		long driverMissedTotal = 0;
 		long previousFrameCounter = -1;
+		long previousIterationStart = -1;
+		long longGrabGapCount = 0;
+		long maxGrabGapNanos = 0;
 		long maxGrabNanos = 0;
 		long maxWriteNanos = 0;
 		long maxLatenessNanos = 0;
 		try {
 		while (System.nanoTime() < end) {
 			long iterationStart = System.nanoTime();
+			if (previousIterationStart >= 0) {
+				long gap = iterationStart - previousIterationStart;
+				if (gap > maxGrabGapNanos) maxGrabGapNanos = gap;
+				if (gap > intervalNanos * 2) longGrabGapCount++;
+			}
+			previousIterationStart = iterationStart;
 			grabFrame();
 			long grabNanos = System.nanoTime() - iterationStart;
 			if (grabNanos > maxGrabNanos) maxGrabNanos = grabNanos;
@@ -197,7 +206,8 @@ final class NvFbcVideoSource implements AutoCloseable {
 				+ ",\"writeSlowCount\":" + writeSlowCount + ",\"lateCount\":" + lateCount
 				+ ",\"notNewCount\":" + notNewCount + ",\"missedFrameCount\":" + missedFrameCount
 				+ ",\"driverMissedTotal\":" + driverMissedTotal + ",\"maxGrabNanos\":" + maxGrabNanos
-				+ ",\"maxWriteNanos\":" + maxWriteNanos + ",\"maxLatenessNanos\":" + maxLatenessNanos + "}";
+				+ ",\"maxWriteNanos\":" + maxWriteNanos + ",\"maxLatenessNanos\":" + maxLatenessNanos
+				+ ",\"longGrabGapCount\":" + longGrabGapCount + ",\"maxGrabGapNanos\":" + maxGrabGapNanos + "}";
 		}
 	}
 
