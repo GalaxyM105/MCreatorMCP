@@ -50,6 +50,7 @@ TOOL_ANALYSIS_NOTES={
  'mcpext_create_game_rule':'No sound input or sound-generating output exists; the generated registration only defines boolean/integer game-rule state and localization for command/configuration use.',
  'mcpext_create_attribute':'No sound input or sound-generating output exists; the generated registration only defines ranged attribute values and entity attachment rules.',
  'mcpext_create_elemental_weapon':'Indirectly sound-producing: the composed on-hit procedure damages the hit entity through a damage type whose vanilla effect variant controls damage audio; fire/ice affinity actions may add burning/freezing feedback. It imports or references no custom sound asset.',
+ 'mcpext_create_tree_feature':'No sound input or sound-generating output exists; the generated tree feature only configures blocks, tree placers, heightmap placement, and biome attachment.',
 }
 
 NOT_AUDIO_REASONS={
@@ -58,6 +59,7 @@ NOT_AUDIO_REASONS={
  'mcpext_create_treasure_structure':'Not audio-bearing: the schema exposes no sound inputs and generated structure/loot outputs contain no custom sound wiring; vanilla chest open/close sounds are intrinsic container interactions not controlled by this feature.',
  'mcpext_create_game_rule':'Not audio-bearing: the schema exposes no sound inputs and generated output only registers boolean/integer game-rule state plus localization; it references neither vanilla nor custom sound events.',
  'mcpext_create_attribute':'Not audio-bearing: the schema exposes no sound inputs and generated output only registers a ranged attribute plus entity attachment rules; it references neither vanilla nor custom sound events.',
+ 'mcpext_create_tree_feature':'Not audio-bearing: the schema exposes no sound inputs and generated worldgen JSON/XML only configures tree blocks, placers, heightmap placement, and biome attachment; it references neither vanilla nor custom sound events.',
 }
 
 def nowstamp(): return time.strftime('%Y%m%d-%H%M%S')
@@ -1099,6 +1101,7 @@ def main():
     ap.add_argument('--inventory-only',action='store_true')
     ap.add_argument('--static-only',action='store_true')
     ap.add_argument('--skip-static',action='store_true',help='Reuse existing generated fixtures and run only dynamic capture/matrix')
+    ap.add_argument('--reuse-dynamic-report',action='store_true',help='Reuse the existing dynamic capture report when refreshing non-audio inventory/matrix coverage')
     ap.add_argument('--dynamic',action='store_true')
     ap.add_argument('--duration',type=int,default=315)
     ap.add_argument('--allow-world-reset',action='store_true',help='Permit deleting run/world in a non-default workspace before dynamic capture')
@@ -1124,6 +1127,13 @@ def main():
     dynamic_report=None
     if args.dynamic and not args.static_only:
         dynamic_report=dynamic_capture(workspace,evidence,h.names,args.duration,args.allow_world_reset)
+    elif args.reuse_dynamic_report and not args.static_only:
+        dynamic_path=evidence/'audio-dynamic-report.json'
+        if dynamic_path.exists():
+            dynamic_report=json.loads(dynamic_path.read_text())
+            dynamic_report['reusedDynamicReport']=True
+        else:
+            dynamic_report={'pass':False,'error':'--reuse-dynamic-report requested but no prior audio-dynamic-report.json exists','tests':[]}
     matrix=make_matrix(inventory,static_report,dynamic_report,evidence)
     print('matrix',matrix['statusCounts'],flush=True)
     print('matrix-path',evidence/'audio-regression-matrix.json',flush=True)
