@@ -992,11 +992,15 @@ public final class McpDisplayHelper {
 			} finally {
 				stoppedAtMillis = System.currentTimeMillis();
 				if (captureHelper != null) {
-					captureHelper.destroyForcibly();
+					// ffmpeg closing the FIFO breaks the helper's pipe within one
+					// frame interval, and the helper writes its final pump statistics
+					// during that natural exit. Killing it first can lose the
+					// statistics and incorrectly fail an otherwise valid capture.
 					try {
-						captureHelper.waitFor(2, TimeUnit.SECONDS);
+						if (!captureHelper.waitFor(3, TimeUnit.SECONDS)) captureHelper.destroyForcibly();
 					} catch (InterruptedException e) {
 						Thread.currentThread().interrupt();
+						captureHelper.destroyForcibly();
 					}
 				}
 				if (captureTempDir != null) {
