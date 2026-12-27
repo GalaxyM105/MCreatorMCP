@@ -2301,9 +2301,19 @@ public class McpLifecycleToolsService {
 										File videoFile = requestedVideoPath != null ? new File(requestedVideoPath)
 												: McpDisplayHelper.defaultEvidenceFile(workspaceFolder, scenarioName);
 										videoRecorder = McpDisplayHelper.startVideoRecorder(displaySession.getDisplay(), videoFile, requestedCaptureSeconds);
-										Thread.sleep(1000);
 									}
 									if (!postJoinCommands.isEmpty()) {
+										if (videoRecorder != null) {
+											// Keep post-join effects inside the deliverable proof rather than the
+											// trimmed startup warmup. A small margin places the command just after
+											// the exact warmup boundary instead of racing the first output frame.
+											double recorderElapsed = videoRecorder.getElapsedSeconds();
+											long warmupRemainingMillis = Math.max(0, Math.round(
+													(McpDisplayHelper.CAPTURE_WARMUP_SECONDS + 0.5 - recorderElapsed) * 1000.0));
+											Thread.sleep(warmupRemainingMillis);
+										} else {
+											Thread.sleep(1000);
+										}
 										List<String> postJoinResponses = new ArrayList<>();
 										for (String command : postJoinCommands) {
 											String response = rconCheck.sendCommand(command);
