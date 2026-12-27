@@ -62,6 +62,7 @@ import net.mcreator.MCreatorMCP.bridge.CreatePotionTool;
 import net.mcreator.MCreatorMCP.bridge.CreateProcedureAndAttachTool;
 import net.mcreator.MCreatorMCP.bridge.CreateProjectileTool;
 import net.mcreator.MCreatorMCP.bridge.CreateProjectileWandTool;
+import net.mcreator.MCreatorMCP.bridge.CreateRandomPatchFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateRecipeChainTool;
 import net.mcreator.MCreatorMCP.bridge.CreateSoundEventTool;
 import net.mcreator.MCreatorMCP.bridge.CreateSpecialEntityTool;
@@ -244,6 +245,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateMaterialProgressionTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateBlockFeatureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateTreeFeatureTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateRandomPatchFeatureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateStructureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateTreasureStructureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateTextureSetTool(event.getMCreatorMcp().currentMCreator()));

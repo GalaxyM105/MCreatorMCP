@@ -51,6 +51,7 @@ TOOL_ANALYSIS_NOTES={
  'mcpext_create_attribute':'No sound input or sound-generating output exists; the generated registration only defines ranged attribute values and entity attachment rules.',
  'mcpext_create_elemental_weapon':'Indirectly sound-producing: the composed on-hit procedure damages the hit entity through a damage type whose vanilla effect variant controls damage audio; fire/ice affinity actions may add burning/freezing feedback. It imports or references no custom sound asset.',
  'mcpext_create_tree_feature':'No sound input or sound-generating output exists; the generated tree feature only configures blocks, tree placers, heightmap placement, and biome attachment.',
+ 'mcpext_create_random_patch_feature':'No sound input or sound-generating output exists; the generated random patch only configures a placed block, patch placement predicates, heightmap placement, and biome attachment.',
 }
 
 NOT_AUDIO_REASONS={
@@ -60,6 +61,7 @@ NOT_AUDIO_REASONS={
  'mcpext_create_game_rule':'Not audio-bearing: the schema exposes no sound inputs and generated output only registers boolean/integer game-rule state plus localization; it references neither vanilla nor custom sound events.',
  'mcpext_create_attribute':'Not audio-bearing: the schema exposes no sound inputs and generated output only registers a ranged attribute plus entity attachment rules; it references neither vanilla nor custom sound events.',
  'mcpext_create_tree_feature':'Not audio-bearing: the schema exposes no sound inputs and generated worldgen JSON/XML only configures tree blocks, placers, heightmap placement, and biome attachment; it references neither vanilla nor custom sound events.',
+ 'mcpext_create_random_patch_feature':'Not audio-bearing: the schema exposes no sound inputs and generated worldgen JSON/XML only configures a patch block, placement predicates, heightmap placement, and biome attachment; it references neither vanilla nor custom sound events.',
 }
 
 def nowstamp(): return time.strftime('%Y%m%d-%H%M%S')
