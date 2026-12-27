@@ -325,9 +325,16 @@ final class BridgeRandomPatchFeature {
             case "replaceable" -> "minecraft:replaceable".equals(type);
             case "solid" -> "minecraft:solid".equals(type);
             case "would_survive" -> "minecraft:would_survive".equals(type)
-                    && BridgeBlockFeature.validGeneratedBlockStateProvider(predicate.get("state"));
+                    && validGeneratedBlockState(predicate.get("state"));
             default -> false;
         };
+    }
+
+    private static boolean validGeneratedBlockState(@Nullable JsonElement element) {
+        if (element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isString()
+                && !element.getAsString().isBlank())
+            return true;
+        return BridgeBlockFeature.validGeneratedBlockStateProvider(element);
     }
 
     private static int intOrDefault(JsonObject object, String key, int defaultValue) {
