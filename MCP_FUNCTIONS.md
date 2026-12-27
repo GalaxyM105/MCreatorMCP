@@ -4024,7 +4024,7 @@ No parameters.
 
 **Parameters:**
 - `commands` (`object`, required) — List of in-game commands to run via RCON before the client joins
-- `postJoinCommands` (`object`, optional) — Optional list of in-game commands to run once the client has joined
+- `postJoinCommands` (`object`, optional) — Optional list of in-game commands to run once the client has joined; when recording, they run just after the 10-second trimmed warmup so their effects remain inside the proof
 - `includeClientScreenshot` (`string`, optional) — Also launch the client and capture a screenshot (true/false, default false)
 - `joinServer` (`string`, optional) — Use QuickPlay to join the verification server automatically (true/false, default true)
 - `recordVideo` (`string`, optional) — Capture 1080p60 MP4 evidence with ffmpeg after the client joins (true/false, default true)
@@ -4046,11 +4046,11 @@ No parameters.
 - `commands` (`object`, optional) —
 - `recordVideo` (`string`, optional) — Capture smoothness-validated 1080p60 MP4 evidence after the client loads (true/false, default true)
 - `videoPath` (`string`, optional) — MP4 output path (default run/logs/evidence/verify_client_<timestamp>.mp4)
-- `minimumVideoSeconds` (`string`, optional) — Minimum post-warmup video proof seconds to capture and validate (default 5)
+- `minimumVideoSeconds` (`string`, optional) — Minimum post-warmup video proof seconds to capture and validate (default 5). When invoked through launcher `:5176`, forwarding timeout scales with this duration plus warmup/startup/validation reserve so five-minute proofs can return results.
 - `outputPath` (`string`, optional) — Screenshot output path (default /tmp/mcp_client_screenshot.png)
 - `timeoutSeconds` (`string`, optional) — Timeout in seconds (default 180)
 
-**Verification:** **Test:** GPU display `:0` with ffmpeg x11grab — **Result:** h264 1920x1080 60 fps video evidence recorded; NVENC is preferred when a real probe succeeds with deterministic zero-latency libx264 fallback. Passthrough timestamps, input queues, trimmed startup warmup, exact ffmpeg/frame-timestamp validation, and every-frame central-crop visual-motion validation prevent material duplicate/drop capture loss or frozen capture from being reported as smooth proof. Recording closes before the root-window screenshot so screenshot readback cannot stall realtime capture.
+**Verification:** **Test:** GPU display `:0` with ffmpeg x11grab — **Result:** h264 1920x1080 60 fps video evidence recorded; NVENC is preferred when a real probe succeeds with deterministic zero-latency libx264 fallback. Passthrough timestamps, input queues, trimmed startup warmup, exact ffmpeg/frame-timestamp validation, and every-frame central-crop visual-motion validation using passthrough frame decoding prevent material duplicate/drop capture loss, synthetic validation frames, or frozen capture from being reported as smooth proof. Recording closes before the root-window screenshot so screenshot readback cannot stall realtime capture.
 
 
 ## Publishing
