@@ -447,9 +447,31 @@ public final class McpDisplayHelper {
 		File socket = discoverPulseNativeSocket();
 		if (socket != null) {
 			env.put("PULSE_SERVER", "unix:" + socket.getAbsolutePath());
+			repairXdgPulseSocket(xdg, socket);
 			return;
 		}
 		if (xdg != null) env.remove("XDG_RUNTIME_DIR");
+	}
+
+	/**
+	 * Best-effort repair of the broken session runtime directory itself. Child
+	 * env repair only helps processes this plugin spawns directly; the Minecraft
+	 * client is launched through MCreator/Gradle and inherits the same broken
+	 * XDG_RUNTIME_DIR, so without the standard socket symlink the game itself
+	 * can never reach the audio server and the captured monitor would be silent
+	 * no matter how correct the recorder is. The symlink is the discovery path
+	 * libpulse expects, so creating it fixes every descendant at once.
+	 */
+	private static void repairXdgPulseSocket(@javax.annotation.Nullable String xdg, File socket) {
+		if (xdg == null) return;
+		try {
+			File pulseDir = new File(xdg, "pulse");
+			pulseDir.mkdirs();
+			File link = new File(pulseDir, "native");
+			if (link.exists()) return;
+			Files.createSymbolicLink(link.toPath(), socket.toPath());
+		} catch (Exception ignored) {
+		}
 	}
 
 	@javax.annotation.Nullable private static File discoverPulseNativeSocket() {
@@ -461,6 +483,19 @@ public final class McpDisplayHelper {
 					File socket = new File(runtime.getCanonicalFile(), "native");
 					if (socket.exists()) return socket;
 				}
+		} catch (Exception ignored) {
+		}
+		return null;
+	}
+
+	@javax.annotation.Nullable private static String queryDefaultPulseSink() {
+		try {
+			ProcessBuilder builder = new ProcessBuilder("pactl", "get-default-sink");
+			applyPulseAudioEnvironment(builder);
+			Process process = builder.start();
+			String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+			if (process.waitFor(5, TimeUnit.SECONDS) && process.exitValue() == 0 && !output.isEmpty())
+				return output.split("\n")[0].trim();
 		} catch (Exception ignored) {
 		}
 		return null;
@@ -483,14 +518,20 @@ public final class McpDisplayHelper {
 			String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 			if (!process.waitFor(5, TimeUnit.SECONDS) || process.exitValue() != 0) return null;
 			String fallback = null;
+			String defaultMonitor = null;
+			String defaultSink = queryDefaultPulseSink();
 			for (String line : output.split("\n")) {
 				String[] fields = line.trim().split("\\s+");
 				if (fields.length < 2) continue;
 				String name = fields[1];
 				if ("devin_output.monitor".equals(name)) return name;
+				if (defaultSink != null && name.equals(defaultSink + ".monitor")) defaultMonitor = name;
 				if (fallback == null && name.endsWith(".monitor")) fallback = name;
 			}
-			return fallback;
+			// The game outputs to the default sink, so its monitor is the only
+			// correct generic choice: capturing an arbitrary first monitor could
+			// record unrelated playback and pass non-silence with the wrong audio.
+			return defaultMonitor != null ? defaultMonitor : fallback;
 		} catch (Exception e) {
 			return null;
 		}
@@ -837,6 +878,15 @@ public final class McpDisplayHelper {
 			failures.add("audio duration " + audioDuration + "s drifts from video duration " + videoDurationSeconds
 					+ "s by more than 1s");
 		}
+		// Container start offsets are a sanity check, not a complete sync oracle:
+		// ffmpeg rebases each input independently, so a small constant offset equal
+		// to the input-open sequencing skew (millisecond scale, since both inputs
+		// open back-to-back before realtime streaming) is structurally invisible
+		// here. Drift over the capture IS caught by the duration comparison above,
+		// and end-to-end synchronization at gameplay scale is proven where sound is
+		// expected: scene validators must confirm that expected sounds are audible
+		// in the same proof-time windows in which they observably happen (the
+		// capture-stress validator does this per elemental hit).
 		if (audioStart >= 0 && Math.abs(audioStart - videoStart) > 0.5)
 			failures.add("audio start offset " + audioStart + "s desynchronizes from video start " + videoStart + "s");
 
