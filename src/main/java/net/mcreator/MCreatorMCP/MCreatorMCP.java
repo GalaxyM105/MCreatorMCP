@@ -52,6 +52,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateKeybindTool;
 import net.mcreator.MCreatorMCP.bridge.CreateLakeFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateSpringFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateDiskFeatureTool;
+import net.mcreator.MCreatorMCP.bridge.CreateReplaceSphereFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateHugeMushroomFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateLootTableTool;
 import net.mcreator.MCreatorMCP.bridge.CreateMcfunctionTool;
@@ -258,6 +259,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateSpringFeatureTool(event.getMCreatorMcp().currentMCreator()));
         event.registerTool(new CreateHugeMushroomFeatureTool(event.getMCreatorMcp().currentMCreator()));
         event.registerTool(new CreateDiskFeatureTool(event.getMCreatorMcp().currentMCreator()));
+        event.registerTool(new CreateReplaceSphereFeatureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateDeltaFeatureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateHugeFungusFeatureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateStructureTool(event.getMCreatorMcp().currentMCreator()));
