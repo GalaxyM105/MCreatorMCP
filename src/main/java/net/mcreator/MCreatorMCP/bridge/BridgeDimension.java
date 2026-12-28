@@ -393,13 +393,31 @@ final class BridgeDimension {
                 return "CUSTOM:" + customBiome.getName();
         }
         for (DataListEntry entry : ElementUtil.loadAllBiomes(workspace)) {
-            if (!entry.getName().startsWith("CUSTOM:") && entry.getName().equals(candidate))
+            if (!entry.getName().startsWith("CUSTOM:") && entry.getName().equals(candidate)) {
+                requireExplicitBiomeMapping(workspace, candidate, raw, field);
                 return candidate;
+            }
         }
         String reverseMapped = reverseMapVanillaBiome(workspace, candidate);
         if (reverseMapped != null)
             return reverseMapped;
         throw new IllegalArgumentException(field + " biome not found or unsupported in the active generator: " + raw);
+    }
+
+    // Vanilla biome names come from the generator-independent core datalist, but generation maps them
+    // through the active generator's biome mapping, whose `_default` fallback silently rewrites unmapped
+    // entries (for example pale_garden on Minecraft 1.21.1) to plains. When a biome mapping exists,
+    // require an explicit non-empty entry so validation fails closed instead of certifying a silently
+    // wrong biome restriction; generators without any biome mapping serialize names raw, so the
+    // datalist-name check remains the only applicable validation there.
+    private static void requireExplicitBiomeMapping(Workspace workspace, String candidate, String raw, String field) {
+        Map<?, ?> biomeMappings = workspace.getGenerator().getMappings().getMapping("biomes");
+        if (biomeMappings == null)
+            return;
+        Object mapped = biomeMappings.get(candidate);
+        if (!(mapped instanceof String) || ((String) mapped).isBlank())
+            throw new IllegalArgumentException(field + " biome is not supported by the active generator"
+                    + " (it would fall back to the generator default biome during generation): " + raw);
     }
 
     private static @Nullable String reverseMapVanillaBiome(Workspace workspace, String candidate) {
