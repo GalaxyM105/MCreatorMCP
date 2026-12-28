@@ -355,8 +355,14 @@ final class BridgeBlockFeature {
             String actual = Files.readString(target.toPath());
             if (!generatedContentsEqual(file, actual))
                 throw new IllegalStateException("Generated feature output differs from canonical generation preview: "
-                        + target.getAbsolutePath());
+                        + target.getAbsolutePath() + " (expected " + abbreviateForError(file.contents())
+                        + " but was " + abbreviateForError(actual) + ")");
         }
+    }
+
+    private static String abbreviateForError(String content) {
+        String compact = content == null ? "<null>" : content.replaceAll("\s+", " ").trim();
+        return compact.length() <= 700 ? compact : compact.substring(0, 700) + "...";
     }
 
     private static boolean generatedContentsEqual(GeneratorFile file, String actual) {
