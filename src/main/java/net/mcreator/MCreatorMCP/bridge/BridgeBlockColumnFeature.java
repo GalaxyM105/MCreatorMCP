@@ -148,8 +148,10 @@ final class BridgeBlockColumnFeature {
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(field + " must be an integer; got: " + raw);
         }
-        if (value < 1 || value > 64)
-            throw new IllegalArgumentException(field + " must be between 1 and 64; got: " + value);
+        // Vanilla's layer codec is IntProviders.NON_NEGATIVE_CODEC: a zero minimum is valid and makes
+        // the layer occasionally absent when the uniform height sample rolls zero.
+        if (value < 0 || value > 64)
+            throw new IllegalArgumentException(field + " must be between 0 and 64; got: " + value);
         return value;
     }
 
