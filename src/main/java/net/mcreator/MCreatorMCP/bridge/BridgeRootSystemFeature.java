@@ -315,16 +315,23 @@ final class BridgeRootSystemFeature {
                             && object.has("max_steps") && object.get("max_steps").getAsInt() == 12)
                         scanOk = true;
                 }
-                if ("minecraft:offset".equals(type)) {
-                    int x = object.has("x") ? object.get("x").getAsInt() : Integer.MIN_VALUE;
-                    int y = object.has("y") ? object.get("y").getAsInt() : Integer.MIN_VALUE;
-                    int z = object.has("z") ? object.get("z").getAsInt() : Integer.MIN_VALUE;
+                if ("minecraft:offset".equals(type) || "minecraft:random_offset".equals(type)) {
+                    // Legacy generators serialize the same modifier as random_offset with xz_spread/y_spread.
+                    int x = object.has("x") ? object.get("x").getAsInt()
+                            : object.has("xz_spread") ? object.get("xz_spread").getAsInt() : Integer.MIN_VALUE;
+                    int y = object.has("y") ? object.get("y").getAsInt()
+                            : object.has("y_spread") ? object.get("y_spread").getAsInt() : Integer.MIN_VALUE;
+                    int z = object.has("z") ? object.get("z").getAsInt()
+                            : object.has("xz_spread") ? object.get("xz_spread").getAsInt() : Integer.MIN_VALUE;
                     if (x == 0 && y == -1 && z == 0)
                         offsetOk = true;
                 }
             }
-            return List.of("minecraft:count", "minecraft:in_square", "minecraft:height_range",
-                    "minecraft:environment_scan", "minecraft:offset", "minecraft:biome").equals(types)
+            List<String> expectedOffsets = List.of("minecraft:count", "minecraft:in_square", "minecraft:height_range",
+                    "minecraft:environment_scan", "minecraft:offset", "minecraft:biome");
+            List<String> legacyOffsets = List.of("minecraft:count", "minecraft:in_square", "minecraft:height_range",
+                    "minecraft:environment_scan", "minecraft:random_offset", "minecraft:biome");
+            return (expectedOffsets.equals(types) || legacyOffsets.equals(types))
                     && countOk && uniformHeight && scanOk && offsetOk;
         } catch (Exception e) {
             return false;
