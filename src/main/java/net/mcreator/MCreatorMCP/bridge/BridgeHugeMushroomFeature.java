@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.mcreator.element.ModElementType;
+import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.element.parts.GenerationStep;
 import net.mcreator.element.parts.MItemBlock;
 import net.mcreator.element.types.Feature;
@@ -272,12 +273,15 @@ final class BridgeHugeMushroomFeature {
 
     // Resolves a datalist block reference to the registry identifier the generator emits, so
     // generated-output validation compares exact identities rather than unresolvable raw keys.
+    // MCreator's NameMapper applies the generator's _mcreator_map_template rules, including
+    // block-variant suffixes such as CUSTOM:DimensionName.portal, which a manual element-name
+    // lookup cannot resolve.
     @Nullable private static String expectedRegistryId(Workspace workspace, String unmapped) {
         if (unmapped.regionMatches(true, 0, "CUSTOM:", 0, "CUSTOM:".length())) {
-            ModElement element = workspace.getModElementByName(unmapped.substring("CUSTOM:".length()));
-            if (element != null)
-                return workspace.getWorkspaceSettings().getModID() + ":" + element.getRegistryName();
-            return null;
+            String mapped = new NameMapper(workspace, "blocksitems").getMapping(unmapped, 1);
+            if (mapped == null || mapped.isBlank() || mapped.equals(unmapped) || mapped.contains("unknown_element"))
+                return null;
+            return mapped;
         }
         Map<?, ?> mapping = workspace.getGenerator().getMappings().getMapping("blocksitems");
         if (mapping == null)
