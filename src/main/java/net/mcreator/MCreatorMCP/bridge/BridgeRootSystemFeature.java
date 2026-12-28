@@ -181,7 +181,7 @@ final class BridgeRootSystemFeature {
         xml.append("</block></value>");
         xml.append("<next><block type=\"placement_environment_scan_advanced\">");
         xml.append("<field name=\"maxSteps\">12</field>");
-        xml.append("<field name=\"direction\">up</field>");
+        xml.append("<field name=\"direction\">UP</field>");
         xml.append("<value name=\"condition\"><block type=\"block_predicate_solid\">");
         xml.append("<field name=\"x\">0</field><field name=\"y\">0</field><field name=\"z\">0</field>");
         xml.append("</block></value>");
