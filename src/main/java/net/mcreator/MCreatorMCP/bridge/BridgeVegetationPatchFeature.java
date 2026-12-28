@@ -55,8 +55,9 @@ final class BridgeVegetationPatchFeature {
         MItemBlock groundBlock = BridgeDimension.requiredBlock(workspace,
                 input.groundBlock == null || input.groundBlock.isBlank() ? "minecraft:moss_block" : input.groundBlock,
                 null, "groundBlock");
-        int depthMin = validateInt("depthMin", input.depthMin, 1, 0, 64);
-        int depthMax = validateInt("depthMax", input.depthMax, 3, 0, 64);
+        // Vanilla's vegetation-patch codec bounds depth with IntProviders.codec(1, 128).
+        int depthMin = validateInt("depthMin", input.depthMin, 1, 1, 128);
+        int depthMax = validateInt("depthMax", input.depthMax, 3, 1, 128);
         if (depthMin > depthMax)
             throw new IllegalArgumentException("depthMin must not exceed depthMax");
         String replaceableTag = normalizeTag(input.replaceableTag);

@@ -30,9 +30,9 @@ public class CreateVegetationPatchFeatureTool extends MCreatorMcpTool<CreateVege
         @Nullable public String vegetationBlock;
         @SchemaDescription("Ground block replacing the target surface using a Blocks.* key, vanilla minecraft: ID, or supported custom block element. Defaults to minecraft:moss_block")
         @Nullable public String groundBlock;
-        @SchemaDescription("Minimum conversion depth 0-64 (uniform provider). Defaults to 1")
+        @SchemaDescription("Minimum conversion depth 1-128 (uniform provider). Defaults to 1")
         @Nullable public Integer depthMin;
-        @SchemaDescription("Maximum conversion depth 0-64 (uniform provider). Defaults to 3")
+        @SchemaDescription("Maximum conversion depth 1-128 (uniform provider). Defaults to 3")
         @Nullable public Integer depthMax;
         @SchemaDescription("Block tag the patch may replace, with optional leading '#'. Defaults to minecraft:lush_ground_replaceable")
         @Nullable public String replaceableTag;
