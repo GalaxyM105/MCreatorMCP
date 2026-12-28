@@ -148,7 +148,11 @@ final class BridgeDiskFeature {
         xml.append("<value name=\"count\"><block type=\"int_provider_constant\"><field name=\"value\">")
                 .append(count).append("</field></block></value>");
         xml.append("<next><block type=\"placement_in_square\">");
-        xml.append("<next><block type=\"placement_heightmap\"><field name=\"heightmap\">WORLD_SURFACE_WG</field>");
+        // Vanilla clay/gravel/sand/grass disks all place on HEIGHTMAP_TOP_SOLID (OCEAN_FLOOR_WG),
+        // which ignores water and resolves the riverbed/seabed; WORLD_SURFACE_WG would stop at the
+        // water surface, where target blocks such as dirt are never present, so underwater disks
+        // would never generate.
+        xml.append("<next><block type=\"placement_heightmap\"><field name=\"heightmap\">OCEAN_FLOOR_WG</field>");
         xml.append("<next><block type=\"placement_biome_filter\"></block></next>");
         xml.append("</block></next></block></next></block></next>");
         xml.append("</block></xml>");
@@ -209,7 +213,7 @@ final class BridgeDiskFeature {
         }
         if (!configured || !placed || !completePlacement)
             throw new IllegalArgumentException("The active generator does not emit complete canonical disk "
-                    + "configured-feature, surface-heightmap placed-feature, and biome-filter output (configured="
+                    + "configured-feature, top-solid-heightmap placed-feature, and biome-filter output (configured="
                     + configured + ", placed=" + placed + ", valid=" + completePlacement + "): " + abbreviate(placedOutput));
         if (!validDiskConfig(diskConfig, workspace, diskBlock, targets, underside, radiusMin, radiusMax, halfHeight))
             throw new IllegalArgumentException("The active generator does not emit valid canonical disk "
@@ -258,7 +262,7 @@ final class BridgeDiskFeature {
                 }
                 if ("minecraft:heightmap".equals(type)) {
                     String heightmap = stringOrNull(object.get("heightmap"));
-                    if (heightmap != null && heightmap.endsWith("WORLD_SURFACE_WG"))
+                    if (heightmap != null && heightmap.endsWith("OCEAN_FLOOR_WG"))
                         surfaceHeightmap = true;
                 }
             }
