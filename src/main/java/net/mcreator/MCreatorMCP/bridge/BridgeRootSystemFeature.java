@@ -152,7 +152,7 @@ final class BridgeRootSystemFeature {
         xml.append("<field name=\"height_variation_b\">1</field>");
         xml.append("<field name=\"force_dirt\">FALSE</field>");
         xml.append("<field name=\"ignore_vines\">TRUE</field>");
-        appendBlockStateInput(xml, "dirt", "Blocks.DIRT");
+        appendBlockStateInput(xml, "dirt", "Blocks.DIRT#0");
         appendBlockStateInput(xml, "trunk", trunkBlock);
         appendBlockStateInput(xml, "foliage", foliageBlock);
         xml.append("<value name=\"root_placer\"><block type=\"root_placer_none\"></block></value>");
@@ -185,7 +185,7 @@ final class BridgeRootSystemFeature {
         xml.append("<value name=\"condition\"><block type=\"block_predicate_solid\">");
         xml.append("<field name=\"x\">0</field><field name=\"y\">0</field><field name=\"z\">0</field>");
         xml.append("</block></value>");
-        xml.append("<value name=\"searchCondition\"><block type=\"block_predicate_is_air\"></block></value>");
+        xml.append("<value name=\"searchCondition\"><block type=\"block_predicate_matching_blocks\"><field name=\"x\">0</field><field name=\"y\">0</field><field name=\"z\">0</field><value name=\"blockSet\"><block type=\"block_holderset_tag\"><field name=\"tag\">minecraft:air</field></block></value></block></value>");
         xml.append("<next><block type=\"placement_offset\">");
         xml.append("<value name=\"xz\"><block type=\"int_provider_constant\"><field name=\"value\">0</field></block></value>");
         xml.append("<value name=\"y\"><block type=\"int_provider_constant\"><field name=\"value\">-1</field></block></value>");
@@ -311,8 +311,12 @@ final class BridgeRootSystemFeature {
                 }
                 if ("minecraft:environment_scan".equals(type)) {
                     String direction = stringOrNull(object.get("direction_of_search"));
+                    // The search condition must match the #minecraft:air tag so cave and void air also count,
+                    // matching vanilla rooted azalea scans; plain matching_blocks minecraft:air is insufficient.
+                    boolean airTagSearch = object.toString().contains("#minecraft:air");
                     if ((direction == null || "up".equals(direction))
-                            && object.has("max_steps") && object.get("max_steps").getAsInt() == 12)
+                            && object.has("max_steps") && object.get("max_steps").getAsInt() == 12
+                            && airTagSearch)
                         scanOk = true;
                 }
                 if ("minecraft:offset".equals(type) || "minecraft:random_offset".equals(type)) {
@@ -385,7 +389,10 @@ final class BridgeRootSystemFeature {
         String expectedFoliage = expectedRegistryIdLoose(workspace, foliageBlock.getUnmappedValue());
         if (expectedTrunk == null || expectedFoliage == null)
             return false;
-        return serialized.contains(expectedTrunk) && serialized.contains(expectedFoliage);
+        // Blocks.DIRT resolves to the grouped "Any Dirt" entry that cannot serialize as a blockstate, so a
+        // correct nested tree always carries the concrete minecraft:dirt below-trunk state (Blocks.DIRT#0).
+        return serialized.contains(expectedTrunk) && serialized.contains(expectedFoliage)
+                && serialized.contains("minecraft:dirt\"");
     }
 
     @Nullable private static String expectedRegistryIdLoose(Workspace workspace, String unmapped) {
