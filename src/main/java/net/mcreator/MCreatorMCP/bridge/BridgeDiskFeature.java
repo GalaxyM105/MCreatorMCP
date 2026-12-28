@@ -42,7 +42,7 @@ final class BridgeDiskFeature {
         MItemBlock diskBlock = BridgeDimension.requiredBlock(workspace, input.diskBlock, "Blocks.CLAY", "diskBlock");
         List<String> targetInputs = input.targetBlocks;
         if (targetInputs == null || targetInputs.isEmpty())
-            targetInputs = List.of("Blocks.DIRT");
+            targetInputs = List.of("minecraft:dirt");
         if (targetInputs.size() > 16)
             throw new IllegalArgumentException("targetBlocks must contain at most 16 blocks");
         List<MItemBlock> targets = new ArrayList<>();
