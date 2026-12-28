@@ -5,7 +5,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.mcreator.element.ModElementType;
-import net.mcreator.generator.mapping.NameMapper;
 import net.mcreator.element.parts.GenerationStep;
 import net.mcreator.element.parts.MItemBlock;
 import net.mcreator.element.types.Feature;
@@ -273,15 +272,29 @@ final class BridgeHugeMushroomFeature {
 
     // Resolves a datalist block reference to the registry identifier the generator emits, so
     // generated-output validation compares exact identities rather than unresolvable raw keys.
-    // MCreator's NameMapper applies the generator's _mcreator_map_template rules, including
-    // block-variant suffixes such as CUSTOM:DimensionName.portal, which a manual element-name
-    // lookup cannot resolve.
+    // Custom elements resolve to modid:registryname; block-variant suffixes such as
+    // CUSTOM:DimensionName.portal resolve to modid:registryname_suffix, matching the generator's
+    // dimension templates. NameMapper cannot resolve these because the generator's blocksitems
+    // mappings define no _mcreator_map_template.
     @Nullable private static String expectedRegistryId(Workspace workspace, String unmapped) {
         if (unmapped.regionMatches(true, 0, "CUSTOM:", 0, "CUSTOM:".length())) {
-            String mapped = new NameMapper(workspace, "blocksitems").getMapping(unmapped, 1);
-            if (mapped == null || mapped.isBlank() || mapped.equals(unmapped) || mapped.contains("unknown_element"))
+            String name = unmapped.substring("CUSTOM:".length());
+            ModElement element = workspace.getModElementByName(name);
+            String suffix = null;
+            if (element == null) {
+                int dot = name.lastIndexOf('.');
+                if (dot > 0 && dot < name.length() - 1) {
+                    element = workspace.getModElementByName(name.substring(0, dot));
+                    if (element != null)
+                        suffix = name.substring(dot + 1);
+                }
+            }
+            if (element == null)
                 return null;
-            return mapped;
+            String registryName = element.getRegistryName();
+            if (suffix != null)
+                registryName = registryName + "_" + suffix.toLowerCase(Locale.ROOT);
+            return workspace.getWorkspaceSettings().getModID() + ":" + registryName;
         }
         Map<?, ?> mapping = workspace.getGenerator().getMappings().getMapping("blocksitems");
         if (mapping == null)
