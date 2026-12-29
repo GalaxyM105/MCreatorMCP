@@ -18,15 +18,15 @@ public class CreateVegetationPatchFeatureTool extends MCreatorMcpTool<CreateVege
         public String elementName;
         @SchemaDescription("Patch surface: floor or ceiling. Defaults to floor")
         @Nullable public String surface;
-        @SchemaDescription("Minimum horizontal patch radius 1-64 (uniform provider). Defaults to 2")
+        @SchemaDescription("Minimum horizontal patch radius 1-16 (uniform provider). Defaults to 2")
         @Nullable public Integer xzRadiusMin;
-        @SchemaDescription("Maximum horizontal patch radius 1-64 (uniform provider). Defaults to 4")
+        @SchemaDescription("Maximum horizontal patch radius 1-16 (uniform provider). Defaults to 4")
         @Nullable public Integer xzRadiusMax;
         @SchemaDescription("Vertical range scanned for replaceable blocks 1-256. Defaults to 5")
         @Nullable public Integer verticalRange;
         @SchemaDescription("Chance 0.0-1.0 that a ground position grows vegetation. Defaults to 0.6")
         @Nullable public Double vegetationChance;
-        @SchemaDescription("Vegetation block placed on converted ground using a Blocks.* key, vanilla minecraft: ID, or supported custom block element. Defaults to minecraft:short_grass")
+        @SchemaDescription("Vegetation block placed on converted ground using a Blocks.* key, vanilla minecraft: ID, or supported custom block element. Defaults to minecraft:short_grass on floor patches, minecraft:hanging_roots on ceiling patches")
         @Nullable public String vegetationBlock;
         @SchemaDescription("Ground block replacing the target surface using a Blocks.* key, vanilla minecraft: ID, or supported custom block element. Defaults to minecraft:moss_block")
         @Nullable public String groundBlock;
@@ -57,7 +57,7 @@ public class CreateVegetationPatchFeatureTool extends MCreatorMcpTool<CreateVege
     }
 
     @Override public String getDescription() {
-        return "Creates a validated canonical vegetation-patch feature element through MCreator's schema-driven validation and generation pipeline. It validates generator feature support, floor/ceiling surface selection, concrete vegetation and ground block references with exact registry identities, uniform radius/depth ranges, vertical range, chance ranges, replaceable target tag, generation step, biome restrictions, canonical feature XML, generated vegetation-patch configured-feature output with exact block registry identities and an inline simple-block nested vegetation feature, count/in-square/heightmap/biome placement matching vanilla moss-patch placement, biome-attachment output, and generated-output collisions before mutation; failed creation rolls back generated element state.";
+        return "Creates a validated canonical vegetation-patch feature element through MCreator's schema-driven validation and generation pipeline. It validates generator feature support, floor/ceiling surface selection, concrete vegetation and ground block references with exact registry identities, uniform radius/depth ranges, vertical range, chance ranges, replaceable target tag, generation step, biome restrictions, canonical feature XML, generated vegetation-patch configured-feature output with exact block registry identities and an inline simple-block nested vegetation feature, count/in-square/height-range/environment-scan/offset/biome anchoring matching vanilla lush-caves vegetation-patch placement, biome-attachment output, and generated-output collisions before mutation; failed creation rolls back generated element state.";
     }
 
     @Override protected Boolean getReadOnlyHint() {
