@@ -49,8 +49,8 @@ final class BridgeAzaleaTreeFeature {
                 input.foliageBlock == null || input.foliageBlock.isBlank() ? "minecraft:azalea_leaves" : input.foliageBlock,
                 null, "foliageBlock");
         int foliageDensity = validateInt("foliageDensity", input.foliageDensity, 50, 0, 256);
-        int bendLengthMin = validateInt("bendLengthMin", input.bendLengthMin, 1, 1, 64);
-        int bendLengthMax = validateInt("bendLengthMax", input.bendLengthMax, 2, 1, 64);
+        int bendLengthMin = validateInt("bendLengthMin", input.bendLengthMin, 1, 1, 16);
+        int bendLengthMax = validateInt("bendLengthMax", input.bendLengthMax, 2, 1, 16);
         if (bendLengthMin > bendLengthMax)
             throw new IllegalArgumentException("bendLengthMin must not exceed bendLengthMax");
         int minHeightForLeaves = validateInt("minHeightForLeaves", input.minHeightForLeaves, 3, 1, 64);
