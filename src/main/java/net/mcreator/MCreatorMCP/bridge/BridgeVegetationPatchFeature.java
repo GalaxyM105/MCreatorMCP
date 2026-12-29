@@ -25,7 +25,7 @@ import java.util.Map;
  * Serializes the vanilla {@code minecraft:vegetation_patch} shape (lush-cave moss-patch style surface
  * conversion): configurable floor/ceiling surface, uniform xz radius, vertical range, vegetation chance,
  * an inline simple-block vegetation feature, ground state conversion with uniform depth, replaceable
- * target tag, and the vanilla count/in-square/heightmap/biome placement chain.
+ * target tag, and the vanilla count/in-square/height-range/environment-scan/offset/biome anchoring chain.
  */
 final class BridgeVegetationPatchFeature {
 
@@ -168,15 +168,31 @@ final class BridgeVegetationPatchFeature {
         xml.append("<field name=\"extra_bottom_block_chance\">").append(extraBottomBlockChance).append("</field>");
         xml.append("<field name=\"extra_edge_column_chance\">").append(extraEdgeColumnChance).append("</field>");
         xml.append("</block></value>");
-        // Vanilla vegetation patches place with count/in_square/heightmap(MOTION_BLOCKING_NO_LEAVES)/biome.
+        // Vanilla vegetation patches anchor with count/in_square/height_range/environment_scan/offset/biome
+        // (lush_caves_clay, lush_caves_vegetation): scanning down through air onto the first solid surface
+        // reaches enclosed cave floors and ceilings that a heightmap placement would never find, and it
+        // resolves to the terrain surface in open air exactly like the pale-garden heightmap chain.
         xml.append("<next><block type=\"placement_count\">");
         xml.append("<value name=\"count\"><block type=\"int_provider_constant\"><field name=\"value\">")
                 .append(count).append("</field></block></value>");
         xml.append("<next><block type=\"placement_in_square\">");
-        xml.append("<next><block type=\"placement_heightmap\">");
-        xml.append("<field name=\"heightmap\">MOTION_BLOCKING_NO_LEAVES</field>");
+        xml.append("<next><block type=\"placement_height_range\">");
+        xml.append("<value name=\"height\"><block type=\"height_provider_uniform\">");
+        xml.append("<value name=\"min\"><block type=\"vertical_anchor_above_bottom\"><field name=\"value\">0</field></block></value>");
+        xml.append("<value name=\"max\"><block type=\"vertical_anchor_absolute\"><field name=\"value\">256</field></block></value>");
+        xml.append("</block></value>");
+        xml.append("<next><block type=\"placement_environment_scan_advanced\">");
+        xml.append("<field name=\"maxSteps\">12</field>");
+        xml.append("<field name=\"direction\">DOWN</field>");
+        xml.append("<value name=\"condition\"><block type=\"block_predicate_solid\">");
+        xml.append("<field name=\"x\">0</field><field name=\"y\">0</field><field name=\"z\">0</field>");
+        xml.append("</block></value>");
+        xml.append("<value name=\"searchCondition\"><block type=\"block_predicate_matching_blocks\"><field name=\"x\">0</field><field name=\"y\">0</field><field name=\"z\">0</field><value name=\"blockSet\"><block type=\"block_holderset_tag\"><field name=\"tag\">minecraft:air</field></block></value></block></value>");
+        xml.append("<next><block type=\"placement_offset\">");
+        xml.append("<value name=\"xz\"><block type=\"int_provider_constant\"><field name=\"value\">0</field></block></value>");
+        xml.append("<value name=\"y\"><block type=\"int_provider_constant\"><field name=\"value\">1</field></block></value>");
         xml.append("<next><block type=\"placement_biome_filter\"></block></next>");
-        xml.append("</block></next></block></next></block></next>");
+        xml.append("</block></next></block></next></block></next></block></next></block></next>");
         xml.append("</block></xml>");
         return xml.toString();
     }
@@ -236,7 +252,7 @@ final class BridgeVegetationPatchFeature {
         }
         if (!configured || !placed || !completePlacement)
             throw new IllegalArgumentException("The active generator does not emit complete canonical vegetation-patch "
-                    + "configured-feature, heightmap placed-feature, and biome-filter output (configured="
+                    + "configured-feature, scan-anchored placed-feature, and biome-filter output (configured="
                     + configured + ", placed=" + placed + ", valid=" + completePlacement + "): " + abbreviate(placedOutput));
         if (!validVegetationPatchConfig(patchConfig, workspace, surface, xzMin, xzMax, verticalRange, vegetationChance,
                 vegetationBlock, groundBlock, depthMin, depthMax, replaceableTag, extraBottomBlockChance, extraEdgeColumnChance))
@@ -266,7 +282,9 @@ final class BridgeVegetationPatchFeature {
                 return false;
             List<String> types = new ArrayList<>();
             boolean countOk = false;
-            boolean heightmapOk = false;
+            boolean uniformHeight = false;
+            boolean scanOk = false;
+            boolean offsetOk = false;
             for (JsonElement element : placed.getAsJsonArray("placement")) {
                 if (!element.isJsonObject())
                     return false;
@@ -282,12 +300,40 @@ final class BridgeVegetationPatchFeature {
                             && object.get("count").getAsInt() == count)
                         countOk = true;
                 }
-                if ("minecraft:heightmap".equals(type)
-                        && "MOTION_BLOCKING_NO_LEAVES".equals(stringOrNull(object.get("heightmap"))))
-                    heightmapOk = true;
+                if ("minecraft:height_range".equals(type)) {
+                    JsonElement height = object.get("height");
+                    if (height != null && height.isJsonObject()) {
+                        String heightType = stringOrNull(height.getAsJsonObject().get("type"));
+                        if (heightType != null && heightType.endsWith("uniform"))
+                            uniformHeight = true;
+                    }
+                }
+                if ("minecraft:environment_scan".equals(type)) {
+                    // Vanilla lush-caves patches scan down through air (the #minecraft:air tag, so cave and
+                    // void air count too) onto the first solid surface, then offset up one into the air.
+                    boolean airTagSearch = object.toString().contains("#minecraft:air");
+                    if ("down".equals(stringOrNull(object.get("direction_of_search")))
+                            && object.has("max_steps") && object.get("max_steps").getAsInt() == 12
+                            && airTagSearch)
+                        scanOk = true;
+                }
+                if ("minecraft:offset".equals(type) || "minecraft:random_offset".equals(type)) {
+                    // Legacy generators serialize the same modifier as random_offset with xz_spread/y_spread.
+                    int x = object.has("x") ? object.get("x").getAsInt()
+                            : object.has("xz_spread") ? object.get("xz_spread").getAsInt() : Integer.MIN_VALUE;
+                    int y = object.has("y") ? object.get("y").getAsInt()
+                            : object.has("y_spread") ? object.get("y_spread").getAsInt() : Integer.MIN_VALUE;
+                    int z = object.has("z") ? object.get("z").getAsInt()
+                            : object.has("xz_spread") ? object.get("xz_spread").getAsInt() : Integer.MIN_VALUE;
+                    if (x == 0 && y == 1 && z == 0)
+                        offsetOk = true;
+                }
             }
-            List<String> expected = List.of("minecraft:count", "minecraft:in_square", "minecraft:heightmap", "minecraft:biome");
-            return expected.equals(types) && countOk && heightmapOk;
+            List<String> expected = List.of("minecraft:count", "minecraft:in_square", "minecraft:height_range",
+                    "minecraft:environment_scan", "minecraft:offset", "minecraft:biome");
+            List<String> expectedLegacy = List.of("minecraft:count", "minecraft:in_square", "minecraft:height_range",
+                    "minecraft:environment_scan", "minecraft:random_offset", "minecraft:biome");
+            return (expected.equals(types) || expectedLegacy.equals(types)) && countOk && uniformHeight && scanOk && offsetOk;
         } catch (Exception e) {
             return false;
         }
