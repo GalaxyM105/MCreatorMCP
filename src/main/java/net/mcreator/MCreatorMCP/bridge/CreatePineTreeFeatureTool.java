@@ -57,7 +57,7 @@ public class CreatePineTreeFeatureTool extends MCreatorMcpTool<CreatePineTreeFea
     }
 
     @Override public String getDescription() {
-        return "Creates a validated canonical pine tree feature element through MCreator's schema-driven validation and generation pipeline. It validates generator feature support, concrete soil/trunk/foliage block references with exact registry identities, codec-bounded foliage height uniform ranges, height ranges, generation step, biome restrictions, canonical feature XML, generated spruce tree configured-feature output with straight or giant trunk placer, pine or mega-pine foliage placer and exact block identities, optional beehive decorator, count/in-square/water-depth/heightmap/biome anchoring matching vanilla taiga tree placement, biome-attachment output, and generated-output collisions before mutation; failed creation rolls back generated element state.";
+        return "Creates a validated canonical pine tree feature element through MCreator's schema-driven validation and generation pipeline. It validates generator feature support, concrete soil/trunk/foliage block references with exact registry identities, codec-bounded foliage height uniform ranges, height ranges, generation step, biome restrictions, canonical feature XML, generated pine tree configured-feature output with straight or giant trunk placer, pine or mega-pine foliage placer and exact block identities, optional beehive decorator, count/in-square/water-depth/heightmap/biome anchoring matching vanilla taiga tree placement, biome-attachment output, and generated-output collisions before mutation; failed creation rolls back generated element state.";
     }
 
     @Override protected Boolean getReadOnlyHint() {
