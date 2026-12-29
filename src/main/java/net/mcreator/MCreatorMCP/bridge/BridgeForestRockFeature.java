@@ -132,7 +132,12 @@ final class BridgeForestRockFeature {
                 placed = true;
                 completePlacement = validPlacedFeature(contents, count, workspaceFeatureId(modElement));
             }
+            // Configured/placed feature files always carry the exact registry name; biome attachment
+            // outputs never do (biome-modifier suffixed or biome-named), so excluding the exact name
+            // keeps exotic namespaces such as a modid literally named biome_modifier from misclassifying
+            // the placed feature (which references the configured feature) as a biome attachment.
             if ((path.contains("/biome_modifier/") || path.contains("/worldgen/biome/"))
+                    && !(modElement.getRegistryName() + ".json").equals(file.getFile().getName())
                     && BridgeBlockFeature.referencesGeneratedFeature(contents, modElement.getRegistryName()))
                 biomeAttachment = true;
         }
