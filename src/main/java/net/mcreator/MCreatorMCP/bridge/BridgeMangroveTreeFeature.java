@@ -185,7 +185,7 @@ final class BridgeMangroveTreeFeature {
         appendBlockStateInput(xml, "dirt", dirtBlock);
         appendBlockStateInput(xml, "trunk", trunkBlock);
         appendBlockStateInput(xml, "foliage", foliageBlock);
-        xml.append("<value name=\"can_grow_through\"><block type=\"block_holderset_tag\"><field name=\"tag\">minecraft:replaceable_by_trees</field></block></value>");
+        xml.append("<value name=\"can_grow_through\"><block type=\"block_holderset_tag\"><field name=\"tag\">minecraft:mangrove_logs_can_grow_through</field></block></value>");
         xml.append("<value name=\"root_placer\"><block type=\"root_placer_mangrove\">");
         xml.append("<field name=\"above_root_placement_chance\">").append(fmtChance(aboveRootPlacementChance)).append("</field>");
         xml.append("<field name=\"max_root_length\">").append(maxRootLength).append("</field>");
