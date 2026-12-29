@@ -157,17 +157,17 @@ final class BridgeMangroveTreeFeature {
         List<String> decorators = new ArrayList<>();
         if (propaguleChance > 0.0) {
             decorators.add("<block type=\"tree_decorator_attached_to_leaves\"><mutation inputs=\"1\"/>"
-                    + "<field name=\"probability\">" + propaguleChance + "</field>"
+                    + "<field name=\"probability\">" + fmtChance(propaguleChance) + "</field>"
                     + "<field name=\"exclusion_radius_xz\">1</field><field name=\"exclusion_radius_y\">0</field>"
                     + "<field name=\"required_empty_blocks\">2</field><field name=\"direction0\">down</field>"
                     + "<value name=\"provider\"><block type=\"blockstate_selector\"><mutation inputs=\"0\"/><field name=\"block\">"
                     + xmlEscape(propaguleBlock) + "</field></block></value></block>");
         }
         if (leaveVineChance > 0.0)
-            decorators.add("<block type=\"tree_decorator_leave_vine\"><field name=\"probability\">" + leaveVineChance
+            decorators.add("<block type=\"tree_decorator_leave_vine\"><field name=\"probability\">" + fmtChance(leaveVineChance)
                     + "</field></block>");
         if (beehiveChance > 0.0)
-            decorators.add("<block type=\"tree_decorator_beehive\"><field name=\"probability\">" + beehiveChance
+            decorators.add("<block type=\"tree_decorator_beehive\"><field name=\"probability\">" + fmtChance(beehiveChance)
                     + "</field></block>");
         StringBuilder xml = new StringBuilder();
         xml.append("<xml xmlns=\"https://developers.google.com/blockly/xml\">");
@@ -179,7 +179,7 @@ final class BridgeMangroveTreeFeature {
         xml.append("<field name=\"base_height\">").append(baseHeight).append("</field>");
         xml.append("<field name=\"height_variation_a\">").append(heightVariationA).append("</field>");
         xml.append("<field name=\"height_variation_b\">").append(heightVariationB).append("</field>");
-        xml.append("<field name=\"branch_per_log_probability\">").append(branchPerLogProbability).append("</field>");
+        xml.append("<field name=\"branch_per_log_probability\">").append(fmtChance(branchPerLogProbability)).append("</field>");
         xml.append("<field name=\"force_dirt\">").append(forceDirt ? "TRUE" : "FALSE").append("</field>");
         xml.append("<field name=\"ignore_vines\">").append(ignoreVines ? "TRUE" : "FALSE").append("</field>");
         appendBlockStateInput(xml, "dirt", dirtBlock);
@@ -187,10 +187,10 @@ final class BridgeMangroveTreeFeature {
         appendBlockStateInput(xml, "foliage", foliageBlock);
         xml.append("<value name=\"can_grow_through\"><block type=\"block_holderset_tag\"><field name=\"tag\">minecraft:replaceable_by_trees</field></block></value>");
         xml.append("<value name=\"root_placer\"><block type=\"root_placer_mangrove\">");
-        xml.append("<field name=\"above_root_placement_chance\">").append(aboveRootPlacementChance).append("</field>");
+        xml.append("<field name=\"above_root_placement_chance\">").append(fmtChance(aboveRootPlacementChance)).append("</field>");
         xml.append("<field name=\"max_root_length\">").append(maxRootLength).append("</field>");
         xml.append("<field name=\"max_root_width\">").append(maxRootWidth).append("</field>");
-        xml.append("<field name=\"random_skew_chance\">").append(randomSkewChance).append("</field>");
+        xml.append("<field name=\"random_skew_chance\">").append(fmtChance(randomSkewChance)).append("</field>");
         appendBlockStateInput(xml, "root_provider", rootBlock);
         xml.append("<value name=\"can_grow_through\"><block type=\"block_holderset_tag\"><field name=\"tag\">minecraft:mangrove_roots_can_grow_through</field></block></value>");
         appendBlockStateInput(xml, "muddy_roots_provider", muddyRootsBlock);
@@ -613,6 +613,15 @@ final class BridgeMangroveTreeFeature {
         if (result < min || result > max)
             throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
         return result;
+    }
+
+    // Blockly normalizes integral numeric field values (0.0 -> 0) when the workspace XML round-trips,
+    // and feature templates key behavior on exact numeric strings (e.g. omitting above-root placement only
+    // for literal "0"), so integral doubles must render without a trailing fraction for byte-identical output.
+    private static String fmtChance(double value) {
+        if (value == Math.floor(value) && !Double.isInfinite(value))
+            return Long.toString((long) value);
+        return Double.toString(value);
     }
 
     private static String xmlEscape(String value) {
