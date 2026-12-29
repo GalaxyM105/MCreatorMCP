@@ -320,8 +320,18 @@ final class BridgeCherryTreeFeature {
         if (!validExactBlockState(config.get("trunk_provider"), workspace, trunkBlock)
                 || !validExactBlockState(config.get("foliage_provider"), workspace, foliageBlock))
             return false;
-        if (!validDirtProvider(config, workspace, dirtBlock, forceDirt))
+        // Modern generators serialize below_trunk_provider with the cannot-replace rule or a plain
+        // provider under force_dirt; legacy generators serialize the pre-26.1 dirt_provider schema
+        // with force_dirt as a plain boolean field. Accept each exact shape.
+        if (config.has("below_trunk_provider")) {
+            if (!validDirtProvider(config, workspace, dirtBlock, forceDirt))
+                return false;
+        } else if (config.has("dirt_provider")) {
+            if (!validExactBlockState(config.get("dirt_provider"), workspace, dirtBlock))
+                return false;
+        } else {
             return false;
+        }
         JsonElement decorators = config.get("decorators");
         if (!decorators.isJsonArray())
             return false;
