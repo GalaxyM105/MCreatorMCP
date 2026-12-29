@@ -24,11 +24,11 @@ public class CreateAzaleaTreeFeatureTool extends MCreatorMcpTool<CreateAzaleaTre
         @Nullable public String foliageBlock;
         @SchemaDescription("Leaf placement attempts 0-256 for the random-spread canopy; the exact vanilla codec bound for leaf_placement_attempts. Defaults to 50")
         @Nullable public Integer foliageDensity;
-        @SchemaDescription("Minimum trunk bend length 1-64 (uniform provider, vanilla azalea uses 1); the exact vanilla codec bound. Defaults to 1")
+        @SchemaDescription("Minimum trunk bend length 1-16 (uniform provider, vanilla azalea uses 1); codec permits 1-64 but horizontal reach beyond the 16-block worldgen write area is clipped. Defaults to 1")
         @Nullable public Integer bendLengthMin;
-        @SchemaDescription("Maximum trunk bend length 1-64 (uniform provider, vanilla azalea uses 2); must not fall below bendLengthMin. Defaults to 2")
+        @SchemaDescription("Maximum trunk bend length 1-16 (uniform provider, vanilla azalea uses 2); must not fall below bendLengthMin. Defaults to 2")
         @Nullable public Integer bendLengthMax;
-        @SchemaDescription("Minimum trunk height before leaves can appear, positive integer. Defaults to 3")
+        @SchemaDescription("Minimum trunk height before leaves can appear, positive integer up to 4096 (the vanilla codec accepts any positive integer; values beyond the maximum achievable trunk height simply yield leafless trunks). Defaults to 3")
         @Nullable public Integer minHeightForLeaves;
         @SchemaDescription("Base trunk height from 0 to 32. Defaults to 4")
         @Nullable public Integer baseHeight;

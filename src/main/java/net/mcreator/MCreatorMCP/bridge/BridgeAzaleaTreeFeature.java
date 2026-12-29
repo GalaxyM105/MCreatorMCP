@@ -53,7 +53,7 @@ final class BridgeAzaleaTreeFeature {
         int bendLengthMax = validateInt("bendLengthMax", input.bendLengthMax, 2, 1, 16);
         if (bendLengthMin > bendLengthMax)
             throw new IllegalArgumentException("bendLengthMin must not exceed bendLengthMax");
-        int minHeightForLeaves = validateInt("minHeightForLeaves", input.minHeightForLeaves, 3, 1, 64);
+        int minHeightForLeaves = validateInt("minHeightForLeaves", input.minHeightForLeaves, 3, 1, 4096);
         int baseHeight = validateInt("baseHeight", input.baseHeight, 4, 0, 32);
         int heightVariationA = validateInt("heightVariationA", input.heightVariationA, 2, 0, 24);
         int heightVariationB = validateInt("heightVariationB", input.heightVariationB, 0, 0, 24);
