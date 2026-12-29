@@ -57,8 +57,11 @@ final class BridgeCherryTreeFeature {
         int branchCountMax = validateInt("branchCountMax", input.branchCountMax, 3, 1, 3);
         if (branchCountMin > branchCountMax)
             throw new IllegalArgumentException("branchCountMin must not exceed branchCountMax");
-        int branchLengthMin = validateInt("branchLengthMin", input.branchLengthMin, 2, 2, 16);
-        int branchLengthMax = validateInt("branchLengthMax", input.branchLengthMax, 4, 2, 16);
+        // Vanilla codec allows length up to 16, but the canopy at the branch end adds the fixed
+        // foliage radius 4 beyond it, so lengths above 12 can extend past the 16-block worldgen
+        // write reach and silently drop branch/canopy blocks in natural generation.
+        int branchLengthMin = validateInt("branchLengthMin", input.branchLengthMin, 2, 2, 12);
+        int branchLengthMax = validateInt("branchLengthMax", input.branchLengthMax, 4, 2, 12);
         if (branchLengthMin > branchLengthMax)
             throw new IllegalArgumentException("branchLengthMin must not exceed branchLengthMax");
         double hangingLeavesChance = validateChance("hangingLeavesChance", input.hangingLeavesChance, 0.166);

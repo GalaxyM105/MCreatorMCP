@@ -34,9 +34,9 @@ public class CreateCherryTreeFeatureTool extends MCreatorMcpTool<CreateCherryTre
         @Nullable public Integer branchCountMin;
         @SchemaDescription("Maximum branch count 1-3 (uniform provider); vanilla codec bound. Defaults to 3")
         @Nullable public Integer branchCountMax;
-        @SchemaDescription("Minimum branch horizontal length 2-16 (uniform provider); vanilla codec bound. Defaults to 2")
+        @SchemaDescription("Minimum branch horizontal length 2-12 (uniform provider); vanilla codec minimum 2, capped at the worldgen write reach (16 minus the fixed foliage radius 4). Defaults to 2")
         @Nullable public Integer branchLengthMin;
-        @SchemaDescription("Maximum branch horizontal length 2-16 (uniform provider); vanilla codec bound. Defaults to 4")
+        @SchemaDescription("Maximum branch horizontal length 2-12 (uniform provider); vanilla codec minimum 2, capped at the worldgen write reach (16 minus the fixed foliage radius 4). Defaults to 4")
         @Nullable public Integer branchLengthMax;
         @SchemaDescription("Chance 0.0-1.0 of hanging leaves below the canopy. Defaults to 0.166")
         @Nullable public Double hangingLeavesChance;
