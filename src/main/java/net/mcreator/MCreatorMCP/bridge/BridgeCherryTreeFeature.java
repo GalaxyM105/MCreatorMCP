@@ -143,7 +143,7 @@ final class BridgeCherryTreeFeature {
         xml.append("<field name=\"base_height\">").append(baseHeight).append("</field>");
         xml.append("<field name=\"height_variation_a\">").append(heightVariationA).append("</field>");
         xml.append("<field name=\"height_variation_b\">").append(heightVariationB).append("</field>");
-        xml.append("<field name=\"hanging_leaves_chance\">").append(hangingLeavesChance).append("</field>");
+        xml.append("<field name=\"hanging_leaves_chance\">").append(fmtChance(hangingLeavesChance)).append("</field>");
         xml.append("<field name=\"hanging_leaves_extension_chance\">").append(hangingLeavesExtensionChance).append("</field>");
         xml.append("<field name=\"corner_hole_chance\">").append(cornerHoleChance).append("</field>");
         xml.append("<field name=\"bottom_hole_chance\">").append(bottomHoleChance).append("</field>");
@@ -161,7 +161,7 @@ final class BridgeCherryTreeFeature {
                 .append("</field></block></value>");
         if (decoratorCount > 0) {
             xml.append("<value name=\"decorator0\"><block type=\"tree_decorator_beehive\"><field name=\"probability\">")
-                    .append(beehiveChance).append("</field></block></value>");
+                    .append(fmtChance(beehiveChance)).append("</field></block></value>");
         }
         xml.append("</block></value>");
         // Vanilla cherry groves place with count/in_square/surface_water_depth_filter(0)/heightmap(OCEAN_FLOOR)/biome.
@@ -523,6 +523,14 @@ final class BridgeCherryTreeFeature {
         if (result < min || result > max)
             throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
         return result;
+    }
+
+    // Blockly normalizes integral numeric field values (0.0 -> 0) when the workspace XML round-trips,
+    // so integral chance fields must render without a trailing fraction for byte-identical generation output.
+    private static String fmtChance(double value) {
+        if (value == Math.floor(value) && !Double.isInfinite(value))
+            return Long.toString((long) value);
+        return Double.toString(value);
     }
 
     private static String xmlEscape(String value) {
