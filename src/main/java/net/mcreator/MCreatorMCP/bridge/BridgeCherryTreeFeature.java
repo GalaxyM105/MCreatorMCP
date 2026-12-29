@@ -53,12 +53,12 @@ final class BridgeCherryTreeFeature {
         int heightVariationA = validateInt("heightVariationA", input.heightVariationA, 1, 0, 24);
         int heightVariationB = validateInt("heightVariationB", input.heightVariationB, 0, 0, 24);
         int foliageHeight = validateInt("foliageHeight", input.foliageHeight, 5, 4, 16);
-        int branchCountMin = validateInt("branchCountMin", input.branchCountMin, 1, 1, 8);
-        int branchCountMax = validateInt("branchCountMax", input.branchCountMax, 3, 1, 8);
+        int branchCountMin = validateInt("branchCountMin", input.branchCountMin, 1, 1, 3);
+        int branchCountMax = validateInt("branchCountMax", input.branchCountMax, 3, 1, 3);
         if (branchCountMin > branchCountMax)
             throw new IllegalArgumentException("branchCountMin must not exceed branchCountMax");
-        int branchLengthMin = validateInt("branchLengthMin", input.branchLengthMin, 2, 1, 8);
-        int branchLengthMax = validateInt("branchLengthMax", input.branchLengthMax, 4, 1, 8);
+        int branchLengthMin = validateInt("branchLengthMin", input.branchLengthMin, 2, 2, 16);
+        int branchLengthMax = validateInt("branchLengthMax", input.branchLengthMax, 4, 2, 16);
         if (branchLengthMin > branchLengthMax)
             throw new IllegalArgumentException("branchLengthMin must not exceed branchLengthMax");
         double hangingLeavesChance = validateChance("hangingLeavesChance", input.hangingLeavesChance, 0.166);
