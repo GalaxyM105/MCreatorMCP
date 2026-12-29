@@ -59,6 +59,7 @@ import net.mcreator.MCreatorMCP.bridge.CreatePineTreeFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateAzaleaTreeFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBambooFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateForestRockFeatureTool;
+import net.mcreator.MCreatorMCP.bridge.CreateSeagrassFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateSpruceTreeFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateDiskFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateReplaceSphereFeatureTool;
@@ -276,6 +277,7 @@ public class MCreatorMCP extends JavaPlugin {
         event.registerTool(new CreateAzaleaTreeFeatureTool(event.getMCreatorMcp().currentMCreator()));
         event.registerTool(new CreateBambooFeatureTool(event.getMCreatorMcp().currentMCreator()));
         event.registerTool(new CreateForestRockFeatureTool(event.getMCreatorMcp().currentMCreator()));
+        event.registerTool(new CreateSeagrassFeatureTool(event.getMCreatorMcp().currentMCreator()));
         event.registerTool(new CreateVegetationPatchFeatureTool(event.getMCreatorMcp().currentMCreator()));
         event.registerTool(new CreateDiskFeatureTool(event.getMCreatorMcp().currentMCreator()));
         event.registerTool(new CreateReplaceSphereFeatureTool(event.getMCreatorMcp().currentMCreator()));
