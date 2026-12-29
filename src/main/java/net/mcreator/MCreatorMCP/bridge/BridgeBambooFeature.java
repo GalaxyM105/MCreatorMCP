@@ -116,7 +116,7 @@ final class BridgeBambooFeature {
             String path = file.getFile().getPath().replace(File.separatorChar, '/');
             String contents = file.contents();
             if ((modElement.getRegistryName() + ".json").equals(file.getFile().getName())
-                    && (path.contains("configured_feature") || path.contains("worldgen/feature"))) {
+                    && (path.contains("/configured_feature/") || path.contains("/worldgen/feature/"))) {
                 configured = true;
                 try {
                     bambooConfig = JsonParser.parseString(contents).getAsJsonObject();
@@ -124,7 +124,7 @@ final class BridgeBambooFeature {
                     bambooConfig = null;
                 }
             }
-            if ((modElement.getRegistryName() + ".json").equals(file.getFile().getName()) && path.contains("placed_feature")) {
+            if ((modElement.getRegistryName() + ".json").equals(file.getFile().getName()) && path.contains("/placed_feature/")) {
                 placed = true;
                 completePlacement = validPlacedFeature(contents, count, workspaceFeatureId(modElement));
             }
