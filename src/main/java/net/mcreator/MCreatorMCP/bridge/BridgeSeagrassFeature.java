@@ -13,6 +13,8 @@ import net.mcreator.workspace.elements.ModElement;
 
 import javax.annotation.Nullable;
 import java.io.File;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -240,7 +242,11 @@ final class BridgeSeagrassFeature {
         var features = config.getAsJsonArray("features");
         if (features.size() != 2)
             return false;
-        int tallWeight = (int) Math.round(probability * 100);
+        // Freemarker computes probability*100 in decimal arithmetic and rounds half-up
+        // (0.145 -> 14.5 -> 15); naive double math yields 14.499999999999998 -> 14, so the
+        // validator must reproduce the exact decimal rounding the template performs.
+        int tallWeight = BigDecimal.valueOf(probability).multiply(BigDecimal.valueOf(100))
+                .setScale(0, RoundingMode.HALF_UP).intValue();
         int shortWeight = 100 - tallWeight;
         JsonObject tall = features.get(0).isJsonObject() ? features.get(0).getAsJsonObject() : null;
         JsonObject shortEntry = features.get(1).isJsonObject() ? features.get(1).getAsJsonObject() : null;
