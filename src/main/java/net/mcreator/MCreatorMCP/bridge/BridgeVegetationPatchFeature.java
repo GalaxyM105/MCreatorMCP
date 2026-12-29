@@ -49,8 +49,11 @@ final class BridgeVegetationPatchFeature {
             throw new IllegalArgumentException("xzRadiusMin must not exceed xzRadiusMax");
         int verticalRange = validateInt("verticalRange", input.verticalRange, 5, 1, 256);
         double vegetationChance = validateChance("vegetationChance", input.vegetationChance, 0.6);
+        // Ceiling vegetation hangs below the converted surface, so it needs support above rather than
+        // below: short grass would pop off a bare ceiling, while hanging roots survive there.
+        String defaultVegetation = "ceiling".equals(surface) ? "minecraft:hanging_roots" : "minecraft:short_grass";
         MItemBlock vegetationBlock = BridgeDimension.requiredBlock(workspace,
-                input.vegetationBlock == null || input.vegetationBlock.isBlank() ? "minecraft:short_grass" : input.vegetationBlock,
+                input.vegetationBlock == null || input.vegetationBlock.isBlank() ? defaultVegetation : input.vegetationBlock,
                 null, "vegetationBlock");
         MItemBlock groundBlock = BridgeDimension.requiredBlock(workspace,
                 input.groundBlock == null || input.groundBlock.isBlank() ? "minecraft:moss_block" : input.groundBlock,
