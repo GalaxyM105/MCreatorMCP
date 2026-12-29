@@ -49,7 +49,7 @@ final class BridgeSpruceTreeFeature {
                 input.foliageBlock == null || input.foliageBlock.isBlank() ? "minecraft:spruce_leaves" : input.foliageBlock,
                 null, "foliageBlock");
         int radiusMin = validateInt("radiusMin", input.radiusMin, 2, 0, 16);
-        int radiusMax = validateInt("radiusMax", input.radiusMax, 3, 1, 16);
+        int radiusMax = validateInt("radiusMax", input.radiusMax, 3, 0, 16);
         if (radiusMin > radiusMax)
             throw new IllegalArgumentException("radiusMin must not exceed radiusMax");
         int foliageTrunkHeightMin = validateInt("foliageTrunkHeightMin", input.foliageTrunkHeightMin, 1, 0, 24);

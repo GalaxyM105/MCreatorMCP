@@ -24,7 +24,7 @@ public class CreateSpruceTreeFeatureTool extends MCreatorMcpTool<CreateSpruceTre
         @Nullable public String foliageBlock;
         @SchemaDescription("Minimum foliage radius 0-16 (uniform provider, vanilla uses 2); the vanilla codec bound. Defaults to 2")
         @Nullable public Integer radiusMin;
-        @SchemaDescription("Maximum foliage radius 1-16 (uniform provider, vanilla uses 3); must not fall below radiusMin. Defaults to 3")
+        @SchemaDescription("Maximum foliage radius 0-16 (uniform provider, vanilla uses 3); must not fall below radiusMin. Defaults to 3")
         @Nullable public Integer radiusMax;
         @SchemaDescription("Minimum foliage trunk height 0-24 (uniform provider, vanilla uses 1); the exact vanilla codec bound. Defaults to 1")
         @Nullable public Integer foliageTrunkHeightMin;
