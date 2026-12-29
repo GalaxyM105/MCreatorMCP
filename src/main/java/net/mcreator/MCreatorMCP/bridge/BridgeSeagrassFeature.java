@@ -196,6 +196,11 @@ final class BridgeSeagrassFeature {
                     offsetOk = validUniformRange(object.get("x"), -7, 7)
                             && validUniformRange(object.get("z"), -7, 7)
                             && validConstantZero(object.get("y"));
+                // Legacy pre-26.x generators serialize the same modifier as random_offset with a single
+                // horizontal spread provider applied to both axes.
+                if ("minecraft:random_offset".equals(type))
+                    offsetOk = validUniformRange(object.get("xz_spread"), -7, 7)
+                            && validConstantZero(object.get("y_spread"));
                 if ("minecraft:heightmap".equals(type)
                         && "OCEAN_FLOOR".equals(stringOrNull(object.get("heightmap"))))
                     heightmapOk = true;
@@ -203,9 +208,15 @@ final class BridgeSeagrassFeature {
                     waterPredicateOk = object.get("predicate").toString().contains("matching_blocks")
                             && object.get("predicate").toString().contains("water");
             }
-            List<String> expected = List.of("minecraft:in_square", "minecraft:count", "minecraft:offset",
-                    "minecraft:heightmap", "minecraft:block_predicate_filter", "minecraft:biome");
-            return expected.equals(types) && countOk && offsetOk && heightmapOk && waterPredicateOk;
+            if (types.size() != 6
+                    || !"minecraft:in_square".equals(types.get(0))
+                    || !"minecraft:count".equals(types.get(1))
+                    || !("minecraft:offset".equals(types.get(2)) || "minecraft:random_offset".equals(types.get(2)))
+                    || !"minecraft:heightmap".equals(types.get(3))
+                    || !"minecraft:block_predicate_filter".equals(types.get(4))
+                    || !"minecraft:biome".equals(types.get(5)))
+                return false;
+            return countOk && offsetOk && heightmapOk && waterPredicateOk;
         } catch (Exception e) {
             return false;
         }
