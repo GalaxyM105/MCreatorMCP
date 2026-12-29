@@ -43,8 +43,10 @@ final class BridgeVegetationPatchFeature {
         Feature feature = new Feature(modElement);
 
         String surface = normalizeSurface(input.surface);
-        int xzMin = validateInt("xzRadiusMin", input.xzRadiusMin, 2, 1, 64);
-        int xzMax = validateInt("xzRadiusMax", input.xzRadiusMax, 4, 1, 64);
+        // The codec leaves xz_radius unbounded, but feature writes outside the generating 3x3 chunk
+        // region are silently dropped; 16 is the largest radius whose patches always fit inside it.
+        int xzMin = validateInt("xzRadiusMin", input.xzRadiusMin, 2, 1, 16);
+        int xzMax = validateInt("xzRadiusMax", input.xzRadiusMax, 4, 1, 16);
         if (xzMin > xzMax)
             throw new IllegalArgumentException("xzRadiusMin must not exceed xzRadiusMax");
         int verticalRange = validateInt("verticalRange", input.verticalRange, 5, 1, 256);
