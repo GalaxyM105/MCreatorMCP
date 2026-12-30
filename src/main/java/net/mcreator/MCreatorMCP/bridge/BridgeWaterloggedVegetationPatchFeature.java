@@ -52,10 +52,11 @@ final class BridgeWaterloggedVegetationPatchFeature {
         if ("ceiling".equals(surface))
             throw new IllegalArgumentException(
                     "waterlogged vegetation patches only support the floor surface: ceiling patches can never place water and their vegetation floats or fails; use mcpext_create_vegetation_patch_feature for ceiling conversion patches");
-        // The codec leaves xz_radius unbounded, but feature writes outside the generating 3x3 chunk
-        // region are silently dropped; 16 is the largest radius whose patches always fit inside it.
-        int xzMin = validateInt("xzRadiusMin", input.xzRadiusMin, 4, 1, 16);
-        int xzMax = validateInt("xzRadiusMax", input.xzRadiusMax, 7, 1, 16);
+        // The codec leaves xz_radius unbounded, but vanilla samples the effective radius as
+        // xz_radius + 1 and feature writes outside the generating 3x3 chunk region are silently
+        // dropped; 15 is the largest radius whose sampled extent (16) always fits inside it.
+        int xzMin = validateInt("xzRadiusMin", input.xzRadiusMin, 4, 1, 15);
+        int xzMax = validateInt("xzRadiusMax", input.xzRadiusMax, 7, 1, 15);
         if (xzMin > xzMax)
             throw new IllegalArgumentException("xzRadiusMin must not exceed xzRadiusMax");
         int verticalRange = validateInt("verticalRange", input.verticalRange, 5, 1, 256);

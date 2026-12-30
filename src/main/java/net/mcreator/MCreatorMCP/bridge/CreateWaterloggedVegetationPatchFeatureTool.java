@@ -18,9 +18,9 @@ public class CreateWaterloggedVegetationPatchFeatureTool extends MCreatorMcpTool
         public String elementName;
         @SchemaDescription("Patch surface: floor only (ceiling patches can never place water and are rejected). Defaults to floor")
         @Nullable public String surface;
-        @SchemaDescription("Minimum horizontal patch radius 1-16 (uniform provider). Defaults to 4")
+        @SchemaDescription("Minimum horizontal patch radius 1-15 (uniform provider). Defaults to 4")
         @Nullable public Integer xzRadiusMin;
-        @SchemaDescription("Maximum horizontal patch radius 1-16 (uniform provider). Defaults to 7")
+        @SchemaDescription("Maximum horizontal patch radius 1-15 (uniform provider). Defaults to 7")
         @Nullable public Integer xzRadiusMax;
         @SchemaDescription("Vertical range scanned for replaceable blocks 1-256. Defaults to 5")
         @Nullable public Integer verticalRange;
