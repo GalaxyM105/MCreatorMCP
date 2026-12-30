@@ -63,6 +63,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateSeagrassFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateUnderwaterMagmaFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateBlockPileFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateWaterloggedVegetationPatchFeatureTool;
+import net.mcreator.MCreatorMCP.bridge.CreateNoOpFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateSpruceTreeFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateDiskFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateReplaceSphereFeatureTool;
@@ -284,6 +285,7 @@ public class MCreatorMCP extends JavaPlugin {
         event.registerTool(new CreateUnderwaterMagmaFeatureTool(event.getMCreatorMcp().currentMCreator()));
         event.registerTool(new CreateBlockPileFeatureTool(event.getMCreatorMcp().currentMCreator()));
         event.registerTool(new CreateWaterloggedVegetationPatchFeatureTool(event.getMCreatorMcp().currentMCreator()));
+        event.registerTool(new CreateNoOpFeatureTool(event.getMCreatorMcp().currentMCreator()));
         event.registerTool(new CreateVegetationPatchFeatureTool(event.getMCreatorMcp().currentMCreator()));
         event.registerTool(new CreateDiskFeatureTool(event.getMCreatorMcp().currentMCreator()));
         event.registerTool(new CreateReplaceSphereFeatureTool(event.getMCreatorMcp().currentMCreator()));
