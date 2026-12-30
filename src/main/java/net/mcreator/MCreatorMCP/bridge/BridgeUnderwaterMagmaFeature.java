@@ -133,8 +133,12 @@ final class BridgeUnderwaterMagmaFeature {
         for (GeneratorFile file : previewFiles) {
             String path = file.getFile().getPath().replace(File.separatorChar, '/');
             String contents = file.contents();
+            // Marker directories are anchored on /worldgen/ so an exotic modid literally named
+            // configured_feature or placed_feature cannot misclassify one generated file as the other:
+            // every generator emits these outputs beneath data/<modid>/worldgen/, and neither a modid
+            // nor a registry name can introduce a slash, so /worldgen/ only ever matches the real directory.
             if ((modElement.getRegistryName() + ".json").equals(file.getFile().getName())
-                    && (path.contains("/configured_feature/") || path.contains("/worldgen/feature/"))) {
+                    && (path.contains("/worldgen/configured_feature/") || path.contains("/worldgen/feature/"))) {
                 configured = true;
                 try {
                     magmaConfig = JsonParser.parseString(contents).getAsJsonObject();
@@ -142,7 +146,7 @@ final class BridgeUnderwaterMagmaFeature {
                     magmaConfig = null;
                 }
             }
-            if ((modElement.getRegistryName() + ".json").equals(file.getFile().getName()) && path.contains("/placed_feature/")) {
+            if ((modElement.getRegistryName() + ".json").equals(file.getFile().getName()) && path.contains("/worldgen/placed_feature/")) {
                 placed = true;
                 completePlacement = validPlacedFeature(contents, count, workspaceFeatureId(modElement));
                 placedDebug = contents;
