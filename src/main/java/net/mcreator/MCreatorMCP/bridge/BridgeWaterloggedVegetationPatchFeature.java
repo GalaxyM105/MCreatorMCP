@@ -45,6 +45,13 @@ final class BridgeWaterloggedVegetationPatchFeature {
         Feature feature = new Feature(modElement);
 
         String surface = normalizeSurface(input.surface);
+        // Ceiling waterlogged patches are degenerate: every ceiling surface position is exposed
+        // downward to open air, so WaterloggedVegetationPatchFeature never places water there, and
+        // its vegetation is planted offset below the surface where it floats or fails to survive.
+        // Ceiling conversion patches remain available through mcpext_create_vegetation_patch_feature.
+        if ("ceiling".equals(surface))
+            throw new IllegalArgumentException(
+                    "waterlogged vegetation patches only support the floor surface: ceiling patches can never place water and their vegetation floats or fails; use mcpext_create_vegetation_patch_feature for ceiling conversion patches");
         // The codec leaves xz_radius unbounded, but feature writes outside the generating 3x3 chunk
         // region are silently dropped; 16 is the largest radius whose patches always fit inside it.
         int xzMin = validateInt("xzRadiusMin", input.xzRadiusMin, 4, 1, 16);
@@ -53,11 +60,8 @@ final class BridgeWaterloggedVegetationPatchFeature {
             throw new IllegalArgumentException("xzRadiusMin must not exceed xzRadiusMax");
         int verticalRange = validateInt("verticalRange", input.verticalRange, 5, 1, 256);
         double vegetationChance = validateChance("vegetationChance", input.vegetationChance, 0.1);
-        // Ceiling vegetation hangs below the converted surface, so it needs support above rather than
-        // below: short grass would pop off a bare ceiling, while hanging roots survive there.
-        String defaultVegetation = "ceiling".equals(surface) ? "minecraft:hanging_roots" : "minecraft:seagrass";
         MItemBlock vegetationBlock = BridgeDimension.requiredBlock(workspace,
-                input.vegetationBlock == null || input.vegetationBlock.isBlank() ? defaultVegetation : input.vegetationBlock,
+                input.vegetationBlock == null || input.vegetationBlock.isBlank() ? "minecraft:seagrass" : input.vegetationBlock,
                 null, "vegetationBlock");
         MItemBlock groundBlock = BridgeDimension.requiredBlock(workspace,
                 input.groundBlock == null || input.groundBlock.isBlank() ? "minecraft:clay" : input.groundBlock,

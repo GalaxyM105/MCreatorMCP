@@ -16,7 +16,7 @@ public class CreateWaterloggedVegetationPatchFeatureTool extends MCreatorMcpTool
     public static class Args {
         @SchemaDescription("CamelCase name for the new waterlogged-vegetation-patch feature element")
         public String elementName;
-        @SchemaDescription("Patch surface: floor or ceiling. Defaults to floor")
+        @SchemaDescription("Patch surface: floor only (ceiling patches can never place water and are rejected). Defaults to floor")
         @Nullable public String surface;
         @SchemaDescription("Minimum horizontal patch radius 1-16 (uniform provider). Defaults to 4")
         @Nullable public Integer xzRadiusMin;
@@ -26,7 +26,7 @@ public class CreateWaterloggedVegetationPatchFeatureTool extends MCreatorMcpTool
         @Nullable public Integer verticalRange;
         @SchemaDescription("Chance 0.0-1.0 that a ground position grows vegetation. Defaults to 0.1")
         @Nullable public Double vegetationChance;
-        @SchemaDescription("Vegetation block placed on converted ground using a Blocks.* key, vanilla minecraft: ID, or supported custom block element. Defaults to minecraft:seagrass on floor patches, minecraft:hanging_roots on ceiling patches")
+        @SchemaDescription("Vegetation block placed on converted ground using a Blocks.* key, vanilla minecraft: ID, or supported custom block element. Defaults to minecraft:seagrass")
         @Nullable public String vegetationBlock;
         @SchemaDescription("Ground block replacing the target surface using a Blocks.* key, vanilla minecraft: ID, or supported custom block element. Defaults to minecraft:clay")
         @Nullable public String groundBlock;
@@ -57,7 +57,7 @@ public class CreateWaterloggedVegetationPatchFeatureTool extends MCreatorMcpTool
     }
 
     @Override public String getDescription() {
-        return "Creates a validated canonical waterlogged-vegetation-patch feature element through MCreator's schema-driven validation and generation pipeline. It validates generator feature support, floor/ceiling surface selection, concrete vegetation and ground block references with exact registry identities, uniform radius/depth ranges, vertical range, chance ranges, replaceable target tag, generation step, biome restrictions, canonical feature XML, generated waterlogged-vegetation-patch configured-feature output with exact block registry identities and an inline simple-block nested vegetation feature, count/in-square/height-range/environment-scan/offset/biome anchoring matching vanilla lush-caves waterlogged-vegetation-patch placement, biome-attachment output, and generated-output collisions before mutation; failed creation rolls back generated element state.";
+        return "Creates a validated canonical waterlogged-vegetation-patch feature element through MCreator's schema-driven validation and generation pipeline. It validates generator feature support, floor-surface enforcement, concrete vegetation and ground block references with exact registry identities, uniform radius/depth ranges, vertical range, chance ranges, replaceable target tag, generation step, biome restrictions, canonical feature XML, generated waterlogged-vegetation-patch configured-feature output with exact block registry identities and an inline simple-block nested vegetation feature, count/in-square/height-range/environment-scan/offset/biome anchoring matching vanilla lush-caves waterlogged-vegetation-patch placement, biome-attachment output, and generated-output collisions before mutation; failed creation rolls back generated element state.";
     }
 
     @Override protected Boolean getReadOnlyHint() {
