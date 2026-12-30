@@ -131,7 +131,220 @@ SKIP = {
     "switchGenerator": "switches generator mid-run; covered separately",
     "stopMCreator": "launcher-only tool; not on plugin endpoint",
     "generateTextureFromPrompt": "needs external image API; schema/error path probed separately",
+    "publishToModrinth": "outward-facing publish action; network-dependent and must never upload probe content",
+    "publishToCurseForge": "outward-facing publish action; network-dependent and must never upload probe content",
 }
+
+
+
+
+# ---- Expanded deterministic matrix fixtures ----
+#
+# The expanded matrix seeds real low-risk fixtures into the isolated probe
+# workspace before exercising tools, then routes fixture-dependent tools to
+# positive-path arguments through OVERRIDES. Tools that stay negative either
+# probe intentional negative paths (openWorkspace missing path), need a running
+# game server (verify*/executeServerCommand/runTestScenario/runCIBuild), are
+# environment-unsupported (deployToGameFolder), or are listed in SKIP.
+
+FIXTURE_PNG_B64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAGUlEQVR4nGP4z8DwnxLMMGrAqAGjBgwXAwAwxP4QHCfkAAAAAABJRU5ErkJggg=="
+
+
+def tiny_wav_path():
+    import struct
+    path = os.path.join(PROBE_ROOT, "mp_fixture.wav")
+    if not os.path.exists(path):
+        rate = 8000
+        samples = int(rate * 0.25)
+        frames = b"".join(struct.pack("<h", int(12000 * ((i % 40) / 40.0 - 0.5))) for i in range(samples))
+        with open(path, "wb") as f:
+            f.write(b"RIFF" + struct.pack("<I", 36 + len(frames)) + b"WAVEfmt " +
+                    struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16) +
+                    b"data" + struct.pack("<I", len(frames)) + frames)
+    return path
+
+
+def tiny_obj_path():
+    path = os.path.join(PROBE_ROOT, "mp_fixture.obj")
+    if not os.path.exists(path):
+        with open(path, "w") as f:
+            f.write("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nv 0 0 1\nv 1 0 1\nv 1 1 1\nv 0 1 1\n"
+                    "f 1 2 3 4\nf 5 6 7 8\nf 1 2 6 5\nf 3 4 8 7\nf 1 4 8 5\nf 2 3 7 6\n")
+    return path
+
+
+def tiny_bbmodel_path():
+    path = os.path.join(PROBE_ROOT, "mp_fixture.bbmodel")
+    if not os.path.exists(path):
+        model = {"meta": {"format_version": "4.5", "model_format": "java block"},
+                 "name": "mp_fixture", "resolution": {"width": 16, "height": 16},
+                 "elements": [{"name": "cube", "from": [0, 0, 0], "to": [16, 16, 16],
+                               "faces": {f: {"uv": [0, 0, 16, 16], "texture": 0}
+                                         for f in ["north", "south", "east", "west", "up", "down"]}}],
+                 "textures": [], "outliner": []}
+        with open(path, "w") as f:
+            json.dump(model, f)
+    return path
+
+
+def tiny_animation_path():
+    path = os.path.join(PROBE_ROOT, "mp_fixture_animation.java")
+    if not os.path.exists(path):
+        with open(path, "w") as f:
+            f.write("public class mp_fixture_animation {\n"
+                    "\tpublic static final Object ANIMATION = AnimationDefinition.Builder.withLength(1.0F)\n"
+                    "\t\t.addAnimation(\"bone\", new AnimationChannel(AnimationChannel.Targets.ROTATION,\n"
+                    "\t\t\tnew Keyframe(0.0F, KeyframeAnimations.degreeVec(0.0F, 0.0F, 0.0F), AnimationChannel.Interpolations.LINEAR)))\n"
+                    "\t\t.build();\n"
+                    "}\n")
+    return path
+
+
+# Seeding plan: (tool, args) pairs executed in order before the tool sweep.
+# Destructive consumers get dedicated sacrificial fixtures so ordering within
+# the sweep never matters.
+def fixture_seed_calls():
+    block = {"texture": "minecraft:block/stone"}
+    return [
+        ("createElementFolder", {"folderName": "mpfolder"}),
+        ("createBlock", {"elementName": "MpFixtureBlock"}),
+        ("createBlock", {"elementName": "MpDeleteBlock"}),
+        ("createBlock", {"elementName": "MpRenameBlock"}),
+        ("createBlock", {"elementName": "MpMoveBlock"}),
+        ("createBlock", {"elementName": "MpCloneSource"}),
+        ("createBlock", {"elementName": "MpRenameBatch"}),
+        ("createLivingentity", {"elementName": "MpFixtureEntity"}),
+        ("createProcedure", {"elementName": "MpFixtureProcedure", "xml": '<xml xmlns="https://developers.google.com/blockly/xml"><block type="event_trigger" deletable="false" x="40" y="40"><field name="trigger">no_ext_trigger</field></block></xml>'}),
+        ("createProcedure", {"elementName": "MpDeleteProcedure", "xml": '<xml xmlns="https://developers.google.com/blockly/xml"><block type="event_trigger" deletable="false" x="40" y="40"><field name="trigger">no_ext_trigger</field></block></xml>'}),
+        ("createProcedure", {"elementName": "MpAttachProcedure", "xml": '<xml xmlns="https://developers.google.com/blockly/xml"><block type="event_trigger" deletable="false" x="40" y="40"><field name="trigger">no_ext_trigger</field></block></xml>'}),
+        ("createVariable", {"variableName": "mpfixturevar", "variableType": "number", "scope": "global", "defaultValue": 0}),
+        ("createVariable", {"variableName": "mpdeletevar", "variableType": "number", "scope": "global", "defaultValue": 0}),
+        ("createTag", {"tagType": "BLOCKS", "tagName": "mpfixturetag"}),
+        ("createTag", {"tagType": "ITEMS", "tagName": "mpdeletetag"}),
+        ("importTexture", {"textureName": "mpfixturetexture", "textureType": "BLOCK", "sourcePath": FIXTURE_PNG_B64}),
+        ("importTexture", {"textureName": "mpdeletetexture", "textureType": "BLOCK", "sourcePath": FIXTURE_PNG_B64}),
+        ("createSoundEvent", {"soundName": "mpfixturesound", "audioFile": tiny_wav_path(), "category": "master"}),
+        ("createRecipe", {"elementName": "MpFixtureRecipe"}),
+        ("createAchievement", {"elementName": "MpFixtureAchievement"}),
+        ("createLoottable", {"elementName": "MpFixtureLoottable"}),
+        ("createCreativeTab", {"tabName": "MpFixtureTab"}),
+        ("createCustomJava", {"className": "MpFixtureJava"}),
+        ("convertModel", {"sourcePath": tiny_obj_path(), "modelName": "mpfixturemodel"}),
+        ("convertModel", {"sourcePath": tiny_obj_path(), "modelName": "mpbindmodel"}),
+        ("importAnimation", {"sourcePath": tiny_animation_path()}),
+    ]
+
+
+def seed_matrix_fixtures():
+    results = []
+    for name, args in fixture_seed_calls():
+        try:
+            r = call_tool(name, args, timeout=180)
+        except Exception as e:
+            r = {"status": "exception", "detail": str(e)}
+        results.append({"tool": name, "args": {k: (str(v)[:80] if isinstance(v, str) else v) for k, v in args.items()},
+                        "status": r.get("status"), "text": (r.get("text") or r.get("detail") or "")[:300]})
+    # run/logs fixture so log-reading tools have deterministic positive input.
+    try:
+        runlogs = os.path.join(MATRIX_WORKSPACE, "run", "logs")
+        os.makedirs(runlogs, exist_ok=True)
+        with open(os.path.join(runlogs, "latest.log"), "w") as f:
+            f.write("[12:00:00] [main/INFO]: matrix fixture log line\n")
+    except Exception:
+        pass
+    try:
+        r = call_tool("createBackup", {"backupName": "mpfixturebackup"}, timeout=180)
+        results.append({"tool": "createBackup", "args": {"backupName": "mpfixturebackup"},
+                        "status": r.get("status"), "text": (r.get("text") or r.get("detail") or "")[:300]})
+    except Exception as e:
+        results.append({"tool": "createBackup", "args": {}, "status": "exception", "text": str(e)[:300]})
+    # Workspace zip fixture for importWorkspace: zip the probe .mcreator file.
+    try:
+        import zipfile as _zf
+        mcfiles = [f for f in os.listdir(MATRIX_WORKSPACE) if f.endswith(".mcreator")]
+        zpath = os.path.join(PROBE_ROOT, "mp_workspace_seed.zip")
+        if mcfiles:
+            with _zf.ZipFile(zpath, "w") as z:
+                z.write(os.path.join(MATRIX_WORKSPACE, mcfiles[0]), mcfiles[0])
+        results.append({"tool": "(seed zip)", "args": {}, "status": "ok" if mcfiles else "error",
+                        "text": "workspace zip fixture " + (mcfiles[0] if mcfiles else "missing")})
+    except Exception as e:
+        results.append({"tool": "(seed zip)", "args": {}, "status": "exception", "text": str(e)[:300]})
+    # Element export fixture for importElement.
+    export_path = os.path.join(PROBE_ROOT, "mp_fixture_element_export.zip")
+    try:
+        r = call_tool("exportElement", {"elementName": "MpFixtureBlock", "outputPath": export_path}, timeout=120)
+        results.append({"tool": "exportElement", "args": {"elementName": "MpFixtureBlock"},
+                        "status": r.get("status"), "text": (r.get("text") or r.get("detail") or "")[:300]})
+    except Exception as e:
+        results.append({"tool": "exportElement", "args": {}, "status": "exception", "text": str(e)[:300]})
+    return results
+
+
+def positive_overrides():
+    """Positive-path argument overrides keyed by tool name."""
+    proc_xml = '<xml xmlns="https://developers.google.com/blockly/xml"><block type="event_trigger" deletable="false" x="40" y="40"><field name="trigger">no_ext_trigger</field></block></xml>'
+    return {
+        "getElementProperties": {"elementName": "MpFixtureBlock"},
+        "validateElement": {"elementName": "MpFixtureBlock"},
+        "deleteElement": {"elementName": "MpDeleteBlock"},
+        "updateElementProperties": {"elementName": "MpFixtureBlock", "properties": {"description": "matrix fixture"}},
+        "renameElement": {"elementName": "MpRenameBlock", "newName": "MpRenamedBlock"},
+        "moveElement": {"elementName": "MpMoveBlock", "folderPath": "~/mpfolder"},
+        "moveElementsToFolder": {"elementNames": ["MpFixtureBlock"], "folderPath": "~/mpfolder"},
+        "cloneElement": {"sourceElementName": "MpCloneSource", "newElementName": "MpClonedBlock"},
+        "cloneElements": {"mappings": {"MpCloneSource": "MpCloneBatchCopy"}},
+        "renameElements": {"mappings": {"MpRenameBatch": "MpRenameBatchDone"}},
+        "getEventProcedures": {"elementName": "MpFixtureBlock"},
+        "updateEventProcedure": {"elementName": "MpFixtureBlock", "eventType": "onBlockAdded",
+                                 "procedureName": "MpFixtureProcedure"},
+        "registerEventListener": {"elementName": "MpFixtureBlock", "eventType": "onBlockAdded",
+                                  "actionDefinition": "MpFixtureProcedure"},
+        "applyProcedureTemplate": {"elementName": "MpFixtureBlock", "eventType": "onBlockAdded",
+                                   "templateName": "basic_item", "procedureName": "MpTemplateProcedure"},
+        "createProcedureAndAttach": {"elementName": "MpFixtureBlock", "eventType": "onBlockAdded",
+                                     "procedureName": "MpAttachedProcedure", "xml": proc_xml},
+        "addAIGoal": {"elementName": "MpFixtureEntity"},
+        "importTexture": {"textureName": "mpimportedtexture", "textureType": "BLOCK", "sourcePath": FIXTURE_PNG_B64},
+        "deleteTexture": {"textureName": "mpdeletetexture", "textureType": "BLOCK"},
+        "processTexture": {"textureName": "mpfixturetexture", "textureType": "BLOCK",
+                           "operations": {"resize": {"width": 16, "height": 16}}},
+        "generateMcmeta": {"textureName": "mpfixturetexture", "textureType": "BLOCK", "frames": 2, "frameTime": 2},
+        "createTag": {"tagType": "BLOCKS", "tagName": "mpcreatedtag"},
+        "updateTag": {"tagType": "BLOCKS", "tagName": "mpfixturetag",
+                      "entries": {"mpmatrix:mpfixtureblock": True}},
+        "deleteTag": {"tagType": "ITEMS", "tagName": "mpdeletetag"},
+        "createVariable": {"variableName": "mpcreatedvar", "variableType": "number", "scope": "global", "defaultValue": 0},
+        "updateVariable": {"variableName": "mpfixturevar", "defaultValue": 1},
+        "deleteVariable": {"variableName": "mpdeletevar"},
+        "updateProcedure": {"elementName": "MpFixtureProcedure", "xml": proc_xml},
+        "deleteProcedure": {"elementName": "MpDeleteProcedure"},
+        "editRecipe": {"elementName": "MpFixtureRecipe", "properties": {"group": "mpfixture"}},
+        "editAdvancement": {"elementName": "MpFixtureAchievement", "properties": {"description": "matrix fixture"}},
+        "editLootTable": {"elementName": "MpFixtureLoottable", "properties": {"type": "block"}},
+        "importAnimation": {"sourcePath": tiny_animation_path(), "overwrite": "true"},
+        "deleteAnimation": {"animationName": "Animationsmp_fixture_animation"},
+        "deleteModel": {"modelName": "mpfixturemodel.json"},
+        "getAssetMetadata": {"assetName": "mpfixturetexture", "assetType": "texture"},
+        "exportWorkspace": {"outputPath": os.path.join(PROBE_ROOT, "mp_workspace_export.zip"), "includeRunDir": "false"},
+        "exportModrinth": {"outputPath": os.path.join(PROBE_ROOT, "mp_modrinth_export.mrpack")},
+        "restoreBackup": {"backupName": "mpfixturebackup"},
+        "editServerProperties": {"properties": {"difficulty": "easy", "max-players": "10"}},
+        "updateCreativeTabs": {"tabName": "MpFixtureTab", "elementNames": ["MpFixtureBlock"]},
+        "importElement": {"inputPath": os.path.join(PROBE_ROOT, "mp_fixture_element_export.zip"),
+                          "newName": "MpImportedBlock"},
+        "importWorkspace": {"zipPath": os.path.join(PROBE_ROOT, "mp_workspace_seed.zip"), "targetFolder": os.path.join(PROBE_ROOT, "imported_workspace_probe")},
+        "editCustomJava": {"className": "MpFixtureJava", "code": "// matrix fixture edit\n"},
+        "exportElement": {"elementName": "MpCloneSource", "outputPath": os.path.join(PROBE_ROOT, "mp_exportelement_out.zip")},
+        "convertModel": {"sourcePath": tiny_obj_path(), "modelName": "mpconvertedmodel"},
+        "convertBlockbenchModel": {"sourcePath": tiny_bbmodel_path(), "modelName": "mpconvertedbbmodel"},
+        "createSoundEvent": {"soundName": "mpmatrixsound", "audioFile": tiny_wav_path(), "category": "master"},
+        "bindCustomModel": {"elementName": "MpCloneSource", "modelName": "mpbindmodel", "modelType": "json"},
+        "compareElementVersions": {"elementName": "MpFixtureBlock", "version1": "current", "version2": "current"},
+        "enableModAPI": {"apiId": "mcreator_link"},
+        "createRecipeChain": {"recipeName": "MpChain", "recipes": [{"output": "minecraft:stick", "inputs": ["minecraft:oak_planks"], "recipeType": "crafting"}]},
+        "createModWithTemplate": {"templateName": "basic_item", "modName": "MpTemplateMod", "modId": "mptemplatemod"},
+    }
 
 
 def cmd_list():
@@ -255,6 +468,12 @@ def cmd_matrix():
         if original_workspace and not restore_workspace(original_workspace):
             print("WARNING: failed to restore original workspace:", original_workspace)
         return 1
+    seeding = seed_matrix_fixtures()
+    seed_ok = sum(1 for x in seeding if x["status"] == "ok")
+    print(f"fixture seeding: {seed_ok}/{len(seeding)} ok")
+    with open(OUT + ".seeding", "w") as f:
+        json.dump(seeding, f, indent=2)
+    overrides = positive_overrides()
     tools = list_tools()
     results = {}
     try:
@@ -265,6 +484,8 @@ def cmd_matrix():
                 print(f"SKIP {name}: {SKIP[name]}")
                 continue
             args = dict(default_args(tool))
+            if name in overrides:
+                args = dict(overrides[name])
             if name == "createWorkspace":
                 args["openWorkspace"] = "false"
                 args["workspacePath"] = os.path.join(PROBE_ROOT, "created_workspace_probe")
