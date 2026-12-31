@@ -22,14 +22,14 @@ def spot(im,cx,cy,r,color,size):
   for x in range(size):
    if (x-cx)**2+(y-cy)**2<=r*r:px[x,y]=color+(255,)
 
-def uri(im):
+def buf(im):
  b=io.BytesIO();im.save(b,'PNG')
- return 'data:image/png;base64,'+base64.b64encode(b.getvalue()).decode()
+ return b.getvalue()
 
 textures=[]
 def add(name,ttype,im):
  path=OUT/f'{name}.png';im.save(path)
- textures.append({'textureName':name,'textureType':ttype,'source':uri(im)})
+ textures.append({'name':name,'type':ttype,'pngBase64':base64.b64encode(buf(im)).decode()})
 
 # voidite ore: dark end-stone-ish base with vivid purple crystals
 im=noise_base(16,(38,32,46))
