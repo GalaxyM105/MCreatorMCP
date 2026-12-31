@@ -130,7 +130,13 @@ step('validate','mcpext_validate_workspace',{})
 def buildstamp(text):
     m=re.search(r'started on: (\d{4}-\d{2}-\d{2}-\d{2}:\d{2}:\d{2})',text)
     return m.group(1) if m else None
-pre_marker=buildstamp(rpc('getBuildProgress',{'maxChars':500000},port=5175,timeout=60)['text'])
+pre_probe=rpc('getBuildProgress',{'maxChars':500000},port=5175,timeout=60)
+# when the pre-build probe itself fails there is no staleness baseline at all:
+# any previous successful build's marker then satisfies 'differs from None' and a
+# build that never started would export the stale pack, so success additionally
+# requires a healthy probe
+probe_ok=(not pre_probe['isError']) and '"status"' in pre_probe['text']
+pre_marker=buildstamp(pre_probe['text'])
 step('build','buildWorkspace',{},port=5175,timeout=1200)
 # wait for the asynchronous workspace build to finish before exporting; an
 # ERROR console status or a timeout means there is no fresh jar, and exporting
@@ -143,7 +149,7 @@ while time.time()<deadline:
     if '"status":"ERROR"' in text:break
     if '"status":"READY"' in text and 'BUILD SUCCESSFUL' in text:
         stamp=buildstamp(text)
-        if stamp is not None and stamp!=pre_marker:
+        if probe_ok and stamp is not None and stamp!=pre_marker:
             build_ok=True;break
     time.sleep(10)
 print('build wait complete')
