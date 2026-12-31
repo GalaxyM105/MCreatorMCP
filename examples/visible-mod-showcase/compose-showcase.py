@@ -23,11 +23,11 @@ def step(label,name,args,port=3025,timeout=420):
     (EV/'composition-log.json').write_text(json.dumps(LOG,indent=1)+'\n')
     return r
 
-# 0. create+open fresh workspace
+# 0. create the workspace when missing, open it when it already exists
 wsdir=str(Path(WS).parent)
-if True:
+if Path(WS).exists():
     step('open-existing-workspace','openWorkspace',{'workspacePath':WS},port=5175)
-if False:
+else:
     step('create-workspace','createWorkspace',{'workspacePath':wsdir,'modid':'showcase','modName':'Visible Showcase','openWorkspace':'true'},port=5175,timeout=600)
     deadline=time.time()+420
     while time.time()<deadline:
