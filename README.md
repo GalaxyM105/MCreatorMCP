@@ -399,6 +399,10 @@ The legacy plugin endpoint currently exposes **184 tools** across workspace, ele
 ### Fluid, Biome, Dimension, Mob, etc.
 The property applier maps JSON keys to every `GeneratableElement` field by reflection, so you can pass any documented MCreator field name. Use `getElementProperties(elementName)` to inspect the exact JSON structure of an existing element.
 
+## Visible-mod showcase example
+
+`examples/visible-mod-showcase/` is a repeatable end-to-end pipeline that composes a coherent visible mod in a fresh empty workspace purely through the canonical `mcpext_*` orchestration surface: procedural texture generation, atomic texture-set creation, a full ore material progression, a custom dimension with a lit portal, a boss encounter, a lava-fishing mechanic, and a villager economy, followed by RCON-driven in-world verification and a strict 1080p60 synchronized-audio video proof. It is the reference for how the orchestration tools chain together (`CUSTOM:` cross-references, currency aliases, structured trades) and encodes the workspace-selection preflight (`workspaceSelectedForMcp`) required before any scripted composition writes.
+
 ## Example JSON Payloads
 
 ### Create a customized item
