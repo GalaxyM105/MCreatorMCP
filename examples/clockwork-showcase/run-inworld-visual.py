@@ -104,8 +104,8 @@ def camera_motion():
 threading.Thread(target=camera_motion,daemon=True).start()
 commands=[
  'gamerule send_command_feedback false',
- 'gamerule mobGriefing false',
- 'gamerule doMobSpawning false',
+ 'gamerule mob_griefing false',
+ 'gamerule do_mob_spawning false',
  'forceload add -32 -32 32 32',
  'fill -16 150 -16 -1 199 16 minecraft:air',
  'fill 0 150 -16 16 199 16 minecraft:air',
@@ -128,7 +128,13 @@ commands=[
  'summon clockwork:clockwork_titan 0.5 160 5.5',
  'execute if entity @e[type=clockwork:clockwork_titan] run say CLOCKWORK_BOSS_CONFIRMED',
  'execute if block 5 160 2 clockwork:brassline_ore run say CLOCKWORK_ORE_CONFIRMED',
+ 'execute if entity @e[type=clockwork:clockwork_titan]',
+ 'execute if block 5 160 2 clockwork:brassline_ore',
 ]
+ORACLES={
+ 'execute if entity @e[type=clockwork:clockwork_titan]':'CLOCKWORK_BOSS_CONFIRMED',
+ 'execute if block 5 160 2 clockwork:brassline_ore':'CLOCKWORK_ORE_CONFIRMED',
+}
 
 post=[
  'gamemode creative @p',
@@ -180,6 +186,22 @@ try:
     if 'transportError' in parsed or result.get('isError') or '"pass":false' in ''.join(c.get('text','') for c in result.get('content',[])):
         failed=True
 except Exception:
+    failed=True
+oracle_results={}
+try:
+    content=''.join(c.get('text','') for c in result.get('content',[]))
+    brace=content.find('{')
+    inner=json.loads(content[brace:]) if brace>=0 else {}
+    responses=inner.get('responses',[])
+    for command,token in ORACLES.items():
+        lines=[x for x in responses if x.startswith(command+' ->')]
+        output=lines[0].split(' -> ',1)[1] if lines else ''
+        oracle_results[token]=bool(lines and 'Test passed' in output)
+except Exception:
+    oracle_results={token:False for token in ORACLES.values()}
+print('oracle verification:',oracle_results)
+open(outdir+'/clockwork-rcon-oracles.json','w').write(json.dumps(oracle_results,indent=1)+'\n')
+if not all(oracle_results.values()) or len(oracle_results)!=len(ORACLES):
     failed=True
 if failed:
     raise SystemExit('in-world verification failed; see verify-inworld-visual.jsonlog')
