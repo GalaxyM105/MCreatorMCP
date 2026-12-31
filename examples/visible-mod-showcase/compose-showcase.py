@@ -35,8 +35,15 @@ if False:
         time.sleep(5)
     print('setupInfo present:',(Path(wsdir)/'.mcreator'/'setupInfo').exists())
 
-# 0b. rebind built-in MCP to the showcase workspace before composition
-step('rebind-builtin','mcpext_open_workspace',{'workspacePath':WS})
+# 0b. rebind built-in MCP to the showcase workspace before composition and hard-stop
+# unless it reports the showcase workspace as the MCP-selected one: the built-in MCP
+# serves the workspace whose per-window toolbar MCP toggle is selected, not the
+# last-opened window, so writes land in the wrong workspace without this preflight.
+rebind=step('rebind-builtin','mcpext_open_workspace',{'workspacePath':WS})
+selected=bool(rebind['parsed'] and rebind['parsed'].get('workspaceSelectedForMcp'))
+if not selected:
+    raise SystemExit('hard stop: showcase workspace is not the MCP-selected workspace; '
+        'restart MCreator and open only the showcase workspace before composing')
 
 # 1. texture batch
 batch=json.loads((EV/'textures/texture-set-batch.json').read_text())
