@@ -128,7 +128,7 @@ commands=[
  'summon minecraft:villager 5.5 160 3.5 {VillagerData:{level:2,type:"minecraft:plains"}}',
  'summon minecraft:armor_stand -3 160 3 {NoGravity:1b,equipment:{feet:{id:"verdant:verdantine_armor_boots",count:1},legs:{id:"verdant:verdantine_armor_leggings",count:1},chest:{id:"verdant:verdantine_armor_chestplate",count:1},head:{id:"verdant:verdantine_armor_helmet",count:1}}}',
  'item replace block 8 160 4 container.0 with verdant:verdant_theme',
- 'execute if block 8 160 4 minecraft:jukebox run say VERDANT_JUKEBOX_CONFIRMED',
+ 'execute if items block 8 160 4 container.0 verdant:verdant_theme run say VERDANT_JUKEBOX_CONFIRMED',
  'execute if block -6 160 -4 verdant:verdantbloom run say VERDANT_PLANT_CONFIRMED',
 ]
 
@@ -175,3 +175,13 @@ try:data=urllib.request.urlopen(req,timeout=700).read().decode()
 except Exception as e:data=json.dumps({'transportError':repr(e)})
 open(outdir+'/verify-inworld-visual.jsonlog','w').write(data+'\n')
 print(data[:5000])
+failed=False
+try:
+    parsed=json.loads(data)
+    result=parsed.get('result',{})
+    if 'transportError' in parsed or result.get('isError') or '"pass":false' in ''.join(c.get('text','') for c in result.get('content',[])):
+        failed=True
+except Exception:
+    failed=True
+if failed:
+    raise SystemExit('in-world verification failed; see verify-inworld-visual.jsonlog')
