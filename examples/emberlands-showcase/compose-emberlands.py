@@ -78,6 +78,7 @@ step('dimension-realm','mcpext_create_dimension_realm',{
 # 6. canonical ore feature: Cinderite veins inside the Emberlands biome
 step('ore-feature','mcpext_create_ore_feature',{
  'elementName':'EmberlandsCinderiteVeins','oreBlock':'CUSTOM:CinderiteOre','veinSize':9,'countPerChunk':10,
+ 'targetTag':'minecraft:base_stone_nether',
  'minY':-32,'maxY':96,'restrictionBiomes':['CUSTOM:EmberlandsBiome']})
 
 # 7. canonical spring feature: lava springs in the Emberlands biome
