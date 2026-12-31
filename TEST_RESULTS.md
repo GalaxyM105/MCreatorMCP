@@ -72,6 +72,10 @@ The visible-mod showcase composes a coherent visible mod end-to-end in a fresh e
 | DIAGNOSTICS CLEAN | PASS | compat registry byte-order-identical to pre-showcase backup, jar at exact 104-entry baseline count (`/home/ubuntu/devin-evidence/visible-mod-showcase/compat-baseline-recheck.txt`) |
 | DOCS | PASS | `DEVIN_PROGRESS.md`, `README.md`, `TEST_RESULTS.md` updated; repeatable example scripts under `examples/visible-mod-showcase/` |
 
+## Frostreach Showcase Composition
+
+The Frostreach visible-mod showcase pipeline composes a fresh workspace end-to-end through the canonical orchestration surface and verifies it in-world: 9/9 composition steps pass first try (texture set, Frostbite material progression, Frostbolt projectile wand, Frostreach dimension realm, pulse-animated Frostbiter creature, biome-restricted FrostShrine treasure structure with weighted loot, frost-coin villager economy), the workspace builds a complete 240-entry mod jar, RCON confirms the creature entity and portal blocks in the live scene, and the strict 305-second 1080p60 synchronized-audio capture passes first try with 18,300/18,300 frames and zero smoothness or audio failures. Evidence and the repeatable scripts live under `examples/frostreach-showcase/` and `/home/ubuntu/devin-evidence/frostreach-showcase/`.
+
 ## Emberlands Showcase Composition
 
 The Emberlands visible-mod showcase pipeline composes a fresh workspace end-to-end through the canonical orchestration surface and verifies it in-world: 11/11 composition steps pass (texture set, Cinderite material progression, armor set bonus, Firebrand elemental weapon, Emberlands dimension realm, biome-restricted Cinderite ore veins, biome-restricted lava springs, Emberwing boss encounter, ember-coin villager economy), the workspace builds a complete 237-entry mod jar, RCON confirms the boss entity and portal blocks in the live scene, and the strict 305-second 1080p60 synchronized-audio capture passes with 18,300/18,300 frames and zero smoothness or audio failures. Evidence and the repeatable scripts live under `examples/emberlands-showcase/` and `/home/ubuntu/devin-evidence/emberlands-showcase/`.
