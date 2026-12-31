@@ -149,7 +149,11 @@ def legacy_info():
     d=json.load(urllib.request.urlopen(r,timeout=60)).get('result',{})
     return ''.join(c.get('text','') for c in d.get('content',[]))
 info=legacy_info()
-if 'Visible Showcase' not in info and 'showcase' not in info.lower():
+wsmeta=None
+try:wsmeta=json.loads(info[info.index('{'):])
+except Exception:pass
+expected_folder='/home/ubuntu/MCreatorWorkspaces/mcreator20263_showcase'
+if not wsmeta or wsmeta.get('workspaceFolder')!=expected_folder:
     raise SystemExit('hard stop: legacy endpoint is not serving the showcase workspace; '
         'open the showcase workspace through openWorkspace before running the visual proof')
 
