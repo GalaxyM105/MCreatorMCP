@@ -122,14 +122,25 @@ step('list-backups','mcpext_list_backups',{})
 # 12. validation + build + export workflow (export requires a built jar)
 step('validate','mcpext_validate_workspace',{})
 step('build','buildWorkspace',{},port=5175,timeout=1200)
-# wait for the asynchronous workspace build to finish before exporting
+# wait for the asynchronous workspace build to finish before exporting; an
+# ERROR console status or a timeout means there is no fresh jar, and exporting
+# anyway would package a stale previous build over the existing pack
 deadline=time.time()+1500
+build_ok=False
+saw_running=False
 while time.time()<deadline:
     prog=rpc('getBuildProgress',{},port=5175,timeout=60)
-    if '"status":"READY"' in prog['text']:break
+    if '"status":"RUNNING"' in prog['text']:saw_running=True
+    if '"status":"ERROR"' in prog['text']:break
+    if saw_running and '"status":"READY"' in prog['text'] and 'BUILD SUCCESSFUL' in prog['text']:
+        build_ok=True;break
     time.sleep(10)
 print('build wait complete')
-step('export','mcpext_export_modrinth',{'outputPath':'/home/ubuntu/devin-evidence/clockwork-showcase/clockwork-export.mrpack','overwrite':True})
+if build_ok:
+    step('export','mcpext_export_modrinth',{'outputPath':'/home/ubuntu/devin-evidence/clockwork-showcase/clockwork-export.mrpack','overwrite':True})
+else:
+    LOG.append({'step':'export','ok':False,
+        'text':'skipped: workspace build did not finish successfully (ERROR or timeout); refusing to export a stale pack'})
 
 done=sum(1 for x in LOG if x['ok']);total=len(LOG)
 print(f'composition: {done}/{total} steps ok')
