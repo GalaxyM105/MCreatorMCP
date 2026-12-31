@@ -132,8 +132,14 @@ commands=[
  'summon showcase:void_titan 0.5 160 5.5',
  'execute if entity @e[type=showcase:void_titan] run say SHOWCASE_BOSS_CONFIRMED',
  'execute if block 8 162 4 showcase:void_depths_portal run say SHOWCASE_PORTAL_CONFIRMED',
+ 'execute if entity @e[type=showcase:void_titan]',
+ 'execute if block 8 162 4 showcase:void_depths_portal',
 ]
 
+ORACLES={
+ 'execute if entity @e[type=showcase:void_titan]':'SHOWCASE_BOSS_CONFIRMED',
+ 'execute if block 8 162 4 showcase:void_depths_portal':'SHOWCASE_PORTAL_CONFIRMED',
+}
 post=[
  'gamemode creative @p',
  'effect give @p minecraft:night_vision infinite 0 true',
@@ -176,3 +182,29 @@ try:data=urllib.request.urlopen(req,timeout=700).read().decode()
 except Exception as e:data=json.dumps({'transportError':repr(e)})
 open(outdir+'/verify-inworld-visual.jsonlog','w').write(data+'\n')
 print(data[:5000])
+failed=False
+try:
+    parsed=json.loads(data)
+    result=parsed.get('result',{})
+    if 'transportError' in parsed or result.get('isError') or '"pass":false' in ''.join(c.get('text','') for c in result.get('content',[])):
+        failed=True
+except Exception:
+    failed=True
+oracle_results={}
+try:
+    content=''.join(c.get('text','') for c in result.get('content',[]))
+    brace=content.find('{')
+    inner=json.loads(content[brace:]) if brace>=0 else {}
+    responses=inner.get('responses',[])
+    for command,token in ORACLES.items():
+        hit=[x for x in responses if x.startswith(command+' ->')]
+        output=hit[0].split(' -> ',1)[1] if hit else ''
+        oracle_results[token]=bool(hit and 'Test passed' in output)
+except Exception:
+    oracle_results={token:False for _,token in ORACLES.items()}
+print('oracle verification:',oracle_results)
+open(outdir+'/showcase-rcon-oracles.json','w').write(json.dumps(oracle_results,indent=1)+'\n')
+if not all(oracle_results.values()) or len(oracle_results)!=len(ORACLES):
+    failed=True
+if failed:
+    raise SystemExit('in-world verification failed; see verify-inworld-visual.jsonlog')

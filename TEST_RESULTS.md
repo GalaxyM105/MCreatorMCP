@@ -72,6 +72,10 @@ The visible-mod showcase composes a coherent visible mod end-to-end in a fresh e
 | DIAGNOSTICS CLEAN | PASS | compat registry byte-order-identical to pre-showcase backup, jar at exact 104-entry baseline count (`/home/ubuntu/devin-evidence/visible-mod-showcase/compat-baseline-recheck.txt`) |
 | DOCS | PASS | `DEVIN_PROGRESS.md`, `README.md`, `TEST_RESULTS.md` updated; repeatable example scripts under `examples/visible-mod-showcase/` |
 
+## Showcase Oracle Hardening
+
+The four merged showcase visual-verification scripts were hardened with the Clockwork-proven non-vacuous oracle pattern: bare `execute if` probes returning `Test passed`/`Test failed`, self-parsed with nonzero exit on any oracle failure. Example-script-only change; the oracle logic is byte-identical to the pattern verified live in the Clockwork 305-second strict capture (both oracles `Test passed`), and the regression matrix re-verified exact 184/184 parity.
+
 ## Clockwork Showcase Composition
 
 The Clockwork visible-mod showcase pipeline composes a fresh workspace end-to-end through the canonical orchestration surface with emphasis on the workspace management/utility tools, and verifies it in-world: composition completes all twenty-four steps (texture set, Brassline material progression, ClockworkTitan boss encounter, Tinkerer villager economy, element folder creation, move-to-folder, clone/rename element workflow, creative tab and tab ordering, localization, game rule, keybind, command, mcfunction, gear item, chained recipe chain, backup creation, backup listing, workspace validation, build, and modrinth export with a verified 74,182-byte `.mrpack`), the workspace builds a complete 221-entry mod jar, RCON confirms the ClockworkTitan boss entity and placed brassline ore blocks, and the strict 305-second 1080p60 synchronized-audio capture passes with 18,300/18,300 frames, zero smoothness failures (a first attempt was rejected by the NvFBC freeze oracle for pipeline stalls and recaptured per the fail-closed rule), and exact-duration stereo audio. Evidence and the repeatable scripts live under `examples/clockwork-showcase/` and `/home/ubuntu/devin-evidence/clockwork-showcase/`.

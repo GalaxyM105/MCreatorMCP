@@ -130,8 +130,14 @@ commands=[
  'item replace block 8 160 4 container.0 with verdant:verdant_theme',
  'execute if items block 8 160 4 container.0 verdant:verdant_theme run say VERDANT_JUKEBOX_CONFIRMED',
  'execute if block -6 160 -4 verdant:verdantbloom run say VERDANT_PLANT_CONFIRMED',
+ 'execute if items block 8 160 4 container.0 verdant:verdant_theme',
+ 'execute if block -6 160 -4 verdant:verdantbloom',
 ]
 
+ORACLES={
+ 'execute if items block 8 160 4 container.0 verdant:verdant_theme':'VERDANT_JUKEBOX_CONFIRMED',
+ 'execute if block -6 160 -4 verdant:verdantbloom':'VERDANT_PLANT_CONFIRMED',
+}
 post=[
  'gamemode creative @p',
  'effect give @p minecraft:night_vision infinite 0 true',
@@ -182,6 +188,22 @@ try:
     if 'transportError' in parsed or result.get('isError') or '"pass":false' in ''.join(c.get('text','') for c in result.get('content',[])):
         failed=True
 except Exception:
+    failed=True
+oracle_results={}
+try:
+    content=''.join(c.get('text','') for c in result.get('content',[]))
+    brace=content.find('{')
+    inner=json.loads(content[brace:]) if brace>=0 else {}
+    responses=inner.get('responses',[])
+    for command,token in ORACLES.items():
+        hit=[x for x in responses if x.startswith(command+' ->')]
+        output=hit[0].split(' -> ',1)[1] if hit else ''
+        oracle_results[token]=bool(hit and 'Test passed' in output)
+except Exception:
+    oracle_results={token:False for _,token in ORACLES.items()}
+print('oracle verification:',oracle_results)
+open(outdir+'/verdant-rcon-oracles.json','w').write(json.dumps(oracle_results,indent=1)+'\n')
+if not all(oracle_results.values()) or len(oracle_results)!=len(ORACLES):
     failed=True
 if failed:
     raise SystemExit('in-world verification failed; see verify-inworld-visual.jsonlog')
