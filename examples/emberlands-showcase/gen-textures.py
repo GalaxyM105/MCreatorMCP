@@ -5,7 +5,7 @@ from pathlib import Path
 from PIL import Image
 random.seed(20261230)
 OUT=Path('/home/ubuntu/devin-evidence/emberlands-showcase/textures')
-OUT.mkdir(exist_ok=True)
+OUT.mkdir(parents=True,exist_ok=True)
 
 def noise_base(size,base,spread=18):
  im=Image.new('RGBA',(size,size))
