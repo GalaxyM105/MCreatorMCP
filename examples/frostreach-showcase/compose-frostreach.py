@@ -22,6 +22,8 @@ def step(label,name,args,port=3025,timeout=420):
     LOG.append({'step':label,'tool':name,'ok':ok,'text':r['text'][:600]})
     print(('PASS' if ok else 'FAIL'),label,'-',r['text'][:130].replace('\n',' '))
     (EV/'composition-log.json').write_text(json.dumps(LOG,indent=1)+'\n')
+if done!=total:
+    raise SystemExit(f'composition incomplete: {total-done} step(s) failed')
     return r
 
 # 0. create the workspace when missing, open it when it already exists
@@ -92,3 +94,5 @@ step('villager-economy','mcpext_create_villager_economy',{
 done=sum(1 for x in LOG if x['ok']);total=len(LOG)
 print(f'composition: {done}/{total} steps ok')
 (EV/'composition-log.json').write_text(json.dumps(LOG,indent=1)+'\n')
+if done!=total:
+    raise SystemExit(f'composition incomplete: {total-done} step(s) failed')
