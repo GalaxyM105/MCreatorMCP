@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json, math, os, re, socket, struct, subprocess, threading, time, urllib.request
+import json, math, os, re, secrets, socket, struct, subprocess, threading, time, urllib.request
 from pathlib import Path
 options=Path('/home/ubuntu/MCreatorWorkspaces/mcreator20263_showcase/run/options.txt')
 if options.exists():
@@ -14,6 +14,7 @@ if options.exists():
         else: text+=f'\n{key}:{value}\n'
     options.write_text(text)
 outdir='/home/ubuntu/devin-evidence/visible-mod-showcase'
+rcon_password=secrets.token_hex(16)
 capture_seconds=os.environ.get('SHOWCASE_CAPTURE_SECONDS','305')
 video_name='visible_mod_showcase_visual_5min.mp4' if capture_seconds=='305' else 'visible_mod_showcase_visual_test.mp4'
 
@@ -51,7 +52,7 @@ def camera_motion():
         sock=socket.create_connection(('127.0.0.1',25575),timeout=2)
         sock.settimeout(3)
         next_id=1
-        sock.sendall(packet(next_id,3,'rootproof'))
+        sock.sendall(packet(next_id,3,rcon_password))
         auth_id=next_id;next_id+=1
         while True:
             rid,_=read_packet()
@@ -140,6 +141,18 @@ post=[
  'tp @p 0.5 172.0 24.5 facing 0.5 160.5 0.5',
  'data get entity @p Pos'
 ]
+# preflight: verifyInWorld runs its commands in whichever workspace the legacy endpoint
+# currently serves; the scene clears terrain, so hard-stop unless that is the showcase workspace.
+def legacy_info():
+    p={'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':'getWorkspaceInfo','arguments':{}}}
+    r=urllib.request.Request('http://localhost:5175/mcp',data=json.dumps(p).encode(),headers={'Content-Type':'application/json'})
+    d=json.load(urllib.request.urlopen(r,timeout=60)).get('result',{})
+    return ''.join(c.get('text','') for c in d.get('content',[]))
+info=legacy_info()
+if 'Visible Showcase' not in info and 'showcase' not in info.lower():
+    raise SystemExit('hard stop: legacy endpoint is not serving the showcase workspace; '
+        'open the showcase workspace through openWorkspace before running the visual proof')
+
 payload={'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':'verifyInWorld','arguments':{
  'commands':commands,
  'postJoinCommands':post,
@@ -149,7 +162,7 @@ payload={'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':'verifyIn
  'recordAudio':'true',
  'captureSeconds':capture_seconds,
  'timeoutSeconds':'370',
- 'rconPassword':'rootproof',
+ 'rconPassword':rcon_password,
  'scenarioName':'visible_mod_showcase',
  'outputPath':outdir+'/visible_mod_showcase_visual.png',
  'videoPath':outdir+'/'+video_name
