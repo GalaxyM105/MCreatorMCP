@@ -128,7 +128,7 @@ commands=[
  'fill -8 159 4 -5 159 7 minecraft:lava',
  'setblock 5 160 2 emberlands:cinderite_ore',
  'summon minecraft:villager 5.5 160 3.5 {VillagerData:{level:2,type:"minecraft:plains"}}',
- 'summon minecraft:armor_stand -3 160 3 {NoGravity:1b,ArmorItems:[{id:"emberlands:cinderite_armor_boots",count:1},{id:"emberlands:cinderite_armor_leggings",count:1},{id:"emberlands:cinderite_armor_chestplate",count:1},{id:"emberlands:cinderite_armor_helmet",count:1}]}',
+ 'summon minecraft:armor_stand -3 160 3 {NoGravity:1b,equipment:{feet:{id:"emberlands:cinderite_armor_boots",count:1},legs:{id:"emberlands:cinderite_armor_leggings",count:1},chest:{id:"emberlands:cinderite_armor_chestplate",count:1},head:{id:"emberlands:cinderite_armor_helmet",count:1}}}',
  'summon emberlands:emberwing 0.5 160 5.5',
  'execute if entity @e[type=emberlands:emberwing] run say EMBERLANDS_BOSS_CONFIRMED',
  'execute if block 8 162 4 emberlands:emberlands_portal run say EMBERLANDS_PORTAL_CONFIRMED',
