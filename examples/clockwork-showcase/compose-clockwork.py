@@ -121,29 +121,30 @@ step('list-backups','mcpext_list_backups',{})
 
 # 12. validation + build + export workflow (export requires a built jar)
 step('validate','mcpext_validate_workspace',{})
+# capture the console's pre-build 'started on' marker before invoking the build;
+# a fresh successful build is then identified by the marker CHANGING, which avoids
+# every clock race (buildWorkspace starts gradle before returning, and fast
+# incremental builds can finish before RUNNING is ever polled). maxChars must
+# cover the whole console because the marker sits at the start of the build
+# output while the default 4000-character tail drops it on verbose builds
+def buildstamp(text):
+    m=re.search(r'started on: (\d{4}-\d{2}-\d{2}-\d{2}:\d{2}:\d{2})',text)
+    return m.group(1) if m else None
+pre_marker=buildstamp(rpc('getBuildProgress',{'maxChars':500000},port=5175,timeout=60)['text'])
 step('build','buildWorkspace',{},port=5175,timeout=1200)
 # wait for the asynchronous workspace build to finish before exporting; an
 # ERROR console status or a timeout means there is no fresh jar, and exporting
 # anyway would package a stale previous build over the existing pack
-build_invoked=time.time()
-deadline=build_invoked+1500
+deadline=time.time()+1500
 build_ok=False
 while time.time()<deadline:
-    prog=rpc('getBuildProgress',{},port=5175,timeout=60)
+    prog=rpc('getBuildProgress',{'maxChars':500000},port=5175,timeout=60)
     text=prog['text']
     if '"status":"ERROR"' in text:break
-    # READY plus BUILD SUCCESSFUL alone cannot distinguish this run's build from
-    # a stale previous one (fast incremental builds can finish before RUNNING is
-    # ever polled), so the console's own 'started on' timestamp must postdate the
-    # buildWorkspace invocation
     if '"status":"READY"' in text and 'BUILD SUCCESSFUL' in text:
-        stamp=re.search(r'started on: (\d{4}-\d{2}-\d{2}-\d{2}:\d{2}:\d{2})',text)
-        if stamp:
-            try:
-                started=datetime.datetime.strptime(stamp.group(1),'%Y-%m-%d-%H:%M:%S').timestamp()
-                if started>=int(build_invoked)-1:
-                    build_ok=True;break
-            except ValueError:pass
+        stamp=buildstamp(text)
+        if stamp is not None and stamp!=pre_marker:
+            build_ok=True;break
     time.sleep(10)
 print('build wait complete')
 if build_ok:
