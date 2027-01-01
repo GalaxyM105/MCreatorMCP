@@ -80,6 +80,14 @@ final class BridgeAIBehavior {
         @Nullable String aiTasksXml;
         @Nullable String booleanEntityDataName;
         @Nullable Boolean booleanEntityDataInitialValue;
+        @Nullable Boolean spawnThisMob;
+        @Nullable Integer spawningProbability;
+        @Nullable Integer minGroupSize;
+        @Nullable Integer maxGroupSize;
+        @Nullable String mobSpawningType;
+        @Nullable List<String> spawnBiomes;
+        @Nullable Boolean doesDespawnWhenIdle;
+        @Nullable Boolean spawnInDungeons;
     }
 
     static Map<String, Object> createAIBehavior(MCreator mcreator, String elementNameInput, Spec spec) throws Exception {
@@ -291,6 +299,22 @@ final class BridgeAIBehavior {
             entity.hasAI = spec.hasAI;
         else if (spec.aiBase != null || spec.aiTasksXml != null || Boolean.TRUE.equals(spec.ranged) || hasRangedConfiguration(spec))
             entity.hasAI = true;
+        if (spec.spawnThisMob != null)
+            entity.spawnThisMob = spec.spawnThisMob;
+        if (spec.spawningProbability != null)
+            entity.spawningProbability = validateBoundedInteger("spawningProbability", spec.spawningProbability, 1, 1000);
+        if (spec.minGroupSize != null)
+            entity.minNumberOfMobsPerGroup = validateBoundedInteger("minGroupSize", spec.minGroupSize, 1, 128);
+        if (spec.maxGroupSize != null)
+            entity.maxNumberOfMobsPerGroup = validateBoundedInteger("maxGroupSize", spec.maxGroupSize, 1, 128);
+        if (spec.mobSpawningType != null)
+            entity.mobSpawningType = new MobSpawnType(workspace, normalizeSpawningType(spec.mobSpawningType));
+        if (spec.spawnBiomes != null)
+            entity.restrictionBiomes = BridgeDimension.parseBiomes(workspace, spec.spawnBiomes, "spawnBiomes", false);
+        if (spec.doesDespawnWhenIdle != null)
+            entity.doesDespawnWhenIdle = spec.doesDespawnWhenIdle;
+        if (spec.spawnInDungeons != null)
+            entity.spawnInDungeons = spec.spawnInDungeons;
         if (spec.booleanEntityDataName != null) {
             if (!creation)
                 throw new IllegalArgumentException("boolean entity data entries can only be created with a new living entity");
@@ -320,6 +344,34 @@ final class BridgeAIBehavior {
             throw new IllegalArgumentException("isBoss=false cannot be combined with boss bar settings");
         if (Boolean.FALSE.equals(spec.hasAI) && (Boolean.TRUE.equals(spec.isBoss) || hasBossBarConfiguration(spec)))
             throw new IllegalArgumentException("hasAI=false cannot be combined with boss bar settings because boss bar progress is updated during AI server steps");
+        if (Boolean.FALSE.equals(spec.spawnThisMob) && hasSpawnConfiguration(spec))
+            throw new IllegalArgumentException("spawnThisMob=false cannot be combined with natural spawn settings");
+    }
+
+    static boolean hasSpawnConfiguration(Spec spec) {
+        return spec.spawningProbability != null || spec.minGroupSize != null || spec.maxGroupSize != null
+                || spec.mobSpawningType != null || spec.spawnBiomes != null || spec.doesDespawnWhenIdle != null
+                || spec.spawnInDungeons != null;
+    }
+
+    private static int validateBoundedInteger(String field, int value, int min, int max) {
+        if (value < min || value > max)
+            throw new IllegalArgumentException(field + " must be between " + min + " and " + max + " (inclusive); got " + value);
+        return value;
+    }
+
+    static final java.util.Set<String> SPAWNING_TYPES = java.util.Set.of("monster", "creature", "ambient", "axolotls",
+            "undergroundWaterCreature", "waterCreature", "waterAmbient", "misc");
+
+    static String normalizeSpawningType(String raw) {
+        if (raw == null || raw.isBlank())
+            throw new IllegalArgumentException("mobSpawningType must not be empty");
+        String normalized = raw.trim();
+        for (String candidate : SPAWNING_TYPES) {
+            if (candidate.equalsIgnoreCase(normalized))
+                return candidate;
+        }
+        throw new IllegalArgumentException("mobSpawningType must be one of " + SPAWNING_TYPES + "; got '" + raw + "'");
     }
 
     private static boolean hasBossBarConfiguration(Spec spec) {
@@ -403,6 +455,10 @@ final class BridgeAIBehavior {
             if (itemReference != null && itemReference.startsWith("TAG:"))
                 throw new IllegalArgumentException("rangedAttackItem must be a concrete item, not a tag");
         }
+        if (entity.minNumberOfMobsPerGroup > entity.maxNumberOfMobsPerGroup)
+            throw new IllegalArgumentException("minGroupSize must be less than or equal to maxGroupSize");
+        if (entity.spawnThisMob && entity.spawningProbability < 1)
+            throw new IllegalArgumentException("Naturally spawning entities require a positive spawningProbability");
         validateEntityRegistrationCollisions(workspace, entity);
     }
 
