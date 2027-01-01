@@ -199,10 +199,13 @@ final class BridgeCarver {
     /** Legacy NeoForge 1.21.1 shape: config-wrapped, with lava_level/replaceable/yScale fields the older codec requires. */
     private static String buildLegacyCarverJson(String typeKey, CreateCarverTool.Args input, TypeDefaults defaults) {
         String probability = trimDouble(probabilityOf(input, defaults));
-        int minY = input.minY != null ? input.minY : "canyon".equals(typeKey) ? 10 : 8;
         int maxY = input.maxY != null ? input.maxY : "canyon".equals(typeKey) ? 67 : 180;
+        // vanilla legacy caves start eight blocks above the dimension floor (above_bottom 8,
+        // y -56 in the overworld), not at absolute y 8; explicit inputs are always absolute
+        String minInclusive = input.minY != null ? "{\"absolute\": " + input.minY + "}"
+                : "canyon".equals(typeKey) ? "{\"absolute\": 10}" : "{\"above_bottom\": 8}";
         String yRange = "    \"y\": {\n      \"type\": \"minecraft:uniform\",\n      \"max_inclusive\": {\"absolute\": " + maxY
-                + "},\n      \"min_inclusive\": {\"absolute\": " + minY + "}\n    },\n";
+                + "},\n      \"min_inclusive\": " + minInclusive + "\n    },\n";
         String config;
         if ("canyon".equals(typeKey)) {
             config = "    \"lava_level\": {\"above_bottom\": 8},\n"
