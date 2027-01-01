@@ -686,7 +686,10 @@ def cmd_matrix_deep():
         print(f"{r['status'].upper():9} runCIBuild: {(r.get('text') or r.get('detail') or '')[:120]}")
 
         # 5. verifyClientInGame: client boot verification
-        r = call_tool("verifyClientInGame", {}, timeout=420)
+        # probe-scoped screenshot path: the shared default would replace any
+        # earlier verification screenshot, even from a different workspace
+        r = call_tool("verifyClientInGame", {
+            "outputPath": os.path.join(PROBE_ROOT, "deep_client_screenshot.png")}, timeout=420)
         results["verifyClientInGame"] = r
         print(f"{r['status'].upper():9} verifyClientInGame: {(r.get('text') or r.get('detail') or '')[:120]}")
     finally:
