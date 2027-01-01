@@ -20,7 +20,7 @@ public class @PREFIX@Registration {
 	public static final Identifier ROD_ID = Identifier.fromNamespaceAndPath("@MODID@", "@RODNAME@");
 	public static final ResourceKey<Item> ROD_KEY = ResourceKey.create(Registries.ITEM, ROD_ID);
 	public static final CustomFishingConfig CONFIG = new CustomFishingConfig(@CONFIG_ARGS@);
-	public static @PREFIX@RodItem ITEM;
+@FIREPROOF_OVERRIDE@	public static @PREFIX@RodItem ITEM;
 
 	@SubscribeEvent
 	public static void register(RegisterEvent event) {

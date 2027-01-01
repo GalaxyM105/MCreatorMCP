@@ -37,7 +37,7 @@ public final class CustomFishingConfig {
 	public final Identifier bubbleParticle;
 	public final Identifier splashParticle;
 	public final java.util.Map<Identifier, Integer> enchantments;
-	public final boolean fireproofCatches;
+	public boolean fireproofCatches;
 
 	public CustomFishingConfig(Identifier targetFluid, boolean targetFluidTag, Identifier lootTableId, int waitMin, int waitMax,
 			int approachMin, int approachMax, int biteMin, int biteMax, double reelPullMultiplier, Identifier biteSound,

@@ -193,6 +193,8 @@ final class BridgeCustomFishing {
         registrationReplacements.put("DISPLAYNAME", javaString(displayName));
         registrationReplacements.put("CONFIG_ARGS", configArgs);
         registrationReplacements.put("ITEM_PROPERTIES", itemProperties);
+        registrationReplacements.put("FIREPROOF_OVERRIDE", fireResistant
+                ? "static { CONFIG.fireproofCatches = true; }\n" : "");
         registrationReplacements.put("CREATIVE_TAB", "NONE".equals(creativeTab) ? "null" : CREATIVE_TABS.get(creativeTab));
         writeTemplate(writes, new File(javaRoot, packagePath + "/customfishing/" + prefix + "Registration.java"),
                 "Registration.java.tpl", registrationReplacements);
