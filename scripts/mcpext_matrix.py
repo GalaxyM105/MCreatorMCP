@@ -233,10 +233,12 @@ def main():
     probe("mcpext_create_json_model", {"name": "mpjsonmodel", "textures": {"all": "mpblock"}}, expect="any")
     probe("mcpext_validate_model", {"sourcePath": "missing.java"}, expect="negative", note="missing source validates rejection path deterministically")
     probe("mcpext_bind_custom_model", {"elementName": "MpBlock", "modelName": "mpjsonmodel"}, expect="any")
-    probe("mcpext_convert_obj_model", {"objPath": wav.replace("probe.wav", "probe.obj")}, expect="negative",
-          note="no obj fixture written; validates rejection path deterministically")
-    probe("mcpext_convert_blockbench_model", {"modelPath": "missing.bbmodel"}, expect="negative",
-          note="missing file validates rejection path deterministically")
+    probe("mcpext_convert_obj_model", {"name": "mpobj", "sourcePath": wav.replace("probe.wav", "missing.obj"),
+                                       "textures": {"all": "mpblock"}}, expect="negative",
+          note="schema-valid arguments naming a missing obj file; validates the missing-source rejection")
+    probe("mcpext_convert_blockbench_model", {"name": "mpbb", "sourcePath": "missing.bbmodel",
+                                               "textures": {"all": "mpblock"}}, expect="negative",
+          note="schema-valid arguments naming a missing bbmodel file; validates the missing-source rejection")
     probe("mcpext_import_animation", {"animationPath": "missing.animation.json"}, expect="negative")
     probe("mcpext_bind_animation", {"elementName": "MpBlock", "animation": "missing"}, expect="negative")
     probe("mcpext_process_texture", {"textureName": "mpblock", "textureType": "block", "operations": {"recolor": {"color": "#FF0000"}}}, expect="any")
@@ -277,7 +279,7 @@ def main():
     probe("mcpext_delete_animation", {"animationName": "missing"}, expect="negative")
     probe("mcpext_delete_model", {"modelName": "missing"}, expect="negative")
     probe("mcpext_delete_sound_event", {"soundName": "missing"}, expect="negative")
-    probe("mcpext_delete_tag", {"tagName": "missing"}, expect="negative")
+    probe("mcpext_delete_tag", {"tagResourcePath": "missing", "tagType": "blocks"}, expect="negative")
     probe("mcpext_delete_elements", {"elementNames": ["MpBlockRenamed"]})
     probe("mcpext_export_element", {"elementName": "MpItemRenamed", "outputPath": "/tmp/mcpext_matrix_elem_export.json", "overwrite": True}, expect="any")
     probe("mcpext_import_element", {"inputPath": "/tmp/mcpext_matrix_elem_export.json", "newName": "MpItemImported"}, expect="any")
@@ -320,7 +322,7 @@ def main():
          "output": "minecraft:stick", "outputCount": 1}]}, expect="any")
     probe("mcpext_create_treasure_structure", {"treasureName": "Mptreasure", "biomes": ["minecraft:plains"],
                                                "lootPools": [{"rolls": 1, "entries": [{"item": "minecraft:emerald", "weight": 1}]}]}, expect="any")
-    probe("mcpext_create_bedrock_behavior_json", {"behaviorName": "mpbehavior", "content": "{}"}, expect="negative", note="neoforge generator must reject bedrock behavior injection before mutation")
+    probe("mcpext_create_bedrock_behavior_json", {"elementType": "entity", "identifier": "mpmatrix:mpbehavior"}, expect="negative", note="schema-valid arguments, so the recorded rejection is the neoforge generator guard itself, not argument validation")
     probe("mcpext_create_mcfunction", {"elementName": "Mpfunc", "commands": ["say mp"]}, expect="any")
 
     # ---- canonical worldgen feature tools ----
