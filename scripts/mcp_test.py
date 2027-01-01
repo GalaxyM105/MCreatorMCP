@@ -607,7 +607,9 @@ def cmd_matrix_deep():
             print("WARNING: failed to restore original workspace:", original_workspace)
         return 1
     results = {}
-    password = "mpdeepprobe"
+    # random per-run password: the probe server binds RCON on all interfaces and a
+    # password published in source would authenticate anyone who can reach it
+    password = uuid.uuid4().hex
     try:
         # the server needs a compiled mod, so build first and wait for the jar
         r = call_tool("buildWorkspace", {}, timeout=120)
