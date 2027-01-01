@@ -119,8 +119,17 @@ def setup_workspace():
     # compare against the resolved system temp root rather than the literal /tmp/ prefix:
     # on macOS /tmp resolves to /private/tmp, which a literal prefix check would reject
     tmp_root = os.path.realpath("/tmp")
-    if not raw.strip() or resolved in ("/", os.path.expanduser("~"), os.getcwd(),
-                                       tmp_root, "/home", str(Path.home() / "repos")) \
+    def same_path(a, b):
+        # inode comparison first: string equality misses case aliases on case-insensitive
+        # filesystems (macOS) and symlink aliases everywhere; fall back to resolved strings
+        # only when either side does not exist yet
+        try:
+            return os.path.samefile(a, b)
+        except OSError:
+            return os.path.realpath(a) == os.path.realpath(b)
+
+    dangerous = ("/", os.path.expanduser("~"), os.getcwd(), tmp_root, "/home", str(Path.home() / "repos"))
+    if not raw.strip() or any(same_path(raw, d) for d in dangerous) \
             or not resolved.startswith(tmp_root.rstrip("/") + "/"):
         raise SystemExit("hard stop: refusing MCPEXT_MATRIX_WS %r - the probe workspace path must be a "
                          "non-empty dedicated directory beneath the system temp root because setup "
