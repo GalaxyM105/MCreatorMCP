@@ -214,6 +214,11 @@ def fixture_seed_calls():
         ("createBlock", {"elementName": "MpCloneSource"}),
         ("createBlock", {"elementName": "MpRenameBatch"}),
         ("createLivingentity", {"elementName": "MpFixtureEntity"}),
+        # exercise updateElementProperties during seeding with more realistic entity
+        # values; the stock default entity already survives summoning (verified
+        # in-world), so these are realism/coverage improvements, not a requirement
+        ("updateElementProperties", {"elementName": "MpFixtureEntity",
+                                     "properties": {"mobCreatureType": "CREATURE", "boundingBoxScale": 1.0}}),
         ("createProcedure", {"elementName": "MpFixtureProcedure", "xml": '<xml xmlns="https://developers.google.com/blockly/xml"><block type="event_trigger" deletable="false" x="40" y="40"><field name="trigger">no_ext_trigger</field></block></xml>'}),
         ("createProcedure", {"elementName": "MpDeleteProcedure", "xml": '<xml xmlns="https://developers.google.com/blockly/xml"><block type="event_trigger" deletable="false" x="40" y="40"><field name="trigger">no_ext_trigger</field></block></xml>'}),
         ("createProcedure", {"elementName": "MpAttachProcedure", "xml": '<xml xmlns="https://developers.google.com/blockly/xml"><block type="event_trigger" deletable="false" x="40" y="40"><field name="trigger">no_ext_trigger</field></block></xml>'}),
@@ -580,6 +585,39 @@ def deep_status(r, marker=None):
     return r
 
 
+def assertion_verdicts(text):
+    """Parse the verifyInWorld responses JSON and check non-vacuous content assertions.
+
+    `execute if ...` probes are the only fail-closed server assertions: they print
+    "Test passed" / "Test failed" in the command response, unlike `run say` tokens
+    which echo in the command text regardless of outcome. Returns a list of
+    (label, ok, detail) verdicts.
+    """
+    verdicts = []
+    blob = None
+    start = (text or "").find("{")
+    if start >= 0:
+        try:
+            blob, _ = json.JSONDecoder().raw_decode(text[start:])
+        except Exception:
+            blob = None
+    if not isinstance(blob, dict) or ("responses" not in blob and "postJoinResponses" not in blob):
+        return [("response-json", False, "verifyInWorld text did not contain a parseable responses object")]
+    responses = list(blob.get("responses") or []) + list(blob.get("postJoinResponses") or [])
+    for entry in responses:
+        if " -> " not in entry:
+            continue
+        command, _, response = entry.partition(" -> ")
+        stripped = command.strip()
+        if stripped.startswith("execute if ") or stripped.startswith("execute unless "):
+            verdicts.append((stripped, "Test passed" in response,
+                             "probe response: " + response.strip()[:120]))
+        elif stripped.startswith("function "):
+            verdicts.append((stripped, "unknown function" not in response.lower(),
+                             "function response: " + response.strip()[:120]))
+    return verdicts
+
+
 def cmd_matrix_deep():
     """Positive-path verification of the server/client-dependent tools.
 
@@ -620,12 +658,49 @@ def cmd_matrix_deep():
             print("ERROR deep setup: workspace build did not produce", jar)
             return 1
 
-        # 1. verifyInWorld: server boot + RCON command execution, no client/video
+        # 1. verifyInWorld: server boot + RCON command execution, no video.
+        #    beyond transport success the commands assert that seeded fixture content
+        #    actually works inside the booted server: the fixture block places and is
+        #    detectable, the fixture entity type summons and is detectable, and the
+        #    fixture mcfunction resolves. `execute if` probes print "Test passed"/
+        #    "Test failed" — the only non-vacuous server-side oracle.
+        #    the assertions must run post-join with a player online: entity data only
+        #    loads in entity-ticking chunks, which require a nearby player — verified
+        #    empirically that even a vanilla zombie summoned server-only cannot be
+        #    found by @e probes (`execute if entity @e` fails for everything). the
+        #    player spawns at world spawn, inside simulation distance of the 0,0 area.
+        assertion_commands = [
+            "forceload add 0 0",
+            "setblock 0 100 0 mpmatrix:mp_fixture_block",
+            "execute if block 0 100 0 mpmatrix:mp_fixture_block",
+            "summon mpmatrix:mp_fixture_entity 1 100 0",
+            "execute if entity @e[type=mpmatrix:mp_fixture_entity]",
+            "function mpmatrix:mp_fixture",
+            "kill @e[type=mpmatrix:mp_fixture_entity]",
+            "setblock 0 100 0 air",
+            "forceload remove 0 0",
+        ]
         r = call_tool("verifyInWorld", {
             "commands": ["say matrix-deep-probe", "time set noon"],
-            "joinServer": "false", "recordVideo": "false", "includeClientScreenshot": "false",
-            "timeoutSeconds": "240", "rconPassword": password, "scenarioName": "matrix_deep"}, timeout=300)
+            "postJoinCommands": assertion_commands,
+            "joinServer": "true", "recordVideo": "false", "includeClientScreenshot": "true",
+            # probe-scoped screenshot path: the shared default would replace any
+            # earlier verification screenshot, even from a different workspace
+            "outputPath": os.path.join(PROBE_ROOT, "deep_inworld_screenshot.png"),
+            "timeoutSeconds": "240", "rconPassword": password, "scenarioName": "matrix_deep"}, timeout=420)
         r = deep_status(r, '"serverReady":true')
+        if r.get("status") == "ok":
+            verdicts = assertion_verdicts(r.get("text") or "")
+            failed = [v for v in verdicts if not v[1]]
+            if not verdicts:
+                r = {"status": "error", "detail": "no assertion verdicts parseable from verifyInWorld responses",
+                     "text": (r.get("text") or "")[:300]}
+            elif failed:
+                r = {"status": "error",
+                     "detail": "in-world content assertions failed: " + "; ".join(f"{v[0]} ({v[2]})" for v in failed),
+                     "text": (r.get("text") or "")[:4000]}
+            else:
+                r["assertions"] = [{"probe": v[0], "detail": v[2]} for v in verdicts]
         results["verifyInWorld"] = r
         print(f"{r['status'].upper():9} verifyInWorld: {(r.get('text') or r.get('detail') or '')[:120]}")
 

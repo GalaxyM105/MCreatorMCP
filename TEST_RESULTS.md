@@ -74,6 +74,21 @@ The matrix harness (`scripts/mcp_test.py`) gained a `matrix-deep` mode and parit
 | DIAGNOSTICS CLEAN | PASS | matrix isolation preserved: unique probe workspace per run, original workspace restored, no stray server/client processes after either mode (`/home/ubuntu/devin-evidence/oracle-hardening/parity-run1.log`, `/home/ubuntu/devin-evidence/oracle-hardening/deep-run3.log`) |
 | DOCS | PASS | `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, `README.md` updated |
 
+## Matrix-Deep In-World Content Assertions (current)
+
+`matrix-deep` now proves seeded fixture content works inside the booted game, closing the last shallow-verification gap: previously the mode showed the server/client tools pass but nothing about whether fixture content functions in-world. The `verifyInWorld` phase runs non-vacuous `execute if` RCON assertions as post-join commands — fixture block placed and detectable (`Test passed`), fixture entity summoned and detectable (`Test passed. Count: 1`), fixture mcfunction resolving — and the deep run fails closed when any assertion fails or none are parseable. Verified empirically during implementation: entity assertions require a player online because entity data only loads in entity-ticking chunks (without one, even a vanilla zombie cannot be found by `@e` despite summon success); positional commands need forceloaded chunks when no player is online; post-join responses arrive in the separate `postJoinResponses` array; `postJoinCommands` validation requires `includeClientScreenshot=true` and `joinServer=true`; the living-entity `mobCreatureType` revert to UNDEFINED is intended MCreator validation when natural spawning is disabled, not a plugin bug. The parser is unit-verified against pass/fail/unknown-function/vacuous-echo/garbage cases, and runs 5-7 of the deep mode demonstrated live fail-closed behavior while the design was iterated (each correctly errored when assertions did not pass). Final state: all 7 deep tools pass with content-validated assertions; parity sweep exact 184/184 baseline parity with zero differences.
+
+| Gate | Result | Evidence |
+| --- | --- | --- |
+| BUILD | N/A | harness-only change to `scripts/mcp_test.py`; no plugin code modified |
+| PLUGIN LOAD | N/A | no plugin binary change |
+| REGRESSION | PASS | parity sweep exact 184/184 baseline parity, 0 differences (`/home/ubuntu/devin-evidence/oracle-hardening/parity-run5-assertions.json`, `/home/ubuntu/devin-evidence/oracle-hardening/parity-run5-assertions.log`) |
+| FEATURE VERIFICATION | PASS | matrix-deep 7/7 positive passes with 3/3 in-world content assertions validated (`/home/ubuntu/devin-evidence/oracle-hardening/deep-matrix-run8-assertions.json`, `/home/ubuntu/devin-evidence/oracle-hardening/deep-run8-assertions.log`); fail-closed behavior demonstrated live in `/home/ubuntu/devin-evidence/oracle-hardening/deep-matrix-run5-assertions.json` through `deep-matrix-run7-assertions.json` |
+| VISUAL PROOF | N/A | test-harness infrastructure only; no game content |
+| DIAGNOSTICS CLEAN | PASS | matrix isolation preserved: unique probe workspace per run, no stray server/client processes after runs |
+| DOCS | PASS | `DEVIN_PROGRESS.md`, `TEST_RESULTS.md`, `README.md` updated |
+
+
 
 ## Visible-Mod Showcase Composition (current)
 
