@@ -66,9 +66,13 @@ final class BridgeRawWorldgen {
         Workspace workspace = mcreator.getWorkspace();
         if (workspace == null)
             throw new IllegalStateException("No workspace is currently open");
-        if (!mcreator.getGeneratorStats().isModElementTypeCovered(ModElementType.FEATURE))
+        String generator = workspace.getWorkspaceSettings().getCurrentGenerator();
+        if (!mcreator.getGeneratorStats().isModElementTypeCovered(ModElementType.FEATURE)
+                || generator == null || !generator.startsWith("neoforge"))
             throw new IllegalArgumentException(
-                    "Raw worldgen injection requires a generator that supports feature elements (NeoForge biome modifier generation)");
+                    "Raw worldgen injection requires a NeoForge generator: biome attachment uses NeoForge biome modifiers, "
+                    + "which do not exist on datapack or bedrock generators, so the injection would silently never generate (got "
+                    + generator + ")");
 
         String typeKey = input.featureType == null ? null : input.featureType.trim().toLowerCase(java.util.Locale.ENGLISH);
         TypeDefaults defaults = SUPPORTED_TYPES.get(typeKey);
