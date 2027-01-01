@@ -52,8 +52,8 @@ public class CreateRawWorldgenFeatureTool extends MCreatorMcpTool<CreateRawWorld
         return "Inject a canonical vanilla worldgen feature the generator does not template (monster room dungeons, "
                 + "coal/diamond fossils, ice spikes) into biomes through a mod-namespace placed feature with controlled "
                 + "count/rarity/height plus a NeoForge biome modifier attachment. The written outputs are verified "
-                + "semantically after writing. All-or-nothing with automatic rollback on failure; rejected on generators "
-                + "without feature element support.";
+                + "semantically after writing. All-or-nothing with automatic rollback on failure; rejected on non-NeoForge generators "
+                + "without NeoForge biome modifier support.";
     }
 
     @Override protected CompletableFuture<ToolResult> call(MCreator mcreator, Args input) {
