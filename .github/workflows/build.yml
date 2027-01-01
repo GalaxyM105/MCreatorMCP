@@ -44,14 +44,6 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-mcreator-build-
 
-      # org.gradle.java.installations.paths is a Gradle-level property: -P project properties
-      # are not consulted for toolchain detection, so register the JDK 25 toolchain path in
-      # the user gradle.properties where both wrappers are guaranteed to read it. This must
-      # precede the MCreator build: 2026.3 compiles with a Java 25 toolchain resolved when
-      # the task graph is computed, before downloadJDKLinux64 could ever run.
-      - name: Register the JDK 25 toolchain path
-        run: mkdir -p ~/.gradle && echo "org.gradle.java.installations.paths=$JAVA_HOME_25_X64" >> ~/.gradle/gradle.properties
-
       # The plugin build compiles against an assembled MCreator installation layout
       # (lib/mcreator.jar plus dependency jars). The MCreator submodule is an independent
       # build - not a Gradle subproject, so `:MCreator:build` cannot address it - and its
@@ -74,6 +66,16 @@ jobs:
       # The plugin steps also launch their wrapper on JDK 21: the plugin's Gradle 8.7
       # wrapper predates Java 25 launcher support. Compilation still targets the Java 25
       # toolchain, resolved from the setup-java 25 installation path.
+      # org.gradle.java.installations.paths is a Gradle-level property: -P project properties
+      # are not consulted for toolchain detection, so register the JDK 25 toolchain path in
+      # the user gradle.properties. Ordering is deliberate: user-level properties override
+      # project-level ones (verified empirically), so registering before the MCreator build
+      # would shadow the submodule's own ./jdk/jbr_linux_64 registration and force the
+      # JCEF-less Temurin onto MCreator's compile. The MCreator build above self-detects
+      # the downloaded JBR; only the plugin steps below need this registration.
+      - name: Register the JDK 25 toolchain path
+        run: mkdir -p ~/.gradle && echo "org.gradle.java.installations.paths=$JAVA_HOME_25_X64" >> ~/.gradle/gradle.properties
+
       - name: Run plugin tests
         run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --stacktrace test -Pmcreator_path=MCreator/build/export/linux64
 
