@@ -225,7 +225,14 @@ def fixture_seed_calls():
         ("importTexture", {"textureName": "mpdeletetexture", "textureType": "BLOCK", "sourcePath": FIXTURE_PNG_B64}),
         ("createSoundEvent", {"soundName": "mpfixturesound", "audioFile": tiny_wav_path(), "category": "master"}),
         ("createRecipe", {"elementName": "MpFixtureRecipe"}),
+        # a default empty achievement serializes its icon as {"id": "minecraft:"}, which
+        # crashes dedicated-server registry loading at boot; the create tool silently
+        # ignores property args, so seed valid values via a follow-up update
         ("createAchievement", {"elementName": "MpFixtureAchievement"}),
+        ("updateElementProperties", {"elementName": "MpFixtureAchievement",
+                                     "properties": {"achievementIcon": "minecraft:diamond",
+                                                    "achievementName": "Matrix Fixture",
+                                                    "achievementDescription": "matrix fixture"}}),
         ("createLoottable", {"elementName": "MpFixtureLoottable"}),
         ("createCreativeTab", {"tabName": "MpFixtureTab"}),
         ("createCustomJava", {"className": "MpFixtureJava"}),
@@ -344,6 +351,19 @@ def positive_overrides():
         "enableModAPI": {"apiId": "mcreator_link"},
         "createRecipeChain": {"recipeName": "MpChain", "recipes": [{"output": "minecraft:stick", "inputs": ["minecraft:oak_planks"], "recipeType": "crafting"}]},
         "createModWithTemplate": {"templateName": "basic_item", "modName": "MpTemplateMod", "modId": "mptemplatemod"},
+        # buildWorkspace runs earlier in the sweep and the harness waits for the jar,
+        # so deployment can exercise its real positive path into a scratch game folder
+        "deployToGameFolder": {"editionType": "java", "gameFolderPath": os.path.join(PROBE_ROOT, "mp_game_folder")},
+        # without this the matrix probe boots an entire game server before timing out,
+        # making the recorded status depend on boot timing; the validation error is
+        # fast and deterministic, and positive coverage lives in matrix-deep
+        "verifyInWorld": {"commands": ["say probe"], "postJoinCommands": ["say probe"],
+                          "includeClientScreenshot": "false", "joinServer": "false"},
+        # a 1-second timeout fails in ~3s with the same error the unoverridden probe
+        # records only after the full default boot timeout, removing the last
+        # boot-timing-dependent status from the parity sweep; positive coverage
+        # (real client boot, video oracle) lives in matrix-deep
+        "verifyClientInGame": {"timeoutSeconds": "1", "recordVideo": "false"},
     }
 
 
@@ -471,6 +491,11 @@ def cmd_matrix():
     seeding = seed_matrix_fixtures()
     seed_ok = sum(1 for x in seeding if x["status"] == "ok")
     print(f"fixture seeding: {seed_ok}/{len(seeding)} ok")
+    if seed_ok != len(seeding):
+        print("ERROR matrix setup: fixture seeding incomplete; refusing to run a degraded matrix")
+        if original_workspace and not restore_workspace(original_workspace):
+            print("WARNING: failed to restore original workspace:", original_workspace)
+        return 1
     with open(OUT + ".seeding", "w") as f:
         json.dump(seeding, f, indent=2)
     overrides = positive_overrides()
@@ -514,6 +539,21 @@ def cmd_matrix():
                 jar = os.path.join(MATRIX_WORKSPACE, "build", "libs", "modid-1.0.jar")
                 if not wait_for_file(jar):
                     r = {"status": "exception", "detail": "workspace build did not produce " + jar}
+                else:
+                    # content oracle: a jar that exists but silently dropped the seeded
+                    # fixtures is a regression even when the build reports success
+                    try:
+                        import zipfile as _zf
+                        names = [n.lower() for n in _zf.ZipFile(jar).namelist()]
+                        missing = [m for m in ("mpfixtureblock", "mp_fixture.mcfunction")
+                                   if not any(m in n for n in names)]
+                        if missing:
+                            r = {"status": "exception",
+                                 "detail": "built jar is missing seeded fixture content: " + ",".join(missing)}
+                        else:
+                            r["jarEntries"] = len(names)
+                    except Exception as je:
+                        r = {"status": "exception", "detail": "built jar unreadable: " + str(je)}
             r["args"] = args
             results[name] = r
             line = r.get("text") or r.get("detail") or ""
@@ -530,6 +570,135 @@ def cmd_matrix():
     return 0
 
 
+def deep_status(r, marker=None):
+    """Deep-mode verdict: transport ok plus an optional content marker in the text."""
+    if r.get("status") != "ok":
+        return r
+    if marker and marker not in (r.get("text") or ""):
+        return {"status": "error", "text": (r.get("text") or "")[:300],
+                "detail": "missing expected content marker: " + marker}
+    return r
+
+
+def cmd_matrix_deep():
+    """Positive-path verification of the server/client-dependent tools.
+
+    These tools cannot join the parity matrix: each boots its own game server or
+    client (minutes of runtime) and boot timing is inherently less deterministic
+    than the fixture probes, which would break exact status parity. Deep mode
+    runs them once serially in a controlled order in the isolated workspace and
+    validates response content, not just error absence. It is run on demand
+    (never concurrently with the parity matrix or in-world captures).
+    """
+    init()
+    original_workspace = current_workspace_folder()
+    setup_error = prepare_isolated_workspace()
+    if setup_error:
+        print("ERROR deep setup:", setup_error)
+        if original_workspace and not restore_workspace(original_workspace):
+            print("WARNING: failed to restore original workspace:", original_workspace)
+        return 1
+    seeding = seed_matrix_fixtures()
+    seed_ok = sum(1 for x in seeding if x["status"] == "ok")
+    print(f"fixture seeding: {seed_ok}/{len(seeding)} ok")
+    if seed_ok != len(seeding):
+        print("ERROR deep setup: fixture seeding incomplete")
+        if original_workspace and not restore_workspace(original_workspace):
+            print("WARNING: failed to restore original workspace:", original_workspace)
+        return 1
+    results = {}
+    password = "mpdeepprobe"
+    try:
+        # the server needs a compiled mod, so build first and wait for the jar
+        r = call_tool("buildWorkspace", {}, timeout=120)
+        results["buildWorkspace"] = r
+        print(f"{r['status'].upper():9} buildWorkspace")
+        jar = os.path.join(MATRIX_WORKSPACE, "build", "libs", "modid-1.0.jar")
+        if not wait_for_file(jar, timeout=420):
+            print("ERROR deep setup: workspace build did not produce", jar)
+            return 1
+
+        # 1. verifyInWorld: server boot + RCON command execution, no client/video
+        r = call_tool("verifyInWorld", {
+            "commands": ["say matrix-deep-probe", "time set noon"],
+            "joinServer": "false", "recordVideo": "false", "includeClientScreenshot": "false",
+            "timeoutSeconds": "240", "rconPassword": password, "scenarioName": "matrix_deep"}, timeout=300)
+        r = deep_status(r, '"serverReady":true')
+        results["verifyInWorld"] = r
+        print(f"{r['status'].upper():9} verifyInWorld: {(r.get('text') or r.get('detail') or '')[:120]}")
+
+        # 2. runTestScenario: server boot + scenario commands + log check
+        r = call_tool("runTestScenario", {
+            "scenarioName": "matrix_deep_scenario",
+            "commands": ["say matrix-deep-scenario", "time set day"],
+            "timeoutSeconds": "240", "rconPassword": password}, timeout=300)
+        results["runTestScenario"] = r
+        print(f"{r['status'].upper():9} runTestScenario: {(r.get('text') or r.get('detail') or '')[:120]}")
+
+        # 3. executeServerCommand: bracket a real server started through runServer;
+        #    the command tool itself is the readiness probe, and 'stop' cleans up.
+        #    runServer does not configure RCON itself (verifyInWorld/runTestScenario
+        #    manage their own server.properties internally), so write the RCON
+        #    settings into the workspace run properties before starting it.
+        run_dir = os.path.join(MATRIX_WORKSPACE, "run")
+        os.makedirs(run_dir, exist_ok=True)
+        props_path = os.path.join(run_dir, "server.properties")
+        props = ""
+        if os.path.exists(props_path):
+            with open(props_path) as pf:
+                props = pf.read()
+        for key, val in (("enable-rcon", "true"), ("rcon.port", "25575"), ("rcon.password", password)):
+            if key + "=" in props:
+                props = "\n".join((key + "=" + val) if line.startswith(key + "=") else line
+                                   for line in props.split("\n"))
+            else:
+                props += ("\n" if props and not props.endswith("\n") else "") + key + "=" + val + "\n"
+        with open(props_path, "w") as pf:
+            pf.write(props)
+        r0 = call_tool("runServer", {}, timeout=60)
+        results["runServer"] = r0
+        print(f"{r0['status'].upper():9} runServer: {(r0.get('text') or '')[:100]}")
+        import time as _time
+        deadline = _time.time() + 300
+        ready = None
+        while _time.time() < deadline:
+            probe = call_tool("executeServerCommand",
+                              {"command": "say matrix-deep-rcon", "rconPassword": password,
+                               "rconPort": 25575, "timeoutSeconds": 10}, timeout=30)
+            if probe.get("status") == "ok":
+                ready = probe
+                break
+            _time.sleep(10)
+        if ready is None:
+            results["executeServerCommand"] = {"status": "error",
+                "detail": "server did not accept RCON commands within 300s of runServer"}
+        else:
+            results["executeServerCommand"] = deep_status(ready, "Server response")
+        print(f"{results['executeServerCommand']['status'].upper():9} executeServerCommand: "
+              f"{(results['executeServerCommand'].get('text') or results['executeServerCommand'].get('detail') or '')[:120]}")
+        call_tool("executeServerCommand", {"command": "stop", "rconPassword": password}, timeout=30)
+
+        # 4. runCIBuild: full CI build + server boot verification
+        r = call_tool("runCIBuild", {}, timeout=420)
+        results["runCIBuild"] = r
+        print(f"{r['status'].upper():9} runCIBuild: {(r.get('text') or r.get('detail') or '')[:120]}")
+
+        # 5. verifyClientInGame: client boot verification
+        r = call_tool("verifyClientInGame", {}, timeout=420)
+        results["verifyClientInGame"] = r
+        print(f"{r['status'].upper():9} verifyClientInGame: {(r.get('text') or r.get('detail') or '')[:120]}")
+    finally:
+        if original_workspace and not restore_workspace(original_workspace):
+            print("WARNING: failed to restore original workspace:", original_workspace)
+    with open(OUT, "w") as f:
+        json.dump(results, f, indent=2)
+    from collections import Counter
+    print("\nsummary:", dict(Counter(v["status"] for v in results.values())))
+    print("results written to", OUT)
+    bad = [n for n, v in results.items() if v["status"] != "ok"]
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "list"
     if mode == "list":
@@ -538,6 +707,8 @@ if __name__ == "__main__":
         sys.exit(cmd_resources())
     elif mode == "matrix":
         sys.exit(cmd_matrix())
+    elif mode == "matrix-deep":
+        sys.exit(cmd_matrix_deep())
     elif mode == "call":
         init()
         name = sys.argv[2]
