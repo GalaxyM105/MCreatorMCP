@@ -15,32 +15,72 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Set up JDK 21
+      - name: Set up JDK 21 (for the MCreator build toolchain)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
+
+      - name: Set up JDK 25 (default, for the plugin toolchain)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
           cache: gradle
 
       - name: Validate Gradle Wrapper
         uses: gradle/wrapper-validation-action@v2
 
       - name: Make gradlew executable
-        run: chmod +x ./gradlew
+        run: chmod +x ./gradlew && chmod +x ./MCreator/gradlew
 
       - name: Cache MCreator build outputs
         uses: actions/cache@v4
         with:
-          path: MCreator/build
+          path: |
+            MCreator/build
+            MCreator/jdk
           key: ${{ runner.os }}-mcreator-build-${{ hashFiles('MCreator/**/*.gradle*', 'MCreator/**/gradle-wrapper.properties') }}
           restore-keys: |
             ${{ runner.os }}-mcreator-build-
 
-      - name: Build MCreator (skip tests)
-        run: ./gradlew --no-daemon --stacktrace :MCreator:build -x test
+      # The plugin build compiles against an assembled MCreator installation layout
+      # (lib/mcreator.jar plus dependency jars). The MCreator submodule is an independent
+      # build - not a Gradle subproject, so `:MCreator:build` cannot address it - and its
+      # exportLinux64 copy task assembles exactly that layout beneath build/export/linux64.
+      # JAVA_HOME is pinned to 21 for the submodule build: its Gradle version cannot run
+      # on the JDK 25 default (Unsupported class file major version 69), and 21 is its
+      # compilation toolchain anyway. The plugin steps below keep the JDK 25 default.
+      # The JBR-with-JCEF download must complete in its own invocation first: MCreator
+      # compiles against the org.cef classes that ship as a module inside the JetBrains
+      # Runtime itself, the task graph resolves the compile toolchain before any download
+      # task could run, and the submodule's own gradle.properties registers ./jdk/jbr_linux_64
+      # as a toolchain detection path - so after this download the Java 25 toolchain
+      # resolution finds the JBR automatically.
+      - name: Download the JBR-with-JCEF compilation runtime
+        run: cd MCreator && JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --stacktrace downloadJDKLinux64
 
-      - name: Build plugin jar (skip tests)
-        run: ./gradlew --no-daemon --stacktrace jar -x test
+      - name: Assemble MCreator installation layout from the submodule
+        run: cd MCreator && JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --stacktrace exportLinux64 -x test
+
+      # The plugin steps also launch their wrapper on JDK 21: the plugin's Gradle 8.7
+      # wrapper predates Java 25 launcher support. Compilation still targets the Java 25
+      # toolchain, resolved from the setup-java 25 installation path.
+      # org.gradle.java.installations.paths is a Gradle-level property: -P project properties
+      # are not consulted for toolchain detection, so register the JDK 25 toolchain path in
+      # the user gradle.properties. Ordering is deliberate: user-level properties override
+      # project-level ones (verified empirically), so registering before the MCreator build
+      # would shadow the submodule's own ./jdk/jbr_linux_64 registration and force the
+      # JCEF-less Temurin onto MCreator's compile. The MCreator build above self-detects
+      # the downloaded JBR; only the plugin steps below need this registration.
+      - name: Register the JDK 25 toolchain path
+        run: mkdir -p ~/.gradle && echo "org.gradle.java.installations.paths=$JAVA_HOME_25_X64" >> ~/.gradle/gradle.properties
+
+      - name: Run plugin tests
+        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --stacktrace test -Pmcreator_path=MCreator/build/export/linux64
+
+      - name: Build plugin jar
+        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --stacktrace jar -Pmcreator_path=MCreator/build/export/linux64
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
