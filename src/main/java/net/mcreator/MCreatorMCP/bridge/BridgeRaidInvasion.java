@@ -1,6 +1,7 @@
 package net.mcreator.MCreatorMCP.bridge;
 
 import net.mcreator.element.ModElementType;
+import net.mcreator.generator.GeneratorFlavor;
 import net.mcreator.ui.MCreator;
 import net.mcreator.workspace.Workspace;
 import net.mcreator.workspace.elements.ModElement;
@@ -32,6 +33,10 @@ final class BridgeRaidInvasion {
         Workspace workspace = mcreator.getWorkspace();
         if (!mcreator.getGeneratorStats().isModElementTypeCovered(ModElementType.FUNCTION))
             throw new IllegalArgumentException("The active generator does not support function elements");
+        if (workspace.getGeneratorConfiguration().getGeneratorFlavor() == GeneratorFlavor.ADDON)
+            throw new IllegalArgumentException(
+                    "Raid invasion requires a Java-edition generator: the wave controller depends on the /schedule "
+                    + "command, which does not exist on Bedrock, so the escalation loop would never run");
 
         validateInputs(input);
 
