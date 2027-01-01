@@ -16,6 +16,7 @@ import net.mcreator.MCreatorMCP.bridge.CreateAIBehaviorTool;
 import net.mcreator.MCreatorMCP.bridge.CreateNaturalSpawnTool;
 import net.mcreator.MCreatorMCP.bridge.CreateRawWorldgenFeatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateCarverTool;
+import net.mcreator.MCreatorMCP.bridge.CreateRaidInvasionTool;
 import net.mcreator.MCreatorMCP.bridge.CreateAdvancementTool;
 import net.mcreator.MCreatorMCP.bridge.CreateAnimatedCreatureTool;
 import net.mcreator.MCreatorMCP.bridge.CreateArmorSetTool;
@@ -319,6 +320,7 @@ public class MCreatorMCP extends JavaPlugin {
             event.registerTool(new CreateNaturalSpawnTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateRawWorldgenFeatureTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new CreateCarverTool(event.getMCreatorMcp().currentMCreator()));
+            event.registerTool(new CreateRaidInvasionTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new UpdateAIBehaviorTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new GetEventProceduresTool(event.getMCreatorMcp().currentMCreator()));
             event.registerTool(new UpdateEventProcedureTool(event.getMCreatorMcp().currentMCreator()));

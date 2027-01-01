@@ -28,6 +28,11 @@ final class BridgeMcfunction {
     }
 
     static Map<String, Object> createMcfunction(MCreator mcreator, CreateMcfunctionTool.Args input) throws Exception {
+        return createMcfunction(mcreator, input, null);
+    }
+
+    static Map<String, Object> createMcfunction(MCreator mcreator, CreateMcfunctionTool.Args input,
+            @Nullable List<BridgeElementCreation.CreatedElement> createdElements) throws Exception {
         Workspace workspace = mcreator.getWorkspace();
         if (!mcreator.getGeneratorStats().isModElementTypeCovered(ModElementType.FUNCTION))
             throw new IllegalArgumentException("The active generator does not support function elements");
@@ -53,7 +58,8 @@ final class BridgeMcfunction {
         extra.put("commandCount", input.commands.size());
         extra.put("generatedOutputs", workspaceRelativePaths(workspace, previewFiles));
 
-        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, function, extra);
+        Map<String, Object> result = BridgeElementCreation.storeNewElement(mcreator, modElement, function, extra,
+                createdElements);
         try {
             verifyGeneratedOutputs(previewFiles);
             return result;
