@@ -209,8 +209,10 @@ final class BridgeRaidInvasion {
         String victoryCondition = "execute if score $wave " + objective + " matches " + waves
                 + " unless entity @e[tag=" + tag + "] ";
         lines.add(victoryCondition + "run tellraw @a {\"text\":\"Invasion repelled — victory!\",\"color\":\"green\"}");
-        lines.add(victoryCondition + "run scoreboard players set $wave " + objective + " 0");
+        // The untag must precede the score reset: both share the matches-final-wave condition,
+        // and the reset would invalidate it before the untag evaluates.
         lines.add(victoryCondition + "run tag @a[tag=" + tag + "_starter] remove " + tag + "_starter");
+        lines.add(victoryCondition + "run scoreboard players set $wave " + objective + " 0");
         // keep checking while the objective lives
         lines.add("execute if score $wave " + objective + " matches 1.. run schedule function " + modid + ":"
                 + checkFunctionName + " 5s");
