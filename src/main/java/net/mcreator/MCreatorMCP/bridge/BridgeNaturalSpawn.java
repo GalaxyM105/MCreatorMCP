@@ -151,20 +151,27 @@ final class BridgeNaturalSpawn {
                 mismatches.add("missing neoforge:any biome wildcard for unrestricted spawning");
         } else {
             for (String biome : input.biomes) {
-                boolean custom = biome.startsWith("CUSTOM:");
-                String path = custom ? biome.substring("CUSTOM:".length()) : biome;
-                int separator = path.indexOf(':');
-                if (separator >= 0)
-                    path = path.substring(separator + 1);
-                String vanillaReference = "\"minecraft:" + path + "\"";
-                String customReference = "\"" + modid + ":" + path.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]", "_") + "\"";
-                if (!contents.contains(vanillaReference) && !contents.contains(customReference))
-                    mismatches.add("missing biome reference " + vanillaReference + " or " + customReference);
+                // MCreator serializes vanilla biome entries by their plain datalist name without a
+                // namespace (valid resource-location syntax defaulting to minecraft), and custom biome
+                // entries as <modid>:<snake_case_registry_name>.
+                String reference;
+                if (biome.startsWith("CUSTOM:")) {
+                    reference = "\"" + modid + ":" + camelToSnake(biome.substring("CUSTOM:".length())) + "\"";
+                } else {
+                    String path = biome;
+                    int separator = path.indexOf(':');
+                    if (separator >= 0)
+                        path = path.substring(separator + 1);
+                    reference = "\"" + path + "\"";
+                }
+                if (!contents.contains(reference))
+                    mismatches.add("missing biome reference " + reference);
             }
         }
         if (!mismatches.isEmpty())
             throw new IllegalStateException("Natural spawn biome modifier output verification failed: "
-                    + String.join("; ", mismatches) + " in " + modifierFile.getAbsolutePath());
+                    + String.join("; ", mismatches) + " in " + modifierFile.getAbsolutePath()
+                    + " contents: " + abbreviate(contents));
         verification.biomeModifierVerified = true;
 
         if (Boolean.TRUE.equals(input.spawnInDungeons)) {
@@ -177,6 +184,22 @@ final class BridgeNaturalSpawn {
             verification.dungeonVerified = true;
         }
         return verification;
+    }
+
+    private static String camelToSnake(String name) {
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (Character.isUpperCase(c) && i > 0)
+                result.append('_');
+            result.append(Character.toLowerCase(c));
+        }
+        return result.toString();
+    }
+
+    private static String abbreviate(String contents) {
+        String collapsed = contents.replaceAll("\\s+", " ");
+        return collapsed.substring(0, Math.min(800, collapsed.length()));
     }
 
     private static File findGeneratedResource(Workspace workspace, String fileName) throws Exception {
