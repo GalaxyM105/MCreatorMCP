@@ -184,8 +184,7 @@ final class BridgeCustomFishing {
                 + ", " + waitMin + ", " + waitMax + ", " + approachMin + ", " + approachMax + ", " + biteMin + ", " + biteMax
                 + ", " + reelPull + ", " + identifierLiteral(biteSound) + ", " + identifierLiteral(castSound)
                 + ", " + identifierLiteral(retrieveSound) + ", " + identifierLiteral(trackingParticle) + ", "
-                + identifierLiteral(bubbleParticle) + ", " + identifierLiteral(splashParticle) + ", " + enchantmentMapLiteral(enchantments)
-                + ", " + fireResistant;
+                + identifierLiteral(bubbleParticle) + ", " + identifierLiteral(splashParticle) + ", " + enchantmentMapLiteral(enchantments);
         String itemProperties = ".durability(" + durability + ")" + (enchantability > 0 ? ".enchantable(" + enchantability + ")" : "")
                 + (fireResistant ? ".fireResistant()" : "") + ".rarity(Rarity." + rarity + ")";
         Map<String, String> registrationReplacements = new LinkedHashMap<>(rodReplacements);

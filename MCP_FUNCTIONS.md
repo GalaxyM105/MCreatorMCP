@@ -2034,7 +2034,7 @@ Boss-combat verification: final probes created `ProbeBoss` with a purple notched
 - `durability` (`integer`, optional) — rod durability 1-100000; default 64
 - `enchantability` (`integer`, optional) — rod enchantability 0-100; vanilla fishing enchantments still affect timing/luck
 - `enchantments` (`array`, optional) — initial enchantment entries with `enchantment` and optional `level` 1-255; applied once each new rod reaches a server inventory and then respected by vanilla lure/luck logic
-- `fireResistant` (`boolean`, optional) — fire-resistant rod item; defaults true for lava targets. Also controls whether caught item entities are permanently invulnerable: catches are fireproofed only when `fireResistant` is true, so non-hazardous-fluid mechanics produce normal vanilla catch items
+- `fireResistant` (`boolean`, optional) — fire-resistant rod item; defaults true for lava targets. Caught item entities are permanently invulnerable exactly when the target fluid is `minecraft:lava` (derived from the fluid, not this flag), so lava catches survive the fluid they are pulled from while non-hazardous-fluid mechanics produce normal vanilla catch items
 - `rarity` (`string`, optional) — `COMMON`, `UNCOMMON`, `RARE`, or `EPIC`
 - `creativeTab` (`string`, optional) — `TOOLS`, `COMBAT`, `FOOD`, `INGREDIENTS`, or `NONE`
 - `castSound`, `retrieveSound`, `biteSound` (`string`, optional) — vanilla/custom sound references
