@@ -37,6 +37,7 @@ public final class CustomFishingConfig {
 	public final Identifier bubbleParticle;
 	public final Identifier splashParticle;
 	public final java.util.Map<Identifier, Integer> enchantments;
+	public boolean fireproofCatches;
 
 	public CustomFishingConfig(Identifier targetFluid, boolean targetFluidTag, Identifier lootTableId, int waitMin, int waitMax,
 			int approachMin, int approachMax, int biteMin, int biteMax, double reelPullMultiplier, Identifier biteSound,
@@ -59,6 +60,7 @@ public final class CustomFishingConfig {
 		this.bubbleParticle = bubbleParticle;
 		this.splashParticle = splashParticle;
 		this.enchantments = enchantments;
+		this.fireproofCatches = "minecraft:lava".equals(targetFluid.toString());
 	}
 
 	public boolean matchesFluid(FluidState state) {
