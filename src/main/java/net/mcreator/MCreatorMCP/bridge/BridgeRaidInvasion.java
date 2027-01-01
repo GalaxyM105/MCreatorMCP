@@ -50,6 +50,7 @@ final class BridgeRaidInvasion {
         String modid = workspace.getWorkspaceSettings().getModID();
         String startFunctionName = baseName + "_start";
         String checkFunctionName = baseName + "_check";
+        String spawnFunctionName = baseName + "_spawn";
 
         List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
         try {
@@ -64,8 +65,14 @@ final class BridgeRaidInvasion {
             checkArgs.elementName = toCamelCase(baseName) + "Check";
             checkArgs.functionName = checkFunctionName;
             checkArgs.commands = buildCheckCommands(objective, tag, mobs, waves, baseCount, scalePerWave, modid,
-                    checkFunctionName);
+                    checkFunctionName, spawnFunctionName);
             Map<String, Object> checkResult = BridgeMcfunction.createMcfunction(mcreator, checkArgs, createdElements);
+
+            CreateMcfunctionTool.Args spawnArgs = new CreateMcfunctionTool.Args();
+            spawnArgs.elementName = toCamelCase(baseName) + "Spawn";
+            spawnArgs.functionName = spawnFunctionName;
+            spawnArgs.commands = buildSpawnCommands(objective, tag, mobs, waves, baseCount, scalePerWave);
+            Map<String, Object> spawnResult = BridgeMcfunction.createMcfunction(mcreator, spawnArgs, createdElements);
 
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("created", true);
@@ -79,6 +86,7 @@ final class BridgeRaidInvasion {
             result.put("startCommand", "function " + modid + ":" + startFunctionName);
             result.put("startFunctionElement", startResult.get("elementName"));
             result.put("checkFunctionElement", checkResult.get("elementName"));
+            result.put("spawnFunctionElement", spawnResult.get("elementName"));
             return result;
         } catch (Exception e) {
             int rolledBack = BridgeBossEncounter.rollbackCreatedElements(mcreator, createdElements, e);
@@ -175,23 +183,23 @@ final class BridgeRaidInvasion {
     }
 
     private static List<String> buildCheckCommands(String objective, String tag, List<String> mobs, int waves,
-            int baseCount, int scalePerWave, String modid, String checkFunctionName) {
+            int baseCount, int scalePerWave, String modid, String checkFunctionName, String spawnFunctionName) {
         List<String> lines = new ArrayList<>();
-        // wave clear detected when no tagged mobs remain; escalate per wave
-        // Emit wave branches in descending order: each escalation mutates the score, and
-        // every branch re-evaluates in the same tick, so ascending order would chain
-        // straight through every wave to victory in a single execution.
+        // Detection and action must not share a condition within one tick: any summon line
+        // would invalidate the mob-absence condition for the lines after it, and any score
+        // mutation would invalidate the wave match. So the check only schedules the spawn
+        // function one tick ahead; the spawn function itself increments the wave and spawns
+        // the next wave keyed purely on the wave score, with no mob-absence conditions.
+        // Branches are emitted in descending order for clarity; correctness no longer
+        // depends on it because the score never mutates inside the check itself.
         for (int wave = waves - 1; wave >= 1; wave--) {
-            int count = baseCount + wave * scalePerWave;
-            int nextWave = wave + 1;
             String condition = "execute if score $wave " + objective + " matches " + wave
                     + " unless entity @e[tag=" + tag + "] ";
-            lines.add(condition + "run scoreboard players set $wave " + objective + " " + nextWave);
-            lines.add(condition + "run tellraw @a {\"text\":\"Wave " + nextWave + " of " + waves
-                    + "!\",\"color\":\"gold\"}");
-            lines.addAll(summonLines(objective, tag, mobs, nextWave, count, condition));
+            lines.add(condition + "run schedule function " + modid + ":" + spawnFunctionName + " 1t");
         }
-        // victory after the final wave clears
+        // victory after the final wave clears. The wave score only reaches the final value
+        // inside the spawn function, which also spawns that wave's mobs in the same run, so
+        // victory cannot fire in the same tick as the final escalation.
         String victoryCondition = "execute if score $wave " + objective + " matches " + waves
                 + " unless entity @e[tag=" + tag + "] ";
         lines.add(victoryCondition + "run tellraw @a {\"text\":\"Invasion repelled — victory!\",\"color\":\"green\"}");
@@ -199,6 +207,26 @@ final class BridgeRaidInvasion {
         // keep checking while the objective lives
         lines.add("execute if score $wave " + objective + " matches 1.. run schedule function " + modid + ":"
                 + checkFunctionName + " 5s");
+        return lines;
+    }
+
+    private static List<String> buildSpawnCommands(String objective, String tag, List<String> mobs, int waves,
+            int baseCount, int scalePerWave) {
+        List<String> lines = new ArrayList<>();
+        // Runs one tick after a wave clear is detected. Lines are keyed purely on the wave
+        // score; wave mobs never invalidate anything here because no line tests mob absence.
+        // The score increments first so every following line keys on the new wave value.
+        // Descending order here is load-bearing: each increment would otherwise enable the
+        // next wave's increment line within the same run, chaining straight to the final wave.
+        for (int wave = waves; wave >= 2; wave--) {
+            String waveKey = "execute if score $wave " + objective + " matches " + (wave - 1) + " ";
+            int count = baseCount + (wave - 1) * scalePerWave;
+            lines.add(waveKey + "run scoreboard players set $wave " + objective + " " + wave);
+            lines.add("execute if score $wave " + objective + " matches " + wave
+                    + " run tellraw @a {\"text\":\"Wave " + wave + " of " + waves + "!\",\"color\":\"gold\"}");
+            lines.addAll(summonLines(objective, tag, mobs, wave, count,
+                    "execute if score $wave " + objective + " matches " + wave + " "));
+        }
         return lines;
     }
 }
