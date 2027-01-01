@@ -29,7 +29,7 @@ public class CreateNaturalSpawnTool extends MCreatorMcpTool<CreateNaturalSpawnTo
         @Nullable public Integer minGroupSize;
         @SchemaDescription("Maximum group size per spawn attempt, 1-128; must be at least minGroupSize. Default 4")
         @Nullable public Integer maxGroupSize;
-        @SchemaDescription("Spawn category: monster, creature, ambient, axolotls, undergroundWaterCreature, waterCreature, waterAmbient, or misc. Default monster")
+        @SchemaDescription("Spawn category: monster, creature, ambient, axolotls, undergroundWaterCreature, waterCreature, or waterAmbient. Default monster. The misc category is rejected because Minecraft excludes it from the natural spawn cycle, so the mob would never spawn")
         @Nullable public String spawnType;
         @SchemaDescription("Optional biome restrictions as a list of biome references (vanilla ids such as minecraft:plains or plains, or CUSTOM:<biome element name>). Omit for spawning in any biome")
         @Nullable public List<String> biomes;

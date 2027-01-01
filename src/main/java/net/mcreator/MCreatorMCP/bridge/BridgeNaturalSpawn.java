@@ -101,7 +101,10 @@ final class BridgeNaturalSpawn {
         int max = input.maxGroupSize == null ? 4 : input.maxGroupSize;
         if (min > max)
             throw new IllegalArgumentException("minGroupSize must be less than or equal to maxGroupSize");
-        normalizedSpawnType(input.spawnType);
+        String spawnType = normalizedSpawnType(input.spawnType);
+        if ("misc".equals(spawnType))
+            throw new IllegalArgumentException(
+                    "spawnType misc is not valid for natural spawning: Minecraft excludes the misc category from the natural spawn cycle, so the mob would never spawn");
     }
 
     private static String normalizedSpawnType(String raw) {
