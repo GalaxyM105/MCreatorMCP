@@ -165,10 +165,20 @@ final class BridgeNaturalSpawn {
             for (String biome : input.biomes) {
                 // MCreator serializes vanilla biome entries by their plain datalist name without a
                 // namespace (valid resource-location syntax defaulting to minecraft), and custom biome
-                // entries as <modid>:<snake_case_registry_name>.
+                // entries as <modid>:<registry_name>. The registry name comes from the biome element
+                // itself because MCreator's conversion splits before digits (CrystalCaves2 ->
+                // crystal_caves_2), handles transliteration, and strips invalid characters.
                 String reference;
-                if (biome.startsWith("CUSTOM:")) {
-                    reference = "\"" + modid + ":" + camelToSnake(biome.substring("CUSTOM:".length())) + "\"";
+                String customName = null;
+                if (biome.startsWith("CUSTOM:"))
+                    customName = biome.substring("CUSTOM:".length());
+                else if (workspace.getModElementByName(biome) != null)
+                    customName = biome;
+                if (customName != null) {
+                    net.mcreator.workspace.elements.ModElement biomeElement = workspace.getModElementByName(customName);
+                    if (biomeElement == null)
+                        throw new IllegalStateException("Custom biome element missing after creation: " + customName);
+                    reference = "\"" + modid + ":" + biomeElement.getRegistryName() + "\"";
                 } else {
                     String path = biome;
                     int separator = path.indexOf(':');
@@ -196,17 +206,6 @@ final class BridgeNaturalSpawn {
             verification.dungeonVerified = true;
         }
         return verification;
-    }
-
-    private static String camelToSnake(String name) {
-        StringBuilder result = new StringBuilder();
-        for (int i = 0; i < name.length(); i++) {
-            char c = name.charAt(i);
-            if (Character.isUpperCase(c) && i > 0)
-                result.append('_');
-            result.append(Character.toLowerCase(c));
-        }
-        return result.toString();
     }
 
     private static String abbreviate(String contents) {
