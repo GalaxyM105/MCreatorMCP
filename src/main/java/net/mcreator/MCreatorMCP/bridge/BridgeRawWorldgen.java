@@ -101,10 +101,10 @@ final class BridgeRawWorldgen {
         try {
             String placedJson = buildPlacedFeatureJson(input, defaults);
             String modifierJson = buildBiomeModifierJson(mcreator, workspace, modid, fileName, defaults, biomeEntries);
-            writeFile(placedFile, placedJson);
             written.add(placedFile);
-            writeFile(modifierFile, modifierJson);
+            writeFile(placedFile, placedJson);
             written.add(modifierFile);
+            writeFile(modifierFile, modifierJson);
 
             verifyOutputs(modid, fileName, input, defaults, biomeEntries, placedFile, modifierFile);
 
