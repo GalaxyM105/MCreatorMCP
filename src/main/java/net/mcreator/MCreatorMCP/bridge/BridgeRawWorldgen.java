@@ -162,8 +162,8 @@ final class BridgeRawWorldgen {
 
     private static String buildPlacedFeatureJson(CreateRawWorldgenFeatureTool.Args input, TypeDefaults defaults) {
         StringBuilder placement = new StringBuilder();
-        Integer count = input.count != null ? input.count : defaults.count;
-        Integer rarity = input.rarity != null ? input.rarity : defaults.rarity;
+        Integer count = input.count != null ? input.count : input.rarity != null ? null : defaults.count;
+        Integer rarity = input.rarity != null ? input.rarity : count == null ? defaults.rarity : null;
         if (count != null) {
             placement.append("    {\n      \"type\": \"minecraft:count\",\n      \"count\": ").append(count)
                     .append("\n    },\n");
