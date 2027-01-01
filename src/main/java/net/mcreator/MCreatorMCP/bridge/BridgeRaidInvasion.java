@@ -168,7 +168,8 @@ final class BridgeRaidInvasion {
             double angle = (2 * Math.PI * i) / count;
             int dx = (int) Math.round(6 * Math.cos(angle));
             int dz = (int) Math.round(6 * Math.sin(angle));
-            String prefix = waveCondition.isEmpty() ? "execute at @s " : waveCondition + "run execute at @p ";
+            String prefix = waveCondition.isEmpty() ? "execute at @s " : waveCondition + "run execute at @a[tag="
+                    + tag + "_starter,limit=1] ";
             lines.add(prefix + "run summon " + mob + " ~" + dx + " ~ ~" + dz
                     + " {Tags:[\"" + tag + "\"]}");
         }
@@ -181,6 +182,7 @@ final class BridgeRaidInvasion {
         lines.add("scoreboard objectives add " + objective + " dummy");
         lines.add("scoreboard players set $wave " + objective + " 1");
         lines.add("tellraw @s {\"text\":\"Wave 1 of " + waves + " — the invasion begins!\",\"color\":\"red\"}");
+        lines.add("tag @s add " + tag + "_starter");
         lines.addAll(summonLines(objective, tag, mobs, 1, baseCount, ""));
         lines.add("schedule function " + modid + ":" + checkFunctionName + " 5s");
         return lines;
@@ -208,6 +210,7 @@ final class BridgeRaidInvasion {
                 + " unless entity @e[tag=" + tag + "] ";
         lines.add(victoryCondition + "run tellraw @a {\"text\":\"Invasion repelled — victory!\",\"color\":\"green\"}");
         lines.add(victoryCondition + "run scoreboard players set $wave " + objective + " 0");
+        lines.add(victoryCondition + "run tag @a[tag=" + tag + "_starter] remove " + tag + "_starter");
         // keep checking while the objective lives
         lines.add("execute if score $wave " + objective + " matches 1.. run schedule function " + modid + ":"
                 + checkFunctionName + " 5s");
