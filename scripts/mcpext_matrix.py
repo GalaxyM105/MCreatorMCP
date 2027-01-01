@@ -347,20 +347,29 @@ def main():
 
     # ---- workspace management / export tools ----
     rb = rpc("buildWorkspace", {}, port=5175, timeout=600)
-    built = not rb["isError"]
+    started = not rb["isError"] and not rb["transportFailed"]
     btext = rb["text"][:400]
-    if built:
+    built = False
+    if started:
         deadline = time.time() + 600
-        built = False
         while time.time() < deadline:
             time.sleep(10)
             pr = rpc("getBuildProgress", {}, port=5175)
             pt = pr["text"].lower()
-            if "build successful" in pt or ("running" not in pt and "in progress" not in pt and "queued" not in pt):
-                gl = rpc("getGradleLog", {}, port=5175)
-                built = "build successful" in (pt + gl["text"].lower()) or "error" not in pt
-                btext = (pr["text"][:200] + " | " + gl["text"][-200:])[:400]
+            if "build successful" in pt or "build failed" in pt or (
+                    "running" not in pt and "in progress" not in pt and "queued" not in pt
+                    and "executing" not in pt):
                 break
+        # ground truth is the produced artifact, never status text heuristics:
+        # require both an explicit success marker somewhere and a freshly built jar
+        gl = rpc("getGradleLog", {}, port=5175)
+        jars = sorted((WS_DIR / "build" / "libs").glob("*.jar"), key=lambda p: p.stat().st_mtime) \
+            if (WS_DIR / "build" / "libs").is_dir() else []
+        success_marker = "build successful" in (pt + " " + gl["text"].lower())
+        fresh_jar = bool(jars) and (time.time() - jars[-1].stat().st_mtime) < 900
+        built = success_marker and fresh_jar
+        btext = ("successMarker=%s freshJar=%s jar=%s | " % (success_marker, fresh_jar, jars[-1].name if jars else "none")
+                 + pr["text"][:150] + " | " + gl["text"][-150:])[:400]
     results["matrix_workspace_build"] = {"status": "ok" if built else "error",
                                          "expect": "positive", "text": btext,
                                          "note": "legacy gradle build over all matrix-generated elements, polled to completion"}
