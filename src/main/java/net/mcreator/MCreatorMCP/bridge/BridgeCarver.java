@@ -72,8 +72,9 @@ final class BridgeCarver {
         String modid = workspace.getWorkspaceSettings().getModID();
         File resourcesRoot = new File(workspace.getFolderManager().getWorkspaceFolder(),
                 "src" + File.separator + "main" + File.separator + "resources");
+        boolean legacyShape = generator != null && generator.matches("neoforge-1\\..*");
         File carverFile = new File(resourcesRoot, "data" + File.separator + modid + File.separator + "worldgen"
-                + File.separator + "carver" + File.separator + fileName + ".json");
+                + File.separator + (legacyShape ? "configured_carver" : "carver") + File.separator + fileName + ".json");
         File modifierFile = new File(resourcesRoot, "data" + File.separator + modid + File.separator + "neoforge"
                 + File.separator + "biome_modifier" + File.separator + fileName + "_carver_biome_modifier.json");
         for (File f : new File[] { carverFile, modifierFile })
@@ -85,7 +86,8 @@ final class BridgeCarver {
 
         List<File> written = new ArrayList<>();
         try {
-            String carverJson = buildCarverJson(typeKey, input, defaults);
+            String carverJson = legacyShape ? buildLegacyCarverJson(typeKey, input, defaults)
+                    : buildCarverJson(typeKey, input, defaults);
             String modifierJson = buildBiomeModifierJson(workspace, modid, fileName, biomeEntries);
             written.add(carverFile);
             writeFile(carverFile, carverJson);
@@ -192,6 +194,44 @@ final class BridgeCarver {
         if (value == Math.floor(value) && !Double.isInfinite(value))
             return String.valueOf((long) value);
         return String.valueOf(value);
+    }
+
+    /** Legacy NeoForge 1.21.1 shape: config-wrapped, with lava_level/replaceable/yScale fields the older codec requires. */
+    private static String buildLegacyCarverJson(String typeKey, CreateCarverTool.Args input, TypeDefaults defaults) {
+        String probability = trimDouble(probabilityOf(input, defaults));
+        int minY = input.minY != null ? input.minY : "canyon".equals(typeKey) ? 10 : 8;
+        int maxY = input.maxY != null ? input.maxY : "canyon".equals(typeKey) ? 67 : 180;
+        String yRange = "    \"y\": {\n      \"type\": \"minecraft:uniform\",\n      \"max_inclusive\": {\"absolute\": " + maxY
+                + "},\n      \"min_inclusive\": {\"absolute\": " + minY + "}\n    },\n";
+        String config;
+        if ("canyon".equals(typeKey)) {
+            config = "    \"lava_level\": {\"above_bottom\": 8},\n"
+                    + "    \"probability\": " + probability + ",\n"
+                    + "    \"replaceable\": \"#minecraft:overworld_carver_replaceables\",\n"
+                    + "    \"shape\": {\n"
+                    + "      \"distance_factor\": {\"type\": \"minecraft:uniform\",\"max_exclusive\": 1.0,\"min_inclusive\": 0.75},\n"
+                    + "      \"horizontal_radius_factor\": {\"type\": \"minecraft:uniform\",\"max_exclusive\": 1.0,\"min_inclusive\": 0.75},\n"
+                    + "      \"thickness\": {\"type\": \"minecraft:trapezoid\",\"max\": 6.0,\"min\": 0.0,\"plateau\": 2.0},\n"
+                    + "      \"vertical_radius_center_factor\": 0.0,\"vertical_radius_default_factor\": 1.0,\"width_smoothness\": 3\n"
+                    + "    },\n"
+                    + "    \"vertical_rotation\": {\"type\": \"minecraft:uniform\",\"max_exclusive\": 0.125,\"min_inclusive\": -0.125},\n"
+                    + yRange
+                    + "    \"yScale\": 3.0\n";
+        } else {
+            config = "    \"count\": {\"type\": \"minecraft:very_biased_to_bottom\",\"max_inclusive\": 14,\"min_inclusive\": 0},\n"
+                    + "    \"floor_level\": {\"type\": \"minecraft:uniform\",\"max_exclusive\": -0.4,\"min_inclusive\": -1.0},\n"
+                    + "    \"horizontal_radius_multiplier\": {\"type\": \"minecraft:uniform\",\"max_exclusive\": 1.4,\"min_inclusive\": 0.7},\n"
+                    + "    \"lava_level\": {\"above_bottom\": 8},\n"
+                    + "    \"probability\": " + probability + ",\n"
+                    + "    \"replaceable\": \"#minecraft:overworld_carver_replaceables\",\n"
+                    + "    \"vertical_radius_multiplier\": {\"type\": \"minecraft:uniform\",\"max_exclusive\": 1.3,\"min_inclusive\": 0.8},\n"
+                    + "    \"thickness\": {\"type\": \"minecraft:trapezoid\",\"max\": 3.0,\"min\": 0.0,\"plateau\": 1.0},\n"
+                    + "    \"room_vertical_radius_multiplier\": {\"type\": \"minecraft:uniform\",\"max_exclusive\": 0.9,\"min_inclusive\": 0.1},\n"
+                    + "    \"weird_thickness_bias\": true,\n"
+                    + yRange
+                    + "    \"yScale\": {\"type\": \"minecraft:uniform\",\"max_exclusive\": 0.9,\"min_inclusive\": 0.1}\n";
+        }
+        return "{\n  \"type\": \"minecraft:" + typeKey + "\",\n  \"config\": {\n" + config + "  }\n}\n";
     }
 
     private static String buildBiomeModifierJson(Workspace workspace, String modid, String fileName,
