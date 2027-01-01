@@ -48,8 +48,11 @@ jobs:
       # (lib/mcreator.jar plus dependency jars). The MCreator submodule is an independent
       # build - not a Gradle subproject, so `:MCreator:build` cannot address it - and its
       # exportLinux64 copy task assembles exactly that layout beneath build/export/linux64.
+      # JAVA_HOME is pinned to 21 for the submodule build: its Gradle version cannot run
+      # on the JDK 25 default (Unsupported class file major version 69), and 21 is its
+      # compilation toolchain anyway. The plugin steps below keep the JDK 25 default.
       - name: Assemble MCreator installation layout from the submodule
-        run: cd MCreator && ./gradlew --no-daemon --stacktrace exportLinux64 -x test -Porg.gradle.java.installations.paths="$JAVA_HOME_21_X64"
+        run: cd MCreator && JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --stacktrace exportLinux64 -x test
 
       - name: Run plugin tests
         run: ./gradlew --no-daemon --stacktrace test -Pmcreator_path=MCreator/build/export/linux64
