@@ -68,11 +68,14 @@ final class BridgeRaidInvasion {
                     checkFunctionName, spawnFunctionName);
             Map<String, Object> checkResult = BridgeMcfunction.createMcfunction(mcreator, checkArgs, createdElements);
 
-            CreateMcfunctionTool.Args spawnArgs = new CreateMcfunctionTool.Args();
-            spawnArgs.elementName = toCamelCase(baseName) + "Spawn";
-            spawnArgs.functionName = spawnFunctionName;
-            spawnArgs.commands = buildSpawnCommands(objective, tag, mobs, waves, baseCount, scalePerWave);
-            Map<String, Object> spawnResult = BridgeMcfunction.createMcfunction(mcreator, spawnArgs, createdElements);
+            Map<String, Object> spawnResult = null;
+            if (waves > 1) {
+                CreateMcfunctionTool.Args spawnArgs = new CreateMcfunctionTool.Args();
+                spawnArgs.elementName = toCamelCase(baseName) + "Spawn";
+                spawnArgs.functionName = spawnFunctionName;
+                spawnArgs.commands = buildSpawnCommands(objective, tag, mobs, waves, baseCount, scalePerWave);
+                spawnResult = BridgeMcfunction.createMcfunction(mcreator, spawnArgs, createdElements);
+            }
 
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("created", true);
@@ -86,7 +89,8 @@ final class BridgeRaidInvasion {
             result.put("startCommand", "function " + modid + ":" + startFunctionName);
             result.put("startFunctionElement", startResult.get("elementName"));
             result.put("checkFunctionElement", checkResult.get("elementName"));
-            result.put("spawnFunctionElement", spawnResult.get("elementName"));
+            if (spawnResult != null)
+                result.put("spawnFunctionElement", spawnResult.get("elementName"));
             return result;
         } catch (Exception e) {
             int rolledBack = BridgeBossEncounter.rollbackCreatedElements(mcreator, createdElements, e);
