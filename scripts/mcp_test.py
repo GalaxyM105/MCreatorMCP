@@ -684,6 +684,9 @@ def cmd_matrix_deep():
             "commands": ["say matrix-deep-probe", "time set noon"],
             "postJoinCommands": assertion_commands,
             "joinServer": "true", "recordVideo": "false", "includeClientScreenshot": "true",
+            # probe-scoped screenshot path: the shared default would replace any
+            # earlier verification screenshot, even from a different workspace
+            "outputPath": os.path.join(PROBE_ROOT, "deep_inworld_screenshot.png"),
             "timeoutSeconds": "240", "rconPassword": password, "scenarioName": "matrix_deep"}, timeout=420)
         r = deep_status(r, '"serverReady":true')
         if r.get("status") == "ok":
