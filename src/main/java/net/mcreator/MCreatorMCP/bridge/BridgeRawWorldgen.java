@@ -160,10 +160,18 @@ final class BridgeRawWorldgen {
         return normalized;
     }
 
+    private static Integer effectiveCount(CreateRawWorldgenFeatureTool.Args input, TypeDefaults defaults) {
+        return input.count != null ? input.count : input.rarity != null ? null : defaults.count;
+    }
+
+    private static Integer effectiveRarity(CreateRawWorldgenFeatureTool.Args input, TypeDefaults defaults) {
+        return input.rarity != null ? input.rarity : effectiveCount(input, defaults) == null ? defaults.rarity : null;
+    }
+
     private static String buildPlacedFeatureJson(CreateRawWorldgenFeatureTool.Args input, TypeDefaults defaults) {
         StringBuilder placement = new StringBuilder();
-        Integer count = input.count != null ? input.count : input.rarity != null ? null : defaults.count;
-        Integer rarity = input.rarity != null ? input.rarity : count == null ? defaults.rarity : null;
+        Integer count = effectiveCount(input, defaults);
+        Integer rarity = effectiveRarity(input, defaults);
         if (count != null) {
             placement.append("    {\n      \"type\": \"minecraft:count\",\n      \"count\": ").append(count)
                     .append("\n    },\n");
@@ -251,8 +259,8 @@ final class BridgeRawWorldgen {
             String contents = Files.readString(placedFile.toPath());
             if (!contents.contains("\"feature\": \"" + defaults.vanillaFeature + "\""))
                 mismatches.add("placed feature missing vanilla feature reference " + defaults.vanillaFeature);
-            Integer count = input.count != null ? input.count : defaults.count;
-            Integer rarity = input.rarity != null ? input.rarity : defaults.rarity;
+            Integer count = effectiveCount(input, defaults);
+            Integer rarity = effectiveRarity(input, defaults);
             if (count != null && !contents.contains("\"count\": " + count))
                 mismatches.add("placed feature missing count " + count);
             if (count == null && !contents.contains("\"chance\": " + rarity))
