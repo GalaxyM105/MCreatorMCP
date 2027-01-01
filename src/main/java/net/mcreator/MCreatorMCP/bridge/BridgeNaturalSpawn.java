@@ -48,7 +48,8 @@ final class BridgeNaturalSpawn {
         spec.maxGroupSize = input.maxGroupSize;
         spec.mobSpawningType = input.spawnType;
         spec.spawnBiomes = input.biomes;
-        spec.doesDespawnWhenIdle = input.despawnWhenIdle;
+        spec.doesDespawnWhenIdle = input.despawnWhenIdle != null ? input.despawnWhenIdle
+                : "monster".equals(normalizedSpawnType(input.spawnType)) ? Boolean.TRUE : null;
         spec.spawnInDungeons = input.spawnInDungeons;
 
         List<BridgeElementCreation.CreatedElement> createdElements = new ArrayList<>();
@@ -76,7 +77,8 @@ final class BridgeNaturalSpawn {
             result.put("minGroupSize", input.minGroupSize == null ? 4 : input.minGroupSize);
             result.put("maxGroupSize", input.maxGroupSize == null ? 4 : input.maxGroupSize);
             result.put("biomeRestriction", input.biomes == null || input.biomes.isEmpty() ? "any" : input.biomes);
-            result.put("despawnWhenIdle", Boolean.TRUE.equals(input.despawnWhenIdle));
+            result.put("despawnWhenIdle", spec.doesDespawnWhenIdle != null ? spec.doesDespawnWhenIdle : false);
+            result.put("despawnWhenIdleDefaulted", input.despawnWhenIdle == null);
             result.put("spawnInDungeons", Boolean.TRUE.equals(input.spawnInDungeons));
             result.put("spawnBiomeModifierPath", verification.biomeModifierPath);
             result.put("spawnBiomeModifierVerified", verification.biomeModifierVerified);

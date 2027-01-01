@@ -33,7 +33,7 @@ public class CreateNaturalSpawnTool extends MCreatorMcpTool<CreateNaturalSpawnTo
         @Nullable public String spawnType;
         @SchemaDescription("Optional biome restrictions as a list of biome references (vanilla ids such as minecraft:plains or plains, or CUSTOM:<biome element name>). Omit for spawning in any biome")
         @Nullable public List<String> biomes;
-        @SchemaDescription("Whether the mob despawns when idle far from players, like vanilla monsters. Default false")
+        @SchemaDescription("Whether the mob despawns when idle far from players, like vanilla monsters. When omitted, defaults to true for the monster category (persistent mobs are excluded from the mob cap, so a persistent monster would break the spawn cycle through unbounded accumulation) and false for other categories")
         @Nullable public Boolean despawnWhenIdle;
         @SchemaDescription("Whether this mob can appear in monster room (dungeon) spawners. Default false")
         @Nullable public Boolean spawnInDungeons;
