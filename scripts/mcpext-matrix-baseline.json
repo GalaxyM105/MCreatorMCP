@@ -100,7 +100,11 @@
   "status": "ok"
  },
  "mcpext_create_block": {
-  "expect": "any",
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_block#2": {
+  "expect": "positive",
   "status": "ok"
  },
  "mcpext_create_block_column_feature": {
