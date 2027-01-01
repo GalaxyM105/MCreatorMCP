@@ -37,11 +37,12 @@ public final class CustomFishingConfig {
 	public final Identifier bubbleParticle;
 	public final Identifier splashParticle;
 	public final java.util.Map<Identifier, Integer> enchantments;
+	public final boolean fireproofCatches;
 
 	public CustomFishingConfig(Identifier targetFluid, boolean targetFluidTag, Identifier lootTableId, int waitMin, int waitMax,
 			int approachMin, int approachMax, int biteMin, int biteMax, double reelPullMultiplier, Identifier biteSound,
 			Identifier castSound, Identifier retrieveSound, Identifier trackingParticle, Identifier bubbleParticle, Identifier splashParticle,
-			java.util.Map<Identifier, Integer> enchantments) {
+			java.util.Map<Identifier, Integer> enchantments, boolean fireproofCatches) {
 		this.targetFluid = targetFluid;
 		this.targetFluidTag = targetFluidTag;
 		this.lootTable = ResourceKey.create(Registries.LOOT_TABLE, lootTableId);
@@ -59,6 +60,7 @@ public final class CustomFishingConfig {
 		this.bubbleParticle = bubbleParticle;
 		this.splashParticle = splashParticle;
 		this.enchantments = enchantments;
+		this.fireproofCatches = fireproofCatches;
 	}
 
 	public boolean matchesFluid(FluidState state) {

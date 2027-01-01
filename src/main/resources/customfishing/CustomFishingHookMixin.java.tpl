@@ -93,7 +93,8 @@ public abstract class CustomFishingHookMixin implements CustomFishingHookAccess 
 
 	@Redirect(method = "retrieve", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;addFreshEntity(Lnet/minecraft/world/entity/Entity;)Z"))
 	private boolean mcpext$fireproofCatch(Level level, Entity entity) {
-		if (this.mcpext$customFishingConfig != null && entity instanceof ItemEntity)
+		CustomFishingConfig config = this.mcpext$customFishingConfig;
+		if (config != null && config.fireproofCatches && entity instanceof ItemEntity)
 			entity.setPermanentlyInvulnerable(true);
 		return level.addFreshEntity(entity);
 	}
