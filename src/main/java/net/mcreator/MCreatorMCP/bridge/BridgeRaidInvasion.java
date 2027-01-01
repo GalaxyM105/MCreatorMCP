@@ -178,7 +178,10 @@ final class BridgeRaidInvasion {
             int baseCount, int scalePerWave, String modid, String checkFunctionName) {
         List<String> lines = new ArrayList<>();
         // wave clear detected when no tagged mobs remain; escalate per wave
-        for (int wave = 1; wave < waves; wave++) {
+        // Emit wave branches in descending order: each escalation mutates the score, and
+        // every branch re-evaluates in the same tick, so ascending order would chain
+        // straight through every wave to victory in a single execution.
+        for (int wave = waves - 1; wave >= 1; wave--) {
             int count = baseCount + wave * scalePerWave;
             int nextWave = wave + 1;
             String condition = "execute if score $wave " + objective + " matches " + wave
