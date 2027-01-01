@@ -1,0 +1,610 @@
+{
+ "matrix_workspace_build": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_add_gradle_dependency": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_add_language": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_add_mixin_stub": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_apply_procedure_template": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_bind_animation": {
+  "expect": "negative",
+  "status": "ok"
+ },
+ "mcpext_bind_custom_model": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_clone_element": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_clone_elements": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_compare_element_versions": {
+  "expect": "negative",
+  "status": "ok"
+ },
+ "mcpext_convert_blockbench_model": {
+  "expect": "negative",
+  "status": "ok"
+ },
+ "mcpext_convert_obj_model": {
+  "expect": "negative",
+  "status": "ok"
+ },
+ "mcpext_create_advancement": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_ai_behavior": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_animated_creature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_armor_set": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_armor_set_bonus": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_armor_trim": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_attribute": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_azalea_tree_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_backup": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_bamboo_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_banner_pattern": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_bedrock_behavior_json": {
+  "expect": "negative",
+  "status": "ok"
+ },
+ "mcpext_create_biome": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_block": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_block_column_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_block_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_block_pile_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_boss_arena": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_boss_encounter": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_carver": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_cherry_tree_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_command": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_creative_tab": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_custom_fishing_mechanic": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_damage_type": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_delta_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_dimension": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_dimension_realm": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_disk_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_element_folder": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_elemental_weapon": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_enchantment": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_fluid": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_forest_rock_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_game_rule": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_geode_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_hud_overlay": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_huge_fungus_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_huge_mushroom_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_interactive_gui": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_item": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_item_extension": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_json_model": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_keybind": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_lake_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_loot_table": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_mangrove_tree_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_material_progression": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_mcfunction": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_music_disc": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_natural_spawn": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_no_op_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_ore_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_ore_material": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_painting": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_particle_effect": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_pine_tree_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_plant": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_potion": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_potion_effect": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_procedure_and_attach": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_projectile": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_projectile_wand": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_raid_invasion": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_random_patch_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_raw_worldgen_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_recipe_chain": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_replace_sphere_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_root_system_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_seagrass_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_sound_event": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_special_entity": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_spring_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_spruce_tree_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_structure": {
+  "expect": "negative",
+  "status": "ok"
+ },
+ "mcpext_create_texture_set": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_tool": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_create_tool_set": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_treasure_structure": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_tree_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_underwater_magma_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_vegetation_patch_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_villager_economy": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_villager_profession": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_villager_trade": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_waterlogged_vegetation_patch_feature": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_create_workspace": {
+  "expect": "skip",
+  "status": "skip"
+ },
+ "mcpext_delete_animation": {
+  "expect": "negative",
+  "status": "ok"
+ },
+ "mcpext_delete_elements": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_delete_model": {
+  "expect": "negative",
+  "status": "ok"
+ },
+ "mcpext_delete_sound_event": {
+  "expect": "negative",
+  "status": "ok"
+ },
+ "mcpext_delete_tag": {
+  "expect": "negative",
+  "status": "ok"
+ },
+ "mcpext_delete_texture": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_diagnose_build_errors": {
+  "expect": "negative",
+  "status": "ok"
+ },
+ "mcpext_disable_mod_api": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_edit_access_transformer": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_edit_server_properties": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_enable_mod_api": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_export_bedrock_addon": {
+  "expect": "negative",
+  "status": "ok"
+ },
+ "mcpext_export_behavior_pack": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_export_element": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_export_modrinth": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_export_resource_pack": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_export_workspace": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_extension_info": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_generate_mcmeta": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_generator_switch_status": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_get_asset_metadata": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_get_event_procedures": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_get_localizations": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_import_animation": {
+  "expect": "negative",
+  "status": "ok"
+ },
+ "mcpext_import_element": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_import_workspace": {
+  "expect": "skip",
+  "status": "skip"
+ },
+ "mcpext_list_animations": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_list_backups": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_list_creative_tabs": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_list_element_folders": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_list_generators": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_list_installed_plugins": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_list_mod_apis": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_list_procedure_templates": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_list_recent_workspaces": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_move_elements_to_folder": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_open_workspace": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_process_texture": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_regenerate_code": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_rename_element": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_rename_elements": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_restore_backup": {
+  "expect": "skip",
+  "status": "skip"
+ },
+ "mcpext_search_and_replace": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_set_localization": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_switch_generator": {
+  "expect": "skip",
+  "status": "skip"
+ },
+ "mcpext_update_ai_behavior": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_update_creative_tab_order": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_update_event_procedure": {
+  "expect": "any",
+  "status": "ok"
+ },
+ "mcpext_update_variable": {
+  "expect": "negative",
+  "status": "ok"
+ },
+ "mcpext_update_workspace_settings": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_validate_element": {
+  "expect": "positive",
+  "status": "ok"
+ },
+ "mcpext_validate_model": {
+  "expect": "negative",
+  "status": "ok"
+ },
+ "mcpext_validate_workspace": {
+  "expect": "positive",
+  "status": "ok"
+ }
+}
