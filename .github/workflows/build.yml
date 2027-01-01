@@ -59,6 +59,15 @@ jobs:
       # JAVA_HOME is pinned to 21 for the submodule build: its Gradle version cannot run
       # on the JDK 25 default (Unsupported class file major version 69), and 21 is its
       # compilation toolchain anyway. The plugin steps below keep the JDK 25 default.
+      # The JBR-with-JCEF download must complete in its own invocation first: MCreator
+      # compiles against the org.cef classes that ship as a module inside the JetBrains
+      # Runtime itself, the task graph resolves the compile toolchain before any download
+      # task could run, and the submodule's own gradle.properties registers ./jdk/jbr_linux_64
+      # as a toolchain detection path - so after this download the Java 25 toolchain
+      # resolution finds the JBR automatically.
+      - name: Download the JBR-with-JCEF compilation runtime
+        run: cd MCreator && JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --stacktrace downloadJDKLinux64
+
       - name: Assemble MCreator installation layout from the submodule
         run: cd MCreator && JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --stacktrace exportLinux64 -x test
 

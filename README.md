@@ -2,6 +2,10 @@
 
 A lightweight Model Context Protocol (MCP) server implementation for MCreator that enables LLM applications to interact with MCreator workspaces, build projects, manage mod elements, and access workspace resources.
 
+## Development environment setup
+
+The plugin compiles with a Java 25 toolchain while its Gradle 8.7 wrapper must launch on an older JVM. Register a Java 25 installation in your user-level `~/.gradle/gradle.properties` (never in the committed project `gradle.properties`, which is shared with CI): `org.gradle.java.installations.paths=/path/to/jdk25`. On the development VM this points at the JDK bundled with the MCreator installation. The wrapper itself can launch on the system Java 21.
+
 ## Project status and provenance
 
 This repository began as a fork of [`modpotato/MCreatorMCP`](https://github.com/modpotato/MCreatorMCP/). It has since been expanded and changed enough that it is maintained as its own independent project and repository rather than as a lightweight downstream copy. That independence is about project direction and maintenance: it does not erase upstream authorship or licensing. The upstream MIT copyright and permission notice remains preserved in [LICENSE](LICENSE), and upstream provenance is also documented in [NOTICE](NOTICE).
