@@ -15,35 +15,47 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Set up JDK 21
+      - name: Set up JDK 21 (for the MCreator build toolchain)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
+
+      - name: Set up JDK 25 (default, for the plugin toolchain)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
           cache: gradle
 
       - name: Validate Gradle Wrapper
         uses: gradle/wrapper-validation-action@v2
 
       - name: Make gradlew executable
-        run: chmod +x ./gradlew
+        run: chmod +x ./gradlew && chmod +x ./MCreator/gradlew
 
       - name: Cache MCreator build outputs
         uses: actions/cache@v4
         with:
-          path: MCreator/build
+          path: |
+            MCreator/build
+            MCreator/jdk
           key: ${{ runner.os }}-mcreator-build-${{ hashFiles('MCreator/**/*.gradle*', 'MCreator/**/gradle-wrapper.properties') }}
           restore-keys: |
             ${{ runner.os }}-mcreator-build-
 
-      - name: Build MCreator (skip tests)
-        run: ./gradlew --no-daemon --stacktrace :MCreator:build -x test
+      # The plugin build compiles against an assembled MCreator installation layout
+      # (lib/mcreator.jar plus dependency jars). The MCreator submodule is an independent
+      # build - not a Gradle subproject, so `:MCreator:build` cannot address it - and its
+      # exportLinux64 copy task assembles exactly that layout beneath build/export/linux64.
+      - name: Assemble MCreator installation layout from the submodule
+        run: cd MCreator && ./gradlew --no-daemon --stacktrace exportLinux64 -x test -Porg.gradle.java.installations.paths="$JAVA_HOME_21_X64"
 
       - name: Run plugin tests
-        run: ./gradlew --no-daemon --stacktrace test
+        run: ./gradlew --no-daemon --stacktrace test -Pmcreator_path=MCreator/build/export/linux64
 
       - name: Build plugin jar
-        run: ./gradlew --no-daemon --stacktrace jar
+        run: ./gradlew --no-daemon --stacktrace jar -Pmcreator_path=MCreator/build/export/linux64
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
