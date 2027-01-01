@@ -99,6 +99,12 @@ def tiny_wav(path):
 
 def setup_workspace():
     import shutil
+    raw = os.environ.get("MCPEXT_MATRIX_WS", "/tmp/mcpext_matrix_ws")
+    resolved = os.path.realpath(raw) if raw.strip() else ""
+    if not raw.strip() or resolved in ("/", os.path.expanduser("~"), os.getcwd(),
+                                       "/tmp", "/home", str(Path.home() / "repos")) or not resolved.startswith("/tmp/"):
+        raise SystemExit("hard stop: refusing MCPEXT_MATRIX_WS %r - the probe workspace path must be a "
+                         "non-empty dedicated directory beneath /tmp because setup recursively deletes it" % raw)
     if WS_DIR.exists():
         shutil.rmtree(WS_DIR)
     WS_DIR.mkdir(parents=True)
