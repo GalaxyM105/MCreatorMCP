@@ -42,22 +42,31 @@ def rpc(name, args, port=3025, timeout=420):
         env = json.load(urllib.request.urlopen(urllib.request.Request(
             url, data=json.dumps(p).encode(), headers={"Content-Type": "application/json"}), timeout=timeout))
     except Exception as e:
-        return {"isError": True, "text": f"transport error: {type(e).__name__}: {e}", "parsed": None}
+        return {"isError": True, "transportFailed": True,
+                "text": f"transport error: {type(e).__name__}: {e}", "parsed": None}
     if "error" in env:
-        return {"isError": True, "text": f"envelope error: {json.dumps(env['error'])[:300]}", "parsed": None}
-    d = env.get("result", {})
+        return {"isError": True, "transportFailed": True,
+                "text": f"envelope error: {json.dumps(env['error'])[:300]}", "parsed": None}
+    if "result" not in env:
+        return {"isError": True, "transportFailed": True,
+                "text": "malformed reply: no result or error in envelope", "parsed": None}
+    d = env["result"]
     text = "".join(c.get("text", "") for c in d.get("content", []))
     try:
         parsed = json.loads(text) if text.strip().startswith("{") else None
     except Exception:
         parsed = None
-    return {"isError": bool(d.get("isError")), "text": text, "parsed": parsed}
+    return {"isError": bool(d.get("isError")), "transportFailed": False, "text": text, "parsed": parsed}
 
 
 def probe(tool, args, expect="positive", note=None, timeout=420):
     """Run one tool probe. expect: positive=must succeed, negative=must fail, any=record only."""
     r = rpc(tool, args, timeout=timeout)
-    if expect == "positive":
+    if r["transportFailed"]:
+        # a transport, envelope, or missing-result failure is never a valid probe outcome:
+        # it must not satisfy a negative expectation nor pass a positive one
+        status = "error"
+    elif expect == "positive":
         status = "ok" if not r["isError"] else "error"
     elif expect == "negative":
         status = "ok" if r["isError"] else "error"
