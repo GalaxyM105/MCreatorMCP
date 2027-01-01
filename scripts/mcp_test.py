@@ -692,11 +692,14 @@ def cmd_matrix_deep():
     finally:
         if original_workspace and not restore_workspace(original_workspace):
             print("WARNING: failed to restore original workspace:", original_workspace)
-    with open(OUT, "w") as f:
+    # distinct default from the parity sweep: running both modes without MCP_OUT
+    # must not replace the full parity report with the seven deep results
+    out_path = os.environ.get("MCP_OUT", "/tmp/mcp_matrix_deep_results.json")
+    with open(out_path, "w") as f:
         json.dump(results, f, indent=2)
     from collections import Counter
     print("\nsummary:", dict(Counter(v["status"] for v in results.values())))
-    print("results written to", OUT)
+    print("results written to", out_path)
     bad = [n for n, v in results.items() if v["status"] != "ok"]
     return 1 if bad else 0
 
