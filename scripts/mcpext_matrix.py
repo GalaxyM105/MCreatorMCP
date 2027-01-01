@@ -72,8 +72,14 @@ def probe(tool, args, expect="positive", note=None, timeout=420):
         status = "ok" if r["isError"] else "error"
     else:
         status = "ok"
-    results[tool] = {"status": status, "isError": r["isError"], "text": r["text"][:400],
-                     "expect": expect, **({"note": note} if note else {})}
+    key = tool
+    suffix = 2
+    while key in results:
+        # a tool probed more than once must never overwrite an earlier probe's outcome
+        key = "%s#%d" % (tool, suffix)
+        suffix += 1
+    results[key] = {"status": status, "isError": r["isError"], "text": r["text"][:400],
+                    "expect": expect, **({"note": note} if note else {})}
     LOG.append({"tool": tool, "status": status, "expect": expect, "text": r["text"][:200]})
     print(("OK  " if status == "ok" else "FAIL"), tool, "-", r["text"][:110].replace("\n", " "), flush=True)
     return r
@@ -189,7 +195,7 @@ def main():
     # ---- basic element creation ----
     probe("mcpext_create_block", {"elementName": "MpBlock", "texture": "mpblock", "displayName": "MP Block"})
     probe("mcpext_create_item", {"elementName": "MpItem", "texture": "mpitem", "displayName": "MP Item"})
-    probe("mcpext_create_block", {"elementName": "MpEconBlock", "texture": "mpblock", "displayName": "MP Econ Block"}, expect="any", note="dedicated point-of-interest block for the villager economy probe")
+    probe("mcpext_create_block", {"elementName": "MpEconBlock", "texture": "mpblock", "displayName": "MP Econ Block"}, expect="positive", note="dedicated point-of-interest block for the villager economy probe; recorded as mcpext_create_block#2")
     probe("mcpext_create_tool", {"elementName": "MpPickaxe", "texture": "mpitem", "toolType": "Pickaxe"})
     probe("mcpext_get_event_procedures", {"elementName": "MpBlock"}, expect="any")
     probe("mcpext_create_plant", {"elementName": "MpPlant", "texture": "mpblock"})
