@@ -228,7 +228,12 @@ final class BridgeRaidInvasion {
         // Descending order here is load-bearing: each increment would otherwise enable the
         // next wave's increment line within the same run, chaining straight to the final wave.
         for (int wave = waves; wave >= 2; wave--) {
-            String waveKey = "execute if score $wave " + objective + " matches " + (wave - 1) + " ";
+            // The increment is gated on a tagged starter being online: summons target the
+            // starter, so without one they would fail silently and the raid would ratchet
+            // through waves that never spawned. Gating the increment pauses the invasion
+            // until a starter is present again.
+            String waveKey = "execute if score $wave " + objective + " matches " + (wave - 1)
+                    + " if entity @a[tag=" + tag + "_starter] ";
             int count = baseCount + (wave - 1) * scalePerWave;
             lines.add(waveKey + "run scoreboard players set $wave " + objective + " " + wave);
             lines.add("execute if score $wave " + objective + " matches " + wave
