@@ -123,6 +123,10 @@ def setup_workspace():
     if WS_DIR.exists():
         shutil.rmtree(WS_DIR)
     WS_DIR.mkdir(parents=True)
+    for stale in ("/tmp/mcpext_matrix_mod.mrpack", "/tmp/mcpext_matrix_rp.zip", "/tmp/mcpext_matrix_bp.zip",
+                  "/tmp/mcpext_matrix_addon.mcaddon", "/tmp/mcpext_matrix_ws.zip", "/tmp/mcpext_matrix_elem_export.json"):
+        if os.path.exists(stale):
+            os.remove(stale)
     r = rpc("createWorkspace", {"workspacePath": str(WS_DIR), "modid": "mpmatrix", "modName": "MP Matrix",
                                 "openWorkspace": "true"}, port=5175, timeout=600)
     print("createWorkspace:", r["text"][:150], flush=True)
@@ -383,7 +387,7 @@ def main():
                                          "note": "legacy gradle build over all matrix-generated elements, polled to completion"}
     print(("OK  " if built else "FAIL"), "matrix_workspace_build", flush=True)
     probe("mcpext_create_backup", {"backupName": "mpbackup"}, expect="any")
-    probe("mcpext_export_modrinth", {"outputPath": "/tmp/mcpext_matrix_mod.mrpack"}, expect="any")
+    probe("mcpext_export_modrinth", {"overwrite": True, "outputPath": "/tmp/mcpext_matrix_mod.mrpack"}, expect="any")
     probe("mcpext_export_resource_pack", {"overwrite": True, "outputPath": "/tmp/mcpext_matrix_rp.zip"}, expect="any")
     probe("mcpext_export_behavior_pack", {"overwrite": True, "outputPath": "/tmp/mcpext_matrix_bp.zip"}, expect="any")
     probe("mcpext_export_bedrock_addon", {"outputPath": "/tmp/mcpext_matrix_addon.mcaddon"}, expect="negative", note="neoforge generator must reject bedrock addon export")
