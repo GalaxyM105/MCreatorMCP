@@ -57,11 +57,17 @@ jobs:
       # The plugin steps also launch their wrapper on JDK 21: the plugin's Gradle 8.7
       # wrapper predates Java 25 launcher support. Compilation still targets the Java 25
       # toolchain, resolved from the setup-java 25 installation path.
+      # org.gradle.java.installations.paths is a Gradle-level property: -P project properties
+      # are not consulted for toolchain detection, so register the JDK 25 toolchain path in
+      # the user gradle.properties where the wrapper is guaranteed to read it.
+      - name: Register the JDK 25 toolchain path
+        run: mkdir -p ~/.gradle && echo "org.gradle.java.installations.paths=$JAVA_HOME_25_X64" >> ~/.gradle/gradle.properties
+
       - name: Run plugin tests
-        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --stacktrace test -Pmcreator_path=MCreator/build/export/linux64 -Porg.gradle.java.installations.paths="$JAVA_HOME_25_X64"
+        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --stacktrace test -Pmcreator_path=MCreator/build/export/linux64
 
       - name: Build plugin jar
-        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --stacktrace jar -Pmcreator_path=MCreator/build/export/linux64 -Porg.gradle.java.installations.paths="$JAVA_HOME_25_X64"
+        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --stacktrace jar -Pmcreator_path=MCreator/build/export/linux64
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
