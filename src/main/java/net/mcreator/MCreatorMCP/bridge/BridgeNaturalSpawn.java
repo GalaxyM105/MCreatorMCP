@@ -139,13 +139,20 @@ final class BridgeNaturalSpawn {
             mismatches.add("missing spawner entity type " + modid + ":" + registryName);
         if (!contents.contains("\"weight\": " + weight))
             mismatches.add("missing weight " + weight);
+        // Modern generators (neoforge-26.3+) serialize the group count as a scalar or a minecraft:uniform
+        // int provider; legacy NeoForge (1.21.1) serializes minCount/maxCount fields instead. Both are
+        // canonical for their generator generation, so verification accepts either exact form.
+        boolean countVerified;
         if (min == max) {
-            if (!contents.contains("\"count\": " + min))
-                mismatches.add("missing scalar count " + min);
+            countVerified = contents.contains("\"count\": " + min)
+                    || (contents.contains("\"minCount\": " + min) && contents.contains("\"maxCount\": " + max));
         } else {
-            if (!contents.contains("\"min_inclusive\": " + min) || !contents.contains("\"max_inclusive\": " + max))
-                mismatches.add("missing uniform count range " + min + "-" + max);
+            countVerified = (contents.contains("\"min_inclusive\": " + min) && contents.contains("\"max_inclusive\": " + max))
+                    || (contents.contains("\"minCount\": " + min) && contents.contains("\"maxCount\": " + max));
         }
+        if (!countVerified)
+            mismatches.add("missing canonical group count " + min + "-" + max
+                    + " (scalar/uniform or legacy minCount/maxCount)");
         if (input.biomes == null || input.biomes.isEmpty()) {
             if (!contents.contains("\"neoforge:any\""))
                 mismatches.add("missing neoforge:any biome wildcard for unrestricted spawning");
