@@ -44,12 +44,12 @@ final class BridgeRandomPatchFeature {
         Feature feature = new Feature(modElement);
 
         MItemBlock block = BridgeDimension.requiredBlock(workspace, input.block, "Blocks.RED_FLOWER#4", "block");
-        int tries = validateInt("tries", input.tries, 128, 1, 4096);
-        int xzSpread = validateInt("xzSpread", input.xzSpread, 7, 0, 16);
-        int ySpread = validateInt("ySpread", input.ySpread, 3, 0, 16);
+        int tries = BridgeValidation.validateInt("tries", input.tries, 128, 1, 4096);
+        int xzSpread = BridgeValidation.validateInt("xzSpread", input.xzSpread, 7, 0, 16);
+        int ySpread = BridgeValidation.validateInt("ySpread", input.ySpread, 3, 0, 16);
         String condition = normalizeCondition(input.condition);
         boolean scheduleTick = input.scheduleTick != null && input.scheduleTick;
-        int count = validateInt("countPerChunk", input.countPerChunk, 1, 1, 16);
+        int count = BridgeValidation.validateInt("countPerChunk", input.countPerChunk, 1, 1, 16);
         String generationStep = BridgeBlockFeature.normalizeGenerationStep(workspace,
                 input.generationStep == null || input.generationStep.isBlank() ? "VEGETAL_DECORATION" : input.generationStep);
 
@@ -366,12 +366,6 @@ final class BridgeRandomPatchFeature {
                 ? object.get("type").getAsString() : null;
     }
 
-    private static int validateInt(String field, @Nullable Integer value, int defaultValue, int min, int max) {
-        int result = value == null ? defaultValue : value;
-        if (result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
     private static String xmlEscape(String value) {
         return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

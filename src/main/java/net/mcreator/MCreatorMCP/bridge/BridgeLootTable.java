@@ -144,8 +144,8 @@ final class BridgeLootTable {
         String field = "pools[" + index + "]";
         if (input == null)
             throw new IllegalArgumentException(field + " must not be null");
-        int minRolls = validateInt(field + ".minRolls", input.minRolls, 1, 0, 64000);
-        int maxRolls = validateInt(field + ".maxRolls", input.maxRolls, minRolls, 0, 64000);
+        int minRolls = BridgeValidation.validateInt(field + ".minRolls", input.minRolls, 1, 0, 64000);
+        int maxRolls = BridgeValidation.validateInt(field + ".maxRolls", input.maxRolls, minRolls, 0, 64000);
         if (minRolls > maxRolls)
             throw new IllegalArgumentException(field + ".minRolls must not exceed maxRolls");
 
@@ -156,8 +156,8 @@ final class BridgeLootTable {
         int minBonusRolls = 0;
         int maxBonusRolls = 0;
         if (hasBonusRolls) {
-            minBonusRolls = validateInt(field + ".minBonusRolls", input.minBonusRolls, 1, 0, 64000);
-            maxBonusRolls = validateInt(field + ".maxBonusRolls", input.maxBonusRolls, minBonusRolls, 0, 64000);
+            minBonusRolls = BridgeValidation.validateInt(field + ".minBonusRolls", input.minBonusRolls, 1, 0, 64000);
+            maxBonusRolls = BridgeValidation.validateInt(field + ".maxBonusRolls", input.maxBonusRolls, minBonusRolls, 0, 64000);
             if (minBonusRolls > maxBonusRolls)
                 throw new IllegalArgumentException(field + ".minBonusRolls must not exceed maxBonusRolls");
         }
@@ -177,13 +177,13 @@ final class BridgeLootTable {
             boolean enforceJavaToolContext, boolean legacyFormat) {
         if (input == null)
             throw new IllegalArgumentException(field + " must not be null");
-        int weight = validateInt(field + ".weight", input.weight, 1, 0, 64000);
-        int minCount = validateInt(field + ".minCount", input.minCount, 1, 0, 64000);
-        int maxCount = validateInt(field + ".maxCount", input.maxCount, minCount, 0, 64000);
+        int weight = BridgeValidation.validateInt(field + ".weight", input.weight, 1, 0, 64000);
+        int minCount = BridgeValidation.validateInt(field + ".minCount", input.minCount, 1, 0, 64000);
+        int maxCount = BridgeValidation.validateInt(field + ".maxCount", input.maxCount, minCount, 0, 64000);
         if (minCount > maxCount)
             throw new IllegalArgumentException(field + ".minCount must not exceed maxCount");
-        int minEnchantmentLevel = validateInt(field + ".minEnchantmentLevel", input.minEnchantmentLevel, 0, 0, 64000);
-        int maxEnchantmentLevel = validateInt(field + ".maxEnchantmentLevel", input.maxEnchantmentLevel,
+        int minEnchantmentLevel = BridgeValidation.validateInt(field + ".minEnchantmentLevel", input.minEnchantmentLevel, 0, 0, 64000);
+        int maxEnchantmentLevel = BridgeValidation.validateInt(field + ".maxEnchantmentLevel", input.maxEnchantmentLevel,
                 minEnchantmentLevel, 0, 64000);
         if (minEnchantmentLevel > maxEnchantmentLevel)
             throw new IllegalArgumentException(field + ".minEnchantmentLevel must not exceed maxEnchantmentLevel");
@@ -635,12 +635,6 @@ final class BridgeLootTable {
         return element;
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return value;
-    }
 
     private static List<String> workspaceRelativePaths(Workspace workspace, List<GeneratorFile> files) {
         List<String> result = new ArrayList<>();

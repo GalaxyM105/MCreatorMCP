@@ -63,20 +63,20 @@ final class BridgeMangroveTreeFeature {
                 input.propaguleBlock == null || input.propaguleBlock.isBlank() ? "minecraft:mangrove_propagule" : input.propaguleBlock,
                 null, "propaguleBlock");
         boolean tallVariant = input.tallVariant != null && input.tallVariant;
-        int foliageDensity = validateInt("foliageDensity", input.foliageDensity, 70, 1, 256);
-        int baseHeight = validateInt("baseHeight", input.baseHeight, 2, 0, 32);
-        int heightVariationA = validateInt("heightVariationA", input.heightVariationA, 1, 0, 24);
-        int heightVariationB = validateInt("heightVariationB", input.heightVariationB, 4, 0, 24);
+        int foliageDensity = BridgeValidation.validateInt("foliageDensity", input.foliageDensity, 70, 1, 256);
+        int baseHeight = BridgeValidation.validateInt("baseHeight", input.baseHeight, 2, 0, 32);
+        int heightVariationA = BridgeValidation.validateInt("heightVariationA", input.heightVariationA, 1, 0, 24);
+        int heightVariationB = BridgeValidation.validateInt("heightVariationB", input.heightVariationB, 4, 0, 24);
         double branchPerLogProbability = validateChance("branchPerLogProbability", input.branchPerLogProbability, 0.5);
-        int trunkOffsetYMin = validateInt("trunkOffsetYMin", input.trunkOffsetYMin, 1, 0, 8);
-        int trunkOffsetYMax = validateInt("trunkOffsetYMax", input.trunkOffsetYMax, 3, 0, 8);
+        int trunkOffsetYMin = BridgeValidation.validateInt("trunkOffsetYMin", input.trunkOffsetYMin, 1, 0, 8);
+        int trunkOffsetYMax = BridgeValidation.validateInt("trunkOffsetYMax", input.trunkOffsetYMax, 3, 0, 8);
         if (trunkOffsetYMin > trunkOffsetYMax)
             throw new IllegalArgumentException("trunkOffsetYMin must not exceed trunkOffsetYMax");
-        int maxRootLength = validateInt("maxRootLength", input.maxRootLength, 15, 1, 64);
+        int maxRootLength = BridgeValidation.validateInt("maxRootLength", input.maxRootLength, 15, 1, 64);
         // Root width is the horizontal spread of the root system; widths above 8 can extend past
         // the 16-block worldgen write reach combined with the trunk/canopy extent and silently
         // drop root blocks in natural generation.
-        int maxRootWidth = validateInt("maxRootWidth", input.maxRootWidth, 8, 1, 8);
+        int maxRootWidth = BridgeValidation.validateInt("maxRootWidth", input.maxRootWidth, 8, 1, 8);
         double randomSkewChance = validateChance("randomSkewChance", input.randomSkewChance, 0.2);
         double aboveRootPlacementChance = validateChance("aboveRootPlacementChance", input.aboveRootPlacementChance, 0.5);
         double propaguleChance = validateChance("propaguleChance", input.propaguleChance, 0.14);
@@ -84,7 +84,7 @@ final class BridgeMangroveTreeFeature {
         double beehiveChance = validateChance("beehiveChance", input.beehiveChance, 0.01);
         boolean forceDirt = input.forceDirt != null && input.forceDirt;
         boolean ignoreVines = input.ignoreVines == null || input.ignoreVines;
-        int count = validateInt("countPerChunk", input.countPerChunk, 1, 1, 16);
+        int count = BridgeValidation.validateInt("countPerChunk", input.countPerChunk, 1, 1, 16);
         String generationStep = BridgeBlockFeature.normalizeGenerationStep(workspace,
                 input.generationStep == null || input.generationStep.isBlank() ? "VEGETAL_DECORATION" : input.generationStep);
 
@@ -608,12 +608,6 @@ final class BridgeMangroveTreeFeature {
         return compact.length() <= 1000 ? compact : compact.substring(0, 1000) + "...";
     }
 
-    private static int validateInt(String field, @Nullable Integer value, int defaultValue, int min, int max) {
-        int result = value == null ? defaultValue : value;
-        if (result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
     // Blockly normalizes integral numeric field values (0.0 -> 0) when the workspace XML round-trips,
     // and feature templates key behavior on exact numeric strings (e.g. omitting above-root placement only

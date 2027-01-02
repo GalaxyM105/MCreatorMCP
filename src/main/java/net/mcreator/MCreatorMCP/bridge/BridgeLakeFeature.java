@@ -42,7 +42,7 @@ final class BridgeLakeFeature {
         MItemBlock border = BridgeDimension.requiredBlock(workspace, input.borderBlock, "Blocks.STONE#0", "borderBlock");
         validateWorldgenSafeFluid(workspace, fluid);
         validateSolidBarrier(workspace, border);
-        int rarity = validateInt("rarity", input.rarity, 8, 1, 1024);
+        int rarity = BridgeValidation.validateInt("rarity", input.rarity, 8, 1, 1024);
         String generationStep = BridgeBlockFeature.normalizeGenerationStep(workspace,
                 input.generationStep == null || input.generationStep.isBlank() ? "LAKES" : input.generationStep);
 
@@ -326,12 +326,6 @@ final class BridgeLakeFeature {
                 ? object.get("type").getAsString() : null;
     }
 
-    private static int validateInt(String field, @Nullable Integer value, int defaultValue, int min, int max) {
-        int result = value == null ? defaultValue : value;
-        if (result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
     private static String xmlEscape(String value) {
         return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

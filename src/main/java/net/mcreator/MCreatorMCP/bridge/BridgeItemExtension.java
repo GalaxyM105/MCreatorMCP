@@ -111,7 +111,7 @@ final class BridgeItemExtension {
         boolean enableFuel = input.enableFuel != null ? input.enableFuel : fuelSettings;
         if (!enableFuel && fuelSettings)
             throw new IllegalArgumentException("fuel settings are ignored when enableFuel=false");
-        int fuelBurnTime = validateInt("fuelBurnTime", input.fuelBurnTime, 1600, 1, Integer.MAX_VALUE);
+        int fuelBurnTime = BridgeValidation.validateInt("fuelBurnTime", input.fuelBurnTime, 1600, 1, Integer.MAX_VALUE);
         if (input.fuelPowerProcedure != null && input.fuelBurnTime != null)
             throw new IllegalArgumentException("fuelBurnTime cannot be combined with fuelPowerProcedure; the procedure controls the burn time");
         Procedure fuelPowerProcedure = null;
@@ -125,7 +125,7 @@ final class BridgeItemExtension {
                         Set.of("logic"), FUEL_DEPENDENCIES);
         }
 
-        double compostLayerChance = validateDouble("compostLayerChance", input.compostLayerChance, 0.0, 0.0, 1.0);
+        double compostLayerChance = BridgeValidation.validateDouble("compostLayerChance", input.compostLayerChance, 0.0, 0.0, 1.0);
 
         boolean dispenserSettings = input.dispenseSuccessCondition != null || input.dispenseResultItemstack != null;
         boolean hasDispenseBehavior = input.hasDispenseBehavior != null ? input.hasDispenseBehavior : dispenserSettings;
@@ -589,19 +589,7 @@ final class BridgeItemExtension {
     }
 
 
-    private static int validateInt(String field, @Nullable Integer value, int fallback, int min, int max) {
-        int result = value == null ? fallback : value;
-        if (result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
-    private static double validateDouble(String field, @Nullable Double value, double fallback, double min, double max) {
-        double result = value == null ? fallback : value;
-        if (Double.isNaN(result) || Double.isInfinite(result) || result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
     private static List<String> workspaceRelativePaths(Workspace workspace, List<GeneratorFile> files) {
         List<String> paths = new ArrayList<>();

@@ -134,12 +134,12 @@ final class BridgeBlock {
         TextureHolder itemTexture = input.itemTexture == null || input.itemTexture.isBlank() ? null
                 : requiredTexture(workspace, input.itemTexture, "itemTexture", TextureType.ITEM);
 
-        int xpMin = validateInt("xpAmountMin", input.xpAmountMin, 0, 0, 1024);
-        int xpMax = validateInt("xpAmountMax", input.xpAmountMax, 0, 0, 1024);
+        int xpMin = BridgeValidation.validateInt("xpAmountMin", input.xpAmountMin, 0, 0, 1024);
+        int xpMax = BridgeValidation.validateInt("xpAmountMax", input.xpAmountMax, 0, 0, 1024);
         if (xpMin > xpMax)
             throw new IllegalArgumentException("xpAmountMin must be less than or equal to xpAmountMax");
         boolean hasBlockItem = input.hasBlockItem == null || input.hasBlockItem;
-        int maxStackSize = validateInt("maxStackSize", input.maxStackSize, 64, 1, 99);
+        int maxStackSize = BridgeValidation.validateInt("maxStackSize", input.maxStackSize, 64, 1, 99);
         if (!hasBlockItem && (input.maxStackSize != null || input.itemTexture != null || input.creativeTab != null
                 || input.specialInformation != null || input.rarity != null || input.immuneToFire != null))
             throw new IllegalArgumentException("maxStackSize/itemTexture/creativeTab/specialInformation/rarity/immuneToFire require hasBlockItem=true");
@@ -163,11 +163,11 @@ final class BridgeBlock {
             throw new IllegalArgumentException("hardness must be omitted or zero when unbreakable=true");
         if (unbreakable && input.resistance != null && input.resistance != 0.0)
             throw new IllegalArgumentException("resistance must be omitted or zero when unbreakable=true");
-        double hardness = validateDouble("hardness", input.hardness, unbreakable ? 0.0 : 1.0, -1.0, 64000.0);
-        double resistance = validateDouble("resistance", input.resistance, unbreakable ? 0.0 : 10.0, 0.0, Integer.MAX_VALUE);
+        double hardness = BridgeValidation.validateDouble("hardness", input.hardness, unbreakable ? 0.0 : 1.0, -1.0, 64000.0);
+        double resistance = BridgeValidation.validateDouble("resistance", input.resistance, unbreakable ? 0.0 : 10.0, 0.0, Integer.MAX_VALUE);
         boolean hasTransparency = input.hasTransparency != null ? input.hasTransparency
                 : "Fence".equals(blockBase) || "Wall".equals(blockBase);
-        int lightOpacity = validateInt("lightOpacity", input.lightOpacity, hasTransparency ? 0 : 15, 0, 15);
+        int lightOpacity = BridgeValidation.validateInt("lightOpacity", input.lightOpacity, hasTransparency ? 0 : 15, 0, 15);
         String transparencyType = validateChoiceCaseInsensitive("transparencyType", input.transparencyType,
                 "Pane".equals(blockBase) ? "CUTOUT_MIPPED" : "SOLID", TRANSPARENCY_TYPES);
         String customDrop = validateCustomDropReference(workspace, input.customDrop);
@@ -190,9 +190,9 @@ final class BridgeBlock {
                 validateChoiceCaseInsensitive("vanillaToolTier", input.vanillaToolTier, "NONE", TOOL_TIERS),
                 input.requiresCorrectTool != null && input.requiresCorrectTool,
                 customDrop,
-                validateInt("dropAmount", input.dropAmount, 1, 0, 99), xpMin, xpMax,
+                BridgeValidation.validateInt("dropAmount", input.dropAmount, 1, 0, 99), xpMin, xpMax,
                 useLootTableForDrops,
-                validateInt("luminance", input.luminance, 0, 0, 15),
+                BridgeValidation.validateInt("luminance", input.luminance, 0, 0, 15),
                 lightOpacity,
                 hasTransparency,
                 transparencyType,
@@ -206,16 +206,16 @@ final class BridgeBlock {
                 dataListKey("stepsounds", input.soundOnStep, "STONE", "soundOnStep"),
                 dataListKey("mapcolors", input.mapColor, "DEFAULT", "mapColor"),
                 dataListKey("noteblockinstruments", input.noteBlockInstrument, "harp", "noteBlockInstrument"),
-                validateDouble("slipperiness", input.slipperiness, 0.6, 0.01, 5.0),
-                validateDouble("speedFactor", input.speedFactor, 1.0, -1000.0, 1000.0),
-                validateDouble("jumpFactor", input.jumpFactor, 1.0, -1000.0, 1000.0),
+                BridgeValidation.validateDouble("slipperiness", input.slipperiness, 0.6, 0.01, 5.0),
+                BridgeValidation.validateDouble("speedFactor", input.speedFactor, 1.0, -1000.0, 1000.0),
+                BridgeValidation.validateDouble("jumpFactor", input.jumpFactor, 1.0, -1000.0, 1000.0),
                 validateChoiceCaseInsensitive("reactionToPushing", input.reactionToPushing, "NORMAL", PUSH_REACTIONS),
                 input.ignitedByLava != null && input.ignitedByLava,
-                validateInt("flammability", input.flammability, 0, 0, 1024),
-                validateInt("fireSpreadSpeed", input.fireSpreadSpeed, 0, 0, 1024),
-                validateInt("tickRate", input.tickRate, 0, 0, 9999999),
+                BridgeValidation.validateInt("flammability", input.flammability, 0, 0, 1024),
+                BridgeValidation.validateInt("fireSpreadSpeed", input.fireSpreadSpeed, 0, 0, 1024),
+                BridgeValidation.validateInt("tickRate", input.tickRate, 0, 0, 9999999),
                 input.tickRandomly != null && input.tickRandomly,
-                validateDouble("enchantPowerBonus", input.enchantPowerBonus, 0.0, 0.0, 1024.0),
+                BridgeValidation.validateDouble("enchantPowerBonus", input.enchantPowerBonus, 0.0, 0.0, 1024.0),
                 input.plantsGrowOn != null && input.plantsGrowOn,
                 input.canRedstoneConnect != null && input.canRedstoneConnect);
     }
@@ -695,19 +695,7 @@ final class BridgeBlock {
         throw new IllegalArgumentException(field + " must be one of: " + String.join(", ", allowed));
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return value;
-    }
 
-    private static double validateDouble(String field, @Nullable Double input, double defaultValue, double min, double max) {
-        double value = input == null ? defaultValue : input;
-        if (!Double.isFinite(value) || value < min || value > max)
-            throw new IllegalArgumentException(field + " must be finite and between " + min + " and " + max);
-        return value;
-    }
 
     private static List<String> workspaceRelativePaths(Workspace workspace, List<GeneratorFile> files) {
         List<String> result = new ArrayList<>();

@@ -53,9 +53,9 @@ final class BridgeBlockFeature {
 
         String featureType = validateChoice("featureType", input.featureType, "simple_block", FEATURE_TYPES);
         MItemBlock block = BridgeDimension.requiredBlock(workspace, input.block, "Blocks.STONE#0", "block");
-        int count = validateInt("countPerChunk", input.countPerChunk, 10, 1, 64);
-        int minY = validateInt("minY", input.minY, 0, -2032, 2031);
-        int maxY = validateInt("maxY", input.maxY, 64, -2032, 2031);
+        int count = BridgeValidation.validateInt("countPerChunk", input.countPerChunk, 10, 1, 64);
+        int minY = BridgeValidation.validateInt("minY", input.minY, 0, -2032, 2031);
+        int maxY = BridgeValidation.validateInt("maxY", input.maxY, 64, -2032, 2031);
         if (minY > maxY)
             throw new IllegalArgumentException("minY must be less than or equal to maxY");
         String distribution = validateChoice("heightDistribution", input.heightDistribution, "uniform",
@@ -76,7 +76,7 @@ final class BridgeBlockFeature {
         } else {
             if (input.scheduleTick != null)
                 throw new IllegalArgumentException("scheduleTick applies only when featureType is simple_block");
-            columnHeight = validateInt("columnHeight", input.columnHeight, 5, 1, 64);
+            columnHeight = BridgeValidation.validateInt("columnHeight", input.columnHeight, 5, 1, 64);
             direction = validateDirection(input.direction);
             validateDirectionSupport(workspace, direction);
         }
@@ -408,12 +408,6 @@ final class BridgeBlockFeature {
         return fileKey;
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max + "; got: " + value);
-        return value;
-    }
 
     private static String validateChoice(String field, @Nullable String input, String defaultValue, Set<String> choices) {
         String value = input == null || input.isBlank() ? defaultValue : input.trim().toLowerCase(Locale.ROOT);

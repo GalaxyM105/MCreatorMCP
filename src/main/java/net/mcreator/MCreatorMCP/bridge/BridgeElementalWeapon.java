@@ -182,9 +182,9 @@ final class BridgeElementalWeapon {
             throw new IllegalArgumentException("frozenTicks is only valid when element is ice");
         if (affinity != Affinity.LIGHTNING && input.visualOnlyLightning != null)
             throw new IllegalArgumentException("visualOnlyLightning is only valid when element is lightning");
-        double effectDamage = validateDouble("effectDamage", input.effectDamage, 2.0, 0.000001, 100);
-        int fireSeconds = validateInt("fireSeconds", input.fireSeconds, 4, 1, 30);
-        int frozenTicks = validateInt("frozenTicks", input.frozenTicks, 100, 1, 600);
+        double effectDamage = BridgeValidation.validateDouble("effectDamage", input.effectDamage, 2.0, 0.000001, 100);
+        int fireSeconds = BridgeValidation.validateInt("fireSeconds", input.fireSeconds, 4, 1, 30);
+        int frozenTicks = BridgeValidation.validateInt("frozenTicks", input.frozenTicks, 100, 1, 600);
         boolean visualOnlyLightning = input.visualOnlyLightning == null || input.visualOnlyLightning;
         boolean spawnParticles = input.spawnParticles == null || input.spawnParticles;
         if (!spawnParticles && (input.particle != null && !input.particle.isBlank() || input.particleCount != null
@@ -197,11 +197,11 @@ final class BridgeElementalWeapon {
                     input.particle == null || input.particle.isBlank() ? affinity.defaultParticle : input.particle,
                     "particle");
         return new Preflight(affinity, effectDamage, fireSeconds, frozenTicks, visualOnlyLightning, spawnParticles,
-                particle, validateInt("particleCount", input.particleCount, 12, 1, 100),
-                validateDouble("particleXSpread", input.particleXSpread, 0.35, 0, 1000),
-                validateDouble("particleYSpread", input.particleYSpread, 0.6, 0, 1000),
-                validateDouble("particleZSpread", input.particleZSpread, 0.35, 0, 1000),
-                validateDouble("particleSpeed", input.particleSpeed, 0.03, 0, 1000));
+                particle, BridgeValidation.validateInt("particleCount", input.particleCount, 12, 1, 100),
+                BridgeValidation.validateDouble("particleXSpread", input.particleXSpread, 0.35, 0, 1000),
+                BridgeValidation.validateDouble("particleYSpread", input.particleYSpread, 0.6, 0, 1000),
+                BridgeValidation.validateDouble("particleZSpread", input.particleZSpread, 0.35, 0, 1000),
+                BridgeValidation.validateDouble("particleSpeed", input.particleSpeed, 0.03, 0, 1000));
     }
 
     private static Affinity affinity(@Nullable String input) {
@@ -334,19 +334,7 @@ final class BridgeElementalWeapon {
                 + "; use a particle datalist key such as FLAME, minecraft:flame, or CUSTOM:<particleElement>");
     }
 
-    private static int validateInt(String field, @Nullable Integer value, int defaultValue, int min, int max) {
-        int result = value == null ? defaultValue : value;
-        if (result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
-    private static double validateDouble(String field, @Nullable Double value, double defaultValue, double min, double max) {
-        double result = value == null ? defaultValue : value;
-        if (!Double.isFinite(result) || result < min || result > max)
-            throw new IllegalArgumentException(field + " must be a finite number between " + min + " and " + max);
-        return result;
-    }
 
     private static String numberString(double value) {
         if (value == Math.rint(value))

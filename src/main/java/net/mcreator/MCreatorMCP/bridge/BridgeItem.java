@@ -139,8 +139,8 @@ final class BridgeItem {
             throw new IllegalArgumentException("damageVsEntity is ignored unless enableMeleeDamage=true");
         if (!enableMeleeDamage && input.attackSpeed != null)
             throw new IllegalArgumentException("attackSpeed is ignored unless enableMeleeDamage=true");
-        int stackSize = validateInt("stackSize", input.stackSize, 64, 1, 99);
-        int damageCount = validateInt("damageCount", input.damageCount, 0, 0, 128000);
+        int stackSize = BridgeValidation.validateInt("stackSize", input.stackSize, 64, 1, 99);
+        int damageCount = BridgeValidation.validateInt("damageCount", input.damageCount, 0, 0, 128000);
         if (damageCount > 0 && stackSize != 1)
             throw new IllegalArgumentException("stackSize must be 1 when damageCount enables item durability");
         boolean damageOnCrafting = input.damageOnCrafting != null && input.damageOnCrafting;
@@ -162,7 +162,7 @@ final class BridgeItem {
             throw new IllegalArgumentException("repairItems is ignored unless damageCount enables item durability");
         if (repairItems.isEmpty() && input.reuseEmptyRepairTag != null && input.reuseEmptyRepairTag)
             throw new IllegalArgumentException("reuseEmptyRepairTag is ignored unless repairItems is set");
-        int useDuration = validateInt("useDuration", input.useDuration, isFood ? 32 : 0, 0, 128000);
+        int useDuration = BridgeValidation.validateInt("useDuration", input.useDuration, isFood ? 32 : 0, 0, 128000);
         ItemUseAnimation useAnimation = useAnimation(workspace, input.useAnimation, isFood);
         if (!isFood && useDuration == 0 && !"none".equalsIgnoreCase(useAnimation.getUnmappedValue()))
             throw new IllegalArgumentException("useAnimation is ignored for ordinary items unless useDuration is above zero");
@@ -171,17 +171,17 @@ final class BridgeItem {
                 creativeTab(workspace, input.creativeTab, modelType),
                 validateSpecialInformation(input.specialInformation),
                 validateChoice("rarity", input.rarity, "COMMON", RARITIES), stackSize,
-                validateInt("enchantability", input.enchantability, 0, 0, 128000), useDuration,
-                validateDouble("toolType", input.toolType, 1.0, -100.0, 128000.0), damageCount, recipeRemainder,
+                BridgeValidation.validateInt("enchantability", input.enchantability, 0, 0, 128000), useDuration,
+                BridgeValidation.validateDouble("toolType", input.toolType, 1.0, -100.0, 128000.0), damageCount, recipeRemainder,
                 input.destroyAnyBlock != null && input.destroyAnyBlock,
                 input.immuneToFire != null && input.immuneToFire,
                 input.isPiglinCurrency != null && input.isPiglinCurrency, repairItems,
                 stayInGridWhenCrafting, damageOnCrafting,
                 enableMeleeDamage,
-                validateDouble("damageVsEntity", input.damageVsEntity, 4.0, 0.0, 128000.0),
-                validateDouble("attackSpeed", input.attackSpeed, 1.6, 0.0, 128000.0), isFood,
-                validateInt("nutritionalValue", input.nutritionalValue, 4, -1000, 1000),
-                validateDouble("saturation", input.saturation, 0.3, -1000.0, 1000.0), eatResultItem,
+                BridgeValidation.validateDouble("damageVsEntity", input.damageVsEntity, 4.0, 0.0, 128000.0),
+                BridgeValidation.validateDouble("attackSpeed", input.attackSpeed, 1.6, 0.0, 128000.0), isFood,
+                BridgeValidation.validateInt("nutritionalValue", input.nutritionalValue, 4, -1000, 1000),
+                BridgeValidation.validateDouble("saturation", input.saturation, 0.3, -1000.0, 1000.0), eatResultItem,
                 input.isMeat != null && input.isMeat,
                 input.isAlwaysEdible != null && input.isAlwaysEdible,
                 useAnimation);
@@ -640,19 +640,7 @@ final class BridgeItem {
         throw new IllegalArgumentException(field + " must be one of: " + String.join(", ", allowed));
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return value;
-    }
 
-    private static double validateDouble(String field, @Nullable Double input, double defaultValue, double min, double max) {
-        double value = input == null ? defaultValue : input;
-        if (!Double.isFinite(value) || value < min || value > max)
-            throw new IllegalArgumentException(field + " must be finite and between " + min + " and " + max);
-        return value;
-    }
 
     private static List<String> workspaceRelativePaths(Workspace workspace, List<GeneratorFile> files) {
         List<String> result = new ArrayList<>();

@@ -137,8 +137,8 @@ final class BridgePotion {
             boolean infinite = spec.infinite != null && spec.infinite;
             if (infinite && spec.duration != null)
                 throw new IllegalArgumentException(field + ".duration is ignored when infinite=true");
-            int duration = validateInt(field + ".duration", spec.duration, 3600, 1, 72000);
-            int amplifier = validateInt(field + ".amplifier", spec.amplifier, 0, 0, 255);
+            int duration = BridgeValidation.validateInt(field + ".duration", spec.duration, 3600, 1, 72000);
+            int amplifier = BridgeValidation.validateInt(field + ".amplifier", spec.amplifier, 0, 0, 255);
             result.add(new EffectPlan(effect, duration, infinite, amplifier,
                     spec.ambient != null && spec.ambient, spec.showParticles == null || spec.showParticles));
         }
@@ -396,12 +396,6 @@ final class BridgePotion {
         return count;
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return value;
-    }
 
     private static String displayName(@Nullable String input, String defaultValue) {
         return input == null || input.isBlank() ? defaultValue : input.trim();

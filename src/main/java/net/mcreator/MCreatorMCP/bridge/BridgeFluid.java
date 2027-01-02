@@ -148,8 +148,8 @@ final class BridgeFluid {
         boolean hasFog = input.hasFog != null && input.hasFog;
         Color fogColor = parseColor(input.fogColor == null || input.fogColor.isBlank()
                 ? colorHex(color) : input.fogColor, "fogColor");
-        double fogStart = validateDouble("fogStartDistance", input.fogStartDistance, 0.0, -1024, 1024);
-        double fogEnd = validateDouble("fogEndDistance", input.fogEndDistance, 48.0, -1024, 1024);
+        double fogStart = BridgeValidation.validateDouble("fogStartDistance", input.fogStartDistance, 0.0, -1024, 1024);
+        double fogEnd = BridgeValidation.validateDouble("fogEndDistance", input.fogEndDistance, 48.0, -1024, 1024);
         if (input.fogStartProcedure != null && input.fogStartDistance != null)
             throw new IllegalArgumentException("fogStartDistance cannot be combined with fogStartProcedure");
         if (input.fogEndProcedure != null && input.fogEndDistance != null)
@@ -201,23 +201,23 @@ final class BridgeFluid {
         return new Preflight(displayName, bucketDisplayName, fluidType, color, generateBucket, tintType, hasFog,
                 fogColor, fogStartProcedure, fogEndProcedure,
                 input.canMultiply != null && input.canMultiply,
-                validateInt("flowRate", input.flowRate, 5, 1, 100000),
-                validateInt("levelDecrease", input.levelDecrease, 1, 1, 8),
-                validateInt("slopeFindDistance", input.slopeFindDistance, 4, 1, 16),
-                validateDouble("flowStrength", input.flowStrength, 1.0, -25, 25),
+                BridgeValidation.validateInt("flowRate", input.flowRate, 5, 1, 100000),
+                BridgeValidation.validateInt("levelDecrease", input.levelDecrease, 1, 1, 8),
+                BridgeValidation.validateInt("slopeFindDistance", input.slopeFindDistance, 4, 1, 16),
+                BridgeValidation.validateDouble("flowStrength", input.flowStrength, 1.0, -25, 25),
                 spawnParticles, particleKey,
-                validateInt("luminosity", input.luminosity, 0, 0, 100),
-                validateInt("density", input.density, 1000, -100000, 100000),
-                validateInt("viscosity", input.viscosity, 1000, 0, 100000),
-                validateInt("temperature", input.temperature, 300, 0, 100000),
-                validateDouble("resistance", input.resistance, 100.0, 0, Integer.MAX_VALUE),
-                validateInt("luminance", input.luminance, 0, 0, 15),
-                validateInt("lightOpacity", input.lightOpacity, 1, 0, 15),
+                BridgeValidation.validateInt("luminosity", input.luminosity, 0, 0, 100),
+                BridgeValidation.validateInt("density", input.density, 1000, -100000, 100000),
+                BridgeValidation.validateInt("viscosity", input.viscosity, 1000, 0, 100000),
+                BridgeValidation.validateInt("temperature", input.temperature, 300, 0, 100000),
+                BridgeValidation.validateDouble("resistance", input.resistance, 100.0, 0, Integer.MAX_VALUE),
+                BridgeValidation.validateInt("luminance", input.luminance, 0, 0, 15),
+                BridgeValidation.validateInt("lightOpacity", input.lightOpacity, 1, 0, 15),
                 input.emissiveRendering != null && input.emissiveRendering,
-                validateInt("tickRate", input.tickRate, 10, 0, 9999999),
+                BridgeValidation.validateInt("tickRate", input.tickRate, 10, 0, 9999999),
                 input.ignitedByLava != null && input.ignitedByLava,
-                validateInt("flammability", input.flammability, 0, 0, 1024),
-                validateInt("fireSpreadSpeed", input.fireSpreadSpeed, 0, 0, 1024),
+                BridgeValidation.validateInt("flammability", input.flammability, 0, 0, 1024),
+                BridgeValidation.validateInt("fireSpreadSpeed", input.fireSpreadSpeed, 0, 0, 1024),
                 mapColor, emptySoundKey, rarity, specialInformation, creativeTab, hooks);
     }
 
@@ -685,19 +685,7 @@ final class BridgeFluid {
         return value;
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return value;
-    }
 
-    private static double validateDouble(String field, @Nullable Double input, double defaultValue, double min, double max) {
-        double value = input == null ? defaultValue : input;
-        if (!Double.isFinite(value) || value < min || value > max)
-            throw new IllegalArgumentException(field + " must be a finite number between " + min + " and " + max);
-        return value;
-    }
 
     private static Color lighten(Color color, double amount) {
         return new Color((int) (color.getRed() + (255 - color.getRed()) * amount),

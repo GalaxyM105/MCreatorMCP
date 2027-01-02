@@ -10,10 +10,10 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Contract tests for the shared validation primitives copied across the
- * mcpext bridge classes (validateChoice/validateInt/validateDouble in 16-47
- * files each, parseColor in 7). They pin the behavior in representative
- * classes; the duplication itself is out of scope here.
+ * Contract tests for the shared validation primitives of the mcpext bridge
+ * classes. validateInt/validateDouble are canonicalized in BridgeValidation;
+ * validateChoice/parseColor/normalizeHexColor remain per-class copies pinned
+ * here through BridgeToolSet.
  */
 class ValidationPrimitivesTest {
 
@@ -35,13 +35,13 @@ class ValidationPrimitivesTest {
     }
 
     private static int validateInt(Integer input, int defaultValue, int min, int max) throws Exception {
-        return (int) invoke(BridgeToolSet.class, "validateInt",
+        return (int) invoke(BridgeValidation.class, "validateInt",
                 new Class<?>[] { String.class, Integer.class, int.class, int.class, int.class }, "field", input, defaultValue,
                 min, max);
     }
 
     private static double validateDouble(Double input, double defaultValue, double min, double max) throws Exception {
-        return (double) invoke(BridgeToolSet.class, "validateDouble",
+        return (double) invoke(BridgeValidation.class, "validateDouble",
                 new Class<?>[] { String.class, Double.class, double.class, double.class, double.class }, "field", input,
                 defaultValue, min, max);
     }

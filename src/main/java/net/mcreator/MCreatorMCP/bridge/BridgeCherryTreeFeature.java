@@ -49,19 +49,19 @@ final class BridgeCherryTreeFeature {
         MItemBlock foliageBlock = BridgeDimension.requiredBlock(workspace,
                 input.foliageBlock == null || input.foliageBlock.isBlank() ? "minecraft:cherry_leaves" : input.foliageBlock,
                 null, "foliageBlock");
-        int baseHeight = validateInt("baseHeight", input.baseHeight, 7, 0, 32);
-        int heightVariationA = validateInt("heightVariationA", input.heightVariationA, 1, 0, 24);
-        int heightVariationB = validateInt("heightVariationB", input.heightVariationB, 0, 0, 24);
-        int foliageHeight = validateInt("foliageHeight", input.foliageHeight, 5, 4, 16);
-        int branchCountMin = validateInt("branchCountMin", input.branchCountMin, 1, 1, 3);
-        int branchCountMax = validateInt("branchCountMax", input.branchCountMax, 3, 1, 3);
+        int baseHeight = BridgeValidation.validateInt("baseHeight", input.baseHeight, 7, 0, 32);
+        int heightVariationA = BridgeValidation.validateInt("heightVariationA", input.heightVariationA, 1, 0, 24);
+        int heightVariationB = BridgeValidation.validateInt("heightVariationB", input.heightVariationB, 0, 0, 24);
+        int foliageHeight = BridgeValidation.validateInt("foliageHeight", input.foliageHeight, 5, 4, 16);
+        int branchCountMin = BridgeValidation.validateInt("branchCountMin", input.branchCountMin, 1, 1, 3);
+        int branchCountMax = BridgeValidation.validateInt("branchCountMax", input.branchCountMax, 3, 1, 3);
         if (branchCountMin > branchCountMax)
             throw new IllegalArgumentException("branchCountMin must not exceed branchCountMax");
         // Vanilla codec allows length up to 16, but the canopy at the branch end adds the fixed
         // foliage radius 4 beyond it, so lengths above 12 can extend past the 16-block worldgen
         // write reach and silently drop branch/canopy blocks in natural generation.
-        int branchLengthMin = validateInt("branchLengthMin", input.branchLengthMin, 2, 2, 12);
-        int branchLengthMax = validateInt("branchLengthMax", input.branchLengthMax, 4, 2, 12);
+        int branchLengthMin = BridgeValidation.validateInt("branchLengthMin", input.branchLengthMin, 2, 2, 12);
+        int branchLengthMax = BridgeValidation.validateInt("branchLengthMax", input.branchLengthMax, 4, 2, 12);
         if (branchLengthMin > branchLengthMax)
             throw new IllegalArgumentException("branchLengthMin must not exceed branchLengthMax");
         double hangingLeavesChance = validateChance("hangingLeavesChance", input.hangingLeavesChance, 0.166);
@@ -72,7 +72,7 @@ final class BridgeCherryTreeFeature {
         double beehiveChance = validateChance("beehiveChance", input.beehiveChance, 0.0);
         boolean forceDirt = input.forceDirt != null && input.forceDirt;
         boolean ignoreVines = input.ignoreVines == null || input.ignoreVines;
-        int count = validateInt("countPerChunk", input.countPerChunk, 1, 1, 16);
+        int count = BridgeValidation.validateInt("countPerChunk", input.countPerChunk, 1, 1, 16);
         String generationStep = BridgeBlockFeature.normalizeGenerationStep(workspace,
                 input.generationStep == null || input.generationStep.isBlank() ? "VEGETAL_DECORATION" : input.generationStep);
 
@@ -518,12 +518,6 @@ final class BridgeCherryTreeFeature {
         return compact.length() <= 1000 ? compact : compact.substring(0, 1000) + "...";
     }
 
-    private static int validateInt(String field, @Nullable Integer value, int defaultValue, int min, int max) {
-        int result = value == null ? defaultValue : value;
-        if (result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
     // Blockly normalizes integral numeric field values (0.0 -> 0) when the workspace XML round-trips,
     // so integral chance fields must render without a trailing fraction for byte-identical generation output.

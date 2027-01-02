@@ -49,7 +49,7 @@ final class BridgeVillagerEconomy {
         Names names = Names.resolve(mcreator, input);
         validateCurrencyInputs(workspace, input);
         validateProfessionInputs(input);
-        int currencyStackSize = validateInt("currencyStackSize", input.currencyStackSize, 64, 1, 99);
+        int currencyStackSize = BridgeValidation.validateInt("currencyStackSize", input.currencyStackSize, 64, 1, 99);
         List<TradeValues> trades = preflightTrades(mcreator, input.trades, names.currencyItemName(), currencyStackSize);
 
         CreateItemTool.Args itemArgs = new CreateItemTool.Args();
@@ -248,7 +248,7 @@ final class BridgeVillagerEconomy {
             throw new IllegalArgumentException("currencyTexture could not be resolved: " + input.currencyTexture, e);
         }
         normalizedChoice("currencyRarity", input.currencyRarity, "UNCOMMON", RARITIES);
-        validateInt("currencyStackSize", input.currencyStackSize, 64, 1, 99);
+        BridgeValidation.validateInt("currencyStackSize", input.currencyStackSize, 64, 1, 99);
     }
 
     private static void validateProfessionInputs(CreateVillagerEconomyTool.Args input) {
@@ -282,14 +282,14 @@ final class BridgeVillagerEconomy {
             Reference price1 = itemReference(mcreator, spec.price1, currencyItemName, field + ".price1", true);
             Reference offer = itemReference(mcreator, spec.offer, currencyItemName, field + ".offer", true);
             Reference price2 = itemReference(mcreator, spec.price2, currencyItemName, field + ".price2", false);
-            int countPrice1 = validateInt(field + ".countPrice1", spec.countPrice1, 1, 1, 99);
-            int countPrice2 = validateInt(field + ".countPrice2", spec.countPrice2, 1, 1, 99);
+            int countPrice1 = BridgeValidation.validateInt(field + ".countPrice1", spec.countPrice1, 1, 1, 99);
+            int countPrice2 = BridgeValidation.validateInt(field + ".countPrice2", spec.countPrice2, 1, 1, 99);
             if (price2.value().isEmpty() && spec.countPrice2 != null)
                 throw new IllegalArgumentException(field + ".countPrice2 is ignored when price2 is omitted; omit countPrice2 or provide price2");
-            int countOffer = validateInt(field + ".countOffer", spec.countOffer, 1, 1, 99);
-            int level = validateInt(field + ".level", spec.level, 1, 1, 5);
-            int maxTrades = validateInt(field + ".maxTrades", spec.maxTrades, 10, 1, 72000);
-            int xp = validateInt(field + ".xp", spec.xp, 5, 1, 72000);
+            int countOffer = BridgeValidation.validateInt(field + ".countOffer", spec.countOffer, 1, 1, 99);
+            int level = BridgeValidation.validateInt(field + ".level", spec.level, 1, 1, 5);
+            int maxTrades = BridgeValidation.validateInt(field + ".maxTrades", spec.maxTrades, 10, 1, 72000);
+            int xp = BridgeValidation.validateInt(field + ".xp", spec.xp, 5, 1, 72000);
             double multiplier = spec.priceMultiplier == null ? 0.05 : spec.priceMultiplier;
             if (!Double.isFinite(multiplier) || multiplier < 0 || multiplier > 1)
                 throw new IllegalArgumentException(field + ".priceMultiplier must be between 0 and 1");
@@ -422,12 +422,6 @@ final class BridgeVillagerEconomy {
         return currencyReferences;
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return value;
-    }
 
     private static String normalizedChoice(String field, @Nullable String input, String defaultValue, Set<String> choices) {
         String value = input == null || input.isBlank() ? defaultValue : input.trim().toUpperCase(Locale.ROOT);

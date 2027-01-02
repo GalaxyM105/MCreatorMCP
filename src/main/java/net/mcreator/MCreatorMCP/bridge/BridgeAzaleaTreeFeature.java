@@ -48,19 +48,19 @@ final class BridgeAzaleaTreeFeature {
         MItemBlock foliageBlock = BridgeDimension.requiredBlock(workspace,
                 input.foliageBlock == null || input.foliageBlock.isBlank() ? "minecraft:azalea_leaves" : input.foliageBlock,
                 null, "foliageBlock");
-        int foliageDensity = validateInt("foliageDensity", input.foliageDensity, 50, 0, 256);
-        int bendLengthMin = validateInt("bendLengthMin", input.bendLengthMin, 1, 1, 16);
-        int bendLengthMax = validateInt("bendLengthMax", input.bendLengthMax, 2, 1, 16);
+        int foliageDensity = BridgeValidation.validateInt("foliageDensity", input.foliageDensity, 50, 0, 256);
+        int bendLengthMin = BridgeValidation.validateInt("bendLengthMin", input.bendLengthMin, 1, 1, 16);
+        int bendLengthMax = BridgeValidation.validateInt("bendLengthMax", input.bendLengthMax, 2, 1, 16);
         if (bendLengthMin > bendLengthMax)
             throw new IllegalArgumentException("bendLengthMin must not exceed bendLengthMax");
-        int minHeightForLeaves = validateInt("minHeightForLeaves", input.minHeightForLeaves, 3, 1, 4096);
-        int baseHeight = validateInt("baseHeight", input.baseHeight, 4, 0, 32);
-        int heightVariationA = validateInt("heightVariationA", input.heightVariationA, 2, 0, 24);
-        int heightVariationB = validateInt("heightVariationB", input.heightVariationB, 0, 0, 24);
+        int minHeightForLeaves = BridgeValidation.validateInt("minHeightForLeaves", input.minHeightForLeaves, 3, 1, 4096);
+        int baseHeight = BridgeValidation.validateInt("baseHeight", input.baseHeight, 4, 0, 32);
+        int heightVariationA = BridgeValidation.validateInt("heightVariationA", input.heightVariationA, 2, 0, 24);
+        int heightVariationB = BridgeValidation.validateInt("heightVariationB", input.heightVariationB, 0, 0, 24);
         double beehiveChance = validateChance("beehiveChance", input.beehiveChance, 0.0);
         boolean forceDirt = input.forceDirt == null || input.forceDirt;
         boolean ignoreVines = input.ignoreVines != null && input.ignoreVines;
-        int count = validateInt("countPerChunk", input.countPerChunk, 1, 1, 16);
+        int count = BridgeValidation.validateInt("countPerChunk", input.countPerChunk, 1, 1, 16);
         String generationStep = BridgeBlockFeature.normalizeGenerationStep(workspace,
                 input.generationStep == null || input.generationStep.isBlank() ? "VEGETAL_DECORATION" : input.generationStep);
 
@@ -474,12 +474,6 @@ final class BridgeAzaleaTreeFeature {
         return compact.length() <= 1000 ? compact : compact.substring(0, 1000) + "...";
     }
 
-    private static int validateInt(String field, @Nullable Integer value, int defaultValue, int min, int max) {
-        int result = value == null ? defaultValue : value;
-        if (result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
     // Blockly normalizes integral numeric field values (0.0 -> 0) when the workspace XML round-trips,
     // so integral chance fields must render without a trailing fraction for byte-identical generation output.

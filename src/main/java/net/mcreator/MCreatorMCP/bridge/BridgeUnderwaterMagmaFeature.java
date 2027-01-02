@@ -41,10 +41,10 @@ final class BridgeUnderwaterMagmaFeature {
         ModElement modElement = new ModElement(workspace, elementName, ModElementType.FEATURE);
         Feature feature = new Feature(modElement);
 
-        int radius = validateInt("radius", input.radius, 1, 0, 64);
-        int searchRange = validateInt("searchRange", input.searchRange, 5, 0, 512);
+        int radius = BridgeValidation.validateInt("radius", input.radius, 1, 0, 64);
+        int searchRange = BridgeValidation.validateInt("searchRange", input.searchRange, 5, 0, 512);
         double probability = validateChance("probability", input.probability, 0.5);
-        int count = validateInt("countPerChunk", input.countPerChunk, 48, 1, 128);
+        int count = BridgeValidation.validateInt("countPerChunk", input.countPerChunk, 48, 1, 128);
         String generationStep = BridgeBlockFeature.normalizeGenerationStep(workspace,
                 input.generationStep == null || input.generationStep.isBlank() ? "UNDERGROUND_ORES" : input.generationStep);
 
@@ -283,12 +283,6 @@ final class BridgeUnderwaterMagmaFeature {
         return compact.length() <= 1000 ? compact : compact.substring(0, 1000) + "...";
     }
 
-    private static int validateInt(String field, @Nullable Integer value, int defaultValue, int min, int max) {
-        int result = value == null ? defaultValue : value;
-        if (result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
     // Blockly normalizes integral numeric field values (0.0 -> 0) when the workspace XML round-trips,
     // so integral probability fields must render without a trailing fraction for byte-identical generation output.

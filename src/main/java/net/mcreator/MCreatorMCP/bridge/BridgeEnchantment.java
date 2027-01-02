@@ -96,10 +96,10 @@ final class BridgeEnchantment {
     private static Preflight preflight(Workspace workspace, CreateEnchantmentTool.Args input, String elementName) {
         String displayName = displayName(input.displayName, input.elementName);
         validateText("displayName", displayName, 256);
-        int weight = validateInt("weight", input.weight, 10, 1, 1024);
-        int anvilCost = validateInt("anvilCost", input.anvilCost, 1, 1, 1024);
-        int maxLevel = validateInt("maxLevel", input.maxLevel, 4, 1, 255);
-        int damageModifier = validateInt("damageModifier", input.damageModifier, 0, 0, 1024);
+        int weight = BridgeValidation.validateInt("weight", input.weight, 10, 1, 1024);
+        int anvilCost = BridgeValidation.validateInt("anvilCost", input.anvilCost, 1, 1, 1024);
+        int maxLevel = BridgeValidation.validateInt("maxLevel", input.maxLevel, 4, 1, 255);
+        int damageModifier = BridgeValidation.validateInt("damageModifier", input.damageModifier, 0, 0, 1024);
         String slots = validateChoiceCaseInsensitive("supportedSlots", input.supportedSlots, "any", SUPPORTED_SLOTS);
         Map<?, ?> slotMappings = workspace.getGenerator().getMappings().getMapping("equipmentslots");
         if (slotMappings == null || !slotMappings.containsKey(slots))
@@ -502,12 +502,6 @@ final class BridgeEnchantment {
         throw new IllegalArgumentException(field + " must be one of: " + String.join(", ", allowed));
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return value;
-    }
 
     private static List<String> workspaceRelativePaths(Workspace workspace, List<GeneratorFile> files) {
         List<String> result = new ArrayList<>();

@@ -66,7 +66,7 @@ final class BridgeDimension {
         dimension.biomesInDimension = parseBiomes(workspace, input.biomes, "biomes", true);
         dimension.biomesInDimensionCaves = parseBiomes(workspace, input.caveBiomes, "caveBiomes", false);
 
-        dimension.seaLevel = validateInt("seaLevel", input.seaLevel, 63, -1024, 1024);
+        dimension.seaLevel = BridgeValidation.validateInt("seaLevel", input.seaLevel, 63, -1024, 1024);
         dimension.generateOreVeins = input.generateOreVeins == null || input.generateOreVeins;
         dimension.generateAquifers = input.generateAquifers == null || input.generateAquifers;
         dimension.horizontalNoiseSize = validateNoiseSize("horizontalNoiseSize", input.horizontalNoiseSize, 1);
@@ -75,18 +75,18 @@ final class BridgeDimension {
         dimension.useCustomEffects = Boolean.TRUE.equals(input.useCustomEffects);
         dimension.defaultEffects = parseDefaultEffects(input.defaultEffects);
         dimension.hasClouds = Boolean.TRUE.equals(input.hasClouds);
-        dimension.cloudHeight = validateInt("cloudHeight", input.cloudHeight, 192, -2032, 2031);
+        dimension.cloudHeight = BridgeValidation.validateInt("cloudHeight", input.cloudHeight, 192, -2032, 2031);
         dimension.skyType = validateChoice("skyType", input.skyType, "NORMAL", SKY_TYPES, true);
         dimension.airColor = parseColorOrNull(input.airColor, "airColor");
         dimension.sunHeightAffectsFog = input.sunHeightAffectsFog == null || input.sunHeightAffectsFog;
         dimension.hasFog = Boolean.TRUE.equals(input.hasFog);
 
         dimension.canRespawnHere = Boolean.TRUE.equals(input.canRespawnHere);
-        dimension.ambientLight = validateDouble("ambientLight", input.ambientLight, 0.0, 0.0, 1.0);
+        dimension.ambientLight = BridgeValidation.validateDouble("ambientLight", input.ambientLight, 0.0, 0.0, 1.0);
         dimension.doesWaterVaporize = Boolean.TRUE.equals(input.doesWaterVaporize);
         dimension.hasFixedTime = Boolean.TRUE.equals(input.hasFixedTime);
-        dimension.fixedTimeValue = validateInt("fixedTimeValue", input.fixedTimeValue, 0, 0, 24000);
-        dimension.coordinateScale = validateDouble("coordinateScale", input.coordinateScale, 1.0, 0.01, 1000.0);
+        dimension.fixedTimeValue = BridgeValidation.validateInt("fixedTimeValue", input.fixedTimeValue, 0, 0, 24000);
+        dimension.coordinateScale = BridgeValidation.validateDouble("coordinateScale", input.coordinateScale, 1.0, 0.01, 1000.0);
         dimension.infiniburnTag = normalizeInfiniburnTag(input.infiniburnTag);
 
         dimension.bedWorks = Boolean.TRUE.equals(input.bedWorks);
@@ -94,13 +94,13 @@ final class BridgeDimension {
         dimension.imitateOverworldBehaviour = Boolean.TRUE.equals(input.imitateOverworldBehaviour);
         dimension.piglinSafe = Boolean.TRUE.equals(input.piglinSafe);
         dimension.hasRaids = Boolean.TRUE.equals(input.hasRaids);
-        dimension.minMonsterSpawnLightLimit = validateInt("minMonsterSpawnLightLimit",
+        dimension.minMonsterSpawnLightLimit = BridgeValidation.validateInt("minMonsterSpawnLightLimit",
                 input.minMonsterSpawnLightLimit, 0, 0, 15);
-        dimension.maxMonsterSpawnLightLimit = validateInt("maxMonsterSpawnLightLimit",
+        dimension.maxMonsterSpawnLightLimit = BridgeValidation.validateInt("maxMonsterSpawnLightLimit",
                 input.maxMonsterSpawnLightLimit, 7, 0, 15);
         if (dimension.minMonsterSpawnLightLimit > dimension.maxMonsterSpawnLightLimit)
             throw new IllegalArgumentException("minMonsterSpawnLightLimit must be less than or equal to maxMonsterSpawnLightLimit");
-        dimension.monsterSpawnBlockLightLimit = validateInt("monsterSpawnBlockLightLimit",
+        dimension.monsterSpawnBlockLightLimit = BridgeValidation.validateInt("monsterSpawnBlockLightLimit",
                 input.monsterSpawnBlockLightLimit, 0, 0, 15);
 
         configurePortal(mcreator, workspace, dimension, input);
@@ -158,7 +158,7 @@ final class BridgeDimension {
         }
 
         dimension.portalFrame = requiredBlock(workspace, input.portalFrame, "Blocks.OBSIDIAN", "portalFrame");
-        dimension.portalLuminance = validateInt("portalLuminance", input.portalLuminance, 11, 0, 15);
+        dimension.portalLuminance = BridgeValidation.validateInt("portalLuminance", input.portalLuminance, 11, 0, 15);
         dimension.portalParticles = new ParticleEntry(workspace,
                 normalizeMappedReference(workspace, input.portalParticle, "portal", "particles", ElementUtil.loadAllParticles(workspace),
                         "portalParticle"));
@@ -801,20 +801,7 @@ final class BridgeDimension {
         throw new IllegalArgumentException(field + " must be one of " + valid + "; got: " + input);
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return value;
-    }
 
-    private static double validateDouble(String field, @Nullable Double input, double defaultValue, double min,
-            double max) {
-        double value = input == null ? defaultValue : input;
-        if (Double.isNaN(value) || Double.isInfinite(value) || value < min || value > max)
-            throw new IllegalArgumentException(field + " must be a finite number between " + min + " and " + max);
-        return value;
-    }
 
     private static Color opaqueDimensionColor(int bits) {
         return new Color(bits & 0xffffff);

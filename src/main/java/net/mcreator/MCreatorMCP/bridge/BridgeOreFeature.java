@@ -54,11 +54,11 @@ final class BridgeOreFeature {
 
         MItemBlock oreBlock = BridgeDimension.requiredBlock(workspace, input.oreBlock, "Blocks.IRON_ORE", "oreBlock");
         String targetTag = normalizeTargetTag(workspace, input.targetTag, "targetTag");
-        int veinSize = validateInt("veinSize", input.veinSize, 9, 1, 64);
-        double discardChance = validateDouble("discardChanceOnAirExposure", input.discardChanceOnAirExposure, 0.0, 0.0, 1.0);
-        int count = validateInt("countPerChunk", input.countPerChunk, 10, 1, 64);
-        int minY = validateInt("minY", input.minY, 0, -2032, 2031);
-        int maxY = validateInt("maxY", input.maxY, 64, -2032, 2031);
+        int veinSize = BridgeValidation.validateInt("veinSize", input.veinSize, 9, 1, 64);
+        double discardChance = BridgeValidation.validateDouble("discardChanceOnAirExposure", input.discardChanceOnAirExposure, 0.0, 0.0, 1.0);
+        int count = BridgeValidation.validateInt("countPerChunk", input.countPerChunk, 10, 1, 64);
+        int minY = BridgeValidation.validateInt("minY", input.minY, 0, -2032, 2031);
+        int maxY = BridgeValidation.validateInt("maxY", input.maxY, 64, -2032, 2031);
         if (minY > maxY)
             throw new IllegalArgumentException("minY must be less than or equal to maxY");
         String distribution = validateChoice("heightDistribution", input.heightDistribution, "uniform",
@@ -395,19 +395,7 @@ final class BridgeOreFeature {
         return fileKey;
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max + "; got: " + value);
-        return value;
-    }
 
-    private static double validateDouble(String field, @Nullable Double input, double defaultValue, double min, double max) {
-        double value = input == null ? defaultValue : input;
-        if (!Double.isFinite(value) || value < min || value > max)
-            throw new IllegalArgumentException(field + " must be finite and between " + min + " and " + max + "; got: " + value);
-        return value;
-    }
 
     private static String validateChoice(String field, @Nullable String input, String defaultValue, Set<String> valid) {
         String value = input == null || input.isBlank() ? defaultValue : input.trim().toLowerCase(Locale.ROOT);

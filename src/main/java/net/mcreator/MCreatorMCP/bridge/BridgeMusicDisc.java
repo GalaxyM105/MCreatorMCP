@@ -53,8 +53,8 @@ final class BridgeMusicDisc {
         String elementName = BridgeElementCreation.prepareNewElement(mcreator, input.elementName, ModElementType.ITEM);
         rejectDetachedElementDefinition(workspace, elementName);
         SoundPlan soundPlan = preflightSound(workspace, elementName, input);
-        int lengthInTicks = validateInt("lengthInTicks", input.lengthInTicks, 100, 1, MAX_LENGTH_TICKS);
-        int comparatorOutput = validateInt("comparatorOutput", input.comparatorOutput, 0, 0, 15);
+        int lengthInTicks = BridgeValidation.validateInt("lengthInTicks", input.lengthInTicks, 100, 1, MAX_LENGTH_TICKS);
+        int comparatorOutput = BridgeValidation.validateInt("comparatorOutput", input.comparatorOutput, 0, 0, 15);
         String displayName = input.displayName == null || input.displayName.isBlank()
                 ? net.mcreator.util.StringUtils.machineToReadableName(elementName) : input.displayName.trim();
         String description = input.musicDiscDescription == null || input.musicDiscDescription.isBlank()
@@ -327,10 +327,4 @@ final class BridgeMusicDisc {
         return value;
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return value;
-    }
 }

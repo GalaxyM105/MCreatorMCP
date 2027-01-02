@@ -156,13 +156,13 @@ final class BridgePlant {
             throw new IllegalArgumentException("tintType is ignored for crop-shaped plants unless isItemTinted=true because the built-in crop block model has no tintable faces");
 
         String suspiciousStewEffect = "SPEED";
-        int suspiciousStewDuration = validateInt("suspiciousStewDuration", input.suspiciousStewDuration, 100, 0, 100000);
+        int suspiciousStewDuration = BridgeValidation.validateInt("suspiciousStewDuration", input.suspiciousStewDuration, 100, 0, 100000);
         if ("normal".equals(plantType)) {
             suspiciousStewEffect = potionEffect(workspace, input.suspiciousStewEffect);
         } else if (input.suspiciousStewEffect != null || input.suspiciousStewDuration != null) {
             throw new IllegalArgumentException("suspiciousStewEffect/suspiciousStewDuration are ignored unless plantType=normal");
         }
-        int growapableMaxHeight = validateInt("growapableMaxHeight", input.growapableMaxHeight, 3, 1, 14);
+        int growapableMaxHeight = BridgeValidation.validateInt("growapableMaxHeight", input.growapableMaxHeight, 3, 1, 14);
         if (!"growapable".equals(plantType) && input.growapableMaxHeight != null)
             throw new IllegalArgumentException("growapableMaxHeight is ignored unless plantType=growapable");
         boolean forceTicking = input.forceTicking != null && input.forceTicking;
@@ -170,13 +170,13 @@ final class BridgePlant {
             throw new IllegalArgumentException("forceTicking is redundant for growapable plants because they already random-tick");
 
         boolean hasBlockItem = input.hasBlockItem == null || input.hasBlockItem;
-        int maxStackSize = validateInt("maxStackSize", input.maxStackSize, 64, 1, 99);
+        int maxStackSize = BridgeValidation.validateInt("maxStackSize", input.maxStackSize, 64, 1, 99);
         if (!hasBlockItem && (input.maxStackSize != null || input.itemTexture != null || input.creativeTab != null
                 || input.specialInformation != null || input.rarity != null || input.immuneToFire != null || input.isItemTinted != null))
             throw new IllegalArgumentException("maxStackSize/itemTexture/creativeTab/specialInformation/rarity/immuneToFire/isItemTinted require hasBlockItem=true");
 
-        int xpMin = validateInt("xpAmountMin", input.xpAmountMin, 0, 0, 1024);
-        int xpMax = validateInt("xpAmountMax", input.xpAmountMax, 0, 0, 1024);
+        int xpMin = BridgeValidation.validateInt("xpAmountMin", input.xpAmountMin, 0, 0, 1024);
+        int xpMax = BridgeValidation.validateInt("xpAmountMax", input.xpAmountMax, 0, 0, 1024);
         if (xpMin > xpMax)
             throw new IllegalArgumentException("xpAmountMin must be less than or equal to xpAmountMax");
         boolean useLootTableForDrops = input.useLootTableForDrops != null && input.useLootTableForDrops;
@@ -185,7 +185,7 @@ final class BridgePlant {
         if (useLootTableForDrops && input.dropAmount != null)
             throw new IllegalArgumentException("dropAmount cannot be supplied when useLootTableForDrops=true");
         String customDrop = validateCustomDropReference(workspace, input.customDrop);
-        int dropAmount = validateInt("dropAmount", input.dropAmount, 1, 0, 200);
+        int dropAmount = BridgeValidation.validateInt("dropAmount", input.dropAmount, 1, 0, 200);
         if (dropAmount == 0 && !customDrop.isEmpty())
             throw new IllegalArgumentException("customDrop is ignored when dropAmount=0 because the plant has no default drop pool");
 
@@ -194,8 +194,8 @@ final class BridgePlant {
             throw new IllegalArgumentException("hardness must be omitted or zero when unbreakable=true");
         if (unbreakable && input.resistance != null && input.resistance != 0.0)
             throw new IllegalArgumentException("resistance must be omitted or zero when unbreakable=true");
-        double hardness = validateDouble("hardness", input.hardness, 0.0, -1.0, 64000.0);
-        double resistance = validateDouble("resistance", input.resistance, 0.0, 0.0, Integer.MAX_VALUE);
+        double hardness = BridgeValidation.validateDouble("hardness", input.hardness, 0.0, -1.0, 64000.0);
+        double resistance = BridgeValidation.validateDouble("resistance", input.resistance, 0.0, 0.0, Integer.MAX_VALUE);
 
         String placementType = plantType(workspace, input.placementType);
         List<MItemBlock> canBePlacedOn = placedOnBlocks(workspace, input.canBePlacedOn);
@@ -221,16 +221,16 @@ final class BridgePlant {
                 creativeTab(workspace, input.creativeTab), validateSpecialInformation(input.specialInformation),
                 validateChoice("rarity", input.rarity, "COMMON", RARITIES), hasBlockItem, maxStackSize,
                 input.immuneToFire != null && input.immuneToFire, hardness, resistance,
-                validateInt("luminance", input.luminance, 0, 0, 15), unbreakable, forceTicking,
+                BridgeValidation.validateInt("luminance", input.luminance, 0, 0, 15), unbreakable, forceTicking,
                 input.emissiveRendering != null && input.emissiveRendering,
                 input.isSolid != null && input.isSolid,
                 input.isWaterloggable != null && input.isWaterloggable,
                 input.isReplaceable != null && input.isReplaceable,
                 input.ignitedByLava != null && input.ignitedByLava,
-                validateInt("flammability", input.flammability, 100, 0, 1024),
-                validateInt("fireSpreadSpeed", input.fireSpreadSpeed, 60, 0, 1024),
-                validateDouble("jumpFactor", input.jumpFactor, 1.0, -1000.0, 1000.0),
-                validateDouble("speedFactor", input.speedFactor, 1.0, -1000.0, 1000.0), placementType, canBePlacedOn,
+                BridgeValidation.validateInt("flammability", input.flammability, 100, 0, 1024),
+                BridgeValidation.validateInt("fireSpreadSpeed", input.fireSpreadSpeed, 60, 0, 1024),
+                BridgeValidation.validateDouble("jumpFactor", input.jumpFactor, 1.0, -1000.0, 1000.0),
+                BridgeValidation.validateDouble("speedFactor", input.speedFactor, 1.0, -1000.0, 1000.0), placementType, canBePlacedOn,
                 dataListKey(workspace, "stepsounds", input.soundOnStep, "PLANT", "soundOnStep"),
                 dataListKey(workspace, "mapcolors", input.mapColor, "DEFAULT", "mapColor"),
                 pathNodeType(workspace, input.aiPathNodeType),
@@ -239,8 +239,8 @@ final class BridgePlant {
                 generateFeature,
                 BridgeDimension.parseBiomes(workspace, input.restrictionBiomes, "restrictionBiomes", false),
                 validateChoiceCaseInsensitive("generationType", input.generationType, "Flower", GENERATION_TYPES),
-                validateInt("frequencyOnChunks", input.frequencyOnChunks, 5, 0, 40),
-                validateInt("patchSize", input.patchSize, 64, 1, 1024),
+                BridgeValidation.validateInt("frequencyOnChunks", input.frequencyOnChunks, 5, 0, 40),
+                BridgeValidation.validateInt("patchSize", input.patchSize, 64, 1, 1024),
                 input.generateAtAnyHeight != null && input.generateAtAnyHeight);
     }
 
@@ -712,19 +712,7 @@ final class BridgePlant {
         throw new IllegalArgumentException(field + " must be one of: " + String.join(", ", allowed));
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return value;
-    }
 
-    private static double validateDouble(String field, @Nullable Double input, double defaultValue, double min, double max) {
-        double value = input == null ? defaultValue : input;
-        if (!Double.isFinite(value) || value < min || value > max)
-            throw new IllegalArgumentException(field + " must be finite and between " + min + " and " + max);
-        return value;
-    }
 
     private static List<String> workspaceRelativePaths(Workspace workspace, List<GeneratorFile> files) {
         List<String> result = new ArrayList<>();

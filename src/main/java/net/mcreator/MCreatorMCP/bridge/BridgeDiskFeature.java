@@ -62,12 +62,12 @@ final class BridgeDiskFeature {
         if (input.undersideBlock != null && !input.undersideBlock.isBlank())
             underside = BridgeDimension.requiredBlock(workspace, input.undersideBlock, null, "undersideBlock");
 
-        int radiusMin = validateInt("radiusMin", input.radiusMin, 2, 0, 8);
-        int radiusMax = validateInt("radiusMax", input.radiusMax, 3, 0, 8);
+        int radiusMin = BridgeValidation.validateInt("radiusMin", input.radiusMin, 2, 0, 8);
+        int radiusMax = BridgeValidation.validateInt("radiusMax", input.radiusMax, 3, 0, 8);
         if (radiusMax < radiusMin)
             throw new IllegalArgumentException("radiusMax must not be smaller than radiusMin");
-        int halfHeight = validateInt("halfHeight", input.halfHeight, 1, 0, 4);
-        int count = validateInt("countPerChunk", input.countPerChunk, 1, 1, 16);
+        int halfHeight = BridgeValidation.validateInt("halfHeight", input.halfHeight, 1, 0, 4);
+        int count = BridgeValidation.validateInt("countPerChunk", input.countPerChunk, 1, 1, 16);
         String generationStep = BridgeBlockFeature.normalizeGenerationStep(workspace,
                 input.generationStep == null || input.generationStep.isBlank() ? "UNDERGROUND_DECORATION" : input.generationStep);
 
@@ -508,12 +508,6 @@ final class BridgeDiskFeature {
         return compact.length() <= 1000 ? compact : compact.substring(0, 1000) + "...";
     }
 
-    private static int validateInt(String field, @Nullable Integer value, int defaultValue, int min, int max) {
-        int result = value == null ? defaultValue : value;
-        if (result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
     private static String xmlEscape(String value) {
         return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

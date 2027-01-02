@@ -333,17 +333,17 @@ final class BridgeToolSet {
         Color color = parseColor(input.color == null || input.color.isBlank() ? DEFAULT_COLOR : input.color.trim());
         String colorHex = input.color == null || input.color.isBlank() ? DEFAULT_COLOR.toUpperCase(Locale.ROOT)
                 : normalizeHexColor(input.color.trim());
-        int usageCount = validateInt("usageCount", input.usageCount, 450, 1, 128000);
-        double efficiency = validateDouble("efficiency", input.efficiency, 6.0, 0, 1024);
-        int enchantability = validateInt("enchantability", input.enchantability, 10, 1, 128000);
+        int usageCount = BridgeValidation.validateInt("usageCount", input.usageCount, 450, 1, 128000);
+        double efficiency = BridgeValidation.validateDouble("efficiency", input.efficiency, 6.0, 0, 1024);
+        int enchantability = BridgeValidation.validateInt("enchantability", input.enchantability, 10, 1, 128000);
         String blockDropsTier = validateChoice("blockDropsTier", input.blockDropsTier, "IRON", HARVEST_TIERS);
         String rarity = validateChoice("rarity", input.rarity, "COMMON", RARITIES);
         EnumMap<ToolKind, Double> damages = new EnumMap<>(ToolKind.class);
         EnumMap<ToolKind, Double> speeds = new EnumMap<>(ToolKind.class);
         for (ToolKind kind : selection.kinds()) {
-            damages.put(kind, validateDouble("damageVsEntity" + kind.displayName(), damageInput(kind, input),
+            damages.put(kind, BridgeValidation.validateDouble("damageVsEntity" + kind.displayName(), damageInput(kind, input),
                     kind.defaultDamage(), 1, 1024));
-            speeds.put(kind, validateDouble("attackSpeed" + kind.displayName(), attackSpeedInput(kind, input),
+            speeds.put(kind, BridgeValidation.validateDouble("attackSpeed" + kind.displayName(), attackSpeedInput(kind, input),
                     kind.defaultAttackSpeed(), 0, 1024));
         }
         return new Preflight(displayName, material, creativeTab, color, colorHex, usageCount, efficiency, enchantability,
@@ -1071,19 +1071,7 @@ final class BridgeToolSet {
         return value;
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return value;
-    }
 
-    private static double validateDouble(String field, @Nullable Double input, double defaultValue, double min, double max) {
-        double value = input == null ? defaultValue : input;
-        if (!Double.isFinite(value) || value < min || value > max)
-            throw new IllegalArgumentException(field + " must be a finite number between " + min + " and " + max);
-        return value;
-    }
 
     private static void verifyGeneratedOutputs(List<GeneratorFile> previewFiles, String description) throws IOException {
         for (GeneratorFile file : previewFiles) {

@@ -73,20 +73,20 @@ final class BridgeAssetCreation {
         String texture = requireParticleTexture(workspace, textureInput);
         particle.texture = new TextureHolder(workspace, texture);
         particle.animate = animate != null && animate;
-        particle.frameDuration = validateInteger("frameDuration", frameDuration, 1, 1, 100000);
-        particle.width = validateDouble("width", width, 0.2, 0, 4096);
-        particle.height = validateDouble("height", height, 0.2, 0, 4096);
+        particle.frameDuration = BridgeValidation.validateInt("frameDuration", frameDuration, 1, 1, 100000);
+        particle.width = BridgeValidation.validateDouble("width", width, 0.2, 0, 4096);
+        particle.height = BridgeValidation.validateDouble("height", height, 0.2, 0, 4096);
         String scaleProcedureName = validateProcedure(workspace, scaleProcedure, "scaleProcedure", "number",
                 PARTICLE_SCALE_DEPENDENCIES);
-        double fixedScaleValue = validateDouble("scale", scale, 1, 0.1, 4096);
+        double fixedScaleValue = BridgeValidation.validateDouble("scale", scale, 1, 0.1, 4096);
         particle.scale = new NumberProcedure(scaleProcedureName, fixedScaleValue);
         particle.fixedScale = fixedScale != null && fixedScale;
-        particle.speedFactor = validateDouble("speedFactor", speedFactor, 1, -100, 100);
-        particle.gravity = validateDouble("gravity", gravity, 0, -100, 100);
-        particle.maxAge = validateInteger("maxAge", maxAge, 7, 0, 100000);
-        particle.maxAgeDiff = validateInteger("maxAgeDiff", maxAgeDiff, 0, 0, 100000);
-        particle.angularVelocity = validateDouble("angularVelocity", angularVelocity, 0, -100, 100);
-        particle.angularAcceleration = validateDouble("angularAcceleration", angularAcceleration, 0, -100, 100);
+        particle.speedFactor = BridgeValidation.validateDouble("speedFactor", speedFactor, 1, -100, 100);
+        particle.gravity = BridgeValidation.validateDouble("gravity", gravity, 0, -100, 100);
+        particle.maxAge = BridgeValidation.validateInt("maxAge", maxAge, 7, 0, 100000);
+        particle.maxAgeDiff = BridgeValidation.validateInt("maxAgeDiff", maxAgeDiff, 0, 0, 100000);
+        particle.angularVelocity = BridgeValidation.validateDouble("angularVelocity", angularVelocity, 0, -100, 100);
+        particle.angularAcceleration = BridgeValidation.validateDouble("angularAcceleration", angularAcceleration, 0, -100, 100);
         particle.canCollide = canCollide == null || canCollide;
         particle.alwaysShow = alwaysShow != null && alwaysShow;
         particle.emissiveRendering = emissiveRendering != null && emissiveRendering;
@@ -370,17 +370,5 @@ final class BridgeAssetCreation {
                 + String.join(", ", categories.stream().map(DataListEntry::getName).toList()));
     }
 
-    private static double validateDouble(String field, @Nullable Double value, double defaultValue, double min, double max) {
-        double result = value == null ? defaultValue : value;
-        if (!Double.isFinite(result) || result < min || result > max)
-            throw new IllegalArgumentException(field + " must be a finite number between " + min + " and " + max);
-        return result;
-    }
 
-    private static int validateInteger(String field, @Nullable Integer value, int defaultValue, int min, int max) {
-        int result = value == null ? defaultValue : value;
-        if (result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 }

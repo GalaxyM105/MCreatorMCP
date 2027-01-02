@@ -154,7 +154,7 @@ final class BridgeBasicTool {
         ToolKind kind = toolKind(input.toolType);
         String displayName = displayName(input.displayName, input.elementName);
         validateDisplayName(displayName);
-        int usageCount = validateInt("usageCount", input.usageCount, 450, 0, 128000);
+        int usageCount = BridgeValidation.validateInt("usageCount", input.usageCount, 450, 0, 128000);
         boolean stayInGridWhenCrafting = input.stayInGridWhenCrafting != null && input.stayInGridWhenCrafting;
         boolean damageOnCrafting = input.damageOnCrafting != null && input.damageOnCrafting;
         if (damageOnCrafting && !stayInGridWhenCrafting)
@@ -166,10 +166,10 @@ final class BridgeBasicTool {
                 optionalTexture(workspace, input.guiTexture, "guiTexture"), kind,
                 creativeTab(workspace, input.creativeTab), validateSpecialInformation(input.specialInformation),
                 validateChoice("rarity", input.rarity, "COMMON", RARITIES), usageCount,
-                validateDouble("efficiency", input.efficiency, kind.defaultEfficiency, 0, 1024),
-                validateDouble("attackSpeed", input.attackSpeed, kind.defaultAttackSpeed, 0, 1024),
-                validateInt("enchantability", input.enchantability, 10, 1, 128000),
-                validateDouble("damageVsEntity", input.damageVsEntity, kind.defaultDamage, 1, 1024),
+                BridgeValidation.validateDouble("efficiency", input.efficiency, kind.defaultEfficiency, 0, 1024),
+                BridgeValidation.validateDouble("attackSpeed", input.attackSpeed, kind.defaultAttackSpeed, 0, 1024),
+                BridgeValidation.validateInt("enchantability", input.enchantability, 10, 1, 128000),
+                BridgeValidation.validateDouble("damageVsEntity", input.damageVsEntity, kind.defaultDamage, 1, 1024),
                 validateChoice("blockDropsTier", input.blockDropsTier, "IRON", HARVEST_TIERS),
                 input.immuneToFire != null && input.immuneToFire, repairItems,
                 stayInGridWhenCrafting, damageOnCrafting);
@@ -786,19 +786,7 @@ final class BridgeBasicTool {
         return value;
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return value;
-    }
 
-    private static double validateDouble(String field, @Nullable Double input, double defaultValue, double min, double max) {
-        double value = input == null ? defaultValue : input;
-        if (!Double.isFinite(value) || value < min || value > max)
-            throw new IllegalArgumentException(field + " must be finite and between " + min + " and " + max);
-        return value;
-    }
 
     private static List<String> workspaceRelativePaths(Workspace workspace, List<GeneratorFile> files) {
         List<String> result = new ArrayList<>();
