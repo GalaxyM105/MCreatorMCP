@@ -47,10 +47,14 @@ MCreatorMCP is an unofficial, independent extension for MCreator. It is not affi
 
 ### Installation
 
-**From a release (recommended for users):** download `MCreatorMCP-*.zip` from the
-[GitHub releases page](../../releases) and copy it into your MCreator plugins folder
-(`~/.mcreator/plugins/` on Linux/macOS, or install it through MCreator's plugin manager),
-then restart MCreator and enable Java plugins in preferences. Release zips are built in CI
+**From a release (recommended for users):** download `MCreatorMCP.zip` from the
+[GitHub releases page](../../releases), remove any existing `MCreatorMCP*.zip` copies from
+your MCreator plugins folder (`~/.mcreator/plugins/` on Linux/macOS), copy the new zip in,
+then restart MCreator and enable Java plugins in preferences. The removal step matters:
+MCreator's plugin loader keeps only the first copy of a plugin id it finds and silently
+ignores duplicates, so a leftover older copy can shadow the update — the same applies to
+copies inside the MCreator installation's own `plugins/` directory, which take precedence
+over the user plugins folder. Release zips are built in CI
 against the exact MCreator version named in the release notes; the plugin metadata pins
 that supported version, so a zip built for one MCreator version will not load on another.
 

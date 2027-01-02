@@ -74,13 +74,16 @@ jobs:
         run: |
           set -euo pipefail
           version="$(grep -o '"version"[[:space:]]*:[[:space:]]*"[^"]*"' src/main/resources/plugin.json | head -1 | sed 's/.*"\([^"]*\)"$/\1/')"
-          cp build/libs/MCreatorMCP.zip "MCreatorMCP-${GITHUB_REF_NAME}.zip"
+          # constant artifact name: a same-folder install then overwrites any previous copy
+          # instead of leaving a differently named duplicate behind, which MCreator's plugin
+          # loader resolves by keeping only the first-loaded copy (silent stale-plugin risk)
+          cp build/libs/MCreatorMCP.zip MCreatorMCP.zip
           notes="MCreatorMCP plugin release ${GITHUB_REF_NAME} (plugin version ${version}).
           
           Built against MCreator 2026.3; the plugin metadata pins the exact supported MCreator version.
           Install by copying the zip into the MCreator plugins folder (\`~/.mcreator/plugins/\` on Linux,
           or through MCreator's plugin manager), then restart MCreator."
-          gh release create "$GITHUB_REF_NAME" "MCreatorMCP-${GITHUB_REF_NAME}.zip" \
+          gh release create "$GITHUB_REF_NAME" MCreatorMCP.zip \
             --title "MCreatorMCP ${GITHUB_REF_NAME}" \
             --notes "$notes" \
             --verify-tag
