@@ -104,6 +104,14 @@ and answers RCON probes. Non-obvious requirements, all learned empirically:
 - Inventory assertions must parse SNBT `count: N` entries, not count id-string occurrences.
 - `execute if`-style oracle probes are non-vacuous only when you assert on the parsed
   `Test passed`/`Test failed` response text, never on echoed command output.
+- On a fresh boot, create the `$XDG_RUNTIME_DIR/pulse/native` symlink bridge BEFORE the
+  client starts — capture infrastructure creates it lazily at first recording, and a client
+  booted earlier runs mute (OpenAL device-open failure), failing the synchronized-audio
+  gate with digital silence.
+- Strict-capture scenes need frame-to-frame motion inside the center analysis crop: a
+  static scene with effects near the frame edge fails the low-motion oracle even when the
+  proof content is perfect. Continuous particle bursts plus slow camera rotation in the
+  hold stage are the reliable pattern.
 
 ## Reference compositions (working, in-world-proven)
 
