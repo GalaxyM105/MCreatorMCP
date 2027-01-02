@@ -189,7 +189,10 @@ def main():
         bds = args.bds_dir
         props = os.path.join(bds, 'server.properties')
         text = open(props).read()
-        for key, val in (('online-mode', 'false'), ('allow-list', 'false'), ('allow-cheats', 'true'),
+        # online-mode deliberately stays enabled: verification never needs a
+        # client, and xbox-authenticated join requirements mean unverified
+        # players cannot enter the test world while the server is reachable
+        for key, val in (('allow-list', 'false'), ('allow-cheats', 'true'),
                          ('content-log-file-enabled', 'true'), ('content-log-console-output-enabled', 'true')):
             text = re.sub(rf'^{key}=.*$', f'{key}={val}', text, flags=re.M)
         open(props, 'w').write(text)
