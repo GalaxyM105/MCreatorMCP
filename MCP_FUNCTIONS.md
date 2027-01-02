@@ -316,7 +316,7 @@ No parameters.
 - `elementName` (`string`, required) — GUI mod-element registry name
 - `width` / `height` (`integer`, optional) — GUI dimensions from 0 to 512; inventory GUIs normally use 176x166
 - `type` (`integer`, optional) — `0` without slots or `1` with slots; inferred automatically from supplied slots when omitted
-- Quick label shorthand: `text`, `x`, `y`, `anchor`, `color`, `shadow`, and `center`; component `x`/`y` values use MCreator WYSIWYG editor coordinates, while label/image `anchor` values align omitted axes in the fixed generated GUI
+- Quick label shorthand: `text`, `x`, `y`, `anchor`, `color`, `shadow`, and `center`; component `x`/`y` values use MCreator WYSIWYG editor coordinates, while label/image `anchor` values align omitted axes in the fixed generated GUI. WYSIWYG coordinates are canvas positions on a fixed 427x240 editor canvas with the GUI panel centered in it, not panel-relative positions: a 176x90 panel starts at canvas (126,75), so a component intended at panel-relative (48,40) must be passed as canvas (174,115) — the generated screen then renders it at `leftPos+48`/`topPos+40` (verified against generated `GuiProbeGuiScreen` in `examples/gui-fluid-depth/`)
 - `labels` / `images` (`array`, optional) — visual components with optional logic-returning `displayCondition` references
 - `buttons` (`array`, optional) — objects with `text`, bounds, optional `name`, optional event-procedure `onClick`, and optional logic-returning `displayCondition`
 - `imageButtons` (`array`, optional) — existing screen-texture buttons with optional hover texture, event-procedure `onClick`, and logic-returning `displayCondition`
