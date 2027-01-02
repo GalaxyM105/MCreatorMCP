@@ -211,7 +211,13 @@ def main():
         time.sleep(20)
         server_proc.stdin.write(b'stop\n')
         server_proc.stdin.flush()
-        time.sleep(8)
+        # wait for the process to actually exit: a fixed sleep races slow
+        # world saves, and the reboot then hits the held world lock
+        try:
+            server_proc.wait(timeout=120)
+        except subprocess.TimeoutExpired:
+            record('first-server-shutdown', False, 'server did not exit within 120s of stop')
+            return finish(work, args.keep, args.out)
 
         # install packs into the generated world — the world directory name
         # is the configured level-name, not a constant
