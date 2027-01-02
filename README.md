@@ -413,6 +413,10 @@ The legacy plugin endpoint currently exposes **184 tools** across workspace, ele
 ### Fluid, Biome, Dimension, Mob, etc.
 The property applier maps JSON keys to every `GeneratableElement` field by reflection, so you can pass any documented MCreator field name. Use `getElementProperties(elementName)` to inspect the exact JSON structure of an existing element.
 
+## Particle and projectile depth example
+
+`examples/fx-depth/` extends interaction-proof coverage to custom particle effects and projectiles in flight: a vivid emissive particle spawned continuously through the vanilla `/particle` command (server-accepted and visibly rendering in the strict capture), plus a projectile wand whose bolt's impact is verified server-side through the wand `impactCommand` placing a gold block nothing else in the scene can produce — a non-vacuous impact oracle — inside the same strict 1080p60 synchronized-audio capture pattern as the GUI/fluid example.
+
 ## Interactive GUI and fluid depth example
 
 `examples/gui-fluid-depth/` is a verification-depth reference for the two element types whose behavior is inherently interactive rather than observable: `mcpext_create_interactive_gui` and `mcpext_create_fluid`. It composes a right-clickable block that opens an interactive GUI whose button runs a server-side procedure, plus a custom fogged fluid, then proves both in-world inside a strict 1080p60 synchronized-audio capture: xdotool right-clicks the block (GUI visibly opens), clicks the button at deterministic guiScale-2 pixel coordinates (RCON verifies exactly 3 diamonds appear in an initially empty inventory), and submerges the player in the fluid (anchored-eyes `execute if block` probes return `Test passed` with the green fog visible in the capture). The script encodes two non-obvious semantics verified against generated code: GUI component x/y are MCreator WYSIWYG-canvas coordinates (427x240 with the panel centered, so a 176x90 panel starts at canvas (126,75)), not panel-relative; and interaction timing must be gated on the capture actually recording, since verifyInWorld begins recording several seconds after the player joins.
