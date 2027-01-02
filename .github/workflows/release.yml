@@ -1,0 +1,89 @@
+name: Release plugin
+
+# Publishes a GitHub release with the built plugin zip when a version tag (v*) is pushed.
+# The build steps mirror .github/workflows/build.yml exactly — keep both in sync when the
+# MCreator build incantation changes. A release zip is only compatible with the MCreator
+# version it was compiled against (the plugin metadata pins the exact supported version),
+# which the MCreator submodule pin determines.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 21 (for the MCreator build toolchain)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up JDK 25 (default, for the plugin toolchain)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/wrapper-validation-action@v2
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew && chmod +x ./MCreator/gradlew
+
+      - name: Cache MCreator build outputs
+        uses: actions/cache@v4
+        with:
+          path: |
+            MCreator/build
+            MCreator/jdk
+          key: ${{ runner.os }}-mcreator-build-${{ hashFiles('MCreator/**/*.gradle*', 'MCreator/**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-mcreator-build-
+
+      # See build.yml for the detailed rationale of every step in this sequence.
+      - name: Download the JBR-with-JCEF compilation runtime
+        run: cd MCreator && JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --stacktrace downloadJDKLinux64
+
+      - name: Assemble MCreator installation layout from the submodule
+        run: cd MCreator && JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --stacktrace exportLinux64 -x test
+
+      - name: Register the JDK 25 toolchain path
+        run: mkdir -p ~/.gradle && echo "org.gradle.java.installations.paths=$JAVA_HOME_25_X64" >> ~/.gradle/gradle.properties
+
+      - name: Run plugin tests
+        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --stacktrace test -Pmcreator_path=MCreator/build/export/linux64
+
+      - name: Build plugin jar
+        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --stacktrace jar -Pmcreator_path=MCreator/build/export/linux64
+
+      - name: Create GitHub release with plugin zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(grep -o '"version"[[:space:]]*:[[:space:]]*"[^"]*"' src/main/resources/plugin.json | head -1 | sed 's/.*"\([^"]*\)"$/\1/')"
+          # constant artifact name: a same-folder install then overwrites any previous copy
+          # instead of leaving a differently named duplicate behind, which MCreator's plugin
+          # loader resolves by keeping only the first-loaded copy (silent stale-plugin risk)
+          cp build/libs/MCreatorMCP.zip MCreatorMCP.zip
+          notes="MCreatorMCP plugin release ${GITHUB_REF_NAME} (plugin version ${version}).
+          
+          Built against MCreator 2026.3; the plugin metadata pins the exact supported MCreator version.
+          Install by copying the zip into the MCreator plugins folder (\`~/.mcreator/plugins/\` on Linux,
+          or through MCreator's plugin manager), then restart MCreator."
+          gh release create "$GITHUB_REF_NAME" MCreatorMCP.zip \
+            --title "MCreatorMCP ${GITHUB_REF_NAME}" \
+            --notes "$notes" \
+            --verify-tag
