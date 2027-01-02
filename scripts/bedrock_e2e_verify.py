@@ -213,8 +213,11 @@ def main():
         server_proc.stdin.flush()
         time.sleep(8)
 
-        # install packs into the generated world
-        world = os.path.join(bds, 'worlds', 'Bedrock level')
+        # install packs into the generated world — the world directory name
+        # is the configured level-name, not a constant
+        level_match = re.search(r'^level-name=(.*)$', open(props).read(), flags=re.M)
+        level_name = level_match.group(1).strip() if level_match else 'Bedrock level'
+        world = os.path.join(bds, 'worlds', level_name)
         install_packs(mcaddon, world)
         record('packs-installed',
                os.path.isfile(os.path.join(world, 'behavior_packs', 'be2e_bp', 'entities', 'voidite_titan.json'))
