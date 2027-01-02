@@ -278,6 +278,64 @@ def main():
         server_proc.stdin.flush()
         ok = bds_wait_log_tail(log_path, pos_before, 'Syntax error', timeout=75)
         record('negative-setblock-rejected', ok, 'bogus block must be a syntax error')
+
+        # --- component-level behavioral proofs ---
+        # type_family: the entity JSON declares family ["monster","bedrocke2e"];
+        # a family-selector query only resolves when that component genuinely
+        # loaded, so this is behavioral evidence beyond mere entity existence
+        pos_before = len(open(log_path, errors='replace').read())
+        ok = False
+        deadline = time.time() + 90
+        while time.time() < deadline and not ok:
+            server_proc.stdin.write(('testfor @e[family=bedrocke2e]\n').encode())
+            server_proc.stdin.flush()
+            ok = bds_wait_log_tail(log_path, pos_before, 'entity.' + modid + ':voidite_titan', timeout=15)
+            pos_before = len(open(log_path, errors='replace').read()) if not ok else pos_before
+        record('family-component-resolves', ok, 'testfor @e[family=bedrocke2e] must find the titan')
+
+        # health component: the titan declares value/max 200 where the engine
+        # default for a bare custom entity is far lower; surviving 199 damage
+        # is only possible because the component loaded behaviorally
+        # vacuity guard: a syntactically wrong damage command would leave the
+        # titan trivially alive, so the syntax-error absence is part of the proof
+        pos_before = len(open(log_path, errors='replace').read())
+        server_proc.stdin.write(('damage @e[type=' + modid + ':voidite_titan] 199 entity_attack\n').encode())
+        server_proc.stdin.flush()
+        time.sleep(3)
+        damage_tail = open(log_path, errors='replace').read()[pos_before:]
+        record('damage-command-accepted', 'Syntax error' not in damage_tail and 'Unknown command' not in damage_tail,
+               damage_tail.strip().replace('\n', ' | ')[:200])
+        pos_before = len(open(log_path, errors='replace').read())
+        ok = False
+        deadline = time.time() + 60
+        while time.time() < deadline and not ok:
+            server_proc.stdin.write(('testfor @e[type=' + modid + ':voidite_titan]\n').encode())
+            server_proc.stdin.flush()
+            ok = bds_wait_log_tail(log_path, pos_before, 'Found entity.' + modid + ':voidite_titan', timeout=15)
+            pos_before = len(open(log_path, errors='replace').read()) if not ok else pos_before
+        record('health-component-survives-199', ok,
+               'titan must survive 199 damage (impossible without the 200-health component)')
+
+        # item resolution: the custom item has no in-world proof so far (no
+        # player exists to /give). replaceitem into a chest resolves the
+        # identifier through the same engine path, and the negative control
+        # proves the oracle non-vacuous
+        pos_before = len(open(log_path, errors='replace').read())
+        ok = False
+        deadline = time.time() + 90
+        while time.time() < deadline and not ok:
+            for cmd in ('setblock 7 80 0 minecraft:chest',
+                        'replaceitem block 7 80 0 slot.container 0 ' + modid + ':voidite_shard'):
+                server_proc.stdin.write((cmd + '\n').encode())
+                server_proc.stdin.flush()
+            ok = bds_wait_log_tail(log_path, pos_before, 'Replaced', timeout=15)
+            pos_before = len(open(log_path, errors='replace').read()) if not ok else pos_before
+        record('item-resolution-chest', ok, 'custom item must replaceitem into a chest slot')
+        pos_before = len(open(log_path, errors='replace').read())
+        server_proc.stdin.write(('replaceitem block 7 80 0 slot.container 1 ' + modid + ':nonexistent_item\n').encode())
+        server_proc.stdin.flush()
+        ok = bds_wait_log_tail(log_path, pos_before, 'Syntax error', timeout=75)
+        record('negative-item-rejected', ok, 'bogus item must be a syntax error')
     finally:
         if server_proc and server_proc.poll() is None:
             try:

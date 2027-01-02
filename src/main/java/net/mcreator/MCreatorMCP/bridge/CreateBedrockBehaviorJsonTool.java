@@ -19,7 +19,7 @@ public class CreateBedrockBehaviorJsonTool extends MCreatorMcpTool<CreateBedrock
         public String identifier;
         @SchemaDescription("JSON object text containing Bedrock component definitions keyed by namespaced identifiers. Duplicate keys, trailing content, non-object JSON, and non-namespaced keys are rejected")
         @Nullable public String componentsJson;
-        @SchemaDescription("Creative menu category for item/block definitions: construction, equipment, items, nature, or none")
+        @SchemaDescription("Creative menu category for item/block definitions: construction, equipment, items, nature, or none. Items default to the items category when omitted because Bedrock never registers an item whose description lacks menu_category")
         @Nullable public String menuCategory;
         @SchemaDescription("Whether an entity has a spawn egg; valid only for entity behavior JSON (default true)")
         @Nullable public Boolean spawnable;

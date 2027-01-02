@@ -2007,7 +2007,7 @@ Boss-combat verification: final probes created `ProbeBoss` with a purple notched
 - `elementType` (`string`, required) — `item`, `block`, or `entity`
 - `identifier` (`string`, required) — Bedrock `namespace:name`; bare lowercase names are prefixed with the workspace modid
 - `componentsJson` (`string`, optional) — JSON object text containing namespaced Bedrock component definitions
-- `menuCategory` (`string`, optional) — item/block creative category: `construction`, `equipment`, `items`, `nature`, or `none`
+- `menuCategory` (`string`, optional) — item/block creative category: `construction`, `equipment`, `items`, `nature`, or `none`. Items default to the `items` category when omitted: Bedrock Dedicated Server 1.26 empirically never registers an item whose description lacks `menu_category` — the JSON loads schema-clean yet the identifier is a syntax error in every command context (blocks and entities register fine without one)
 - `spawnable` (`boolean`, optional) — entity spawn-egg flag; default true
 - `summonable` (`boolean`, optional) — entity summon flag; default true
 - `overwrite` (`boolean`, optional) — replace an existing custom behavior JSON file; default false
