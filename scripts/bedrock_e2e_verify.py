@@ -236,7 +236,7 @@ def main():
         record('zero-addon-load-errors', not addon_errors, '; '.join(addon_errors)[:400])
 
         console_checks = [
-            ('tickingarea add -4 0 -4 4 0 4 e2e', 'Added ticking area', 'tickingarea'),
+            ('tickingarea add -4 0 -4 4 0 4 e2e' + modid[4:], 'Added ticking area', 'tickingarea'),
             ('summon ' + modid + ':voidite_titan 0 80 0', 'Object successfully summoned', 'summon-custom-entity'),
             ('setblock 5 80 0 ' + modid + ':voidite_ore', 'Block placed', 'place-custom-block'),
             ('testfor @e[type=' + modid + ':voidite_titan]', 'Found entity.' + modid + ':voidite_titan', 'entity-persists-queryable'),
