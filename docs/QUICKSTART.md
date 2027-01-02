@@ -121,3 +121,5 @@ and answers RCON probes. Non-obvious requirements, all learned empirically:
 - `examples/verdant-showcase/` — plants, potions, enchantments, music disc, HUD overlay
 - `examples/clockwork-showcase/` — workspace-management/utility tools in scripted workflows
 - `examples/gui-fluid-depth/` — interactive GUI click-chain and fluid submersion verification
+- `examples/fx-depth/` — particle effects and projectile-in-flight verification
+- `examples/abyssfall-showcase/` — capstone boss battle: arena worldgen, raid waves, natural spawns, wand combat in one mod
