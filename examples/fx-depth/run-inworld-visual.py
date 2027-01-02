@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json, math, re, shutil, socket, struct, subprocess, threading, time, urllib.request
+import json, math, re, secrets, shutil, socket, struct, subprocess, threading, time, urllib.request
 from pathlib import Path
 OUT=Path('/home/ubuntu/devin-evidence/fx-depth')
 WS=Path('/home/ubuntu/MCreatorWorkspaces/mcreator20263_fxdepth')
@@ -51,10 +51,12 @@ def workspace_preflight():
         raise SystemExit('hard stop: legacy endpoint is not serving the fxdepth workspace; '
             'open it through openWorkspace before running the visual proof')
 
+RCON_PASSWORD=secrets.token_hex(16)
+
 def call_verify(result):
     payload={'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':'verifyInWorld','arguments':{
      'commands':commands,'postJoinCommands':post,'includeClientScreenshot':'true','joinServer':'true','recordVideo':'true',
-     'captureSeconds':'305','recordAudio':'true','timeoutSeconds':'240','rconPassword':'fxdepth','scenarioName':'fx_depth',
+     'captureSeconds':'305','recordAudio':'true','timeoutSeconds':'240','rconPassword':RCON_PASSWORD,'scenarioName':'fx_depth',
      'outputPath':str(OUT/'fx_depth.png'),'videoPath':str(OUT/'fx_depth_5min.mp4')}}}
     req=urllib.request.Request('http://localhost:5175/mcp',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
     try:data=urllib.request.urlopen(req,timeout=650).read().decode()
@@ -73,7 +75,7 @@ def window_arranger(stop):
         time.sleep(3)
 
 class Rcon:
-    def __init__(self,host='127.0.0.1',port=25575,password='fxdepth',timeout=3):
+    def __init__(self,host='127.0.0.1',port=25575,password=RCON_PASSWORD,timeout=3):
         self.sock=socket.create_connection((host,port),timeout=timeout);self.sock.settimeout(timeout);self.next=1
         self._send(3,password)
         rid,payload=self._recv()
