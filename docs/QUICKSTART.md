@@ -123,3 +123,4 @@ and answers RCON probes. Non-obvious requirements, all learned empirically:
 - `examples/gui-fluid-depth/` — interactive GUI click-chain and fluid submersion verification
 - `examples/fx-depth/` — particle effects and projectile-in-flight verification
 - `examples/abyssfall-showcase/` — capstone boss battle: arena worldgen, raid waves, natural spawns, wand combat in one mod
+- `examples/rules-overlay-depth/` — game-rule behavioral proof (resolution/toggle/persistence) and HUD overlay rendering
