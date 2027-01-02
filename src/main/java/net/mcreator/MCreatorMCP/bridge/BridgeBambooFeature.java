@@ -40,7 +40,7 @@ final class BridgeBambooFeature {
         Feature feature = new Feature(modElement);
 
         double probability = validateChance("probability", input.probability, 0.2);
-        int count = validateInt("countPerChunk", input.countPerChunk, 1, 1, 16);
+        int count = BridgeValidation.validateInt("countPerChunk", input.countPerChunk, 1, 1, 16);
         String generationStep = BridgeBlockFeature.normalizeGenerationStep(workspace,
                 input.generationStep == null || input.generationStep.isBlank() ? "VEGETAL_DECORATION" : input.generationStep);
 
@@ -233,12 +233,6 @@ final class BridgeBambooFeature {
         return compact.length() <= 1000 ? compact : compact.substring(0, 1000) + "...";
     }
 
-    private static int validateInt(String field, @Nullable Integer value, int defaultValue, int min, int max) {
-        int result = value == null ? defaultValue : value;
-        if (result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
     // Blockly normalizes integral numeric field values (0.0 -> 0) when the workspace XML round-trips,
     // so integral probability fields must render without a trailing fraction for byte-identical generation output.

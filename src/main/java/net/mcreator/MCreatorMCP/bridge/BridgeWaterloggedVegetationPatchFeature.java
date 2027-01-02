@@ -55,11 +55,11 @@ final class BridgeWaterloggedVegetationPatchFeature {
         // The codec leaves xz_radius unbounded, but vanilla samples the effective radius as
         // xz_radius + 1 and feature writes outside the generating 3x3 chunk region are silently
         // dropped; 15 is the largest radius whose sampled extent (16) always fits inside it.
-        int xzMin = validateInt("xzRadiusMin", input.xzRadiusMin, 4, 1, 15);
-        int xzMax = validateInt("xzRadiusMax", input.xzRadiusMax, 7, 1, 15);
+        int xzMin = BridgeValidation.validateInt("xzRadiusMin", input.xzRadiusMin, 4, 1, 15);
+        int xzMax = BridgeValidation.validateInt("xzRadiusMax", input.xzRadiusMax, 7, 1, 15);
         if (xzMin > xzMax)
             throw new IllegalArgumentException("xzRadiusMin must not exceed xzRadiusMax");
-        int verticalRange = validateInt("verticalRange", input.verticalRange, 5, 1, 256);
+        int verticalRange = BridgeValidation.validateInt("verticalRange", input.verticalRange, 5, 1, 256);
         double vegetationChance = validateChance("vegetationChance", input.vegetationChance, 0.1);
         MItemBlock vegetationBlock = BridgeDimension.requiredBlock(workspace,
                 input.vegetationBlock == null || input.vegetationBlock.isBlank() ? "minecraft:seagrass" : input.vegetationBlock,
@@ -68,14 +68,14 @@ final class BridgeWaterloggedVegetationPatchFeature {
                 input.groundBlock == null || input.groundBlock.isBlank() ? "minecraft:clay" : input.groundBlock,
                 null, "groundBlock");
         // Vanilla's vegetation-patch codec bounds depth with IntProviders.codec(1, 128).
-        int depthMin = validateInt("depthMin", input.depthMin, 3, 1, 128);
-        int depthMax = validateInt("depthMax", input.depthMax, 3, 1, 128);
+        int depthMin = BridgeValidation.validateInt("depthMin", input.depthMin, 3, 1, 128);
+        int depthMax = BridgeValidation.validateInt("depthMax", input.depthMax, 3, 1, 128);
         if (depthMin > depthMax)
             throw new IllegalArgumentException("depthMin must not exceed depthMax");
         String replaceableTag = normalizeTag(input.replaceableTag);
         double extraBottomBlockChance = validateChance("extraBottomBlockChance", input.extraBottomBlockChance, 0.8);
         double extraEdgeColumnChance = validateChance("extraEdgeColumnChance", input.extraEdgeColumnChance, 0.7);
-        int count = validateInt("countPerChunk", input.countPerChunk, 1, 1, 16);
+        int count = BridgeValidation.validateInt("countPerChunk", input.countPerChunk, 1, 1, 16);
         String generationStep = BridgeBlockFeature.normalizeGenerationStep(workspace,
                 input.generationStep == null || input.generationStep.isBlank() ? "VEGETAL_DECORATION" : input.generationStep);
 
@@ -538,12 +538,6 @@ final class BridgeWaterloggedVegetationPatchFeature {
         return compact.length() <= 1000 ? compact : compact.substring(0, 1000) + "...";
     }
 
-    private static int validateInt(String field, @Nullable Integer value, int defaultValue, int min, int max) {
-        int result = value == null ? defaultValue : value;
-        if (result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
     private static String xmlEscape(String value) {
         return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

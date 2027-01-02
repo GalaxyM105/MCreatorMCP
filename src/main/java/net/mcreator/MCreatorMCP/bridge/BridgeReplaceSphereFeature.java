@@ -46,11 +46,11 @@ final class BridgeReplaceSphereFeature {
         MItemBlock blobBlock = BridgeDimension.requiredBlock(workspace, input.blobBlock, "minecraft:basalt",
                 "blobBlock");
 
-        int radiusMin = validateInt("radiusMin", input.radiusMin, 3, 0, 12);
-        int radiusMax = validateInt("radiusMax", input.radiusMax, 7, 0, 12);
+        int radiusMin = BridgeValidation.validateInt("radiusMin", input.radiusMin, 3, 0, 12);
+        int radiusMax = BridgeValidation.validateInt("radiusMax", input.radiusMax, 7, 0, 12);
         if (radiusMax < radiusMin)
             throw new IllegalArgumentException("radiusMax must not be smaller than radiusMin");
-        int count = validateInt("countPerChunk", input.countPerChunk, 8, 1, 64);
+        int count = BridgeValidation.validateInt("countPerChunk", input.countPerChunk, 8, 1, 64);
         String generationStep = BridgeBlockFeature.normalizeGenerationStep(workspace,
                 input.generationStep == null || input.generationStep.isBlank() ? "UNDERGROUND_DECORATION" : input.generationStep);
 
@@ -398,12 +398,6 @@ final class BridgeReplaceSphereFeature {
         return compact.length() <= 1000 ? compact : compact.substring(0, 1000) + "...";
     }
 
-    private static int validateInt(String field, @Nullable Integer value, int defaultValue, int min, int max) {
-        int result = value == null ? defaultValue : value;
-        if (result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
     private static String xmlEscape(String value) {
         return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

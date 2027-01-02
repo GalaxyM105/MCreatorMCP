@@ -132,7 +132,7 @@ final class BridgeAdvancement {
         String background = root && !disableDisplay ? screenTexture(workspace, input.background) : "Default";
 
         Trigger trigger = trigger(workspace, input);
-        int rewardXP = validateInt("rewardXP", input.rewardXP, 0, 0, 64000);
+        int rewardXP = BridgeValidation.validateInt("rewardXP", input.rewardXP, 0, 0, 64000);
         String rewardFunction = optionalElementReference(workspace, input.rewardFunction, ModElementType.FUNCTION,
                 "rewardFunction");
         List<String> rewardLootTables = elementReferenceList(workspace, input.rewardLootTables,
@@ -602,12 +602,6 @@ final class BridgeAdvancement {
         throw new IllegalArgumentException(field + " must be one of: " + String.join(", ", allowed));
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return value;
-    }
 
     private static String block(String type, String body) {
         return "<block type=\"" + type + "\">" + body + "</block>";

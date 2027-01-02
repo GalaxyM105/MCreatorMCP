@@ -78,8 +78,8 @@ final class BridgeBiome {
         biome.waterColor = parseColorOrNull(input.waterColor, "waterColor");
         biome.waterFogColor = parseColorOrNull(input.waterFogColor, "waterFogColor");
 
-        biome.rainingPossibility = validateDouble("rainingPossibility", input.rainingPossibility, 0.5, 0.0, 1.0);
-        biome.temperature = validateDouble("temperature", input.temperature, 0.5, -1.0, 2.0);
+        biome.rainingPossibility = BridgeValidation.validateDouble("rainingPossibility", input.rainingPossibility, 0.5, 0.0, 1.0);
+        biome.temperature = BridgeValidation.validateDouble("temperature", input.temperature, 0.5, -1.0, 2.0);
         boolean standaloneDatapack = workspace.getGeneratorConfiguration().getGeneratorFlavor() == GeneratorFlavor.DATAPACK;
         if (standaloneDatapack && (Boolean.TRUE.equals(input.spawnBiome) || Boolean.TRUE.equals(input.spawnInCaves)
                 || Boolean.TRUE.equals(input.spawnBiomeNether)))
@@ -103,7 +103,7 @@ final class BridgeBiome {
 
         biome.ambientSound = optionalSound(workspace, input.ambientSound, "ambientSound");
         biome.moodSound = optionalSound(workspace, input.moodSound, "moodSound");
-        biome.moodSoundDelay = validateInt("moodSoundDelay", input.moodSoundDelay, 6000, 1, 30000);
+        biome.moodSoundDelay = BridgeValidation.validateInt("moodSoundDelay", input.moodSoundDelay, 6000, 1, 30000);
         biome.additionsSound = optionalSound(workspace, input.additionsSound, "additionsSound");
         biome.music = optionalSound(workspace, input.music, "music");
         configureParticles(workspace, biome, input);
@@ -135,7 +135,7 @@ final class BridgeBiome {
     }
 
     private static void configureTrees(Workspace workspace, Biome biome, CreateBiomeTool.Args input) {
-        biome.treesPerChunk = validateInt("treesPerChunk", input.treesPerChunk, 1, 0, 64);
+        biome.treesPerChunk = BridgeValidation.validateInt("treesPerChunk", input.treesPerChunk, 1, 0, 64);
         String treeType = input.treeType == null || input.treeType.isBlank() ? "vanilla" : input.treeType.trim();
         boolean custom;
         if ("vanilla".equalsIgnoreCase(treeType))
@@ -147,7 +147,7 @@ final class BridgeBiome {
         biome.treeType = custom ? biome.TREES_CUSTOM : biome.TREES_VANILLA;
         biome.vanillaTreeType = validateChoice("vanillaTreeType", input.vanillaTreeType, "Default", VANILLA_TREE_TYPES,
                 false);
-        biome.minHeight = validateInt("minHeight", input.minHeight, 7, 0, 32);
+        biome.minHeight = BridgeValidation.validateInt("minHeight", input.minHeight, 7, 0, 32);
 
         boolean hasCustomTreeInputs = input.treeStem != null || input.treeBranch != null || input.treeVines != null
                 || input.treeFruits != null;
@@ -165,7 +165,7 @@ final class BridgeBiome {
 
     private static void configureParticles(Workspace workspace, Biome biome, CreateBiomeTool.Args input) {
         biome.spawnParticles = Boolean.TRUE.equals(input.spawnParticles);
-        biome.particlesProbability = validateDouble("particlesProbability", input.particlesProbability, 0.5, 0.0, 100.0);
+        biome.particlesProbability = BridgeValidation.validateDouble("particlesProbability", input.particlesProbability, 0.5, 0.0, 100.0);
         if (!biome.spawnParticles) {
             if (input.particle != null && !input.particle.isBlank())
                 throw new IllegalArgumentException("particle requires spawnParticles=true");
@@ -237,9 +237,9 @@ final class BridgeBiome {
             String entity = normalizeMappableReference(workspace, spec.entity, field + ".entity",
                     ElementUtil.loadAllSpawnableEntities(workspace), "entities", 2, "entity");
             String spawnType = validateChoice(field + ".spawnType", spec.spawnType, null, SPAWN_TYPES, true);
-            int weight = validateInt(field + ".weight", spec.weight, 20, 1, 1000);
-            int minGroup = validateInt(field + ".minGroup", spec.minGroup, 4, 1, 128);
-            int maxGroup = validateInt(field + ".maxGroup", spec.maxGroup, 4, 1, 128);
+            int weight = BridgeValidation.validateInt(field + ".weight", spec.weight, 20, 1, 1000);
+            int minGroup = BridgeValidation.validateInt(field + ".minGroup", spec.minGroup, 4, 1, 128);
+            int maxGroup = BridgeValidation.validateInt(field + ".maxGroup", spec.maxGroup, 4, 1, 128);
             if (minGroup > maxGroup)
                 throw new IllegalArgumentException(field + ".minGroup must be less than or equal to maxGroup");
             if (!unique.add(entity + "|" + spawnType))
@@ -448,8 +448,8 @@ final class BridgeBiome {
             return defaultValue;
         if (spec.min == null || spec.max == null)
             throw new IllegalArgumentException(field + " requires both min and max");
-        double min = validateDouble(field + ".min", spec.min, defaultValue.min, minAllowed, maxAllowed);
-        double max = validateDouble(field + ".max", spec.max, defaultValue.max, minAllowed, maxAllowed);
+        double min = BridgeValidation.validateDouble(field + ".min", spec.min, defaultValue.min, minAllowed, maxAllowed);
+        double max = BridgeValidation.validateDouble(field + ".max", spec.max, defaultValue.max, minAllowed, maxAllowed);
         if (min > max)
             throw new IllegalArgumentException(field + ".min must be less than or equal to max");
         return new Biome.ClimatePoint(min, max);
@@ -583,20 +583,7 @@ final class BridgeBiome {
         throw new IllegalArgumentException(field + " must be one of " + valid + "; got: " + input);
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return value;
-    }
 
-    private static double validateDouble(String field, @Nullable Double input, double defaultValue, double min,
-            double max) {
-        double value = input == null ? defaultValue : input;
-        if (Double.isNaN(value) || Double.isInfinite(value) || value < min || value > max)
-            throw new IllegalArgumentException(field + " must be a finite number between " + min + " and " + max);
-        return value;
-    }
 
     private static Color opaqueBiomeColor(int bits) {
         return new Color(bits & 0xffffff);

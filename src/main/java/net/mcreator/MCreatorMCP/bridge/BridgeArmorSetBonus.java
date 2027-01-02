@@ -72,8 +72,8 @@ final class BridgeArmorSetBonus {
             potionEffect = BridgeProcedureAutomation.effectReference(workspace,
                     input.potionEffect == null || input.potionEffect.isBlank() ? "minecraft:regeneration" : input.potionEffect,
                     "potionEffect");
-            effectAmplifier = validateInt("effectAmplifier", input.effectAmplifier, 0, 0, 255);
-            effectDurationTicks = validateInt("effectDurationTicks", input.effectDurationTicks, 60, 1, 1000000);
+            effectAmplifier = BridgeValidation.validateInt("effectAmplifier", input.effectAmplifier, 0, 0, 255);
+            effectDurationTicks = BridgeValidation.validateInt("effectDurationTicks", input.effectDurationTicks, 60, 1, 1000000);
             effectRefreshMode = normalizeEffectRefreshMode(input.effectRefreshMode);
             refreshBeforeExpiry = !usesNaturalExpiry(effectRefreshMode, potionEffect);
         }
@@ -87,11 +87,11 @@ final class BridgeArmorSetBonus {
         if (spawnParticles) {
             particle = particleReference(workspace,
                     input.particle == null || input.particle.isBlank() ? "FLAME" : input.particle, "particle");
-            particleXSpread = validateDouble("particleXSpread", input.particleXSpread, 0.25, 0, 1000);
-            particleYSpread = validateDouble("particleYSpread", input.particleYSpread, 0.5, 0, 1000);
-            particleZSpread = validateDouble("particleZSpread", input.particleZSpread, 0.25, 0, 1000);
-            particleSpeed = validateDouble("particleSpeed", input.particleSpeed, 0.02, 0, 1000);
-            particleCount = validateInt("particleCount", input.particleCount, 3, 1, 100);
+            particleXSpread = BridgeValidation.validateDouble("particleXSpread", input.particleXSpread, 0.25, 0, 1000);
+            particleYSpread = BridgeValidation.validateDouble("particleYSpread", input.particleYSpread, 0.5, 0, 1000);
+            particleZSpread = BridgeValidation.validateDouble("particleZSpread", input.particleZSpread, 0.25, 0, 1000);
+            particleSpeed = BridgeValidation.validateDouble("particleSpeed", input.particleSpeed, 0.02, 0, 1000);
+            particleCount = BridgeValidation.validateInt("particleCount", input.particleCount, 3, 1, 100);
         }
 
         String requestedProcedureName = input.procedureName == null || input.procedureName.isBlank()
@@ -400,19 +400,7 @@ final class BridgeArmorSetBonus {
                 + "; use a particle datalist key such as FLAME, minecraft:flame, or CUSTOM:<particleElement>");
     }
 
-    private static int validateInt(String field, @Nullable Integer value, int defaultValue, int min, int max) {
-        int result = value == null ? defaultValue : value;
-        if (result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
-    private static double validateDouble(String field, @Nullable Double value, double defaultValue, double min, double max) {
-        double result = value == null ? defaultValue : value;
-        if (!Double.isFinite(result) || result < min || result > max)
-            throw new IllegalArgumentException(field + " must be a finite number between " + min + " and " + max);
-        return result;
-    }
 
     private static String numberString(double value) {
         if (value == Math.rint(value))

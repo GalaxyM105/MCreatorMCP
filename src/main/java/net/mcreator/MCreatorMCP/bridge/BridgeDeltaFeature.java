@@ -44,9 +44,9 @@ final class BridgeDeltaFeature {
 
         MItemBlock contents = BridgeDimension.requiredBlock(workspace, input.contentsBlock, "Blocks.LAVA", "contentsBlock");
         MItemBlock rim = BridgeDimension.requiredBlock(workspace, input.rimBlock, "Blocks.MAGMA", "rimBlock");
-        int size = validateInt("size", input.size, 5, 1, 16);
-        int rimSize = validateInt("rimSize", input.rimSize, 1, 1, 16);
-        int rarity = validateInt("rarity", input.rarity, 8, 1, 1024);
+        int size = BridgeValidation.validateInt("size", input.size, 5, 1, 16);
+        int rimSize = BridgeValidation.validateInt("rimSize", input.rimSize, 1, 1, 16);
+        int rarity = BridgeValidation.validateInt("rarity", input.rarity, 8, 1, 1024);
         String heightmap = normalizeHeightmap(input.heightmap);
         String generationStep = BridgeBlockFeature.normalizeGenerationStep(workspace,
                 input.generationStep == null || input.generationStep.isBlank() ? "SURFACE_STRUCTURES" : input.generationStep);
@@ -371,12 +371,6 @@ final class BridgeDeltaFeature {
         return compact.length() <= 1000 ? compact : compact.substring(0, 1000) + "...";
     }
 
-    private static int validateInt(String field, @Nullable Integer value, int defaultValue, int min, int max) {
-        int result = value == null ? defaultValue : value;
-        if (result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
     private static String xmlEscape(String value) {
         return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

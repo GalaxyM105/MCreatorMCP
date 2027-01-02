@@ -73,18 +73,18 @@ final class BridgeCustomFishing {
         if (!modid.matches("[a-z0-9_.-]+"))
             throw new IllegalArgumentException("The workspace modid is not a valid resource namespace: " + modid);
 
-        int waitMin = validateInt("waitTimeMin", input.waitTimeMin, 100, 1, 20000);
-        int waitMax = validateInt("waitTimeMax", input.waitTimeMax, 600, 1, 20000);
-        int approachMin = validateInt("fishApproachMin", input.fishApproachMin, 20, 1, 2000);
-        int approachMax = validateInt("fishApproachMax", input.fishApproachMax, 80, 1, 2000);
-        int biteMin = validateInt("biteWindowMin", input.biteWindowMin, 20, 1, 2000);
-        int biteMax = validateInt("biteWindowMax", input.biteWindowMax, 40, 1, 2000);
+        int waitMin = BridgeValidation.validateInt("waitTimeMin", input.waitTimeMin, 100, 1, 20000);
+        int waitMax = BridgeValidation.validateInt("waitTimeMax", input.waitTimeMax, 600, 1, 20000);
+        int approachMin = BridgeValidation.validateInt("fishApproachMin", input.fishApproachMin, 20, 1, 2000);
+        int approachMax = BridgeValidation.validateInt("fishApproachMax", input.fishApproachMax, 80, 1, 2000);
+        int biteMin = BridgeValidation.validateInt("biteWindowMin", input.biteWindowMin, 20, 1, 2000);
+        int biteMax = BridgeValidation.validateInt("biteWindowMax", input.biteWindowMax, 40, 1, 2000);
         validatePair("waitTime", waitMin, waitMax);
         validatePair("fishApproach", approachMin, approachMax);
         validatePair("biteWindow", biteMin, biteMax);
-        double reelPull = validateDouble("reelPullMultiplier", input.reelPullMultiplier, 1.0, 0.05, 5.0);
-        int durability = validateInt("durability", input.durability, 64, 1, 100000);
-        int enchantability = validateInt("enchantability", input.enchantability, 1, 0, 100);
+        double reelPull = BridgeValidation.validateDouble("reelPullMultiplier", input.reelPullMultiplier, 1.0, 0.05, 5.0);
+        int durability = BridgeValidation.validateInt("durability", input.durability, 64, 1, 100000);
+        int enchantability = BridgeValidation.validateInt("enchantability", input.enchantability, 1, 0, 100);
         List<EnchantmentSpec> enchantments = validateEnchantments(workspace, input.enchantments);
         String rarity = validateChoice("rarity", input.rarity, "COMMON", RARITIES);
         String creativeTab = input.creativeTab == null || input.creativeTab.isBlank() ? "TOOLS" : input.creativeTab.trim().toUpperCase(Locale.ROOT);
@@ -490,7 +490,7 @@ final class BridgeCustomFishing {
             String id = runtimeMappedIdentifier(workspace, key, "enchantments", 1, field);
             if (!seen.add(id))
                 throw new IllegalArgumentException(field + " duplicates enchantment " + id);
-            int level = validateInt("enchantments[" + index + "].level", entry.level, 1, 1, 255);
+            int level = BridgeValidation.validateInt("enchantments[" + index + "].level", entry.level, 1, 1, 255);
             result.add(new EnchantmentSpec(id, level));
         }
         return result;
@@ -558,8 +558,8 @@ final class BridgeCustomFishing {
             String normalized = BridgeGuiCreation.normalizeItemBlockReference(workspace, entry.item, field);
             if (normalized.isBlank() || normalized.startsWith("TAG:"))
                 throw new IllegalArgumentException(field + " must be a concrete item or item-form block, not air or a tag");
-            int weight = validateInt("catches[" + index + "].weight", entry.weight, 1, 1, 1000);
-            int count = validateInt("catches[" + index + "].count", entry.count, 1, 1, 99);
+            int weight = BridgeValidation.validateInt("catches[" + index + "].weight", entry.weight, 1, 1, 1000);
+            int count = BridgeValidation.validateInt("catches[" + index + "].count", entry.count, 1, 1, 99);
             result.add(new CatchSpec(runtimeItemIdentifier(workspace, normalized, field), weight, count));
         }
         return result;
@@ -736,19 +736,7 @@ final class BridgeCustomFishing {
         return result.toString();
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be from " + min + " to " + max);
-        return value;
-    }
 
-    private static double validateDouble(String field, @Nullable Double input, double defaultValue, double min, double max) {
-        double value = input == null ? defaultValue : input;
-        if (!Double.isFinite(value) || value < min || value > max)
-            throw new IllegalArgumentException(field + " must be a finite number from " + min + " to " + max);
-        return value;
-    }
 
     private static void validatePair(String field, int min, int max) {
         if (min > max)

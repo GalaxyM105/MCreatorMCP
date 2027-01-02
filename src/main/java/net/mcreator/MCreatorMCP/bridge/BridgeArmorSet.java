@@ -216,14 +216,14 @@ final class BridgeArmorSet {
         String colorHex = input.color == null || input.color.isBlank() ? DEFAULT_COLOR.toUpperCase(Locale.ROOT)
                 : normalizeHexColor(input.color.trim());
         boolean lockSaturationBrightness = input.lockSaturationBrightness == null || input.lockSaturationBrightness;
-        int maxDamage = validateInt("maxDamage", input.maxDamage, 15, 0, 1024);
-        int enchantability = validateInt("enchantability", input.enchantability, 9, 1, 128000);
-        double toughness = validateDouble("toughness", input.toughness, 0, 0, 1024);
-        double knockbackResistance = validateDouble("knockbackResistance", input.knockbackResistance, 0, 0, 5);
-        int helmet = pieces.helmet() ? validateInt("damageValueHelmet", input.damageValueHelmet, 2, 0, 1024) : 0;
-        int body = pieces.body() ? validateInt("damageValueBody", input.damageValueBody, 6, 0, 1024) : 0;
-        int leggings = pieces.leggings() ? validateInt("damageValueLeggings", input.damageValueLeggings, 5, 0, 1024) : 0;
-        int boots = pieces.boots() ? validateInt("damageValueBoots", input.damageValueBoots, 2, 0, 1024) : 0;
+        int maxDamage = BridgeValidation.validateInt("maxDamage", input.maxDamage, 15, 0, 1024);
+        int enchantability = BridgeValidation.validateInt("enchantability", input.enchantability, 9, 1, 128000);
+        double toughness = BridgeValidation.validateDouble("toughness", input.toughness, 0, 0, 1024);
+        double knockbackResistance = BridgeValidation.validateDouble("knockbackResistance", input.knockbackResistance, 0, 0, 5);
+        int helmet = pieces.helmet() ? BridgeValidation.validateInt("damageValueHelmet", input.damageValueHelmet, 2, 0, 1024) : 0;
+        int body = pieces.body() ? BridgeValidation.validateInt("damageValueBody", input.damageValueBody, 6, 0, 1024) : 0;
+        int leggings = pieces.leggings() ? BridgeValidation.validateInt("damageValueLeggings", input.damageValueLeggings, 5, 0, 1024) : 0;
+        int boots = pieces.boots() ? BridgeValidation.validateInt("damageValueBoots", input.damageValueBoots, 2, 0, 1024) : 0;
         String rarity = validateChoice("rarity", input.rarity, "COMMON", RARITIES);
         Sound equipSound = equipSound(workspace, input.equipSound);
         String textureBase = RegistryNameFixer.fromCamelCase(canonicalSetName);
@@ -649,19 +649,7 @@ final class BridgeArmorSet {
         return value;
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return value;
-    }
 
-    private static double validateDouble(String field, @Nullable Double input, double defaultValue, double min, double max) {
-        double value = input == null ? defaultValue : input;
-        if (!Double.isFinite(value) || value < min || value > max)
-            throw new IllegalArgumentException(field + " must be a finite number between " + min + " and " + max);
-        return value;
-    }
 
     private static void verifyGeneratedOutputs(List<GeneratorFile> previewFiles, String description) throws IOException {
         for (GeneratorFile file : previewFiles) {

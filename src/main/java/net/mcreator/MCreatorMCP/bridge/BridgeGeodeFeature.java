@@ -52,11 +52,11 @@ final class BridgeGeodeFeature {
         MItemBlock outerLayer = BridgeDimension.requiredBlock(workspace, input.outerLayerBlock,
                 "Blocks.SMOOTH_BASALT", "outerLayerBlock");
         List<MItemBlock> crystals = parseCrystals(workspace, input.crystalBlocks);
-        double size = validateDouble("size", input.size, 1.0, 0.01, 1.0);
-        int invalidBlocksThreshold = validateInt("invalidBlocksThreshold", input.invalidBlocksThreshold, 1, 0, 4096);
-        int rarity = validateInt("rarity", input.rarity, 24, 1, 1024);
-        int minY = validateInt("minY", input.minY, -58, -2032, 2031);
-        int maxY = validateInt("maxY", input.maxY, 30, -2032, 2031);
+        double size = BridgeValidation.validateDouble("size", input.size, 1.0, 0.01, 1.0);
+        int invalidBlocksThreshold = BridgeValidation.validateInt("invalidBlocksThreshold", input.invalidBlocksThreshold, 1, 0, 4096);
+        int rarity = BridgeValidation.validateInt("rarity", input.rarity, 24, 1, 1024);
+        int minY = BridgeValidation.validateInt("minY", input.minY, -58, -2032, 2031);
+        int maxY = BridgeValidation.validateInt("maxY", input.maxY, 30, -2032, 2031);
         if (minY > maxY)
             throw new IllegalArgumentException("minY must be less than or equal to maxY");
         String generationStep = BridgeBlockFeature.normalizeGenerationStep(workspace,
@@ -339,20 +339,7 @@ final class BridgeGeodeFeature {
         return value == Math.rint(value) ? Integer.toString((int) value) : Double.toString(value);
     }
 
-    private static int validateInt(String field, @Nullable Integer value, int defaultValue, int min, int max) {
-        int result = value == null ? defaultValue : value;
-        if (result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
-    private static double validateDouble(String field, @Nullable Double value, double defaultValue, double min,
-            double max) {
-        double result = value == null ? defaultValue : value;
-        if (!Double.isFinite(result) || result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
     private static String xmlEscape(String value) {
         return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

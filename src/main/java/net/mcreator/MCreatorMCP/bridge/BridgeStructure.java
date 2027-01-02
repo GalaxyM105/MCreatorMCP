@@ -81,8 +81,8 @@ final class BridgeStructure {
         structure.projection = validateChoice("projection", input.projection, "rigid", PROJECTIONS);
         structure.ignoredBlocks = parseIgnoredBlocks(workspace,
                 input.ignoredBlocks == null ? List.of("Blocks.STRUCTURE_BLOCK") : input.ignoredBlocks, "ignoredBlocks");
-        structure.spacing = validateInt("spacing", input.spacing, 5, 1, 4096);
-        structure.separation = validateInt("separation", input.separation, 2, 0, 4096);
+        structure.spacing = BridgeValidation.validateInt("spacing", input.spacing, 5, 1, 4096);
+        structure.separation = BridgeValidation.validateInt("separation", input.separation, 2, 0, 4096);
         if (structure.separation >= structure.spacing)
             throw new IllegalArgumentException("separation must be smaller than spacing");
         structure.restrictionBiomes = parseBiomes(workspace, input.biomes);
@@ -93,13 +93,13 @@ final class BridgeStructure {
                 "WORLD_SURFACE_WG", SURFACE_DETECTION_TYPES);
         structure.startHeightProviderType = validateChoice("startHeightProviderType", input.startHeightProviderType,
                 "UNIFORM", HEIGHT_PROVIDERS);
-        structure.startHeightMin = validateInt("startHeightMin", input.startHeightMin, 0, -64, 320);
-        structure.startHeightMax = validateInt("startHeightMax", input.startHeightMax, 128, -64, 320);
+        structure.startHeightMin = BridgeValidation.validateInt("startHeightMin", input.startHeightMin, 0, -64, 320);
+        structure.startHeightMax = BridgeValidation.validateInt("startHeightMax", input.startHeightMax, 128, -64, 320);
         if (structure.useStartHeight && structure.startHeightMin > structure.startHeightMax)
             throw new IllegalArgumentException("startHeightMin must be less than or equal to startHeightMax");
-        structure.size = validateInt("size", input.size, 1, 0, 20);
+        structure.size = BridgeValidation.validateInt("size", input.size, 1, 0, 20);
         int maxDistanceLimit = "none".equals(structure.terrainAdaptation) ? 128 : 116;
-        structure.maxDistanceFromCenter = validateInt("maxDistanceFromCenter", input.maxDistanceFromCenter, 64, 1,
+        structure.maxDistanceFromCenter = BridgeValidation.validateInt("maxDistanceFromCenter", input.maxDistanceFromCenter, 64, 1,
                 maxDistanceLimit);
         structure.jigsawPools = parseJigsawPools(workspace, modElement, input.jigsawPools, availableStructures,
                 structure.ignoredBlocks);
@@ -383,7 +383,7 @@ final class BridgeStructure {
                             + "] references missing workspace structure resource: " + partStructure);
                 Structure.JigsawPool.JigsawPart part = new Structure.JigsawPool.JigsawPart();
                 part.structure = partStructure;
-                part.weight = validateInt("jigsawPools[" + i + "].parts[" + partIndex + "].weight", partSpec.weight, 1, 1, 150);
+                part.weight = BridgeValidation.validateInt("jigsawPools[" + i + "].parts[" + partIndex + "].weight", partSpec.weight, 1, 1, 150);
                 part.projection = validateChoice("jigsawPools[" + i + "].parts[" + partIndex + "].projection",
                         partSpec.projection, "rigid", PROJECTIONS);
                 part.ignoredBlocks = partSpec.ignoredBlocks == null ? new ArrayList<>(defaultIgnoredBlocks)
@@ -553,12 +553,6 @@ final class BridgeStructure {
         return value;
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return value;
-    }
 
     private record StructureFileImport(File source, File target) {
     }

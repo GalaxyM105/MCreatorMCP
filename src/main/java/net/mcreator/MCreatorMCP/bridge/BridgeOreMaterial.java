@@ -277,32 +277,32 @@ final class BridgeOreMaterial {
             double blastingXp, int smeltingCookingTime, int blastingCookingTime) {
         static Config resolve(CreateOreMaterialTool.Args input) {
             String rarity = validateChoice("materialRarity", input.materialRarity, "COMMON", RARITIES);
-            double hardness = validateDouble("oreHardness", input.oreHardness, 3.0, 0.0, 64000.0);
-            double resistance = validateDouble("oreResistance", input.oreResistance, 3.0, 0.0, 64000.0);
+            double hardness = BridgeValidation.validateDouble("oreHardness", input.oreHardness, 3.0, 0.0, 64000.0);
+            double resistance = BridgeValidation.validateDouble("oreResistance", input.oreResistance, 3.0, 0.0, 64000.0);
             String toolTier = validateChoice("vanillaToolTier", input.vanillaToolTier, "STONE", TOOL_TIERS);
-            int xpMin = validateInt("oreXpAmountMin", input.oreXpAmountMin, 0, 0, 1024);
-            int xpMax = validateInt("oreXpAmountMax", input.oreXpAmountMax, xpMin, 0, 1024);
+            int xpMin = BridgeValidation.validateInt("oreXpAmountMin", input.oreXpAmountMin, 0, 0, 1024);
+            int xpMax = BridgeValidation.validateInt("oreXpAmountMax", input.oreXpAmountMax, xpMin, 0, 1024);
             if (xpMin > xpMax)
                 throw new IllegalArgumentException("oreXpAmountMin must be less than or equal to oreXpAmountMax");
-            int dropMin = validateInt("rawDropCountMin", input.rawDropCountMin, 1, 1, 64);
-            int dropMax = validateInt("rawDropCountMax", input.rawDropCountMax, dropMin, 1, 64);
+            int dropMin = BridgeValidation.validateInt("rawDropCountMin", input.rawDropCountMin, 1, 1, 64);
+            int dropMax = BridgeValidation.validateInt("rawDropCountMax", input.rawDropCountMax, dropMin, 1, 64);
             if (dropMin > dropMax)
                 throw new IllegalArgumentException("rawDropCountMin must be less than or equal to rawDropCountMax");
-            int veinSize = validateInt("veinSize", input.veinSize, 9, 1, 64);
-            double discard = validateDouble("discardChanceOnAirExposure", input.discardChanceOnAirExposure, 0.0, 0.0, 1.0);
-            int count = validateInt("countPerChunk", input.countPerChunk, 10, 1, 64);
-            int minY = validateInt("minY", input.minY, 0, -2032, 2031);
-            int maxY = validateInt("maxY", input.maxY, 64, -2032, 2031);
+            int veinSize = BridgeValidation.validateInt("veinSize", input.veinSize, 9, 1, 64);
+            double discard = BridgeValidation.validateDouble("discardChanceOnAirExposure", input.discardChanceOnAirExposure, 0.0, 0.0, 1.0);
+            int count = BridgeValidation.validateInt("countPerChunk", input.countPerChunk, 10, 1, 64);
+            int minY = BridgeValidation.validateInt("minY", input.minY, 0, -2032, 2031);
+            int maxY = BridgeValidation.validateInt("maxY", input.maxY, 64, -2032, 2031);
             if (minY > maxY)
                 throw new IllegalArgumentException("minY must be less than or equal to maxY");
             String distribution = validateChoice("heightDistribution", input.heightDistribution, "uniform",
                     HEIGHT_DISTRIBUTIONS);
             boolean smelting = input.createSmeltingRecipe == null || input.createSmeltingRecipe;
             boolean blasting = input.createBlastingRecipe == null || input.createBlastingRecipe;
-            double smeltingXp = validateDouble("smeltingXp", input.smeltingXp, 0.7, 0.0, 256.0);
-            double blastingXp = validateDouble("blastingXp", input.blastingXp, smeltingXp, 0.0, 256.0);
-            int smeltingTime = validateInt("smeltingCookingTime", input.smeltingCookingTime, 200, 1, 1000000);
-            int blastingTime = validateInt("blastingCookingTime", input.blastingCookingTime, 100, 1, 1000000);
+            double smeltingXp = BridgeValidation.validateDouble("smeltingXp", input.smeltingXp, 0.7, 0.0, 256.0);
+            double blastingXp = BridgeValidation.validateDouble("blastingXp", input.blastingXp, smeltingXp, 0.0, 256.0);
+            int smeltingTime = BridgeValidation.validateInt("smeltingCookingTime", input.smeltingCookingTime, 200, 1, 1000000);
+            int blastingTime = BridgeValidation.validateInt("blastingCookingTime", input.blastingCookingTime, 100, 1, 1000000);
             return new Config(rarity, hardness, resistance, toolTier,
                     input.requiresCorrectTool == null || input.requiresCorrectTool, xpMin, xpMax, dropMin, dropMax,
                     input.affectedByFortune == null || input.affectedByFortune,
@@ -454,20 +454,7 @@ final class BridgeOreMaterial {
         return canonical;
     }
 
-    private static int validateInt(String field, @Nullable Integer input, int defaultValue, int min, int max) {
-        int value = input == null ? defaultValue : input;
-        if (value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return value;
-    }
 
-    private static double validateDouble(String field, @Nullable Double input, double defaultValue, double min,
-            double max) {
-        double value = input == null ? defaultValue : input;
-        if (!Double.isFinite(value) || value < min || value > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return value;
-    }
 
     private static String validateChoice(String field, @Nullable String input, String defaultValue, Set<String> choices) {
         String value = input == null || input.isBlank() ? defaultValue : input.trim();

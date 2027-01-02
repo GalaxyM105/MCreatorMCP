@@ -45,12 +45,12 @@ final class BridgeTreeFeature {
         MItemBlock trunkBlock = BridgeDimension.requiredBlock(workspace, input.trunkBlock, "Blocks.LOG#0", "trunkBlock");
         MItemBlock foliageBlock = BridgeDimension.requiredBlock(workspace, input.foliageBlock, "Blocks.LEAVES#0",
                 "foliageBlock");
-        int baseHeight = validateInt("baseHeight", input.baseHeight, 4, 1, 32);
-        int heightVariationA = validateInt("heightVariationA", input.heightVariationA, 2, 0, 24);
-        int heightVariationB = validateInt("heightVariationB", input.heightVariationB, 0, 0, 24);
+        int baseHeight = BridgeValidation.validateInt("baseHeight", input.baseHeight, 4, 1, 32);
+        int heightVariationA = BridgeValidation.validateInt("heightVariationA", input.heightVariationA, 2, 0, 24);
+        int heightVariationB = BridgeValidation.validateInt("heightVariationB", input.heightVariationB, 0, 0, 24);
         boolean forceDirt = input.forceDirt != null && input.forceDirt;
         boolean ignoreVines = input.ignoreVines == null || input.ignoreVines;
-        int count = validateInt("countPerChunk", input.countPerChunk, 1, 1, 16);
+        int count = BridgeValidation.validateInt("countPerChunk", input.countPerChunk, 1, 1, 16);
         String generationStep = BridgeBlockFeature.normalizeGenerationStep(workspace,
                 input.generationStep == null || input.generationStep.isBlank() ? "VEGETAL_DECORATION" : input.generationStep);
 
@@ -254,12 +254,6 @@ final class BridgeTreeFeature {
         return modernBlockState || legacyBlockState;
     }
 
-    private static int validateInt(String field, @Nullable Integer value, int defaultValue, int min, int max) {
-        int result = value == null ? defaultValue : value;
-        if (result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
     private static String xmlEscape(String value) {
         return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

@@ -51,15 +51,15 @@ final class BridgeSpringFeature {
         ValidBlockSet validBlockSet = validateValidBlocks(workspace, input.validBlocks);
         List<MItemBlock> validBlocks = validBlockSet.blocks;
         boolean requiresBlockBelow = input.requiresBlockBelow == null || input.requiresBlockBelow;
-        int rockCount = validateInt("rockCount", input.rockCount, 4, 0, 5);
-        int holeCount = validateInt("holeCount", input.holeCount, 1, 0, 5);
+        int rockCount = BridgeValidation.validateInt("rockCount", input.rockCount, 4, 0, 5);
+        int holeCount = BridgeValidation.validateInt("holeCount", input.holeCount, 1, 0, 5);
         if (rockCount + holeCount > 5)
             throw new IllegalArgumentException("rockCount + holeCount must not exceed 5; the spring checks exactly five"
                     + " neighbor positions and " + rockCount + " rock + " + holeCount + " holes can never occur together");
         if (requiresBlockBelow && rockCount == 0)
             throw new IllegalArgumentException("rockCount must be at least 1 when requiresBlockBelow is true;"
                     + " the required valid block below the fluid always counts as one rock neighbor");
-        int count = validateInt("count", input.count, 20, 1, 256);
+        int count = BridgeValidation.validateInt("count", input.count, 20, 1, 256);
         String generationStep = BridgeBlockFeature.normalizeGenerationStep(workspace,
                 input.generationStep == null || input.generationStep.isBlank() ? "FLUID_SPRINGS" : input.generationStep);
 
@@ -447,12 +447,6 @@ final class BridgeSpringFeature {
                 ? object.get("type").getAsString() : null;
     }
 
-    private static int validateInt(String field, @Nullable Integer value, int defaultValue, int min, int max) {
-        int result = value == null ? defaultValue : value;
-        if (result < min || result > max)
-            throw new IllegalArgumentException(field + " must be between " + min + " and " + max);
-        return result;
-    }
 
     private static String xmlEscape(String value) {
         return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
