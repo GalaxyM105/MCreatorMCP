@@ -229,7 +229,10 @@ def interaction_driver(stop):
         if rcon:
             try:rcon.close()
             except Exception:pass
-    core=['connected','arenaLocated','bossPresentAtArena','raidTriggered','escalationSeen','wandFired','bossDamagedByWand','particleCommandAccepted','orbitHeld']
+    # every showcased primitive is gated, not just measured: natural spawns and raid
+    # victory are probabilistic, so a run where they never happen must fail honestly
+    # (and be recaptured) rather than pass with the mechanic unproven
+    core=['connected','arenaLocated','bossPresentAtArena','naturalCultistsBeforeRaid','raidTriggered','escalationSeen','maxWaveReached','victorySeen','wandFired','bossDamagedByWand','particleCommandAccepted','orbitHeld']
     ev['passed']=all(ev.get(k) for k in core)
     ev['coreChecks']=core
     (OUT/'abyssfall-rcon-verification.json').write_text(json.dumps(ev,indent=2))
