@@ -284,6 +284,14 @@ final class BridgeBedrockBehaviorJson {
         if (!elementType.equals("entity") && input.menuCategory != null && !input.menuCategory.isBlank()) {
             ObjectNode menuCategory = description.putObject("menu_category");
             menuCategory.put("category", input.menuCategory.trim().toLowerCase(Locale.ROOT));
+        } else if (elementType.equals("item")) {
+            // Bedrock Dedicated Server 1.26 empirically never registers an item whose
+            // description lacks menu_category: the JSON loads schema-clean yet the
+            // identifier is a syntax error in every command context. Blocks and entities
+            // register fine without one. Default the category so omitted input still
+            // produces a functional item; an explicit value (including "none") wins.
+            ObjectNode menuCategory = description.putObject("menu_category");
+            menuCategory.put("category", "items");
         }
         if (elementType.equals("entity")) {
             description.put("is_spawnable", input.spawnable == null || input.spawnable);

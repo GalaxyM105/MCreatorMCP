@@ -2026,4 +2026,6 @@ This section resurrects it in compressed form: one entry per merged PR, with the
 - **PR #126** (`f9a7583`): Block-column feature generation — vertical columns (basalt/sugar-cane style).
 - **PR #125** (`f7df805`): Root-system feature generation — canonical tree-root systems, full probe/crossgen gates, strict visual proof.
 
+- **PR #162** (`521e608`): DEVIN_PROGRESS.md resurrection — compressed catch-up for PRs #125-#161, one-line maintenance habit established.
+
 As of PR #161 the Java-side element-type surface is fully orchestrated and behaviorally verified; the groomed backlog items remaining are Bedrock surface depth, the mcpext unit-test layer, and stale branch hygiene. The repository rename remains paused at user direction.
