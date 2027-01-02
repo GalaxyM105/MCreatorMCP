@@ -67,6 +67,12 @@ MCreatorMCP is an unofficial, independent extension for MCreator. It is not affi
 
 4. **Start MCreator** - the MCP server will start automatically
 
+### Finding the right tool
+
+Once connected, read `docs/QUICKSTART.md` — a task-oriented map of the 150+ tool surface
+("I want to..." → exact tools → working example), including the verification-harness
+requirements learned empirically across the showcase compositions.
+
 ### Connecting LLM Clients
 
 The MCP server exposes endpoints at (default port 5175 unless dynamically selected):
