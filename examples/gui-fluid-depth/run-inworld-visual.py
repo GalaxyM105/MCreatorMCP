@@ -37,6 +37,24 @@ def xdo(*args):
     except Exception:
         return False
 
+def legacy_info():
+    p={'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':'getWorkspaceInfo','arguments':{}}}
+    r=urllib.request.Request('http://localhost:5175/mcp',data=json.dumps(p).encode(),headers={'Content-Type':'application/json'})
+    d=json.load(urllib.request.urlopen(r,timeout=60)).get('result',{})
+    return ''.join(c.get('text','') for c in d.get('content',[]))
+
+def workspace_preflight():
+    # verifyInWorld runs its commands in whichever workspace the legacy endpoint currently
+    # serves, NOT the WS path this script uses for local files; the scene fill/clear commands
+    # mutate that world, so hard-stop unless the endpoint serves the guifluid workspace.
+    info=legacy_info()
+    wsmeta=None
+    try:wsmeta=json.loads(info[info.index('{'):])
+    except Exception:pass
+    if not wsmeta or wsmeta.get('workspaceFolder')!=str(WS):
+        raise SystemExit('hard stop: legacy endpoint is not serving the guifluid workspace; '
+            'open it through openWorkspace before running the visual proof')
+
 def call_verify(result):
     payload={'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':'verifyInWorld','arguments':{
      'commands':commands,'postJoinCommands':post,'includeClientScreenshot':'true','joinServer':'true','recordVideo':'true',
@@ -192,6 +210,7 @@ def camera_idle(stop):
     return
 
 def main():
+    workspace_preflight()
     shutil.rmtree(WS/'run/world',ignore_errors=True)
     prep_client_options()
     for stale in ['gui_fluid_depth_5min.mp4','gui_fluid_depth.png','verify-inworld-visual.jsonlog','gui_fluid_depth_5min.sha256']:
